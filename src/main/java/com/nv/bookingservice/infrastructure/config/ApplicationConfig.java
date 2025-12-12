@@ -29,4 +29,6 @@ public class ApplicationConfig {
     @Value("${list.user.info}")
     public String userIdUrl;
 
+    @Value("${external.api.url}")
+    public String externalApiUrl;
 }

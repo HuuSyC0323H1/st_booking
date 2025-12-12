@@ -7,6 +7,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.crypto.Cipher;
+import javax.crypto.Mac;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import java.io.*;
@@ -26,6 +27,7 @@ public class SecurityUtils {
     static java.util.Base64.Decoder decoder = java.util.Base64.getDecoder();
     final static String KEY_PATH ="keys" + File.separator;
     static final String BEGIN_END_PATTERN = "(?m)(?s)^---*BEGIN.*---*$(.*)^---*END.*---*$.*";
+    private static final String HMAC_SHA512 = "HmacSHA512";
 
     public static String Sha256(String message) {
         String digest = null;
@@ -177,6 +179,28 @@ public class SecurityUtils {
         CRC32 crc32 = new CRC32();
         crc32.update(input.getBytes());
         return crc32.getValue();
+    }
+
+    public static String calculateHmac(String data, String key) throws NoSuchAlgorithmException, InvalidKeyException {
+
+        SecretKeySpec secretKeySpec = new SecretKeySpec(key.getBytes(StandardCharsets.UTF_8), HMAC_SHA512);
+        Mac mac = Mac.getInstance(HMAC_SHA512);
+        mac.init(secretKeySpec);
+
+        byte[] hmacBytes = mac.doFinal(data.getBytes(StandardCharsets.UTF_8));
+        return bytesToHex(hmacBytes).toLowerCase();
+    }
+
+    private static String bytesToHex(byte[] bytes) {
+        StringBuilder hexString = new StringBuilder(2 * bytes.length);
+        for (byte b : bytes) {
+            String hex = Integer.toHexString(0xff & b);
+            if (hex.length() == 1) {
+                hexString.append('0');
+            }
+            hexString.append(hex);
+        }
+        return hexString.toString();
     }
 }
 

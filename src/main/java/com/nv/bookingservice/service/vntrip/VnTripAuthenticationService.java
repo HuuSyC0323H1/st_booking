@@ -3,6 +3,8 @@ package com.nv.bookingservice.service.vntrip;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.nv.bookingservice.api.view.ResponseObject;
+import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.vntrip.constants.ConstUrl;
 import com.nv.bookingservice.infrastructure.vntrip.model.VnTripToken;
 import com.nv.bookingservice.infrastructure.vntrip.payload.request.AuthenticationRequest;
@@ -38,6 +40,7 @@ public class VnTripAuthenticationService {
     private final RedisTemplate redisTemplate;
     private final RedissonClient redissonClient;
     private ObjectMapper mapper;
+    private final ApplicationConfig applicationConfig;
 
     @PostConstruct
     public void initMapper() {
@@ -47,23 +50,19 @@ public class VnTripAuthenticationService {
     }
 
     public AuthenticationResponse fetchInitialToken() {
-        AuthenticationRequest payload = new AuthenticationRequest();
-        payload.setUsername(env.getProperty("vntrip.partner.username"));
-        payload.setPassword(env.getProperty("vntrip.partner.password"));
-
-        ResponseEntity<AuthenticationResponse> response = executeRequestService
-                .executePostRequest(env.getProperty("vntrip.server.url") + ConstUrl.AUTHENTICATION,
-                        payload, null, AuthenticationResponse.class);
-        return response.getBody();
+        ResponseEntity<ResponseObject> response = executeRequestService
+                .executeGetRequest(applicationConfig.getExternalApiUrl() + ConstUrl.AUTHENTICATION,
+                         null, ResponseObject.class);
+        assert response.getBody() != null;
+        return mapper.convertValue(response.getBody().getData(), AuthenticationResponse.class);
     }
 
     public AuthenticationResponse refresh(String refreshToken) {
-        Map<String, Object> body = new HashMap<>();
-        body.put("refresh_token", refreshToken);
-        ResponseEntity<AuthenticationResponse> response = executeRequestService
-                .executePostRequest(env.getProperty("vntrip.server.url") + ConstUrl.AUTHENTICATION_REFRESH_TOKEN,
-                        body, null, AuthenticationResponse.class);
-        return response.getBody();
+        ResponseEntity<ResponseObject> response = executeRequestService
+                .executeGetRequest(applicationConfig.getExternalApiUrl() + ConstUrl.AUTHENTICATION_REFRESH_TOKEN +
+                                "?refreshToken=" + refreshToken, null, ResponseObject.class);
+        assert response.getBody() != null;
+        return mapper.convertValue(response.getBody().getData(), AuthenticationResponse.class);
     }
 
     public String getAccessToken(String clientId) {

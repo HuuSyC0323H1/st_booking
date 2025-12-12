@@ -6,8 +6,8 @@ package com.nv.bookingservice.infrastructure.vntrip.constants;
  * Description:
  */
 public class ConstUrl {
-    public static final String AUTHENTICATION = "/affiliate/authentication";
-    public static final String AUTHENTICATION_REFRESH_TOKEN = "/affiliate/authentication/refresh-token";
-    public static final String GET_URL_WEB_VIEW = "/affiliate/url";
-    public static final String PAYMENT_SERVICE = "/payment-service";
+    public static final String BASE_URL = "/vntrip";
+    public static final String AUTHENTICATION = BASE_URL + "/get-token";
+    public static final String AUTHENTICATION_REFRESH_TOKEN = BASE_URL + "/get-refresh-token";
+    public static final String GET_URL_WEB_VIEW = BASE_URL + "/get-url";
 }
