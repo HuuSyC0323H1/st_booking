@@ -5,25 +5,19 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nv.bookingservice.api.view.TicketBookingDetailView;
 import com.nv.bookingservice.api.view.TicketView;
+import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.ezcloud.payload.request.*;
 import com.nv.bookingservice.infrastructure.ezcloud.payload.response.*;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.env.Environment;
 import org.springframework.http.*;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Repository;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
 
-import java.net.InetSocketAddress;
-import java.net.Proxy;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -37,14 +31,8 @@ import java.util.Map;
 @Repository
 @Slf4j
 public class EzCloudProxy {
-    @Value("${ezcloud.server.url}")
-    private String serverUrl;
-
-    @Value("${ezcloud.api-key}")
-    private String apiKey;
-
-    @Value("${ezcloud.secret-key}")
-    private String secretKey;
+    @Resource
+    ApplicationConfig applicationConfig;
 
     private RestTemplate restTemplate;
 
@@ -65,25 +53,8 @@ public class EzCloudProxy {
     private static final String CANCEL_BOOKING = BASE_URL + "/booking/cancel";
     private static final String CONFIRM_PAYMENT = BASE_URL + "/booking/confirm";
 
-
-    @Resource
-    private Environment env;
-
     @PostConstruct
     private void initializeRestTemplate() {
-        if ("true".equalsIgnoreCase(env.getProperty("proxy.enabled"))) {
-            Proxy proxy = new Proxy(Proxy.Type.HTTP, new InetSocketAddress(
-                    env.getProperty("http.proxy.host"),
-                    Integer.parseInt(env.getProperty("http.proxy.port"))
-            ));
-            SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
-            requestFactory.setProxy(proxy);
-            requestFactory.setConnectTimeout(300000); // 5 phút
-            requestFactory.setReadTimeout(300000);
-            this.restTemplate = new RestTemplate(requestFactory);
-        } else {
-            this.restTemplate = new RestTemplate();
-        }
         this.mapper.setSerializationInclusion(JsonInclude.Include.NON_NULL);
     }
 
@@ -274,28 +245,23 @@ public class EzCloudProxy {
     }
 
     public EzCloudResponse executePost(String path, Map<String, Object> body) {
-        String url = serverUrl + path;
+        String url = applicationConfig.getExternalApiUrl() + "/ezcloud/execute-post";
         if (body == null) body = new HashMap<>();
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
 
-        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(body, buildHeaders());
+        EzCloudRequest req = new EzCloudRequest();
+        req.setPath(path);
+        req.setBody(body);
+
+        HttpEntity<Object> entity = new HttpEntity<>(req, headers);
 
         try {
             ResponseEntity<EzCloudResponse> response = restTemplate.exchange(url, HttpMethod.POST, entity, EzCloudResponse.class);
             return response.getBody();
         } catch (HttpClientErrorException e) {
-            log.error("OneAPI POST error: " + e.getStatusCode() + " - " + e.getResponseBodyAsString());
+            log.error("External API error: " + e.getStatusCode() + " - " + e.getResponseBodyAsString());
         }
         return null;
-    }
-
-
-    private HttpHeaders buildHeaders() {
-        String timestamp = String.valueOf(Instant.now().getEpochSecond());
-        String signature = DigestUtils.sha256Hex(apiKey + secretKey + timestamp);
-
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.set("Authorization", "EZ APIKey=" + apiKey + ",Timestamp=" + timestamp + ",Signature=" + signature);
-        return headers;
     }
 }

@@ -43,13 +43,13 @@ public class WebSecurityConfig {
     protected SecurityFilterChain configure(HttpSecurity httpSecurity) throws Exception {
         httpSecurity.csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(authorizationManagerRequestMatcherRegistry ->
-                        authorizationManagerRequestMatcherRegistry.requestMatchers(
-                                        "/api/v1/booking/swagger-ui/**",
-                                        "/api/v1/booking/api-docs/**",
-                                        "/swagger-ui/**", "/api/v1/booking/vntrip/**",
-                                        "/sys/**", "/api/v1/booking/esim/verify").permitAll()
+                        authorizationManagerRequestMatcherRegistry.requestMatchers("/api/v1/booking/partner/**",
+                                        "/api/v1/booking/swagger-ui/**", "/api/v1/booking/api-docs/**",
+                                        "/api/v1/booking/swagger-ui.html",
+                                        "/api/v1/booking/vntrip/**", "/api/v1/booking/ticket/webhooks").permitAll()
                                 .anyRequest().authenticated())
-                .httpBasic(Customizer.withDefaults())
+                .httpBasic(AbstractHttpConfigurer::disable)
+                .formLogin(AbstractHttpConfigurer::disable)
                 .sessionManagement(httpSecuritySessionManagementConfigurer
                         -> httpSecuritySessionManagementConfigurer.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
         httpSecurity.addFilterBefore(jwtRequestFilter, UsernamePasswordAuthenticationFilter.class);

@@ -59,21 +59,29 @@ public class JwtRequestFilter extends OncePerRequestFilter {
                 return;
             }
             if (jwtUser != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-                JwtUser userDetails = userService.verifyTokenUser(jwtToken);
-                if (verifyUser(userDetails, jwtUser) && jwtTokenUtil.validateToken(jwtToken)) {
-                    UsernamePasswordAuthenticationToken usernamePasswordAuthenticationToken = new UsernamePasswordAuthenticationToken(
-                            userDetails, null, null);
-                    usernamePasswordAuthenticationToken
-                            .setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-                    SecurityContextHolder.getContext().setAuthentication(usernamePasswordAuthenticationToken);
-                } else {
-                    response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "UNAUTHORIZED");
-                    log.info(HttpServletResponse.SC_UNAUTHORIZED + "UNAUTHORIZED");
+                try {
+                    JwtUser userDetails = userService.verifyTokenUser(jwtToken);
+                    if (userDetails != null && jwtTokenUtil.validateToken(jwtToken)) {
+                        UsernamePasswordAuthenticationToken usernamePasswordAuthenticationToken = new UsernamePasswordAuthenticationToken(
+                                userDetails, null, null);
+                        usernamePasswordAuthenticationToken
+                                .setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                        SecurityContextHolder.getContext().setAuthentication(usernamePasswordAuthenticationToken);
+                    } else {
+                        sendUnauthorized(response, "UNAUTHORIZED");
+                        log.info(HttpServletResponse.SC_UNAUTHORIZED + "UNAUTHORIZED");
+                        return;
+                    }
+
+                } catch (Exception e) {
+                    sendUnauthorized(response, "UNAUTHORIZED");
+                    return;
                 }
             }
         }
 
-        if (!request.getMethod().equals(HttpMethod.GET.name()) && !isNotJsonBody(urlPath)) {
+        if (!request.getMethod().equals(HttpMethod.GET.name()) && !request.getMethod().equals(HttpMethod.DELETE.name()) && !isNotJsonBody(urlPath)
+                && !urlPath.startsWith("/api/v1/booking/vntrip/postback") && !urlPath.startsWith("/api/v1/booking")) {
             RequestWrapper reqWrapper = new RequestWrapper(request);
             RequestForm req = ConvertUtils.requestToObject(reqWrapper.getBody(), RequestForm.class);
             servletValidator.validate(req);
@@ -95,10 +103,10 @@ public class JwtRequestFilter extends OncePerRequestFilter {
         return false;
     }
 
-    private boolean verifyUser(JwtUser user, JwtUser jwtUser) {
-        if (user == null) {
-            return false;
-        }
-        return true;
+    private void sendUnauthorized(HttpServletResponse response, String message) throws IOException {
+        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        response.setContentType("application/json; charset=UTF-8");
+        response.getWriter().write("{\"code\":401,\"message\":\"" + message + "\"}");
+        response.getWriter().flush();
     }
 }
