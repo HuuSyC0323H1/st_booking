@@ -1,4 +1,4 @@
-package com.nv.bookingservice.api.view;
+package com.nv.bookingservice.api.view.user;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Data;

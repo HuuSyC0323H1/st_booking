@@ -14,6 +14,7 @@ public class ResponseObject {
     private String errorCode = ErrorCode.ERRORS.toString();
     private String message;
     private String requestId;
+    private String status = "fail";
 
     public <T> ResponseObject(T obj) {
         processReponseObject(obj);
@@ -22,9 +23,9 @@ public class ResponseObject {
     public void processReponseObject(Object obj) {
         if (obj != null) {
             this.isSuccess = true;
-            this.data = obj;
             this.errorCode = ErrorCode.SUCCESS.toString();
         }
+        this.data = obj;
     }
 
     public ResponseObject(String errorCode, String message, boolean isSuccess) {

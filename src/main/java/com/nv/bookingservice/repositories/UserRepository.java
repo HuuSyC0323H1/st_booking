@@ -1,7 +1,7 @@
 package com.nv.bookingservice.repositories;
 
 import com.nv.bookingservice.api.view.ResponseObject;
-import com.nv.bookingservice.api.view.UserInfo;
+import com.nv.bookingservice.api.view.user.UserInfo;
 
 import java.util.List;
 

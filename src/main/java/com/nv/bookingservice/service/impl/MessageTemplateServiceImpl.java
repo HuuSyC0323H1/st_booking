@@ -19,8 +19,8 @@ public class MessageTemplateServiceImpl implements MessageTemplateService {
 
     @Override
     public String getMessageTemplate(String code, String languageCode) {
-        return messageTemplateRepository.findByCodeAndLanguageCode(code, languageCode)
+        return messageTemplateRepository.findByCodeAndLanguage(code, languageCode)
                 .map(MessageTemplate::getMessage)
-                .orElse("Message not found");
+                .orElse("The system is busy, please come back later!");
     }
 }
