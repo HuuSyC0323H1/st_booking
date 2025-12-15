@@ -1,0 +1,34 @@
+package com.nv.bookingservice.service;
+
+
+import com.nv.bookingservice.api.forms.AddTicketCartForm;
+import com.nv.bookingservice.api.forms.CreateBookingForm;
+import com.nv.bookingservice.api.view.CartView;
+import com.nv.bookingservice.api.view.CreateBookingView;
+import com.nv.bookingservice.api.view.PaymentGatewayView;
+import com.nv.bookingservice.api.view.TicketBookingDetailView;
+import com.nv.bookingservice.infrastructure.ezcloud.payload.request.CancelBookingRequest;
+import com.nv.bookingservice.infrastructure.ezcloud.payload.request.HandleResultRequest;
+
+import java.util.List;
+
+/**
+ * @author Tieppv
+ * @date 10/22/2025 - 5:07 AM
+ * Description:
+ */
+public interface TicketBookingService {
+    List<PaymentGatewayView> getPaymentMethods(String langCode);
+
+    CreateBookingView createBooking(CreateBookingForm form, Boolean isFromCart);
+
+    TicketBookingDetailView getDetail(String bookingCode, String customerEmail, String orderCode, String langCode);
+
+    String cancelBooking(CancelBookingRequest request);
+
+    void confirmPayment(String orderCode, String transactionNo, String payDate, Integer status);
+
+    void handleResult(HandleResultRequest request);
+
+    CartView addToCart(AddTicketCartForm request);
+}

@@ -1,0 +1,31 @@
+package com.nv.bookingservice.service;
+
+
+import com.nv.bookingservice.api.forms.DeleteCartTicketItemForm;
+import com.nv.bookingservice.api.forms.UpdateCartForm;
+import com.nv.bookingservice.api.view.CartDetailItemView;
+import com.nv.bookingservice.api.view.CartView;
+import com.nv.bookingservice.model.document.Cart;
+
+import java.util.List;
+
+/**
+ * @author Tieppv
+ * @date 10/29/2025 - 1:32 PM
+ * Description:
+ */
+public interface CartService {
+    CartView addCart(List<Cart.Item> items);
+
+    CartView getCart(String itemType, String langCode);
+
+    CartView updateCart(UpdateCartForm updateCartForm);
+
+    CartView deleteCart(List<Long> itemIdList);
+
+    CartDetailItemView getDetailItem(Long itemId, String langCode);
+
+    CartView deleteTicketItem(List<DeleteCartTicketItemForm> list);
+
+    void updateExpiredTickets();
+}

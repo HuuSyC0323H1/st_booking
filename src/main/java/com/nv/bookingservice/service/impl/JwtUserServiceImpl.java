@@ -83,4 +83,9 @@ public class JwtUserServiceImpl implements JwtUserService {
         }
         return userService.verifyTokenUser(token);
     }
+
+    @Override
+    public String getTokenFromRequest() {
+        return httpServletRequest.getHeader(tokenKey);
+    }
 }

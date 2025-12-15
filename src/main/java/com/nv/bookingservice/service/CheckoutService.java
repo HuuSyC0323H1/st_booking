@@ -1,0 +1,14 @@
+package com.nv.bookingservice.service;
+
+
+import com.nv.bookingservice.api.forms.CheckoutCartForm;
+import com.nv.bookingservice.api.view.PaymentCartView;
+
+/**
+ * @author Tieppv
+ * @date 11/1/2025 - 9:23 AM
+ * Description:
+ */
+public interface CheckoutService {
+    PaymentCartView checkoutCart(CheckoutCartForm form);
+}

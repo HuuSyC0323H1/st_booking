@@ -8,4 +8,6 @@ public interface JwtUserService {
     JwtUser getUser();
 
     JwtUser getUser(String token);
+
+    String getTokenFromRequest();
 }

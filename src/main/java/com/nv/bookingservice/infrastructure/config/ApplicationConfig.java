@@ -31,4 +31,10 @@ public class ApplicationConfig {
 
     @Value("${external.api.url}")
     public String externalApiUrl;
+
+    @Value("${cdn.url}")
+    private String cdnUrl;
+
+    @Value("${app.url}")
+    private String appUrl;
 }
