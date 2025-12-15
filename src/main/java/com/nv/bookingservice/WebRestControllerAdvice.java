@@ -2,6 +2,7 @@ package com.nv.bookingservice;
 
 import com.fasterxml.jackson.databind.JsonMappingException;
 import com.nv.bookingservice.api.view.ResponseObject;
+import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import com.nv.bookingservice.infrastructure.exception.*;
 import com.nv.bookingservice.service.MessageTemplateService;
 import jakarta.annotation.Resource;
@@ -10,17 +11,22 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.crossstore.ChangeSetPersister;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.transaction.TransactionSystemException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * @author dupd
@@ -32,117 +38,127 @@ public class WebRestControllerAdvice {
     @Resource
     private MessageTemplateService messageTemplateService;
 
+    private static final String LANGCODE = "langCode";
+    private static final String LANGCODE_DB = "lang_code";
+
     @ExceptionHandler
-    public ResponseEntity<ExceptionResponse> badRequest(ResourceViolation ex) {
+    public ResponseEntity<ExceptionResponse<String>> badRequest(ResourceViolation ex) {
         List<String> errors = new ArrayList<>();
         errors.add(ex.getMessage());
-        ExceptionResponse result = new ExceptionResponse();
+        logError(ex, null);
+        return new ResponseEntity<>(getExceptionResponse(errors), HttpStatus.BAD_REQUEST);
+    }
+
+    private static ExceptionResponse<String> getExceptionResponse(List<String> errors) {
+        ExceptionResponse<String> result = new ExceptionResponse<>();
         result.setErrors(errors);
-        log.error(ex.getMessage(), ex);
-        return new ResponseEntity(result, HttpStatus.BAD_REQUEST);
+        return result;
     }
 
     @ExceptionHandler(NVException.class)
-    public ResponseEntity<ResponseObject> nvExceptionHandle(NVException ex) {
+    public ResponseEntity<ResponseObject> nvExceptionHandle(NVException ex, WebRequest webRequest) {
+        String langCode = "vi";
+        if (webRequest.getParameter(LANGCODE_DB) != null) {
+            langCode = webRequest.getParameter(LANGCODE_DB);
+        }
+
+        if (webRequest.getHeader(LANGCODE) != null) {
+            langCode = webRequest.getHeader(LANGCODE);
+        }
+
         ResponseObject result = new ResponseObject();
         result.setErrorCode(ex.getMessage());
-        result.setMessage(messageTemplateService.messageTemplate(ex.getMessage()));
-        log.error(ex.getMessage(), ex);
-        return new ResponseEntity(result, HttpStatus.BAD_REQUEST);
+        String message = messageTemplateService.getMessageTemplate(ex.getMessage(), langCode);
+        result.setMessage(message);
+        logError(ex, message);
+        return new ResponseEntity<>(result, HttpStatus.BAD_REQUEST);
     }
 
     /**
      * Throw error message with ResourceNotFound
-     * @param ex
+     * @param ex the exception thrown when the requested resource does not exist
      * @return Http status and error message
      */
     @ExceptionHandler
-    public ResponseEntity<ExceptionResponse> notFound(ResourceNotFound ex) {
+    public ResponseEntity<ExceptionResponse<String>> notFound(ResourceNotFound ex) {
         List<String> errors = new ArrayList<>();
         errors.add(ex.getMessage());
-        ExceptionResponse result = new ExceptionResponse();
-        result.setErrors(errors);
-        log.error(ex.getMessage(), ex);
-        return new ResponseEntity(result, HttpStatus.BAD_REQUEST);
+        logError(ex, null);
+        return new ResponseEntity<>(getExceptionResponse(errors), HttpStatus.BAD_REQUEST);
     }
 
 
     /**
      * Throw error message with JsonMappingException
-     * @param ex
+     * @param ex the JsonMappingException thrown when JSON cannot be mapped to the target object
      * @return Http status and error message
      */
     @ExceptionHandler(JsonMappingException.class)
-    public ResponseEntity<ExceptionResponse> validationFailedResponse(JsonMappingException ex) {
+    public ResponseEntity<ExceptionResponse<String>> validationFailedResponse(JsonMappingException ex) {
         List<String> errors = new ArrayList<>();
         errors.add(ex.getMessage());
-        ExceptionResponse result = new ExceptionResponse();
-        result.setErrors(errors);
-        log.error(ex.getMessage(), ex);
-        return new ResponseEntity(result, HttpStatus.BAD_REQUEST);
+        logError(ex, null);
+        return new ResponseEntity<>(getExceptionResponse(errors), HttpStatus.BAD_REQUEST);
     }
 
     /**
      * Throw error message with MethodArgumentNotValidException
-     * @param ex
+     * @param ex the MethodArgumentNotValidException thrown when request validation fails
      * @return Http status and error message
      */
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ExceptionResponse> validationFailedResponse(MethodArgumentNotValidException ex) {
-        List<KeyValuePair> errors = new ArrayList<>();
-
-        for (org.springframework.validation.FieldError fieldError: ex.getBindingResult().getFieldErrors()) {
-            errors.add(new KeyValuePair(fieldError.getField(), fieldError.getDefaultMessage()));
-        }
-        ExceptionResponse result = new ExceptionResponse();
-        result.setErrors(errors);
-        log.error(ex.getMessage(), ex);
-        return new ResponseEntity(result, HttpStatus.BAD_REQUEST);
+    public ResponseEntity<ResponseObject> validationFailedResponse(MethodArgumentNotValidException ex, WebRequest webRequest) {
+        ResponseObject result = new ResponseObject();
+        result.setErrorCode(ex.getMessage());
+        String message = getMessageTemplate(ex.getMessage(), webRequest);
+        result.setMessage(message);
+        logError(ex, message);
+        return new ResponseEntity<>(result, HttpStatus.BAD_REQUEST);
     }
 
     /**
      * Throw error message with MethodArgumentTypeMismatchException
-     * @param ex
+     * @param ex the MethodArgumentTypeMismatchException thrown when a request parameter has an invalid type
      * @return Http status and error message
      */
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
-    public ResponseEntity<ExceptionResponse> validationFailedResponse(MethodArgumentTypeMismatchException ex) {
-        List<String> errors = new ArrayList<>();
-        errors.add(ex.getLocalizedMessage());
-        ExceptionResponse result = new ExceptionResponse();
-        result.setErrors(errors);
-        log.error(ex.getMessage(), ex);
-        return new ResponseEntity(result, HttpStatus.BAD_REQUEST);
+    public ResponseEntity<ExceptionResponse<String>> validationFailedResponse(MethodArgumentTypeMismatchException ex, WebRequest webRequest) {
+        String paramName = ex.getName();
+        String requiredType = ex.getRequiredType() != null ? ex.getRequiredType().getSimpleName() : "unknown";
+        String message = getMessageTemplate(ErrorCode.INVALID_PARAMETER_TYPE.toString(), webRequest);
+
+        List<String> errors = List.of("Parameter '" + paramName + "' must be of type " + requiredType);
+        ExceptionResponse<String> response = getExceptionResponse(errors);
+        response.setErrorCode(ErrorCode.INVALID_PARAMETER_TYPE.toString());
+        response.setMessage(message);
+        logError(ex, null);
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
     }
 
     /**
      * Throw error message with internal server error
-     * @param ex
+     * @param ex the exception that caused the internal server error
      * @return Http status and error message
      */
     @ExceptionHandler
-    public ResponseEntity<ExceptionResponse> internalServerError(Exception ex) {
+    public ResponseEntity<ExceptionResponse<String>> internalServerError(Exception ex) {
         List<String> errors = new ArrayList<>();
         errors.add("Internal server error");
-        ExceptionResponse result = new ExceptionResponse();
-        result.setErrors(errors);
-        log.error(ex.getMessage(), ex);
-        return new ResponseEntity(result, HttpStatus.INTERNAL_SERVER_ERROR);
+        logError(ex, null);
+        return new ResponseEntity<>(getExceptionResponse(errors), HttpStatus.INTERNAL_SERVER_ERROR);
     }
 
     /**
      * Throw error message with IllegalArgumentException
-     * @param ex
+     * @param ex the IllegalArgumentException thrown when an illegal or invalid argument is provided
      * @return Http status and error message
      */
     @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<ExceptionResponse> illegalArgumentResponse(IllegalArgumentException ex) {
+    public ResponseEntity<ExceptionResponse<String>> illegalArgumentResponse(IllegalArgumentException ex) {
         List<String> errors = new ArrayList<>();
         errors.add("Illegal Argument Exception");
-        ExceptionResponse result = new ExceptionResponse();
-        result.setErrors(errors);
-        log.error(ex.getMessage(), ex);
-        return new ResponseEntity(result, HttpStatus.BAD_REQUEST);
+        logError(ex, null);
+        return new ResponseEntity<>(getExceptionResponse(errors), HttpStatus.BAD_REQUEST);
     }
 
     /**
@@ -150,104 +166,155 @@ public class WebRestControllerAdvice {
      * @return Http status and error message
      */
     @ExceptionHandler(ChangeSetPersister.NotFoundException.class)
-    public ResponseEntity<ExceptionResponse> fileNotFoundExceptionHandler(ChangeSetPersister.NotFoundException ex) {
+    public ResponseEntity<ExceptionResponse<String>> fileNotFoundExceptionHandler(ChangeSetPersister.NotFoundException ex) {
         List<String> errors = new ArrayList<>();
         errors.add("NOT FOUND");
-        ExceptionResponse result = new ExceptionResponse();
-        result.setErrors(errors);
-        log.error(ex.getMessage() , ex);
-        return new ResponseEntity(result, HttpStatus.NOT_FOUND);
+        logError(ex, null);
+        return new ResponseEntity<>(getExceptionResponse(errors), HttpStatus.NOT_FOUND);
     }
 
     /**
      * This is method that it will be return for client when null pointer exception
-     * @param ex
+     * @param ex the NullPointerException that occurred during request processing
      * @return Http status and error message
      */
     @ExceptionHandler(NullPointerException.class)
-    public ResponseEntity<ExceptionResponse> nullPointerExceptionHandler(NullPointerException ex) {
+    public ResponseEntity<ExceptionResponse<String>> nullPointerExceptionHandler(NullPointerException ex) {
         List<String> errors = new ArrayList<>();
         errors.add("Missing params");
-        ExceptionResponse result = new ExceptionResponse();
-        result.setErrors(errors);
-        log.error(ex.getMessage() , ex);
-        return new ResponseEntity(result, HttpStatus.BAD_REQUEST);
+        logError(ex, null);
+        return new ResponseEntity<>(getExceptionResponse(errors), HttpStatus.BAD_REQUEST);
     }
 
     /**
      * This is method that it will be return for client when file than more size allow
-     * @param ex
+     * @param ex exception thrown when file size limit is exceeded
      * @return Http status and error message
      */
     @ExceptionHandler(MaxUploadSizeExceededException.class)
-    public ResponseEntity<ExceptionResponse> maxUploadSizeExceededExceptionHandler(MaxUploadSizeExceededException ex) {
+    public ResponseEntity<ExceptionResponse<String>> maxUploadSizeExceededExceptionHandler(MaxUploadSizeExceededException ex) {
         List<String> errors = new ArrayList<>();
         errors.add("Max Upload Size Exceeded Exception");
-        ExceptionResponse result = new ExceptionResponse();
-        result.setErrors(errors);
-        log.error(ex.getMessage() , ex);
-        return new ResponseEntity(result, HttpStatus.BAD_REQUEST);
+        log.error("error: {}", ex.getMessage());
+        return new ResponseEntity<>(getExceptionResponse(errors), HttpStatus.BAD_REQUEST);
     }
 
     @ExceptionHandler(ServletRequestBindingException.class)
-    public ResponseEntity<ExceptionResponse> servletRequestBindingExceptionHandler(ServletRequestBindingException ex) {
+    public ResponseEntity<ExceptionResponse<String>> servletRequestBindingExceptionHandler(ServletRequestBindingException ex) {
         List<String> errors = new ArrayList<>();
         errors.add("Missing request header");
-        ExceptionResponse result = new ExceptionResponse();
-        result.setErrors(errors);
-        return new ResponseEntity(result, HttpStatus.BAD_REQUEST);
+        log.warn(ex.getMessage());
+        return new ResponseEntity<>(getExceptionResponse(errors), HttpStatus.BAD_REQUEST);
     }
 
     /**
      * This is method that it will be return for client when can not commit data into database
-     * @param ex
+     * @param ex the exception thrown when data cannot be committed to the database
      * @return Http status and error message
      */
     @ExceptionHandler(TransactionSystemException.class)
-    public ResponseEntity<ExceptionResponse> commitExceptionHandler(TransactionSystemException ex) {
+    public ResponseEntity<ExceptionResponse<String>> commitExceptionHandler(TransactionSystemException ex) {
         List<String> errors = new ArrayList<>();
         errors.add(ex.getMessage());
-        ExceptionResponse result = new ExceptionResponse();
-        result.setErrors(errors);
-        return new ResponseEntity(result, HttpStatus.BAD_REQUEST);
+        return new ResponseEntity<>(getExceptionResponse(errors), HttpStatus.BAD_REQUEST);
     }
 
     /**
      * This is method that it will be return for client when not found data in database
-     * @return
+     * @return message error
      */
     @ExceptionHandler(EntityNotFoundException.class)
-    public static ResponseEntity<ExceptionResponse> entityNotFoundExceptionHandler() {
+    public static ResponseEntity<ExceptionResponse<String>> entityNotFoundExceptionHandler() {
         List<String> errors = new ArrayList<>();
         errors.add("BAD_REQUEST");
-        ExceptionResponse result = new ExceptionResponse();
-        result.setErrors(errors);
-        return new ResponseEntity(result, HttpStatus.BAD_REQUEST);
+        return new ResponseEntity<>(getExceptionResponse(errors), HttpStatus.BAD_REQUEST);
     }
 
     /**
      * This is method that it will be return for client when io exception
-     * @return
+     * @return message error
      */
     @ExceptionHandler(IOException.class)
-    public static ResponseEntity<ExceptionResponse> ioExceptionHandler(IOException ex) {
+    public static ResponseEntity<ExceptionResponse<String>> ioExceptionHandler(IOException ex) {
         List<String> errors = new ArrayList<>();
         errors.add(ex.getMessage());
-        ExceptionResponse result = new ExceptionResponse();
-        result.setErrors(errors);
-        return new ResponseEntity(result, HttpStatus.BAD_REQUEST);
+        return new ResponseEntity<>(getExceptionResponse(errors), HttpStatus.BAD_REQUEST);
     }
 
     /**
      * This is method that it will be return for client when business exception
-     * @return
+     * @return message error
      */
     @ExceptionHandler(BusinessException.class)
-    public ResponseEntity<ResponseObject> BusinessExceptionHandle(BusinessException ex) {
+    public ResponseEntity<ResponseObject> businessExceptionHandle(BusinessException ex) {
         ResponseObject result = new ResponseObject();
         result.setErrorCode(ex.getMessage());
         result.setMessage(messageTemplateService.getMessageTemplate(ex.getMessage(), "vi"));
-        log.error(ex.getMessage(), ex);
-        return new ResponseEntity(result, HttpStatus.BAD_REQUEST);
+        logError(ex, null);
+        return new ResponseEntity<>(result, HttpStatus.BAD_REQUEST);
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ResponseObject> handleMissingParams(MissingServletRequestParameterException ex) {
+        ResponseObject result = new ResponseObject();
+        Map<String, String> messages = Map.of(
+                "accommodationId", "Chưa có cơ sở lưu trú, hãy tạo cơ sở trước"
+        );
+        String msg = messages.getOrDefault(ex.getParameterName(), "Thiếu tham số bắt buộc: " + ex.getParameterName());
+        result.setErrorCode("MISSING_PARAMETER");
+        result.setMessage(msg);
+        return new ResponseEntity<>(result, HttpStatus.BAD_REQUEST);
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ResponseObject> handleMissingParams(HttpRequestMethodNotSupportedException ex, WebRequest webRequest) {
+        ResponseObject result = new ResponseObject();
+        String message = getMessageTemplate(ex.getMessage(), webRequest);
+        result.setErrorCode("METHOD_NOT_ALLOWED");
+        result.setMessage(message);
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).body(result);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ResponseObject> handleBodyMissing(HttpMessageNotReadableException ex) {
+        ResponseObject response = new ResponseObject();
+
+        Throwable root = ex.getMostSpecificCause();
+        String message;
+
+        if (root instanceof com.fasterxml.jackson.databind.exc.InvalidFormatException ife) {
+            message = String.format(
+                    "Invalid value '%s' for field '%s' in field '%s'",
+                    ife.getValue(),
+                    ife.getPath().getLast().getFieldName(),
+                    ife.getPath().getFirst().getFieldName()
+            );
+            log.warn("Invalid JSON format: {}", root.getMessage());
+        } else if (root instanceof com.fasterxml.jackson.core.JsonParseException) {
+            message = "Malformed JSON request";
+            log.warn("Malformed JSON: {}", root.getMessage());
+        } else {
+            message = "Request body is missing or unreadable";
+            log.warn("Request body unreadable: {}", ex.getMessage());
+        }
+
+        response.setMessage(message);
+        return ResponseEntity.badRequest().body(response);
+    }
+
+    private String getMessageTemplate(String code, WebRequest webRequest) {
+        String langCode = "vi";
+        if (webRequest.getParameter(LANGCODE_DB) != null) {
+            langCode = webRequest.getParameter(LANGCODE_DB);
+        }
+
+        if (webRequest.getHeader(LANGCODE) != null) {
+            langCode = webRequest.getHeader(LANGCODE);
+        }
+        return messageTemplateService.getMessageTemplate(code, langCode);
+    }
+
+    private <T extends Exception> void logError(T t, String message) {
+        log.error(message, t);
     }
 }

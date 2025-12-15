@@ -1,0 +1,17 @@
+/**
+ *
+ */
+package com.nv.bookingservice.repositories.nosql;
+
+import com.nv.bookingservice.model.document.Comment;
+import org.springframework.data.mongodb.repository.MongoRepository;
+import org.springframework.stereotype.Repository;
+
+/**
+ * @author NV-Dev
+ */
+@Repository
+public interface CommentRepository extends MongoRepository<Comment, String> {
+
+
+}

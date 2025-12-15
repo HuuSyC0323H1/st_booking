@@ -2,7 +2,7 @@ package com.nv.bookingservice.service.impl;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nv.bookingservice.api.view.ResponseObject;
-import com.nv.bookingservice.api.view.UserInfo;
+import com.nv.bookingservice.api.view.user.UserInfo;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import com.nv.bookingservice.infrastructure.exception.NVException;
 import com.nv.bookingservice.infrastructure.object.JwtUser;

@@ -16,6 +16,6 @@ public class MessageTemplate {
     private String message;
 
     @Schema(description = "Mã ngôn ngữ")
-    @Column(name = "language_code")
-    private String languageCode;
+    @Column(name = "language")
+    private String language;
 }

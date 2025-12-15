@@ -1,10 +1,14 @@
 package com.nv.bookingservice.infrastructure.security;
 
+import com.nv.bookingservice.infrastructure.constants.ErrorCode;
+import com.nv.bookingservice.infrastructure.exception.NVException;
 import com.nv.bookingservice.infrastructure.object.JwtUser;
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
 import jakarta.annotation.PostConstruct;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
@@ -19,6 +23,7 @@ import java.util.Map;
 import java.util.function.Function;
 
 @Component
+@Slf4j
 public class JwtTokenUtil implements Serializable {
     @Serial
     private static final long serialVersionUID = -2550185165626007488L;
@@ -49,10 +54,15 @@ public class JwtTokenUtil implements Serializable {
     }
 
     public JwtUser getJwUserFromToken(String token) {
-        Claims claims = getAllClaimsFromToken(token);
-        String role = (String) claims.get("role");
-        long id = (int) claims.get("id");
-        return new JwtUser(id, role);
+        try {
+            Claims claims = getAllClaimsFromToken(token);
+            String role = (String) claims.get("role");
+            long id = (int) claims.get("id");
+            return new JwtUser(id, role);
+        } catch (ExpiredJwtException e) {
+            log.error("JWT Token has expired", e);
+            throw new NVException(ErrorCode.EXPIRED_JWT);
+        }
     }
 
     //retrieve expiration date from jwt token

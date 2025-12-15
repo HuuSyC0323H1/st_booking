@@ -14,5 +14,5 @@ public interface MessageTemplateRepository extends JpaRepository<MessageTemplate
             "ms.code = :code ")
     String messageCode(String code);
 
-    Optional<MessageTemplate> findByCodeAndLanguageCode(String code, String languageCode);
+    Optional<MessageTemplate> findByCodeAndLanguage(String code, String languageCode);
 }

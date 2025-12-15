@@ -1,4 +1,4 @@
-package com.nv.bookingservice.api.controllers;
+package com.nv.bookingservice.api.controllers.api.vntrip;
 
 import com.nv.bookingservice.api.forms.RequestForm;
 import com.nv.bookingservice.api.forms.VnTripPostbackForm;
