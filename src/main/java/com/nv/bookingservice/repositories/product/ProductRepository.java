@@ -32,4 +32,12 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             @Param("rate") Double rate,
             Pageable pageable
     );
+
+    @Query("""
+        SELECT p
+        FROM Product p
+        LEFT JOIN p.locations l
+        ORDER BY function('RAND')
+    """)
+    Page<Product> searchRandom(Pageable pageable);
 }

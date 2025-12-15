@@ -26,7 +26,7 @@ public class ProductController {
     @Resource
     private ProductService productService;
 
-    @GetMapping("")
+    @GetMapping("/search")
     public ResponseObject pageProduct(@Parameter(description = "Nội dung tìm kiếm tên dịch vụ hoặc địa điểm của dịch vụ", example = "Du lịch Nha Trang")
                                           @RequestParam(value = "keyword", required = false) String keyword,
                                       @Parameter(description = "Lọc dịch vụ theo giá tối thiểu (VNĐ)", example = "0")
@@ -45,11 +45,21 @@ public class ProductController {
                                           @RequestParam(value = "amenities", required = false) List<String> amenities,
                                       @Parameter(description = "Sắp xếp dịch vụ (1: dược ưu chuộng, 2: giá thấp nhất trước, 3: xếp hạng cao nhất trước)", example = "1")
                                           @RequestParam(value = "filterSort", required = false) Integer filterSort,
+                                      @Parameter(description = "Lấy danh sách có thể yêu thích", example = "true")
+                                          @RequestParam(value = "isFavorite", defaultValue = "vi") Boolean isFavorite,
                                       @Parameter(description = "Ngôn ngữ hệ thống sử dụng", example = "vi")
                                           @RequestParam(value = "langCode", defaultValue = "vi") String langCode,
                                       Pageable pageable) {
         String langCodeVariable = "vi";
         if (Boolean.TRUE.equals(StringUtils.isBlank(langCode))) langCode = langCodeVariable;
-        return new ResponseObject(productService.getPageProduct(keyword, minPrice, maxPrice, durationHours, languageGuide, rate, locationId, amenities, filterSort, langCode, pageable));
+        return new ResponseObject(productService.getPageProduct(keyword, minPrice, maxPrice, durationHours, languageGuide, rate, locationId, amenities, filterSort, isFavorite, langCode, pageable));
+    }
+
+    @GetMapping("/detail")
+    public ResponseObject pageProduct(@Parameter(description = "Id của dịch vụ", example = "1") @RequestParam(value = "id") Long id,
+                                      @RequestParam(value = "langCode", defaultValue = "vi") String langCode) {
+        String langCodeVariable = "vi";
+        if (Boolean.TRUE.equals(StringUtils.isBlank(langCode))) langCode = langCodeVariable;
+        return new ResponseObject(productService.getDetailProduct(id, langCode));
     }
 }

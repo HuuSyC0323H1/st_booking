@@ -34,7 +34,7 @@ public class JwtRequestFilter extends OncePerRequestFilter {
         String urlPath = request.getRequestURI();
 
         log.info("[{}] {}", request.getMethod(), request.getRequestURI());
-        if (urlPath.startsWith("/sys/")) {
+        if (urlPath.startsWith("/sys/") || isWithoutAuthApi(urlPath)) {
             chain.doFilter(request, response);
         } else {
             if (requestTokenHeader != null) {
@@ -57,5 +57,12 @@ public class JwtRequestFilter extends OncePerRequestFilter {
                 }
             }
         }
+    }
+
+    private boolean isWithoutAuthApi(String urlPath) {
+        String apiRoute = urlPath.replaceFirst("/api/v\\d+/", "");
+
+        return apiRoute.startsWith("booking/product/search")
+                || apiRoute.startsWith("booking/product/detail");
     }
 }
