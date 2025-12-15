@@ -1,4 +1,4 @@
-package com.nv.bookingservice.api.view;
+package com.nv.bookingservice.api.view.ticket;
 
 import lombok.Data;
 
@@ -9,7 +9,9 @@ import lombok.Data;
  */
 @SuppressWarnings("java:S1068")
 @Data
-public class TicketSiteTypeView {
+public class TicketLocationView {
     private Long id;
+    private Integer type;
+    private Integer parent;
     private String name;
 }

@@ -1,6 +1,6 @@
-package com.nv.bookingservice.api.controllers;
+package com.nv.bookingservice.api.controllers.api.ticket;
 
-import com.nv.bookingservice.api.forms.ClickItemBookingForm;
+import com.nv.bookingservice.api.forms.ticket.ClickItemBookingForm;
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import com.nv.bookingservice.service.SearchService;

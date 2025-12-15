@@ -1,6 +1,7 @@
-package com.nv.bookingservice.api.view;
+package com.nv.bookingservice.api.view.ticket;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.nv.bookingservice.api.view.OrderView;
 import lombok.Data;
 
 import java.time.LocalDateTime;

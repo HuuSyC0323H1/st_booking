@@ -1,6 +1,6 @@
 package com.nv.bookingservice.infrastructure.ezcloud.payload.request;
 
-import com.nv.bookingservice.api.forms.CreateBookingForm;
+import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import lombok.Data;
 
 import java.util.List;

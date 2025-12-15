@@ -1,4 +1,4 @@
-package com.nv.bookingservice.api.forms;
+package com.nv.bookingservice.api.forms.ticket;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Getter;

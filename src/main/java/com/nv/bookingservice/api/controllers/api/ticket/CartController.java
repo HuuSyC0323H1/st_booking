@@ -1,4 +1,4 @@
-package com.nv.bookingservice.api.controllers;
+package com.nv.bookingservice.api.controllers.api.ticket;
 
 import com.nv.bookingservice.api.forms.CheckoutCartForm;
 import com.nv.bookingservice.api.forms.DeleteCartTicketItemForm;

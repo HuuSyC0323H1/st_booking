@@ -1,7 +1,7 @@
 package com.nv.bookingservice.service;
 
-import com.nv.bookingservice.api.view.TicketSiteSearchSuggestView;
-import com.nv.bookingservice.api.view.TicketSiteSearchView;
+import com.nv.bookingservice.api.view.ticket.TicketSiteSearchSuggestView;
+import com.nv.bookingservice.api.view.ticket.TicketSiteSearchView;
 import org.springframework.data.domain.Page;
 
 

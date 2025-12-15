@@ -1,6 +1,6 @@
 package com.nv.bookingservice.infrastructure.ezcloud.payload.response;
 
-import com.nv.bookingservice.api.forms.CreateBookingForm;
+import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;

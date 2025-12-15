@@ -1,7 +1,7 @@
 package com.nv.bookingservice.service.impl;
 
-import com.nv.bookingservice.api.view.TicketSiteSearchSuggestView;
-import com.nv.bookingservice.api.view.TicketSiteSearchView;
+import com.nv.bookingservice.api.view.ticket.TicketSiteSearchSuggestView;
+import com.nv.bookingservice.api.view.ticket.TicketSiteSearchView;
 import com.nv.bookingservice.infrastructure.ezcloud.payload.request.SearchAvailabilitySiteRequest;
 import com.nv.bookingservice.infrastructure.ezcloud.payload.response.AvailabilitySiteResponse;
 import com.nv.bookingservice.infrastructure.ezcloud.payload.response.ContentSiteResponse;

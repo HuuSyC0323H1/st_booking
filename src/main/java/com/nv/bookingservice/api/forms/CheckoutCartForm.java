@@ -1,6 +1,7 @@
 package com.nv.bookingservice.api.forms;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import com.nv.bookingservice.model.document.Cart;
 import lombok.Data;
 

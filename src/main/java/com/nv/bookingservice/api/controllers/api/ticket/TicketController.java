@@ -1,4 +1,4 @@
-package com.nv.bookingservice.api.controllers;
+package com.nv.bookingservice.api.controllers.api.ticket;
 
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.service.TicketService;

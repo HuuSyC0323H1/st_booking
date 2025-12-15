@@ -1,6 +1,6 @@
 package com.nv.bookingservice.service.impl;
 
-import com.nv.bookingservice.api.view.TicketSiteTypeView;
+import com.nv.bookingservice.api.view.ticket.TicketSiteTypeView;
 import com.nv.bookingservice.infrastructure.ezcloud.payload.response.ContentTypeResponse;
 import com.nv.bookingservice.infrastructure.proxy.EzCloudProxy;
 import com.nv.bookingservice.model.Partner;

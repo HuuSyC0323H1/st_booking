@@ -1,8 +1,8 @@
 package com.nv.bookingservice.service;
 
 
-import com.nv.bookingservice.api.forms.BookingTicketMailInfo;
-import com.nv.bookingservice.api.forms.BookingTicketSuccessMailInfo;
+import com.nv.bookingservice.api.forms.ticket.BookingTicketMailInfo;
+import com.nv.bookingservice.api.forms.ticket.BookingTicketSuccessMailInfo;
 
 /**
  * @author Tieppv

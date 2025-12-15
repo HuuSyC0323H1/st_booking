@@ -1,6 +1,6 @@
-package com.nv.bookingservice.api.view;
+package com.nv.bookingservice.api.view.ticket;
 
-import com.nv.bookingservice.api.forms.CreateBookingForm;
+import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;

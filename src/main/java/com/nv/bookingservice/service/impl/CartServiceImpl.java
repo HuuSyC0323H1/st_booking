@@ -1,7 +1,7 @@
 package com.nv.bookingservice.service.impl;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.nv.bookingservice.api.forms.CreateBookingForm;
+import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import com.nv.bookingservice.api.forms.DeleteCartTicketItemForm;
 import com.nv.bookingservice.api.forms.UpdateCartForm;
 import com.nv.bookingservice.api.view.CartDetailItemView;

@@ -1,7 +1,7 @@
 package com.nv.bookingservice.service.impl;
 
-import com.nv.bookingservice.api.forms.BookingTicketMailInfo;
-import com.nv.bookingservice.api.forms.BookingTicketSuccessMailInfo;
+import com.nv.bookingservice.api.forms.ticket.BookingTicketMailInfo;
+import com.nv.bookingservice.api.forms.ticket.BookingTicketSuccessMailInfo;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.rabbitmq.message.SendMailMessage;
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.SendMailProducer;

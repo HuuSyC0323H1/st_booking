@@ -2,7 +2,7 @@ package com.nv.bookingservice.service;
 
 
 
-import com.nv.bookingservice.api.view.TicketView;
+import com.nv.bookingservice.api.view.ticket.TicketView;
 import com.nv.bookingservice.infrastructure.ezcloud.payload.response.AvailabilityTicketResponse;
 
 import java.util.List;

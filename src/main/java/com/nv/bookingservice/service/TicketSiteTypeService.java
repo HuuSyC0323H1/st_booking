@@ -1,7 +1,7 @@
 package com.nv.bookingservice.service;
 
 
-import com.nv.bookingservice.api.view.TicketSiteTypeView;
+import com.nv.bookingservice.api.view.ticket.TicketSiteTypeView;
 
 import java.util.List;
 

@@ -1,7 +1,7 @@
-package com.nv.bookingservice.api.controllers;
+package com.nv.bookingservice.api.controllers.api.ticket;
 
-import com.nv.bookingservice.api.forms.AddTicketCartForm;
-import com.nv.bookingservice.api.forms.CreateBookingForm;
+import com.nv.bookingservice.api.forms.ticket.AddTicketCartForm;
+import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.infrastructure.ezcloud.payload.request.HandleResultRequest;
 import com.nv.bookingservice.infrastructure.ezcloud.payload.response.EzCloudResponse;

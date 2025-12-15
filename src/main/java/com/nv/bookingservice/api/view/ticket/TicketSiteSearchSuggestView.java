@@ -1,4 +1,4 @@
-package com.nv.bookingservice.api.view;
+package com.nv.bookingservice.api.view.ticket;
 
 import lombok.Data;
 

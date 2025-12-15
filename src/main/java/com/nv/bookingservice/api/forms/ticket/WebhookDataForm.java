@@ -1,4 +1,4 @@
-package com.nv.bookingservice.api.forms;
+package com.nv.bookingservice.api.forms.ticket;
 
 import lombok.Getter;
 import lombok.Setter;
