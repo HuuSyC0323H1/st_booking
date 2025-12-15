@@ -1,5 +1,6 @@
 package com.nv.bookingservice.infrastructure.vntrip.payload.request;
 
+import com.nv.bookingservice.infrastructure.constants.Message;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
@@ -18,7 +19,7 @@ public class RedirectURLRequest {
     private String phoneNumber;
 
     @Schema(description = "Loại booking", example = "hotel")
-    @NotBlank
+    @NotBlank(message = Message.NOT_EMPTY)
     private String type;
 
 

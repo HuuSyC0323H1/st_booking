@@ -36,7 +36,6 @@ public class EzCloudProxy {
 
     private RestTemplate restTemplate;
 
-    @Resource
     ObjectMapper mapper = new ObjectMapper();
 
     private static final String BASE_URL = "/api/ticket/v1.0";

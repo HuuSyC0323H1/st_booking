@@ -1,0 +1,27 @@
+package com.nv.bookingservice.api.forms.product;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.math.BigDecimal;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class CustomerPriceForm {
+
+    private Long objectId;
+
+    private Integer quantity;
+
+    private Integer type;
+
+    private Integer unit;
+
+    private Integer pricingMethod;
+
+    private BigDecimal price;
+}

@@ -1,0 +1,35 @@
+package com.nv.bookingservice.repositories.product;
+
+import com.nv.bookingservice.model.product.Product;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+
+@Repository
+public interface ProductRepository extends JpaRepository<Product, Long> {
+
+    Boolean existsByCode(String code);
+
+    @Query("""
+        SELECT DISTINCT p
+        FROM Product p
+        LEFT JOIN p.locations pl
+        WHERE (:keyword IS NULL OR
+            (LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
+            OR LOWER(pl.nameLocation) LIKE LOWER(CONCAT('%', :keyword, '%')))
+                OR (:locationIds IS NULL OR pl.idLocation IN :locationIds)
+        )
+        AND (:rate IS NULL OR p.rate = :rate)
+    """)
+    Page<Product> searchByNameOrLocation(
+            @Param("keyword") String keyword,
+            @Param("locationIds") List<String> locationIds,
+            @Param("rate") Double rate,
+            Pageable pageable
+    );
+}
