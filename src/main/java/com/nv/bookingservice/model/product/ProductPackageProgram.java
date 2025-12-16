@@ -36,9 +36,6 @@ public class ProductPackageProgram {
 
     private Integer type;
 
-    @Column(name = "day_apply", nullable = false)
-    private String dateApply;
-
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 

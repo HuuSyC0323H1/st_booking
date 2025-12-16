@@ -13,7 +13,7 @@ public class ProductCardView {
 
     private String thumbnailUrl;
 
-    private BigDecimal minPrice;
+    private BigDecimal listPrice;
 
     private Integer discountPercent;
 

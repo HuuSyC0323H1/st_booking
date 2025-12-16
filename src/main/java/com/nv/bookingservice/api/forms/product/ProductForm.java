@@ -48,7 +48,7 @@ public class ProductForm {
     private List<ProductLocationForm> productLocations;
 
     @NotBlank(message = Message.NOT_EMPTY)
-    private String thumbnail;
+    private List<String> thumbnail;
 
     private String video;
 

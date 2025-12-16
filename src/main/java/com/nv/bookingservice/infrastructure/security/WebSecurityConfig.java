@@ -45,7 +45,8 @@ public class WebSecurityConfig {
                         authorizationManagerRequestMatcherRegistry.requestMatchers("/api/v1/booking/partner/**",
                                         "/api/v1/booking/swagger-ui/**", "/api/v1/booking/api-docs/**",
                                         "/api/v1/booking/swagger-ui.html",
-                                        "/api/v1/booking/vntrip/**", "/api/v1/booking/ticket/webhooks", "/sys/**").permitAll()
+                                        "/api/v1/booking/vntrip/**", "/api/v1/booking/ticket/webhooks",
+                                        "/api/v1/booking/product/**","/sys/**").permitAll()
                                 .anyRequest().authenticated())
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)

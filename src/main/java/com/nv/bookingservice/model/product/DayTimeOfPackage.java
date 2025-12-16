@@ -3,6 +3,7 @@ package com.nv.bookingservice.model.product;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Data
@@ -25,8 +26,11 @@ public class DayTimeOfPackage {
     @JoinColumn(name = "id_product_package_program", referencedColumnName = "id")
     private ProductPackageProgram productPackageProgram;
 
-    @Column(name = "day", nullable = false)
-    private String day;
+    @Column(name = "start_date", nullable = false)
+    private LocalDate startDate;
+
+    @Column(name = "end_date", nullable = false)
+    private LocalDate endDate;
 
     private String hour;
 

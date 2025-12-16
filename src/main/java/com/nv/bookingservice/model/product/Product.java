@@ -12,7 +12,7 @@ import java.util.List;
 @AllArgsConstructor
 @Builder
 @Entity
-@ToString(exclude = {"productPackages", "locations", "productType"})
+@ToString(exclude = {"productPackages", "locations", "productType", "productPolicies"})
 @Table(name = "product")
 public class Product {
     @Id
@@ -31,6 +31,9 @@ public class Product {
 
     @OneToMany(mappedBy = "product", fetch = FetchType.LAZY)
     private List<ProductLocation> locations = new ArrayList<>();
+
+    @OneToMany(mappedBy = "product", fetch = FetchType.LAZY)
+    private List<ProductPolicies> productPolicies = new ArrayList<>();
 
     @Column(length = 100, nullable = false)
     private String name;

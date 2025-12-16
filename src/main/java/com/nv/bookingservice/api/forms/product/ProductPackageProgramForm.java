@@ -17,8 +17,6 @@ public class ProductPackageProgramForm {
 
     private Integer type;
 
-    private String dateApply;
-
     private List<DayTimeOfPackageForm> dayTimeOfPackageForms;
 
     private List<CustomerPriceForm> customerPriceForms;
