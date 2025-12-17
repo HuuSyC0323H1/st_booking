@@ -1,12 +1,7 @@
 package com.nv.bookingservice.service.product.impl;
 
-import com.nv.bookingservice.api.forms.product.ApproveForm;
-import com.nv.bookingservice.api.forms.product.ProductForm;
-import com.nv.bookingservice.api.forms.product.ProductPackageForm;
-import com.nv.bookingservice.api.view.product.DetailProductViewApp;
-import com.nv.bookingservice.api.view.product.ProductCardView;
-import com.nv.bookingservice.api.view.product.ProductImagesView;
-import com.nv.bookingservice.api.view.product.ProductPoliciesView;
+import com.nv.bookingservice.api.forms.product.*;
+import com.nv.bookingservice.api.view.product.*;
 import com.nv.bookingservice.infrastructure.config.EntityPageIntoDtoPage;
 import com.nv.bookingservice.infrastructure.constants.Constant;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
@@ -27,7 +22,9 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -132,6 +129,7 @@ public class ProductServiceImpl implements ProductService {
                     ProductPackageInfoSchedule info = modelMapper.map(infoForm, ProductPackageInfoSchedule.class);
                     info.setProductGroupPackageSchedule(group);
                     info.setCreatedBy(request.getCreatedBy());
+                    info.setUrlImages(String.join(",", infoForm.getUrlImages()));
                     info.setCreatedAt(now);
                     return info;
                 }).toList();
@@ -171,6 +169,264 @@ public class ProductServiceImpl implements ProductService {
 
         return product;
     }
+
+
+    @Override
+    @Transactional
+    public Product updateProduct(Long id, UpdateProductForm request) {
+        Product product = productRepository.findById(id)
+                .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
+
+        LocalDateTime now = LocalDateTime.now();
+        product = modelMapper.map(product, Product.class);
+
+        product.setUpdatedAt(now);
+        product.setUpdatedBy(request.getUpdatedBy());
+
+        product = productRepository.save(product);
+
+        Long productIdSaved = product.getId();
+        if (request.getProductLocations() != null) {
+            productLocationRepository.deleteByProductId(productIdSaved);
+            List<ProductLocation> locations = request.getProductLocations().stream()
+                    .map(l -> {
+                        ProductLocation loc = modelMapper.map(l, ProductLocation.class);
+                        loc.setProductId(productIdSaved);
+                        loc.setCreatedAt(now);
+                        loc.setCreatedBy(request.getUpdatedBy());
+                        return loc;
+                    }).toList();
+            productLocationRepository.saveAll(locations);
+        }
+
+        // --- Update images ---
+        if (request.getProductImagesDescription() != null) {
+            productImagesDescriptionRepository.deleteByProductId(productIdSaved);
+            List<ProductImagesDescription> images = request.getProductImagesDescription().stream()
+                    .map(img -> {
+                        ProductImagesDescription image = modelMapper.map(img, ProductImagesDescription.class);
+                        image.setProductId(productIdSaved);
+                        image.setCreatedAt(now);
+                        image.setCreatedBy(request.getUpdatedBy());
+                        return image;
+                    }).toList();
+            productImagesDescriptionRepository.saveAll(images);
+        }
+        if (request.getProductPolicies() != null) {
+            productPoliciesRepository.deleteByProductId(productIdSaved);
+            List<ProductPolicies> policies = request.getProductPolicies().stream()
+                    .map(p -> {
+                        ProductPolicies pol = modelMapper.map(p, ProductPolicies.class);
+                        pol.setProductId(productIdSaved);
+                        pol.setCreatedAt(now);
+                        pol.setCreatedBy(request.getUpdatedBy());
+                        return pol;
+                    }).toList();
+            productPoliciesRepository.saveAll(policies);
+        }
+        if (request.getPackages() != null) {
+            productPackageRepository.deleteByProductId(productIdSaved);
+            List<ProductPackage> packages = request.getPackages().stream().map(pkgForm -> {
+                ProductPackage productPackage = modelMapper.map(pkgForm, ProductPackage.class);
+                productPackage.setProductId(productIdSaved);
+                productPackage.setCreatedAt(now);
+                productPackage.setCreatedBy(request.getUpdatedBy());
+                if (pkgForm.getUpPoints() != null) {
+                    List<ProductPackageUpPoint> upPoints = pkgForm.getUpPoints().stream().map(up -> {
+                        ProductPackageUpPoint u = modelMapper.map(up, ProductPackageUpPoint.class);
+                        u.setProductPackage(productPackage);
+                        u.setCreatedAt(now);
+                        u.setCreatedBy(request.getUpdatedBy());
+                        return u;
+                    }).toList();
+                    productPackage.setUpPoints(upPoints);
+                }
+
+                return productPackage;
+            }).toList();
+            productPackageRepository.saveAll(packages);
+        }
+
+        return product;
+    }
+
+
+    @Override
+    public DetailProductViewTool getDetailProductTool(Long id) {
+        Product product = productRepository.findById(id).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
+        DetailProductViewTool view = modelMapper.map(product, DetailProductViewTool.class);
+        if (product.getThumbnail() != null) {
+            view.setThumbnail(List.of(product.getThumbnail().split(",")));
+        }
+        List<ProductLocationView> locationViews =
+                productLocationRepository.findByProduct_Id(id)
+                        .stream()
+                        .map(this::toLocationView)
+                        .toList();
+        view.setProductLocations(locationViews);
+        List<ProductImagesDescriptionView> imageViews =
+                productImagesDescriptionRepository.findByProductId(id)
+                        .stream()
+                        .map(this::toImageView)
+                        .toList();
+        view.setProductImagesDescription(imageViews);
+        List<ProductPoliciesView> policyViews =
+                productPoliciesRepository.findByProductId(id)
+                        .stream()
+                        .map(this::toPolicyView)
+                        .toList();
+        view.setProductPolicies(policyViews);
+        List<ProductPackageView> packageViews =
+                productPackageRepository.findByProduct_Id(id)
+                        .stream()
+                        .map(this::toPackageView)
+                        .toList();
+        view.setPackages(packageViews);
+
+        return view;
+    }
+    private ProductLocationView toLocationView(ProductLocation e) {
+        ProductLocationView v = new ProductLocationView();
+        v.setId(e.getId());
+        v.setIdLocation(e.getIdLocation());
+        v.setNameLocation(e.getNameLocation());
+        return v;
+    }
+    private ProductImagesDescriptionView toImageView(ProductImagesDescription e) {
+        return ProductImagesDescriptionView.builder()
+                .url(e.getUrl())
+                .description(e.getDescription())
+                .build();
+    }
+    private ProductPoliciesView toPolicyView(ProductPolicies e) {
+
+        ProductPoliciesView v = new ProductPoliciesView();
+        v.setId(e.getId());
+        v.setProductTypePolicyId(e.getProductTypePolicyId());
+        v.setValue(e.getValue());
+
+        if (e.getProductTypePolicy() != null) {
+            v.setName(e.getProductTypePolicy().getName());
+        }
+
+        return v;
+    }
+    private ProductPackageView toPackageView(ProductPackage p) {
+
+        ProductPackageView v = new ProductPackageView();
+        v.setId(p.getId());
+        v.setCode(p.getCode());
+        v.setName(p.getName());
+        v.setTicketBookingDeadline(p.getTicketBookingDeadline());
+        v.setDescription(p.getDescription());
+        v.setRegulationsCustomer(p.getRegulationsCustomer());
+
+        if (p.getUpPoints() != null) {
+            v.setUpPoints(
+                    p.getUpPoints().stream()
+                            .map(up -> modelMapper.map(up, PackageUpPointView.class))
+                            .toList()
+            );
+        }
+
+        if (p.getPackageSurcharges() != null) {
+            v.setPackageSurcharges(
+                    p.getPackageSurcharges().stream()
+                            .map(sc -> modelMapper.map(sc, PackageSurchargeView.class))
+                            .toList()
+            );
+        }
+
+        if (p.getGroupPackageSchedules() != null) {
+            v.setGroupPackageSchedules(
+                    p.getGroupPackageSchedules().stream()
+                            .map(gs -> modelMapper.map(gs, PackageScheduleView.class))
+                            .toList()
+            );
+        }
+
+        if (p.getPackagePrograms() != null) {
+            v.setPackagePrograms(
+                    p.getPackagePrograms().stream()
+                            .map(pg -> modelMapper.map(pg, PackagePriceView.class))
+                            .toList()
+            );
+        }
+
+        return v;
+    }
+    @Override
+    public Page<ProductListViewTool> searchProductTool(
+            String keyword,
+            String createdAt,
+            Integer status,
+            Pageable pageable) {
+
+        if (keyword != null && keyword.trim().isEmpty()) {
+            keyword = null;
+        }
+
+        LocalDateTime startOfDay = null;
+        if (createdAt != null && !createdAt.isEmpty()) {
+            DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd-MM-yyyy");
+            LocalDate date = LocalDate.parse(createdAt, formatter);
+            startOfDay = date.atStartOfDay();
+        }
+
+        Page<Product> productPage = productRepository.searchProductTool(
+                keyword,
+                startOfDay,
+                status,
+                pageable
+        );
+        BigDecimal minAdultPrice = findMinAdultPrice(productPage.getContent());
+        return productPage.map(product -> {
+            ProductListViewTool view =
+                    modelMapper.map(product, ProductListViewTool.class);
+
+            Integer timeDay = product.getTimeDay();
+            Integer timeNight = product.getTimeNight();
+            view.setTime(
+                    (timeNight != null && timeNight > 0)
+                            ? timeDay + "N" + timeNight + "Đ"
+                            : timeDay + " ngày"
+            );
+
+            if (product.getProductType() != null) {
+                view.setProductTypeName(product.getProductType().getName());
+            }
+            if (minAdultPrice != null) {
+                view.setPriceText("Từ " + minAdultPrice);
+            }
+            return view;
+        });
+    }
+    private BigDecimal findMinAdultPrice(List<Product> products) {
+
+        if (products == null || products.isEmpty()) {
+            return null;
+        }
+
+        return products.stream()
+                .filter(p -> p.getProductPackages() != null)
+                .flatMap(p -> p.getProductPackages().stream())
+
+                .filter(pkg -> pkg.getPackagePrograms() != null)
+                .flatMap(pkg -> pkg.getPackagePrograms().stream())
+
+                .filter(program -> program.getObjectPrices() != null)
+                .flatMap(program -> program.getObjectPrices().stream())
+
+                .filter(op ->
+                        op.getObjectEntity() != null
+                                && "ADULT".equalsIgnoreCase(op.getObjectEntity().getCode())
+                                && op.getPrice() != null
+                )
+                .map(ObjectPrice::getPrice)
+                .min(BigDecimal::compareTo)
+                .orElse(null);
+    }
+
 
     private String generateCode(LocalDateTime local, String codeTypeProduct, Boolean isPackage) {
         String code;
@@ -315,6 +571,6 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public Boolean approveProduct(ApproveForm request) {
-        return null;
+        return false;
     }
 }

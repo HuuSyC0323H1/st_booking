@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
 import java.util.Date;
 import java.util.List;
 
@@ -83,4 +84,18 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             Pageable pageable
     );
 
+    @Query("""
+        SELECT p FROM Product p
+        WHERE (:keyword IS NULL OR
+               LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%')) OR
+               LOWER(p.code) LIKE LOWER(CONCAT('%', :keyword, '%')))
+          AND (:status IS NULL OR p.status = :status)
+          AND (:createdAt IS NULL OR p.createdAt >= :createdAt)
+    """)
+    Page<Product> searchProductTool(
+            @Param("keyword") String keyword,
+            @Param("createdAt") LocalDateTime createdAt,
+            @Param("status") Integer status,
+            Pageable pageable
+    );
 }

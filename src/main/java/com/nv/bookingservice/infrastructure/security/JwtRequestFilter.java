@@ -49,8 +49,8 @@ public class JwtRequestFilter extends OncePerRequestFilter {
                     JwtUser userDetails = userService.verifyTokenUserInTool(token);
                     if (userDetails != null && SecurityContextHolder.getContext().getAuthentication() == null) {
                         List<GrantedAuthority> authorities = userDetails.getRole().stream()
-                                        .map(role -> (GrantedAuthority) new SimpleGrantedAuthority("ROLE_" + role.toUpperCase()))
-                                        .toList();
+                                        .map(role -> (GrantedAuthority) new SimpleGrantedAuthority(role.toUpperCase()))
+                                .toList();
                         UsernamePasswordAuthenticationToken usernamePasswordAuthenticationToken = new UsernamePasswordAuthenticationToken(
                                 userDetails, null, authorities);
                         usernamePasswordAuthenticationToken

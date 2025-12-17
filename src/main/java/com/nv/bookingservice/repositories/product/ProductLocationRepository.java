@@ -4,6 +4,10 @@ import com.nv.bookingservice.model.product.ProductLocation;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
+
 @Repository
 public interface ProductLocationRepository extends JpaRepository<ProductLocation, Long> {
+    List<ProductLocation> findByProduct_Id(Long productId);
+    void deleteByProductId(Long productId);
 }

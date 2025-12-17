@@ -5,13 +5,16 @@ import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import com.nv.bookingservice.infrastructure.exception.*;
 import com.nv.bookingservice.service.MessageTemplateService;
+import com.nv.bookingservice.utils.Utils;
 import jakarta.annotation.Resource;
 import jakarta.persistence.EntityNotFoundException;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.crossstore.ChangeSetPersister;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.authorization.AuthorizationDeniedException;
 import org.springframework.transaction.TransactionSystemException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -69,6 +72,18 @@ public class WebRestControllerAdvice {
 
         ResponseObject result = new ResponseObject();
         result.setErrorCode(ex.getMessage());
+        String message = messageTemplateService.getMessageTemplate(ex.getMessage(), langCode);
+        result.setMessage(message);
+        logError(ex, message);
+        return new ResponseEntity<>(result, HttpStatus.BAD_REQUEST);
+    }
+
+    @ExceptionHandler(AuthorizationDeniedException.class)
+    public ResponseEntity<ResponseObject> nvExceptionHandle(AuthorizationDeniedException ex, HttpServletRequest request) {
+        String langCode = Utils.getLangCode(request);
+
+        ResponseObject result = new ResponseObject();
+        result.setErrorCode("ACCESS_DENIED");
         String message = messageTemplateService.getMessageTemplate(ex.getMessage(), langCode);
         result.setMessage(message);
         logError(ex, message);

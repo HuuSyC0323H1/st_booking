@@ -6,6 +6,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.builders.AuthenticationManagerBuilder;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -19,6 +20,7 @@ import java.util.List;
 
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity()
 public class WebSecurityConfig {
 
     @Resource
@@ -54,7 +56,8 @@ public class WebSecurityConfig {
             "/sys/v1/booking/product/product-type",
             "/sys/v1/booking/product/product-type-policy",
             "/api/v1/booking/product/search",
-            "/api/v1/booking/product/detail"
+            "/api/v1/booking/product/detail",
+            "/api/v1/booking/product/product-type"
     );
 
     @Bean
