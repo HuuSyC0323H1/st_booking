@@ -50,6 +50,9 @@ public class WebSecurityConfig {
             "/api/v1/booking/swagger-ui.html",
             "/api/v1/booking/vntrip/**",
             "/api/v1/booking/ticket/webhooks",
+            "/sys/v1/booking/product/location/**",
+            "/sys/v1/booking/product/product-type",
+            "/sys/v1/booking/product/product-type-policy",
             "/api/v1/booking/product/search",
             "/api/v1/booking/product/detail"
     );
