@@ -3,6 +3,7 @@ package com.nv.bookingservice.model.product;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -35,6 +36,9 @@ public class ProductPackageProgram {
     private String name;
 
     private Integer type;
+
+    @Column(name = "status", nullable = false)
+    private Integer status;          // 0: lưu nháp, 1: chờ duyệt, 2: đang chạy, 3: tạm dừng, 4: từ chối, 5: kết thúc
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;

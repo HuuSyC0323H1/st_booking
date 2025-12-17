@@ -18,10 +18,10 @@ import java.time.LocalTime;
 @AllArgsConstructor
 public class ProductPackageUpPointForm {
 
-    @NotNull(message = Message.NOT_EMPTY)
+    @NotNull(message = Message.NOT_NULL)
     private Integer city;
 
-    @NotNull(message = Message.NOT_EMPTY)
+    @NotNull(message = Message.NOT_NULL)
     private Integer ward;
 
     @NotBlank(message = Message.NOT_EMPTY)

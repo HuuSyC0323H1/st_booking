@@ -13,6 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.transaction.TransactionSystemException;
+import org.springframework.validation.FieldError;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -109,8 +110,12 @@ public class WebRestControllerAdvice {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ResponseObject> validationFailedResponse(MethodArgumentNotValidException ex, WebRequest webRequest) {
         ResponseObject result = new ResponseObject();
-        result.setErrorCode(ex.getMessage());
-        String message = getMessageTemplate(ex.getMessage(), webRequest);
+
+        FieldError fieldError = ex.getBindingResult().getFieldError();
+        result.setErrorCode("VALIDATION_ERROR");
+        String message = fieldError != null
+                ? "Thiếu thông tin thuộc tính " + fieldError.getField()
+                : "Validation failed";
         result.setMessage(message);
         logError(ex, message);
         return new ResponseEntity<>(result, HttpStatus.BAD_REQUEST);
@@ -143,7 +148,7 @@ public class WebRestControllerAdvice {
     @ExceptionHandler
     public ResponseEntity<ExceptionResponse<String>> internalServerError(Exception ex) {
         List<String> errors = new ArrayList<>();
-        errors.add("Internal server error");
+        errors.add(ex.getMessage());
         logError(ex, null);
         return new ResponseEntity<>(getExceptionResponse(errors), HttpStatus.INTERNAL_SERVER_ERROR);
     }

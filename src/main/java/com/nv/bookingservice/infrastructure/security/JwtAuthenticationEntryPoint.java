@@ -1,6 +1,7 @@
 package com.nv.bookingservice.infrastructure.security;
 
 import com.nv.bookingservice.service.MessageTemplateService;
+import com.nv.bookingservice.utils.Utils;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -23,7 +24,7 @@ public class JwtAuthenticationEntryPoint implements AuthenticationEntryPoint, Se
     @Override
     public void commence(HttpServletRequest request, HttpServletResponse response,
                          AuthenticationException authException) throws IOException {
-        String langCode = resolveLangCode(request);
+        String langCode = Utils.getLangCode(request);
         String message = messageTemplateService.getMessageTemplate("SC_UNAUTHORIZED",langCode);
 
         response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
@@ -36,15 +37,5 @@ public class JwtAuthenticationEntryPoint implements AuthenticationEntryPoint, Se
               "message": "%s"
             }
         """.formatted(message));
-    }
-
-    private String resolveLangCode(HttpServletRequest request) {
-        if (request.getHeader("langCode") != null) {
-            return request.getHeader("langCode");
-        }
-        if (request.getParameter("langCode") != null) {
-            return request.getParameter("langCode");
-        }
-        return "vi";
     }
 }

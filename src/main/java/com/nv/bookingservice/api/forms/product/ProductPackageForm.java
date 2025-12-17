@@ -45,6 +45,4 @@ public class ProductPackageForm {
     @NotEmpty(message = Message.NOT_EMPTY)
     @Valid
     private List<PackageSurchargeForm> packageSurcharges;
-
-    private List<ProductPackageProgramForm> productPackageProgramForms;
 }

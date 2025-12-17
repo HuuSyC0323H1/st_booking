@@ -14,4 +14,6 @@ public interface UserRepository {
     ResponseObject getInfo(String token);
 
     List<UserInfo> getUserId(List<Long> id);
+
+    ResponseObject findUser(String token);
 }

@@ -1,6 +1,6 @@
 package com.nv.bookingservice.service.product.impl;
 
-import com.nv.bookingservice.api.forms.product.DayTimeOfPackageForm;
+import com.nv.bookingservice.api.forms.product.ApproveForm;
 import com.nv.bookingservice.api.forms.product.ProductForm;
 import com.nv.bookingservice.api.forms.product.ProductPackageForm;
 import com.nv.bookingservice.api.view.product.DetailProductViewApp;
@@ -27,7 +27,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -69,6 +68,7 @@ public class ProductServiceImpl implements ProductService {
         product.setCode(generateCode(now, request.getProductTypeCode(), false));
         product.setThumbnail(String.join(",", request.getThumbnail()));
         product.setCreatedAt(now);
+        product.setStatus(request.getStatus());
         product = productRepository.save(product);
         Long productId = product.getId();
         List<ProductLocation> productLocations = request.getProductLocations().stream().map(t -> {
@@ -155,50 +155,18 @@ public class ProductServiceImpl implements ProductService {
                 return productPackageSurcharge;
             }).toList();
 
-            List<ProductPackageProgram> productPackagePrograms = productPackageForm.getProductPackageProgramForms().stream().map(tPp -> {
-                ProductPackageProgram productPackageProgram = modelMapper.map(tPp, ProductPackageProgram.class);
-                productPackageProgram.setProductPackage(productPackage);
-                productPackageProgram.setCreatedBy(request.getCreatedBy());
-                productPackageProgram.setCreatedAt(now);
-
-                if (tPp.getDayTimeOfPackageForms().size() > 1) {
-                    validateNoOverlappingDates(tPp.getDayTimeOfPackageForms());
-                }
-
-                List<DayTimeOfPackage> dayTimeOfPackages = tPp.getDayTimeOfPackageForms().stream().map(dTpf -> {
-                    DayTimeOfPackage dayTimeOfPackage = modelMapper.map(dTpf, DayTimeOfPackage.class);
-                    dayTimeOfPackage.setProductPackageProgram(productPackageProgram);
-                    dayTimeOfPackage.setStartDate(dTpf.getStartDate());
-                    dayTimeOfPackage.setEndDate(dTpf.getEndDate());
-                    dayTimeOfPackage.setHour(String.join(",", dTpf.getHours()));
-                    dayTimeOfPackage.setCreatedBy(request.getCreatedBy());
-                    dayTimeOfPackage.setCreatedAt(now);
-                    return dayTimeOfPackage;
-                }).toList();
-
-                List<ObjectPrice> customerPrices = tPp.getCustomerPriceForms().stream().map(cp -> {
-                    ObjectPrice objectPrice = modelMapper.map(cp, ObjectPrice.class);
-                    objectPrice.setProductPackageProgram(productPackageProgram);
-                    objectPrice.setCreatedBy(request.getCreatedBy());
-                    objectPrice.setCreatedAt(now);
-                    return objectPrice;
-                }).toList();
-                productPackageProgram.setDayTimeOfPackages(dayTimeOfPackages);
-                productPackageProgram.setObjectPrices(customerPrices);
-                return productPackageProgram;
-            }).toList();
-
             productPackage.setUpPoints(upPoints);
             productPackage.setGroupPackageSchedules(groupSchedules);
             productPackage.setProductPackageObjects(productPackageObjects);
             productPackage.setPackageSurcharges(productPackageSurcharges);
-            productPackage.setPackagePrograms(productPackagePrograms);
             productPackageList.add(productPackage);
         }
         productPackageRepository.saveAll(productPackageList);
 
         //Gửi thông báo và mail đến admin
-        //TODO
+        if (request.getStatus() == 1) {
+            //TODO
+        }
 
 
         return product;
@@ -239,33 +207,6 @@ public class ProductServiceImpl implements ProductService {
                 }
             }
         }
-    }
-
-    private void validateNoOverlappingDates(List<DayTimeOfPackageForm> list) {
-        list.sort(Comparator.comparing(DayTimeOfPackageForm::getStartDate));
-
-        for (int i = 0; i < list.size() - 1; i++) {
-            DayTimeOfPackageForm current = list.get(i);
-            DayTimeOfPackageForm next = list.get(i + 1);
-
-            if (isOverlap(current, next)) {
-                throw new NVException(ErrorCode.PACKAGE_DATE_OVERLAP);
-            }
-        }
-    }
-
-    private boolean isOverlap(DayTimeOfPackageForm a, DayTimeOfPackageForm b) {
-        LocalDate aStart = a.getStartDate();
-        LocalDate aEnd   = normalizeEndDate(a);
-
-        LocalDate bStart = b.getStartDate();
-        LocalDate bEnd   = normalizeEndDate(b);
-
-        return !aEnd.isBefore(bStart) && !bEnd.isBefore(aStart);
-    }
-
-    private LocalDate normalizeEndDate(DayTimeOfPackageForm d) {
-        return d.getEndDate() != null ? d.getEndDate() : d.getStartDate();
     }
 
     @Override
@@ -370,5 +311,10 @@ public class ProductServiceImpl implements ProductService {
         detailProductViewApp.setListPrice(minAdultPrice);
         detailProductViewApp.setBookedCount(80000);
         return detailProductViewApp;
+    }
+
+    @Override
+    public Boolean approveProduct(ApproveForm request) {
+        return null;
     }
 }

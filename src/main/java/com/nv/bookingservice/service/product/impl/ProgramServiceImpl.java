@@ -1,0 +1,143 @@
+package com.nv.bookingservice.service.product.impl;
+
+import com.nv.bookingservice.api.forms.product.DayTimeOfPackageForm;
+import com.nv.bookingservice.api.forms.product.ProgramForm;
+import com.nv.bookingservice.api.forms.product.ProgramFormCreate;
+import com.nv.bookingservice.api.view.sale_services.SaleOpenViewList;
+import com.nv.bookingservice.infrastructure.constants.ErrorCode;
+import com.nv.bookingservice.infrastructure.exception.NVException;
+import com.nv.bookingservice.model.product.*;
+import com.nv.bookingservice.repositories.product.ProductPackageRepository;
+import com.nv.bookingservice.repositories.product.ProductRepository;
+import com.nv.bookingservice.service.product.ProgramService;
+import jakarta.annotation.Resource;
+import lombok.extern.slf4j.Slf4j;
+import org.modelmapper.ModelMapper;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.stream.Collectors;
+
+@Slf4j
+@Service
+public class ProgramServiceImpl implements ProgramService {
+
+    @Resource
+    private ProductRepository productRepository;
+    @Resource
+    private ProductPackageRepository productPackageRepository;
+    @Resource
+    private ModelMapper modelMapper;
+
+    @Override
+    public Boolean createProgram(ProgramFormCreate request) {
+        LocalDateTime now = LocalDateTime.now();
+        Product product = productRepository.findById(request.getProductId()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
+        product.setStartDate(request.getStartDate());
+        product.setEndDate(request.getEndDate());
+        productRepository.save(product);
+
+        List<ProgramForm> programForms = request.getProgramForms();
+        List<Long> packageIds = programForms.stream().map(ProgramForm::getPackageId).toList();
+        List<ProductPackage> productPackages = productPackageRepository.findAllById(packageIds);
+        if (productPackages.size() != programForms.size()) {
+            throw new NVException(ErrorCode.PACKAGE_NOT_FOUND);
+        }
+        Map<Long, ProductPackage> packageMap = productPackages.stream().collect(Collectors.toMap(ProductPackage::getId, pp -> pp));
+        List<ProductPackage> packages = new ArrayList<>();
+        for (ProgramForm programForm : programForms) {
+            ProductPackage productPackage = packageMap.get(programForm.getPackageId());
+            if (productPackage == null) {
+                continue;
+            }
+            try {
+                List<ProductPackageProgram> productPackagePrograms = programForm.getProductPackageProgramForms().stream().map(tPp -> {
+                    ProductPackageProgram productPackageProgram = modelMapper.map(tPp, ProductPackageProgram.class);
+                    productPackageProgram.setProductPackage(productPackage);
+                    productPackageProgram.setCreatedBy(request.getCreatedBy());
+                    productPackageProgram.setCreatedAt(now);
+                    productPackageProgram.setStatus(request.getStatus());
+
+                    if (tPp.getDayTimeOfPackageForms().size() > 1) {
+                        validateNoOverlappingDates(tPp.getDayTimeOfPackageForms());
+                    }
+
+                    List<DayTimeOfPackage> dayTimeOfPackages = tPp.getDayTimeOfPackageForms().stream().map(dTpf -> {
+                        DayTimeOfPackage dayTimeOfPackage = modelMapper.map(dTpf, DayTimeOfPackage.class);
+                        dayTimeOfPackage.setProductPackageProgram(productPackageProgram);
+                        dayTimeOfPackage.setStartDate(dTpf.getStartDate());
+                        dayTimeOfPackage.setEndDate(dTpf.getEndDate());
+                        dayTimeOfPackage.setHour(String.join(",", dTpf.getHours()));
+                        dayTimeOfPackage.setCreatedBy(request.getCreatedBy());
+                        dayTimeOfPackage.setCreatedAt(now);
+                        return dayTimeOfPackage;
+                    }).toList();
+
+                    List<ObjectPrice> customerPrices = tPp.getCustomerPriceForms().stream().map(cp -> {
+                        ObjectPrice objectPrice = modelMapper.map(cp, ObjectPrice.class);
+                        objectPrice.setProductPackageProgram(productPackageProgram);
+                        objectPrice.setCreatedBy(request.getCreatedBy());
+                        objectPrice.setCreatedAt(now);
+                        return objectPrice;
+                    }).toList();
+                    productPackageProgram.setDayTimeOfPackages(dayTimeOfPackages);
+                    productPackageProgram.setObjectPrices(customerPrices);
+                    return productPackageProgram;
+                }).toList();
+                productPackage.setPackagePrograms(productPackagePrograms);
+                packages.add(productPackage);
+            } catch (Exception e) {
+                log.error(e.getMessage());
+            }
+        }
+        if (packages.isEmpty()) {
+            return false;
+        }
+        productPackageRepository.saveAll(packages);
+        return true;
+    }
+
+    private void validateNoOverlappingDates(List<DayTimeOfPackageForm> list) {
+        list.sort(Comparator.comparing(DayTimeOfPackageForm::getStartDate));
+
+        for (int i = 0; i < list.size() - 1; i++) {
+            DayTimeOfPackageForm current = list.get(i);
+            DayTimeOfPackageForm next = list.get(i + 1);
+
+            if (isOverlap(current, next)) {
+                throw new NVException(ErrorCode.PACKAGE_DATE_OVERLAP);
+            }
+        }
+    }
+
+    private boolean isOverlap(DayTimeOfPackageForm a, DayTimeOfPackageForm b) {
+        LocalDate aStart = a.getStartDate();
+        LocalDate aEnd   = normalizeEndDate(a);
+
+        LocalDate bStart = b.getStartDate();
+        LocalDate bEnd   = normalizeEndDate(b);
+
+        return !aEnd.isBefore(bStart) && !bEnd.isBefore(aStart);
+    }
+
+    private LocalDate normalizeEndDate(DayTimeOfPackageForm d) {
+        return d.getEndDate() != null ? d.getEndDate() : d.getStartDate();
+    }
+
+    @Override
+    public Page<SaleOpenViewList> getSaleOpenService(String name, String code, String serviceType, Date publishDate, Integer status, String supplier, Pageable pageable) {
+        List<Product> pageQuery = productRepository.searchProduct(name, code, serviceType, publishDate, status, supplier, pageable);
+        List<SaleOpenViewList> view = pageQuery.stream().map(data -> {
+            SaleOpenViewList item = modelMapper.map(data, SaleOpenViewList.class);
+
+            return item;
+        }).toList();
+
+        return new PageImpl<>(view, pageable, pageQuery.size());
+    }
+}

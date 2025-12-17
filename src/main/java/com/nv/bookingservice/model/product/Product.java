@@ -1,8 +1,11 @@
 package com.nv.bookingservice.model.product;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
+import jakarta.validation.constraints.NotNull;
 import lombok.*;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -27,12 +30,15 @@ public class Product {
     private ProductType productType;
 
     @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true)
+    @JsonIgnore
     private List<ProductPackage> productPackages = new ArrayList<>();
 
     @OneToMany(mappedBy = "product", fetch = FetchType.LAZY)
+    @JsonIgnore
     private List<ProductLocation> locations = new ArrayList<>();
 
     @OneToMany(mappedBy = "product", fetch = FetchType.LAZY)
+    @JsonIgnore
     private List<ProductPolicies> productPolicies = new ArrayList<>();
 
     @Column(length = 100, nullable = false)
@@ -40,6 +46,15 @@ public class Product {
 
     @Column(length = 15, nullable = false, unique = true)
     private String code;
+
+    @Column(name = "start_date")
+    private LocalDate startDate;
+
+    @Column(name = "end_date")
+    private LocalDate endDate;
+
+    @Column(name = "status", nullable = false)
+    private Integer status;                                                     // Trạng thái của dịch vụ 0: lưu nháp, 1: chờ duyệt, 2: đã duyệt, 3: từ chối
 
     @Column(name = "time_day", nullable = false)
     private Integer timeDay;

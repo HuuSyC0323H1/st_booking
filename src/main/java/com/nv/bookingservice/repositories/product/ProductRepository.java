@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Date;
 import java.util.List;
 
 @Repository
@@ -40,4 +41,46 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
         ORDER BY function('RAND')
     """)
     Page<Product> searchRandom(Pageable pageable);
+
+    @Query("""
+    SELECT p
+    FROM Product p
+    JOIN ProductType  pt ON p.productTypeId = pt.id
+    WHERE
+             (
+                 :name IS NULL
+                 OR LOWER(p.name) LIKE LOWER(CONCAT('%', :name, '%'))
+             )
+             AND (
+                 :code IS NULL
+                 OR LOWER(p.code) LIKE LOWER(CONCAT('%', :code, '%'))
+             )
+             AND (
+                 :serviceType IS NULL
+                 OR p.productTypeId = :serviceType
+             )
+             AND (
+                 :publishDate IS NULL
+                 OR p = :publishDate
+             )
+             AND (
+                 :status IS NULL
+                 OR p.status = :status
+             )
+             AND (
+                 :status IS NULL
+                 OR p.createdBy = :supplier
+             )
+        
+""")
+    List<Product> searchProduct(
+            String name,
+            String code,
+            String serviceType,
+            Date publishDate,
+            Integer status,
+            String supplier,
+            Pageable pageable
+    );
+
 }

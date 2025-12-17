@@ -6,12 +6,14 @@ import com.nv.bookingservice.api.forms.RequestForm;
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.api.view.user.UserInfo;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
+import com.nv.bookingservice.infrastructure.constants.ErrorCode;
+import com.nv.bookingservice.infrastructure.exception.NVException;
 import com.nv.bookingservice.repositories.UserRepository;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.http.*;
 import org.springframework.stereotype.Repository;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
@@ -31,6 +33,8 @@ public class UserProxy implements UserRepository {
     private RestTemplate restTemplate;
 
     ObjectMapper mapper = new ObjectMapper();
+
+    private static final String FIND_USER_VERIFY = "/sys/v1/user-system/account/detail/other-tool";
 
     @Override
     public ResponseObject getInfo(String token) {
@@ -55,5 +59,23 @@ public class UserProxy implements UserRepository {
         } catch (RestClientException ignored) {
         }
         return null;
+    }
+
+    @Override
+    public ResponseObject findUser(String token) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.add("Content-Type", "application/json");
+        headers.add("tool", applicationConfig.getToolConfig());
+        headers.add("Authorization", "Bearer " + token);
+        try {
+            ResponseEntity<ResponseObject> responseEntity = restTemplate.exchange(applicationConfig.getInternalUrl() + FIND_USER_VERIFY, HttpMethod.GET, new HttpEntity<>(headers), ResponseObject.class);
+            if (responseEntity.getStatusCode() == HttpStatus.OK) {
+                return responseEntity.getBody();
+            } else {
+                throw new NVException(ErrorCode.SC_UNAUTHORIZED);
+            }
+        } catch (Exception e) {
+            throw new NVException(e.getMessage());
+        }
     }
 }
