@@ -59,7 +59,6 @@ public class WebSecurityConfig {
         httpSecurity.csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(authorizationManagerRequestMatcherRegistry ->
                         authorizationManagerRequestMatcherRegistry.requestMatchers(PERMIT_ALL_URLS.toArray(new String[0])).permitAll()
-//                                .requestMatchers("/sys/v1/booking/product/approve/product").hasRole("MERCHANT")
                                 .anyRequest().authenticated())
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)

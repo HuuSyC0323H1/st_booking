@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping(value = "/sys/v1/booking/product/product-type")
-@Tag(name = "Danh sách API cấu hình loại product trên tool")
+@Tag(name = "Danh sách API cấu hình loại dịch vụ trên tool")
 public class SysProductTypeController {
 
     @Resource

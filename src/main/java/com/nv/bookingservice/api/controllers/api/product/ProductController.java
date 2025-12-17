@@ -20,7 +20,7 @@ import java.util.List;
 @RestController
 @AllArgsConstructor
 @RequestMapping(value = "/api/v1/booking/product")
-@Tag(name = "Danh sách API về Product")
+@Tag(name = "Danh sách API về các dịch vụ")
 public class ProductController {
 
     @Resource
