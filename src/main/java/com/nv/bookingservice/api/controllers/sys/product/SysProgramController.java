@@ -7,6 +7,7 @@ import com.nv.bookingservice.service.product.ProgramService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -16,18 +17,20 @@ import java.util.Date;
 @RestController
 @RequestMapping(value = "/sys/v1/booking/product/program")
 @Tag(name = "Danh sách API cấu hình dịch vụ mở bán trên tool")
+@Slf4j
 public class SysProgramController {
 
     @Resource
     private ProgramService programService;
 
     @PostMapping("/create")
-    @PreAuthorize("hasAnyAuthority('" + "ROLE_" + Constant.Merchant.MERCHANT + "')")
+    @PreAuthorize("T(com.nv.bookingservice.infrastructure.constants.Constant$Product).CREATE_PRO")
     public ResponseObject createProgram(@RequestBody @Valid ProgramFormCreate request) {
         return new ResponseObject(programService.createProgram(request));
     }
 
     @GetMapping("/list")
+    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE)")
     public ResponseObject getSaleOpeningList(@RequestParam(value = "name", required = false) String name,
                                              @RequestParam(value = "code", required = false) String code,
                                              @RequestParam(value = "type", required = false) String serviceType,

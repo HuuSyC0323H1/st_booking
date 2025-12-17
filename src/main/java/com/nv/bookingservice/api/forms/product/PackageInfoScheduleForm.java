@@ -7,6 +7,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalTime;
+import java.util.List;
 
 @Data
 @Builder
@@ -21,5 +22,5 @@ public class PackageInfoScheduleForm {
 
     private String description;
 
-    private String urlImages;
+    private List<String> urlImages;
 }

@@ -10,4 +10,7 @@ import java.util.List;
 public interface ProductImagesDescriptionRepository extends JpaRepository<ProductImagesDescription, Long> {
 
     List<ProductImagesDescription> findAByProductId(Long productId);
+
+    List<ProductImagesDescription> findByProductId(Long productId);
+    void deleteByProductId(Long productId);
 }

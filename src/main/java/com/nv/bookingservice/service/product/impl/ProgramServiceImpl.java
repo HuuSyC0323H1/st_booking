@@ -40,6 +40,7 @@ public class ProgramServiceImpl implements ProgramService {
         Product product = productRepository.findById(request.getProductId()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
         product.setStartDate(request.getStartDate());
         product.setEndDate(request.getEndDate());
+        product.setStartHour(String.join(",", request.getHours()));
         productRepository.save(product);
 
         List<ProgramForm> programForms = request.getProgramForms();

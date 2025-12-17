@@ -12,14 +12,28 @@ public class Constant {
             String SENIOR = "SENIOR";                // Người già
         }
     }
+    public interface Product {
+        String PAGE = "PAGE/PRODUCT";
+        String EDIT = "EDIT/PRODUCT";
+        String CREATE = "CREATE/PRODUCT";
+        String DELETE = "DELETE/PRODUCT";
 
-    public interface Merchant {
-        String MERCHANT = "MERCHANT";
-        public interface Admin {}
-    }
+        String PAGE_PRO = "PAGE/PROGRAM";
+        String EDIT_PRO = "EDIT/PROGRAM";
+        String CREATE_PRO = "CREATE/PROGRAM";
+        String DELETE_PRO = "DELETE/PROGRAM";
 
-    public interface Admin_sys {
-        String ADMIN = "ADMIN";
-        public interface Department {}
+        interface Merchant {
+            String MERCHANT = "MERCHANT";
+            String PAGE = "PAGE/MERCHANT";
+            String EDIT = "EDIT/MERCHANT";
+            String DELETE = "DELETE/MERCHANT";
+            interface Admin {}
+        }
+
+        interface Admin_sys {
+            String APPROVAL = "APPROVAL";
+            interface Department {}
+        }
     }
 }

@@ -20,22 +20,25 @@ import java.util.List;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class ProgramFormCreate {
 
-    @NotNull
+    @NotNull(message = Message.NOT_NULL)
     private Long productId;
 
-    @NotNull
+    @NotNull(message = Message.NOT_NULL)
     private Integer status;
 
-    @NotNull
+    @NotNull(message = Message.NOT_NULL)
     private LocalDate startDate;
 
-    @NotNull
+    @NotNull(message = Message.NOT_NULL)
     private LocalDate endDate;
+
+    @NotEmpty(message = Message.NOT_EMPTY)
+    private List<String> hours;
 
     @NotEmpty(message = Message.NOT_EMPTY)
     @Valid
     private List<ProgramForm> programForms;
 
-    @NotNull
+    @NotNull(message = Message.NOT_NULL)
     private String createdBy;
 }

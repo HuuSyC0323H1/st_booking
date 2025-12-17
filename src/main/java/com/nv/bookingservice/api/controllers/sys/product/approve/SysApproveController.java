@@ -3,7 +3,6 @@ package com.nv.bookingservice.api.controllers.sys.product.approve;
 import com.nv.bookingservice.api.forms.product.ApproveForm;
 import com.nv.bookingservice.api.forms.product.ProductPackageProgramForm;
 import com.nv.bookingservice.api.view.ResponseObject;
-import com.nv.bookingservice.infrastructure.constants.Constant;
 import com.nv.bookingservice.service.product.PackageProgramService;
 import com.nv.bookingservice.service.product.ProductService;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -34,19 +33,20 @@ public class SysApproveController {
     private PackageProgramService programService;
 
     @PostMapping("/approve-product")
-    @PreAuthorize("hasAnyAuthority('" + "ROLE_" + Constant.Admin_sys.ADMIN + "')")
+    @PreAuthorize("hasAnyAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product$Admin_sys).APPROVAL)")
     public ResponseObject approveProduct(@RequestBody @Valid ApproveForm request) {
         return new ResponseObject(productService.approveProduct(request));
     }
 
     @PostMapping("/approve-program")
-    @PreAuthorize("hasAnyAuthority('" + "ROLE_" + Constant.Admin_sys.ADMIN + "')")
+    @PreAuthorize("hasAnyAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product$Admin_sys).APPROVAL)")
     public ResponseObject approveProgram(@RequestBody @Valid ApproveForm request) {
         return new ResponseObject(programService.approveProgram(request));
     }
 
     @PostMapping("/approve-program/update")
-    @PreAuthorize("hasAnyAuthority('" + "ROLE_" + Constant.Admin_sys.ADMIN + "')")
+    @PreAuthorize("hasAnyAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product$Admin_sys).APPROVAL " +
+            "&& T(com.nv.bookingservice.infrastructure.constants.Constant$Product).EDIT_PRO)")
     public ResponseObject approveUpdateProgram(@RequestBody @Valid List<ProductPackageProgramForm> request) {
         return new ResponseObject(programService.approveUpdateProgram(request));
     }

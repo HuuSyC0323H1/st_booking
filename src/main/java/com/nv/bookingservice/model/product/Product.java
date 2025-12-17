@@ -53,6 +53,9 @@ public class Product {
     @Column(name = "end_date")
     private LocalDate endDate;
 
+    @Column(name = "start_hour")
+    private String startHour;
+
     @Column(name = "status", nullable = false)
     private Integer status;                                                     // Trạng thái của dịch vụ 0: lưu nháp, 1: chờ duyệt, 2: đã duyệt, 3: từ chối
 
