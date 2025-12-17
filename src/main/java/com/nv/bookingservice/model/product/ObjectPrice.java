@@ -35,6 +35,9 @@ public class ObjectPrice {
     @Column(precision = 15, scale = 2, nullable = false)
     private BigDecimal price;
 
+    @Column(name = "platform_fee", precision = 15, scale = 2)
+    private BigDecimal platformFee;
+
     @Column(nullable = false)
     private Integer quantity;
 

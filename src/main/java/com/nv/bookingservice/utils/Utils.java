@@ -40,9 +40,15 @@ public class Utils {
         };
     }
 
-    public static String getLangCodeToHeader(HttpServletRequest httpServletRequest) {
+    public static String getLangCode(HttpServletRequest request) {
 
-        return httpServletRequest.getHeader("langCode") != null ? httpServletRequest.getHeader("langCode") : "vi";
+        if (request.getHeader("langCode") != null) {
+            return request.getHeader("langCode");
+        }
+        if (request.getParameter("lang_code") != null) {
+            return request.getParameter("lang_code");
+        }
+        return "vi";
     }
 
     public static String getTokenToHeader(HttpServletRequest httpServletRequest) {

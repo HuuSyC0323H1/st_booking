@@ -1,0 +1,14 @@
+package com.nv.bookingservice.service;
+
+import com.nv.bookingservice.api.view.location.LocationListView;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+
+@Component
+public interface LocationService {
+    List<LocationListView> getProvinceList(String name, Pageable pageable);
+
+    List<LocationListView> getWardList(String name, Integer provinceId, Pageable pageable);
+}

@@ -6,6 +6,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @Data
@@ -22,4 +23,8 @@ public class PackagePriceView {
     private List<TimeSlotDTO> dayTimeOfPackages;
 
     private List<ObjectPricesView> objectPrices;
+
+    private LocalDate start;
+
+    private LocalDate end;
 }

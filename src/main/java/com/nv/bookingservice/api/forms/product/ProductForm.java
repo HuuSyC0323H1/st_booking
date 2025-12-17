@@ -25,10 +25,13 @@ public class ProductForm {
     @NotBlank(message = Message.NOT_EMPTY)
     private String name;
 
-    @NotNull(message = Message.NOT_EMPTY)
+    @NotNull(message = Message.NOT_NULL)
+    private Integer status;
+
+    @NotNull(message = Message.NOT_NULL)
     private Integer timeDay;
 
-    @NotNull(message = Message.NOT_EMPTY)
+    @NotNull(message = Message.NOT_NULL)
     private Integer timeNight;
 
     @NotBlank(message = Message.NOT_EMPTY)
@@ -47,7 +50,7 @@ public class ProductForm {
     @Valid
     private List<ProductLocationForm> productLocations;
 
-    @NotBlank(message = Message.NOT_EMPTY)
+    @NotEmpty(message = Message.NOT_EMPTY)
     private List<String> thumbnail;
 
     private String video;

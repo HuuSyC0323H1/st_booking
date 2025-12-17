@@ -3,6 +3,7 @@ package com.nv.bookingservice.model.product;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -67,4 +68,10 @@ public class ProductPackage {
 
     @Column(name = "updated_by", length = 50)
     private String updatedBy;
+
+    @Column(name = "start")
+    private LocalDate start;
+
+    @Column(name = "end")
+    private LocalDate end;
 }

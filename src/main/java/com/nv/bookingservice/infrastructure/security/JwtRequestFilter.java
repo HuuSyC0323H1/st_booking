@@ -10,12 +10,16 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.lang.NonNull;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.List;
 
 @Component
 @Slf4j
@@ -35,6 +39,29 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 
         log.info("[{}] {}", request.getMethod(), request.getRequestURI());
         if (urlPath.startsWith("/sys/") || isWithoutAuthApi(urlPath)) {
+            if (urlPath.startsWith("/sys/v1/booking/product/")) {
+                String tokenHeader = request.getHeader("Authorization");
+                String token = null;
+                if (StringUtils.hasText(tokenHeader) && tokenHeader.startsWith("Bearer ")) {
+                    token = tokenHeader.substring(7);
+                }
+                if (token != null) {
+                    JwtUser userDetails = userService.verifyTokenUserInTool(token);
+                    if (userDetails != null && SecurityContextHolder.getContext().getAuthentication() == null) {
+                        List<GrantedAuthority> authorities = userDetails.getRole().stream()
+                                        .map(role -> (GrantedAuthority) new SimpleGrantedAuthority("ROLE_" + role.toUpperCase()))
+                                        .toList();
+                        UsernamePasswordAuthenticationToken usernamePasswordAuthenticationToken = new UsernamePasswordAuthenticationToken(
+                                userDetails, null, authorities);
+                        usernamePasswordAuthenticationToken
+                                .setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                        SecurityContextHolder.getContext().setAuthentication(usernamePasswordAuthenticationToken);
+                    } else {
+                        log.info(HttpServletResponse.SC_UNAUTHORIZED + "UN AUTHORIZED");
+                        SecurityContextHolder.clearContext();
+                    }
+                }
+            }
             chain.doFilter(request, response);
         } else {
             if (requestTokenHeader != null) {
@@ -48,14 +75,13 @@ public class JwtRequestFilter extends OncePerRequestFilter {
                         usernamePasswordAuthenticationToken
                                 .setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                         SecurityContextHolder.getContext().setAuthentication(usernamePasswordAuthenticationToken);
-                        chain.doFilter(request, response);
                     } else {
                         log.info(HttpServletResponse.SC_UNAUTHORIZED + "UNAUTHORIZED");
                         SecurityContextHolder.clearContext();
-                        chain.doFilter(request, response);
                     }
                 }
             }
+            chain.doFilter(request, response);
         }
     }
 

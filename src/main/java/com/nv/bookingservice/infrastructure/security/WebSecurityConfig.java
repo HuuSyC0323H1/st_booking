@@ -15,12 +15,17 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
+import java.util.List;
+
 @Configuration
 @EnableWebSecurity
 public class WebSecurityConfig {
 
     @Resource
     private JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
+
+    @Resource
+    private JwtAccessDeniedHandler accessDeniedHandler;
 
     @Resource
     private UserDetailsService jwtUserDetailsService;
@@ -38,21 +43,30 @@ public class WebSecurityConfig {
         return authenticationConfiguration.getAuthenticationManager();
     }
 
+    private static final List<String> PERMIT_ALL_URLS = List.of(
+            "/api/v1/booking/partner/**",
+            "/api/v1/booking/swagger-ui/**",
+            "/api/v1/booking/api-docs/**",
+            "/api/v1/booking/swagger-ui.html",
+            "/api/v1/booking/vntrip/**",
+            "/api/v1/booking/ticket/webhooks",
+            "/api/v1/booking/product/search",
+            "/api/v1/booking/product/detail"
+    );
+
     @Bean
     protected SecurityFilterChain configure(HttpSecurity httpSecurity) throws Exception {
         httpSecurity.csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(authorizationManagerRequestMatcherRegistry ->
-                        authorizationManagerRequestMatcherRegistry.requestMatchers("/api/v1/booking/partner/**",
-                                        "/api/v1/booking/swagger-ui/**", "/api/v1/booking/api-docs/**",
-                                        "/api/v1/booking/swagger-ui.html",
-                                        "/api/v1/booking/vntrip/**", "/api/v1/booking/ticket/webhooks",
-                                        "/api/v1/booking/product/**","/sys/**").permitAll()
+                        authorizationManagerRequestMatcherRegistry.requestMatchers(PERMIT_ALL_URLS.toArray(new String[0])).permitAll()
+//                                .requestMatchers("/sys/v1/booking/product/approve/product").hasRole("MERCHANT")
                                 .anyRequest().authenticated())
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .sessionManagement(httpSecuritySessionManagementConfigurer
                         -> httpSecuritySessionManagementConfigurer.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .exceptionHandling(e -> e.authenticationEntryPoint(jwtAuthenticationEntryPoint));
+                .exceptionHandling(e ->
+                        e.authenticationEntryPoint(jwtAuthenticationEntryPoint).accessDeniedHandler(accessDeniedHandler));
         httpSecurity.addFilterBefore(jwtRequestFilter, UsernamePasswordAuthenticationFilter.class);
         return httpSecurity.build();
     }
