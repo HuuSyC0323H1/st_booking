@@ -39,7 +39,7 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 
         log.info("[{}] {}", request.getMethod(), request.getRequestURI());
         if (urlPath.startsWith("/sys/") || isWithoutAuthApi(urlPath)) {
-            if (urlPath.startsWith("/sys/v1/booking/product/")) {
+            if (urlPath.startsWith("/sys/v1/booking/product/") && isWithoutAuthSys(urlPath)) {
                 String tokenHeader = request.getHeader("Authorization");
                 String token = null;
                 if (StringUtils.hasText(tokenHeader) && tokenHeader.startsWith("Bearer ")) {
@@ -89,6 +89,16 @@ public class JwtRequestFilter extends OncePerRequestFilter {
         String apiRoute = urlPath.replaceFirst("/api/v\\d+/", "");
 
         return apiRoute.startsWith("booking/product/search")
-                || apiRoute.startsWith("booking/product/detail");
+                || apiRoute.startsWith("booking/product/detail")
+                || apiRoute.startsWith("booking/product/location");
+    }
+
+    private boolean isWithoutAuthSys(String urlPath) {
+        String apiRoute = urlPath.replaceFirst("/sys/v\\d+/", "");
+
+        return !apiRoute.startsWith("booking/product/product-type")
+                || apiRoute.startsWith("booking/product/product-type-policy")
+                || apiRoute.startsWith("booking/product/location/provices")
+                || apiRoute.startsWith("booking/product/location/wards");
     }
 }
