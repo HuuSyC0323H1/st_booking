@@ -24,7 +24,7 @@ import java.util.List;
  */
 @RestController
 @RequestMapping(value = "/sys/v1/booking/product")
-@Tag(name = "Danh sách API cấu hình product trên tool")
+@Tag(name = "Danh sách API cấu hình phê duyệt dịch vụ và dịch vụ mở bán trên tool")
 public class SysApproveController {
 
     @Resource

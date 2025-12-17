@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping(value = "/api/v1/booking/product/product-type")
-@Tag(name = "Danh sách API loại product")
+@Tag(name = "Danh sách API loại dịch vụ")
 public class ProductTypeController {
 
     @Resource

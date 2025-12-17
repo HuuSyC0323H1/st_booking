@@ -2,6 +2,7 @@ package com.nv.bookingservice.api.controllers.sys.product;
 
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.service.LocationService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import org.springframework.data.domain.Pageable;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -11,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/sys/v1/booking/product/location")
+@Tag(name = "Danh sách API cấu hình địa điểm")
 public class SysLocationController {
     @Resource
     private LocationService locationService;

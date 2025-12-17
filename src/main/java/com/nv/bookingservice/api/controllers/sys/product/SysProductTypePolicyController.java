@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping(value = "/sys/v1/booking/product/product-type-policy")
-@Tag(name = "Danh sách API cấu hình loại chính sách product trên tool")
+@Tag(name = "Danh sách API cấu hình loại chính sách dịch vụ trên tool")
 public class SysProductTypePolicyController {
 
     @Resource
