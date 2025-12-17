@@ -57,6 +57,7 @@ public class WebSecurityConfig {
             "/sys/v1/booking/product/product-type-policy",
             "/api/v1/booking/product/search",
             "/api/v1/booking/product/detail",
+            "/api/v1/booking/product/location/**",
             "/api/v1/booking/product/product-type"
     );
 
