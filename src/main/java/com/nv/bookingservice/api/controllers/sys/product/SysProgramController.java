@@ -12,6 +12,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Date;
 
 @RestController
@@ -33,12 +35,16 @@ public class SysProgramController {
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE)")
     public ResponseObject getSaleOpeningList(@RequestParam(value = "name", required = false) String name,
                                              @RequestParam(value = "code", required = false) String code,
-                                             @RequestParam(value = "type", required = false) String serviceType,
-                                             @RequestParam(value = "publishDate", required = false) Date publishDate,
+                                             @RequestParam(value = "type", required = false) Integer serviceType,
+                                             @RequestParam(value = "publishDate", required = false) LocalDate publishDate,
                                              @RequestParam(value = "status", required = false) Integer status,
                                              @RequestParam(value = "supplier", required = false) String supplier,
                                              Pageable pageable){
         return new ResponseObject(programService.getSaleOpenService(name,code, serviceType, publishDate, status,supplier, pageable));
+    }
 
+    @GetMapping("/detail")
+    public ResponseObject getDetailOpeningSale(@RequestParam(value = "id") Long id){
+        return new ResponseObject(programService.getSaleOpenServiceDetail(id));
     }
 }

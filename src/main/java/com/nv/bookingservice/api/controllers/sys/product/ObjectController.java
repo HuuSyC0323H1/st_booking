@@ -1,0 +1,23 @@
+package com.nv.bookingservice.api.controllers.sys.product;
+
+import com.nv.bookingservice.api.view.ResponseObject;
+import com.nv.bookingservice.service.object.ObjectEntityService;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.annotation.Resource;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/sys/v1/booking/product/object")
+@Tag(name = "Danh sách API cấu hình địa điểm")
+public class ObjectController {
+
+    @Resource
+    private ObjectEntityService objectEntityService;
+
+    @GetMapping("")
+    public ResponseObject findAllObjectEntities() {
+        return new ResponseObject(objectEntityService.findAllObjectEntities());
+    }
+}

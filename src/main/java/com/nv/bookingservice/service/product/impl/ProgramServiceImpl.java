@@ -3,6 +3,7 @@ package com.nv.bookingservice.service.product.impl;
 import com.nv.bookingservice.api.forms.product.DayTimeOfPackageForm;
 import com.nv.bookingservice.api.forms.product.ProgramForm;
 import com.nv.bookingservice.api.forms.product.ProgramFormCreate;
+import com.nv.bookingservice.api.view.sale_services.SaleOpenDetail;
 import com.nv.bookingservice.api.view.sale_services.SaleOpenViewList;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import com.nv.bookingservice.infrastructure.exception.NVException;
@@ -18,6 +19,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -131,14 +133,41 @@ public class ProgramServiceImpl implements ProgramService {
     }
 
     @Override
-    public Page<SaleOpenViewList> getSaleOpenService(String name, String code, String serviceType, Date publishDate, Integer status, String supplier, Pageable pageable) {
-        List<Product> pageQuery = productRepository.searchProduct(name, code, serviceType, publishDate, status, supplier, pageable);
+    public Page<SaleOpenViewList> getSaleOpenService(String name, String code, Integer serviceType, LocalDate publishDate, Integer status, String supplier, Pageable pageable) {
+        LocalDateTime from = publishDate.atStartOfDay();        // 2025-12-15T00:00:00
+        LocalDateTime to   = from.plusDays(1);
+        List<Product> pageQuery = productRepository.searchProduct(name, code, serviceType, from,to, status, supplier, pageable);
+        List<String> packageName = pageQuery.stream().filter(p -> p.getProductPackages()!= null).flatMap(pn -> pn.getProductPackages().stream()).map(ProductPackage::getName).toList();
+
         List<SaleOpenViewList> view = pageQuery.stream().map(data -> {
             SaleOpenViewList item = modelMapper.map(data, SaleOpenViewList.class);
+            DoubleSummaryStatistics prices =
+                    data.getProductPackages().stream()
+                            .flatMap(pk -> pk.getProductPackageObjects().stream())
+                            .filter(po -> po.getObjectId() == 1)
+                            .map(ProductPackageObject::getListPrice)
+                            .filter(Objects::nonNull)
+                            .mapToDouble(BigDecimal::doubleValue)
+                            .summaryStatistics();
 
+            item.setMinPrice((long) prices.getMin());
+            item.setMaxPrice((long) prices.getMax());
+            if(data.getProductType() != null){
+                item.setServiceType(data.getProductType().getName());
+            }
+
+            item.setPackageAppliedName(packageName);
             return item;
         }).toList();
 
         return new PageImpl<>(view, pageable, pageQuery.size());
+    }
+
+    @Override
+    public SaleOpenDetail getSaleOpenServiceDetail(Long id){
+//        Product detailProduct = productRepository.findById(id).orElse(null);
+//        SaleOpenDetail = detailProduct
+            return null;
+
     }
 }

@@ -68,10 +68,4 @@ public class ProductPackage {
 
     @Column(name = "updated_by", length = 50)
     private String updatedBy;
-
-    @Column(name = "start")
-    private LocalDate start;
-
-    @Column(name = "end")
-    private LocalDate end;
 }

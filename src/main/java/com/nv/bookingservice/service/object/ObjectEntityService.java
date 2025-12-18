@@ -1,0 +1,10 @@
+package com.nv.bookingservice.service.object;
+
+import com.nv.bookingservice.model.product.ObjectEntity;
+
+import java.util.List;
+
+public interface ObjectEntityService {
+
+    List<ObjectEntity> findAllObjectEntities();
+}
