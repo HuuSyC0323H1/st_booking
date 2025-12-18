@@ -67,4 +67,5 @@ public enum ErrorCode implements Serializable {
     PRODUCT_TYPE_POLICY_NOT_FOUND,
 
     PRODUCT_NOT_FOUND,
+    PLATFORM_FEE_REQUIRED,
 }

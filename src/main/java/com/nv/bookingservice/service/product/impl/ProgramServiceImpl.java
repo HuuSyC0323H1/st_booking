@@ -1,6 +1,7 @@
 package com.nv.bookingservice.service.product.impl;
 
 import com.nv.bookingservice.api.forms.product.DayTimeOfPackageForm;
+import com.nv.bookingservice.api.forms.product.ProgramAdminApproveForm;
 import com.nv.bookingservice.api.forms.product.ProgramForm;
 import com.nv.bookingservice.api.forms.product.ProgramFormCreate;
 import com.nv.bookingservice.api.view.sale_services.SaleOpenDetail;
@@ -140,8 +141,12 @@ public class ProgramServiceImpl implements ProgramService {
 
     @Override
     public Page<SaleOpenViewList> getSaleOpenService(String name, String code, Integer serviceType, LocalDate publishDate, Integer status, String supplier, Pageable pageable) {
-        LocalDateTime from = publishDate.atStartOfDay();
-        LocalDateTime to   = from.plusDays(1);
+        LocalDateTime from = null;
+        LocalDateTime to = null;
+        if(publishDate!=null){
+            from = publishDate.atStartOfDay();
+            to   = from.plusDays(1);
+        }
         List<Product> pageQuery = productRepository.searchProduct(name, code, serviceType, from,to, status, supplier, pageable);
         List<String> packageName = pageQuery.stream().filter(p -> p.getProductPackages()!= null).flatMap(pn -> pn.getProductPackages().stream()).map(ProductPackage::getName).toList();
 
@@ -183,7 +188,11 @@ public class ProgramServiceImpl implements ProgramService {
         }
     }
 
-    public SaleOpenDetail openSale(Integer id){
+    public ProgramAdminApproveForm openSale(ProgramAdminApproveForm request){
+        Product product = productRepository.getDetail(request.getId());
+        if(request == null){
+            throw new NVException(ErrorCode.PLATFORM_FEE_REQUIRED);
+        }
 
         return null;
     }

@@ -1,5 +1,6 @@
 package com.nv.bookingservice.api.controllers.sys.product;
 
+import com.nv.bookingservice.api.forms.product.ProgramAdminApproveForm;
 import com.nv.bookingservice.api.forms.product.ProgramFormCreate;
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.infrastructure.constants.Constant;
@@ -49,8 +50,8 @@ public class SysProgramController {
         return new ResponseObject(programService.getSaleOpenServiceDetail(id));
     }
 
-//    @PostMapping("/approve")
-//    public ResponseObject openSale(){
-//        return new ResponseObject(programService.openSale());
-//    }
+    @PostMapping("/approve")
+    public ResponseObject openSale(@RequestBody @Valid ProgramAdminApproveForm request){
+        return new ResponseObject(programService.openSale(request));
+    }
 }
