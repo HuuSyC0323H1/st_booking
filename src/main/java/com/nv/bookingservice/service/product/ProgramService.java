@@ -1,5 +1,6 @@
 package com.nv.bookingservice.service.product;
 
+import com.nv.bookingservice.api.forms.product.ProgramAdminApproveForm;
 import com.nv.bookingservice.api.forms.product.ProgramFormCreate;
 import com.nv.bookingservice.api.view.sale_services.SaleOpenDetail;
 import com.nv.bookingservice.api.view.sale_services.SaleOpenViewList;
@@ -18,5 +19,5 @@ public interface ProgramService {
 
     SaleOpenDetail getSaleOpenServiceDetail(Integer id);
 
-    SaleOpenDetail openSale(Integer id);
+    ProgramAdminApproveForm openSale(ProgramAdminApproveForm request);
 }
