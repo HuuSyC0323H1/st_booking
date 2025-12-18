@@ -14,7 +14,7 @@ public class SysSurchargeController {
     private SurchargeService surchargeService;
 
     @GetMapping
-    public ResponseObject getListSercharge(){
+    public ResponseObject getListSurcharge(){
         return new ResponseObject(surchargeService.getList());
     }
 }

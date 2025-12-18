@@ -90,7 +90,8 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 
         return apiRoute.startsWith("booking/product/search")
                 || apiRoute.startsWith("booking/product/detail")
-                || apiRoute.startsWith("booking/product/location");
+                || apiRoute.startsWith("booking/product/location")
+                || apiRoute.startsWith("booking/product/surcharge");
     }
 
     private boolean isWithoutAuthSys(String urlPath) {
@@ -100,6 +101,7 @@ public class JwtRequestFilter extends OncePerRequestFilter {
                 || apiRoute.startsWith("booking/product/product-type-policy")
                 || apiRoute.startsWith("booking/product/location/provinces")
                 || apiRoute.startsWith("booking/product/object")
-                || apiRoute.startsWith("booking/product/location/wards");
+                || apiRoute.startsWith("booking/product/location/wards")
+                || apiRoute.startsWith("booking/product/surcharge");
     }
 }
