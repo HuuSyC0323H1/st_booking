@@ -9,7 +9,6 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
-import java.util.Date;
 import java.util.List;
 
 @Repository
@@ -98,4 +97,12 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             @Param("status") Integer status,
             Pageable pageable
     );
+
+    @Query("""
+    select p from Product p
+    
+    Where p.id = :id
+    """)
+    Product getDetail(Integer id);
+
 }

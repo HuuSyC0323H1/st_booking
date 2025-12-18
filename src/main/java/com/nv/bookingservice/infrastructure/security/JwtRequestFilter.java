@@ -98,7 +98,7 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 
         return apiRoute.startsWith("booking/product/product-type")
                 || apiRoute.startsWith("booking/product/product-type-policy")
-                || apiRoute.startsWith("booking/product/location/provices")
+                || apiRoute.startsWith("booking/product/location/provinces")
                 || apiRoute.startsWith("booking/product/object")
                 || apiRoute.startsWith("booking/product/location/wards");
     }

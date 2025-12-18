@@ -1,5 +1,6 @@
 package com.nv.bookingservice.model.product;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -14,6 +15,7 @@ import java.time.LocalDateTime;
 @Builder
 @Entity
 @Table(name = "surcharge")
+@JsonInclude(JsonInclude.Include.ALWAYS)
 public class Surcharge {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

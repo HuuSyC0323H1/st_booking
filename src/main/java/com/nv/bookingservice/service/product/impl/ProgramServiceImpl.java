@@ -8,6 +8,8 @@ import com.nv.bookingservice.api.view.sale_services.SaleOpenViewList;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import com.nv.bookingservice.infrastructure.exception.NVException;
 import com.nv.bookingservice.model.product.*;
+import com.nv.bookingservice.repositories.product.ObjectEntityRepository;
+import com.nv.bookingservice.repositories.product.ProductPackageProgramRepository;
 import com.nv.bookingservice.repositories.product.ProductPackageRepository;
 import com.nv.bookingservice.repositories.product.ProductRepository;
 import com.nv.bookingservice.service.product.ProgramService;
@@ -34,7 +36,11 @@ public class ProgramServiceImpl implements ProgramService {
     @Resource
     private ProductPackageRepository productPackageRepository;
     @Resource
+    private ObjectEntityRepository objectEntityRepository;
+    @Resource
     private ModelMapper modelMapper;
+    @Resource
+    private ProductPackageProgramRepository productPackageProgramRepository;
 
     @Override
     public Boolean createProgram(ProgramFormCreate request) {
@@ -134,7 +140,7 @@ public class ProgramServiceImpl implements ProgramService {
 
     @Override
     public Page<SaleOpenViewList> getSaleOpenService(String name, String code, Integer serviceType, LocalDate publishDate, Integer status, String supplier, Pageable pageable) {
-        LocalDateTime from = publishDate.atStartOfDay();        // 2025-12-15T00:00:00
+        LocalDateTime from = publishDate.atStartOfDay();
         LocalDateTime to   = from.plusDays(1);
         List<Product> pageQuery = productRepository.searchProduct(name, code, serviceType, from,to, status, supplier, pageable);
         List<String> packageName = pageQuery.stream().filter(p -> p.getProductPackages()!= null).flatMap(pn -> pn.getProductPackages().stream()).map(ProductPackage::getName).toList();
@@ -164,10 +170,16 @@ public class ProgramServiceImpl implements ProgramService {
     }
 
     @Override
-    public SaleOpenDetail getSaleOpenServiceDetail(Long id){
-//        Product detailProduct = productRepository.findById(id).orElse(null);
-//        SaleOpenDetail = detailProduct
+    public SaleOpenDetail getSaleOpenServiceDetail(Integer id){
+        try {
+            Product detailProduct = productRepository.getDetail(id);
+            if(detailProduct ==null){
+                throw new NVException(ErrorCode.PRODUCT_NOT_FOUND);
+            }
+            return modelMapper.map(detailProduct, SaleOpenDetail.class);
+        }catch (NVException e){
+            log.error(e.getMessage(), e);
             return null;
-
+        }
     }
 }
