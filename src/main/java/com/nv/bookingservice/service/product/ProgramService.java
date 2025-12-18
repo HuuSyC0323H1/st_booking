@@ -17,4 +17,6 @@ public interface ProgramService {
     Page<SaleOpenViewList> getSaleOpenService(String name, String code, Integer serviceType, LocalDate publishDate, Integer status, String supplier, Pageable pageable);
 
     SaleOpenDetail getSaleOpenServiceDetail(Integer id);
+
+    SaleOpenDetail openSale(Integer id);
 }

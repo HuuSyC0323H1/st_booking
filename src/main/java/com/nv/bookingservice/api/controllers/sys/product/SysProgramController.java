@@ -44,7 +44,13 @@ public class SysProgramController {
     }
 
     @GetMapping("/detail")
+
     public ResponseObject getDetailOpeningSale(@RequestParam(value = "id") Integer id){
         return new ResponseObject(programService.getSaleOpenServiceDetail(id));
     }
+
+//    @PostMapping("/approve")
+//    public ResponseObject openSale(){
+//        return new ResponseObject(programService.openSale());
+//    }
 }

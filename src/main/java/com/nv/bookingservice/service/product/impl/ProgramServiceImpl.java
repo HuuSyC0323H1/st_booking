@@ -182,4 +182,9 @@ public class ProgramServiceImpl implements ProgramService {
             return null;
         }
     }
+
+    public SaleOpenDetail openSale(Integer id){
+
+        return null;
+    }
 }
