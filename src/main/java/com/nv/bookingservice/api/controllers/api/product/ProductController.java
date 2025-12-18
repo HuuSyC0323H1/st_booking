@@ -46,7 +46,7 @@ public class ProductController {
                                       @Parameter(description = "Sắp xếp dịch vụ (1: dược ưu chuộng, 2: giá thấp nhất trước, 3: xếp hạng cao nhất trước)", example = "1")
                                           @RequestParam(value = "filterSort", required = false) Integer filterSort,
                                       @Parameter(description = "Lấy danh sách có thể yêu thích", example = "true")
-                                          @RequestParam(value = "isFavorite", defaultValue = "vi") Boolean isFavorite,
+                                          @RequestParam(value = "isFavorite", defaultValue = "false") Boolean isFavorite,
                                       @Parameter(description = "Ngôn ngữ hệ thống sử dụng", example = "vi")
                                           @RequestParam(value = "langCode", defaultValue = "vi") String langCode,
                                       Pageable pageable) {

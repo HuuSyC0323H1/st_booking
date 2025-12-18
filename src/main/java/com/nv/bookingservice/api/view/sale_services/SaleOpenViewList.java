@@ -1,27 +1,25 @@
 package com.nv.bookingservice.api.view.sale_services;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 
 import java.time.LocalDate;
 import java.util.List;
 
 @Data
+@JsonInclude(JsonInclude.Include.ALWAYS)
 public class SaleOpenViewList {
     private Long id;
     private String name;
     private String code;
     private String serviceType;
-    private List<packageView> packageAppliedName;
+    private List<String> packageAppliedName;
     private LocalDate startDate;
     private LocalDate endDate;
-    private String duration;
-    private String supplier;
-    private Long price;
+    @JsonProperty("supplier")
+    private String createdBy;
+    private Long minPrice;
+    private Long maxPrice;
     private Integer status;
-
-
-    @Data
-    public class packageView{
-        private String name;
-    }
 }

@@ -44,41 +44,41 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     Page<Product> searchRandom(Pageable pageable);
 
     @Query("""
-    SELECT p
-    FROM Product p
-    JOIN ProductType  pt ON p.productTypeId = pt.id
-    WHERE
-             (
-                 :name IS NULL
-                 OR LOWER(p.name) LIKE LOWER(CONCAT('%', :name, '%'))
-             )
-             AND (
-                 :code IS NULL
-                 OR LOWER(p.code) LIKE LOWER(CONCAT('%', :code, '%'))
-             )
-             AND (
-                 :serviceType IS NULL
-                 OR p.productTypeId = :serviceType
-             )
-             AND (
-                 :publishDate IS NULL
-                 OR p = :publishDate
-             )
-             AND (
-                 :status IS NULL
-                 OR p.status = :status
-             )
-             AND (
-                 :status IS NULL
-                 OR p.createdBy = :supplier
-             )
-        
-""")
+                SELECT p
+                FROM Product p
+                WHERE
+                         (
+                             :name IS NULL
+                             OR LOWER(p.name) LIKE LOWER(CONCAT('%', :name, '%'))
+                         )
+                         AND (
+                             :code IS NULL
+                             OR LOWER(p.code) LIKE LOWER(CONCAT('%', :code, '%'))
+                         )
+                         AND (
+                             :serviceType IS NULL
+                             OR p.productTypeId = :serviceType
+                         )
+                         AND (
+                             :from IS NULL
+                             OR (p.createdAt >= :from AND p.createdAt < :to)
+                         )
+                         AND (
+                             :status IS NULL
+                             OR p.status = :status
+                         )
+                         AND (
+                             :supplier IS NULL
+                             OR p.createdBy = :supplier
+                         )
+            
+            """)
     List<Product> searchProduct(
             String name,
             String code,
-            String serviceType,
-            Date publishDate,
+            Integer serviceType,
+            LocalDateTime from,
+            LocalDateTime to,
             Integer status,
             String supplier,
             Pageable pageable
