@@ -53,6 +53,7 @@ public class WebSecurityConfig {
             "/api/v1/booking/vntrip/**",
             "/api/v1/booking/ticket/webhooks",
             "/sys/v1/booking/product/location/**",
+            "/sys/v1/booking/product/surcharge/**",
             "/sys/v1/booking/product/product-type",
             "/sys/v1/booking/product/product-type-policy",
             "/sys/v1/booking/product/object",
