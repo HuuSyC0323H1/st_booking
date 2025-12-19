@@ -10,6 +10,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class PackageSurchargeForm {
+    private Long id;
 
     private Long surchargeId;
 

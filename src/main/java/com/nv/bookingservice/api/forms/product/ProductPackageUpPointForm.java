@@ -17,6 +17,7 @@ import java.time.LocalTime;
 @NoArgsConstructor
 @AllArgsConstructor
 public class ProductPackageUpPointForm {
+    private Long id;
 
     @NotNull(message = Message.NOT_NULL)
     private Integer city;

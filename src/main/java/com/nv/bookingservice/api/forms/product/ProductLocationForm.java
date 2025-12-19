@@ -13,6 +13,8 @@ import lombok.NoArgsConstructor;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class ProductLocationForm {
 
+    private Long id;
+
     private String idLocation;
 
     private String nameLocation;

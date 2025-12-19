@@ -14,6 +14,10 @@ public class PackageUpPointView {
 
     private String address;
 
+    private Integer city;
+
+    private Integer ward;
+
     private BigDecimal latitude;
 
     private BigDecimal longitude;

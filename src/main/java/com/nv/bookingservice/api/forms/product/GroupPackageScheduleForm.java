@@ -13,6 +13,7 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class GroupPackageScheduleForm {
+    private Long id;
 
     private Integer stt;
 
