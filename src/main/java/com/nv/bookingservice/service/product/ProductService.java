@@ -18,7 +18,8 @@ public interface ProductService {
 
     DetailProductViewTool getDetailProductTool(Long id);
 
-    Product updateProduct(Long id, UpdateProductForm request);
+    ProductView updateProduct(Long id, UpdateProductForm request);
+
 
     Page<ProductListViewTool> searchProductTool(
             String keyword,

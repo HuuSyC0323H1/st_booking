@@ -10,6 +10,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @Builder
 public class PackageObjectForm {
+    private Long id;
 
     private Long objectId;
 

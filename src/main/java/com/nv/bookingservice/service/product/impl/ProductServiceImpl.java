@@ -49,6 +49,16 @@ public class ProductServiceImpl implements ProductService {
     @Resource
     private ProductTypePolicyRepository productTypePolicyRepository;
     @Resource
+    private ProductPackageUpPointRepository productPackageUpPointRepository;
+    @Resource
+    private ProductGroupPackageScheduleRepository productGroupPackageScheduleRepository;
+    @Resource
+    private ProductPackageInfoScheduleRepository productPackageInfoScheduleRepository;
+    @Resource
+    private ProductPackageObjectRepository productPackageObjectRepository;
+    @Resource
+    private ProductPackageSurchargeRepository productPackageSurchargeRepository;
+    @Resource
     private ObjectRepository objectRepository;
     @Resource
     private RegionCustomRepository regionCustomRepository;
@@ -174,81 +184,209 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     @Transactional
-    public Product updateProduct(Long id, UpdateProductForm request) {
+    public ProductView updateProduct(Long id, UpdateProductForm request) {
+
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
-
         LocalDateTime now = LocalDateTime.now();
-        product = modelMapper.map(product, Product.class);
+        if (request.getName() != null)
+            product.setName(request.getName());
+
+        if (request.getShortDescription() != null)
+            product.setShortDescription(request.getShortDescription());
+
+        if (request.getDescription() != null)
+            product.setDescription(request.getDescription());
+
+        if (request.getThumbnail() != null)
+            product.setThumbnail(String.join(",", request.getThumbnail()));
+
+        if (request.getStatus() != null)
+            product.setStatus(request.getStatus());
 
         product.setUpdatedAt(now);
         product.setUpdatedBy(request.getUpdatedBy());
 
-        product = productRepository.save(product);
-
-        Long productIdSaved = product.getId();
+        productRepository.save(product);
         if (request.getProductLocations() != null) {
-            productLocationRepository.deleteByProductId(productIdSaved);
-            List<ProductLocation> locations = request.getProductLocations().stream()
-                    .map(l -> {
-                        ProductLocation loc = modelMapper.map(l, ProductLocation.class);
-                        loc.setProductId(productIdSaved);
-                        loc.setCreatedAt(now);
-                        loc.setCreatedBy(request.getUpdatedBy());
-                        return loc;
-                    }).toList();
-            productLocationRepository.saveAll(locations);
-        }
+            for (ProductLocationForm f : request.getProductLocations()) {
 
-        // --- Update images ---
-        if (request.getProductImagesDescription() != null) {
-            productImagesDescriptionRepository.deleteByProductId(productIdSaved);
-            List<ProductImagesDescription> images = request.getProductImagesDescription().stream()
-                    .map(img -> {
-                        ProductImagesDescription image = modelMapper.map(img, ProductImagesDescription.class);
-                        image.setProductId(productIdSaved);
-                        image.setCreatedAt(now);
-                        image.setCreatedBy(request.getUpdatedBy());
-                        return image;
-                    }).toList();
-            productImagesDescriptionRepository.saveAll(images);
-        }
-        if (request.getProductPolicies() != null) {
-            productPoliciesRepository.deleteByProductId(productIdSaved);
-            List<ProductPolicies> policies = request.getProductPolicies().stream()
-                    .map(p -> {
-                        ProductPolicies pol = modelMapper.map(p, ProductPolicies.class);
-                        pol.setProductId(productIdSaved);
-                        pol.setCreatedAt(now);
-                        pol.setCreatedBy(request.getUpdatedBy());
-                        return pol;
-                    }).toList();
-            productPoliciesRepository.saveAll(policies);
-        }
-        if (request.getPackages() != null) {
-            productPackageRepository.deleteByProductId(productIdSaved);
-            List<ProductPackage> packages = request.getPackages().stream().map(pkgForm -> {
-                ProductPackage productPackage = modelMapper.map(pkgForm, ProductPackage.class);
-                productPackage.setProductId(productIdSaved);
-                productPackage.setCreatedAt(now);
-                productPackage.setCreatedBy(request.getUpdatedBy());
-                if (pkgForm.getUpPoints() != null) {
-                    List<ProductPackageUpPoint> upPoints = pkgForm.getUpPoints().stream().map(up -> {
-                        ProductPackageUpPoint u = modelMapper.map(up, ProductPackageUpPoint.class);
-                        u.setProductPackage(productPackage);
-                        u.setCreatedAt(now);
-                        u.setCreatedBy(request.getUpdatedBy());
-                        return u;
-                    }).toList();
-                    productPackage.setUpPoints(upPoints);
+                if (f.getId() == null) {
+                    ProductLocation loc = new ProductLocation();
+                    loc.setProductId(id);
+                    loc.setIdLocation(f.getIdLocation());
+                    loc.setNameLocation(f.getNameLocation());
+                    loc.setCreatedAt(now);
+                    loc.setCreatedBy(request.getUpdatedBy());
+                    productLocationRepository.save(loc);
+                    continue;
                 }
 
-                return productPackage;
-            }).toList();
-            productPackageRepository.saveAll(packages);
-        }
+                ProductLocation loc = productLocationRepository.findById(f.getId())
+                        .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_LOCATION_NOT_FOUND));
 
-        return product;
+                if (!loc.getProductId().equals(id))
+                    throw new NVException(ErrorCode.DATA_INVALID);
+
+                if (f.getIdLocation() != null)
+                    loc.setIdLocation(f.getIdLocation());
+
+                if (f.getNameLocation() != null)
+                    loc.setNameLocation(f.getNameLocation());
+
+                loc.setUpdatedAt(now);
+                loc.setUpdatedBy(request.getUpdatedBy());
+            }
+        }
+        if (request.getProductImagesDescription() != null) {
+            for (ProductImagesDescriptionForm f : request.getProductImagesDescription()) {
+
+                if (f.getId() == null) {
+                    ProductImagesDescription img = new ProductImagesDescription();
+                    img.setProductId(id);
+                    img.setUrl(f.getUrl());
+                    img.setDescription(f.getDescription());
+                    img.setCreatedAt(now);
+                    img.setCreatedBy(request.getUpdatedBy());
+                    productImagesDescriptionRepository.save(img);
+                    continue;
+                }
+                ProductImagesDescription img = productImagesDescriptionRepository.findById(f.getId())
+                        .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_IMAGE_NOT_FOUND));
+
+                if (!img.getProductId().equals(id))
+                    throw new NVException(ErrorCode.DATA_INVALID);
+
+                if (f.getUrl() != null)
+                    img.setUrl(f.getUrl());
+
+                if (f.getDescription() != null)
+                    img.setDescription(f.getDescription());
+
+                img.setUpdatedAt(now);
+                img.setUpdatedBy(request.getUpdatedBy());
+            }
+        }
+        if (request.getProductPolicies() != null) {
+            for (ProductPoliciesForm f : request.getProductPolicies()) {
+
+                if (f.getId() == null) {
+                    ProductPolicies p = new ProductPolicies();
+                    p.setProductId(id);
+                    p.setProductTypePolicyId(f.getProductTypePolicyId());
+                    p.setValue(f.getValue());
+                    p.setCreatedAt(now);
+                    p.setCreatedBy(request.getUpdatedBy());
+                    productPoliciesRepository.save(p);
+                    continue;
+                }
+                ProductPolicies p = productPoliciesRepository.findById(f.getId())
+                        .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_POLICY_NOT_FOUND));
+
+                if (!p.getProductId().equals(id))
+                    throw new NVException(ErrorCode.DATA_INVALID);
+
+                if (f.getValue() != null)
+                    p.setValue(f.getValue());
+                p.setUpdatedAt(now);
+                p.setUpdatedBy(request.getUpdatedBy());
+            }
+        }
+        if (request.getPackages() != null) {
+            for (ProductPackageForm f : request.getPackages()) {
+
+                ProductPackage pkg;
+
+                if (f.getId() == null) {
+                    pkg = modelMapper.map(f, ProductPackage.class);
+                    pkg.setProductId(id);
+                    pkg.setCode(generateCode(now, request.getProductTypeCode(), true));
+                    pkg.setCreatedAt(now);
+                    pkg.setCreatedBy(request.getUpdatedBy());
+                    productPackageRepository.save(pkg);
+                } else {
+                    pkg = productPackageRepository.findById(f.getId())
+                            .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_PACKAGE_NOT_FOUND));
+
+                    if (!pkg.getProductId().equals(id))
+                        throw new NVException(ErrorCode.DATA_INVALID);
+
+                    if (f.getName() != null)
+                        pkg.setName(f.getName());
+
+                    if (f.getDescription() != null)
+                        pkg.setDescription(f.getDescription());
+
+                    if (f.getTicketBookingDeadline() != null)
+                        pkg.setTicketBookingDeadline(f.getTicketBookingDeadline());
+
+                    if (f.getRegulationsCustomer() != null)
+                        pkg.setRegulationsCustomer(f.getRegulationsCustomer());
+
+                    pkg.setUpdatedAt(now);
+                    pkg.setUpdatedBy(request.getUpdatedBy());
+                }
+                if (f.getUpPoints() != null) {
+                    for (ProductPackageUpPointForm upForm : f.getUpPoints()) {
+
+                        if (upForm.getId() == null) {
+                            ProductPackageUpPoint up = modelMapper.map(upForm, ProductPackageUpPoint.class);
+                            up.setProductPackage(pkg);
+                            up.setCreatedAt(now);
+                            up.setCreatedBy(request.getUpdatedBy());
+                            productPackageUpPointRepository.save(up);
+                            continue;
+                        }
+
+                        ProductPackageUpPoint up = productPackageUpPointRepository.findById(upForm.getId())
+                                .orElseThrow(() -> new NVException(ErrorCode.UP_POINT_NOT_FOUND));
+
+                        if (!up.getProductPackage().getId().equals(pkg.getId()))
+                            throw new NVException(ErrorCode.DATA_INVALID);
+
+                        modelMapper.map(upForm, up);
+                        up.setUpdatedAt(now);
+                        up.setUpdatedBy(request.getUpdatedBy());
+                    }
+                }
+            }
+        }
+        return toProductView(product);
+    }
+    private ProductView toProductView(Product product) {
+
+        return ProductView.builder()
+                .id(product.getId())
+                .productTypeId(product.getProductTypeId())
+                .productTypeName(
+                        product.getProductType() != null
+                                ? product.getProductType().getName()
+                                : null
+                )
+                .name(product.getName())
+                .code(product.getCode())
+                .startDate(product.getStartDate())
+                .endDate(product.getEndDate())
+                .startHour(product.getStartHour())
+                .status(product.getStatus())
+                .timeDay(product.getTimeDay())
+                .timeNight(product.getTimeNight())
+                .shortDescription(product.getShortDescription())
+                .description(product.getDescription())
+                .thumbnail(
+                        product.getThumbnail() != null
+                                ? List.of(product.getThumbnail().split(","))
+                                : null
+                )
+                .video(product.getVideo())
+                .rate(product.getRate())
+                .commentCount(product.getCommentCount())
+                .isTrend(product.getIsTrend())
+                .createdAt(product.getCreatedAt())
+                .createdBy(product.getCreatedBy())
+                .updatedAt(product.getUpdatedAt())
+                .updatedBy(product.getUpdatedBy())
+                .build();
     }
 
 

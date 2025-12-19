@@ -14,6 +14,7 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class PackageInfoScheduleForm {
+    private Long id;
 
     @JsonFormat(pattern = "HH:mm")
     private LocalTime hours;

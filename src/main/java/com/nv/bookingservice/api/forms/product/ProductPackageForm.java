@@ -17,6 +17,7 @@ import java.util.List;
 @AllArgsConstructor
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class ProductPackageForm {
+    private Long id;
 
     @NotBlank(message = Message.NOT_EMPTY)
     private String name;
