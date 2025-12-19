@@ -17,6 +17,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -573,4 +574,13 @@ public class ProductServiceImpl implements ProductService {
     public Boolean approveProduct(ApproveForm request) {
         return false;
     }
+
+    @Override
+    public Page<ProductListItemSelect> listProductItemSelect(Pageable pageable){
+        List<Product> listProduct = productRepository.getAll(pageable);
+        List<ProductListItemSelect> view = listProduct.stream().map(data -> modelMapper.map(data, ProductListItemSelect.class)).toList();
+        return new PageImpl<>(view, pageable, listProduct.size());
+    }
+
+
 }

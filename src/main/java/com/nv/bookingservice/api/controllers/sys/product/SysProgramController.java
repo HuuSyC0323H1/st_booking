@@ -33,7 +33,7 @@ public class SysProgramController {
     }
 
     @GetMapping("/list")
-    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE)")
+    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE_PRO)")
     public ResponseObject getSaleOpeningList(@RequestParam(value = "name", required = false) String name,
                                              @RequestParam(value = "code", required = false) String code,
                                              @RequestParam(value = "type", required = false) Integer serviceType,
@@ -45,7 +45,7 @@ public class SysProgramController {
     }
 
     @GetMapping("/detail")
-
+    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE_PRO)")
     public ResponseObject getDetailOpeningSale(@RequestParam(value = "id") Integer id){
         return new ResponseObject(programService.getSaleOpenServiceDetail(id));
     }
@@ -53,5 +53,17 @@ public class SysProgramController {
     @PostMapping("/approve")
     public ResponseObject openSale(@RequestBody @Valid ProgramAdminApproveForm request){
         return new ResponseObject(programService.openSale(request));
+    }
+
+    @PostMapping("/verify")
+    public ResponseObject openSale(@RequestParam(value = "id") Integer id){
+        return new ResponseObject(programService.verifyopenSale(id));
+    }
+
+    @GetMapping("/list/item")
+    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE_PRO)")
+    public ResponseObject listProgramItem(@RequestParam(value = "productId") Long id,
+                                          Pageable pageable){
+        return new ResponseObject(programService.getProgramListSelect(id, pageable));
     }
 }
