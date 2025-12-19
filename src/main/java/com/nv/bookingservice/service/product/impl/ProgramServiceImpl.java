@@ -4,6 +4,7 @@ import com.nv.bookingservice.api.forms.product.DayTimeOfPackageForm;
 import com.nv.bookingservice.api.forms.product.ProgramAdminApproveForm;
 import com.nv.bookingservice.api.forms.product.ProgramForm;
 import com.nv.bookingservice.api.forms.product.ProgramFormCreate;
+import com.nv.bookingservice.api.view.product.ProgramListItemSelect;
 import com.nv.bookingservice.api.view.sale_services.SaleOpenDetail;
 import com.nv.bookingservice.api.view.sale_services.SaleOpenViewList;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
@@ -127,10 +128,10 @@ public class ProgramServiceImpl implements ProgramService {
 
     private boolean isOverlap(DayTimeOfPackageForm a, DayTimeOfPackageForm b) {
         LocalDate aStart = a.getStartDate();
-        LocalDate aEnd   = normalizeEndDate(a);
+        LocalDate aEnd = normalizeEndDate(a);
 
         LocalDate bStart = b.getStartDate();
-        LocalDate bEnd   = normalizeEndDate(b);
+        LocalDate bEnd = normalizeEndDate(b);
 
         return !aEnd.isBefore(bStart) && !bEnd.isBefore(aStart);
     }
@@ -143,12 +144,12 @@ public class ProgramServiceImpl implements ProgramService {
     public Page<SaleOpenViewList> getSaleOpenService(String name, String code, Integer serviceType, LocalDate publishDate, Integer status, String supplier, Pageable pageable) {
         LocalDateTime from = null;
         LocalDateTime to = null;
-        if(publishDate!=null){
+        if (publishDate != null) {
             from = publishDate.atStartOfDay();
-            to   = from.plusDays(1);
+            to = from.plusDays(1);
         }
-        List<Product> pageQuery = productRepository.searchProduct(name, code, serviceType, from,to, status, supplier, pageable);
-        List<String> packageName = pageQuery.stream().filter(p -> p.getProductPackages()!= null).flatMap(pn -> pn.getProductPackages().stream()).map(ProductPackage::getName).toList();
+        List<Product> pageQuery = productRepository.searchProduct(name, code, serviceType, from, to, status, supplier, pageable);
+        List<String> packageName = pageQuery.stream().filter(p -> p.getProductPackages() != null).flatMap(pn -> pn.getProductPackages().stream()).map(ProductPackage::getName).toList();
 
         List<SaleOpenViewList> view = pageQuery.stream().map(data -> {
             SaleOpenViewList item = modelMapper.map(data, SaleOpenViewList.class);
@@ -163,7 +164,7 @@ public class ProgramServiceImpl implements ProgramService {
 
             item.setMinPrice((long) prices.getMin());
             item.setMaxPrice((long) prices.getMax());
-            if(data.getProductType() != null){
+            if (data.getProductType() != null) {
                 item.setServiceType(data.getProductType().getName());
             }
 
@@ -175,25 +176,67 @@ public class ProgramServiceImpl implements ProgramService {
     }
 
     @Override
-    public SaleOpenDetail getSaleOpenServiceDetail(Integer id){
+    public SaleOpenDetail getSaleOpenServiceDetail(Integer id) {
         try {
             Product detailProduct = productRepository.getDetail(id);
-            if(detailProduct ==null){
+            if (detailProduct == null) {
                 throw new NVException(ErrorCode.PRODUCT_NOT_FOUND);
             }
             return modelMapper.map(detailProduct, SaleOpenDetail.class);
-        }catch (NVException e){
+        } catch (NVException e) {
             log.error(e.getMessage(), e);
             return null;
         }
     }
 
-    public ProgramAdminApproveForm openSale(ProgramAdminApproveForm request){
+    public Boolean openSale(ProgramAdminApproveForm request) {
         Product product = productRepository.getDetail(request.getId());
-        if(request == null){
-            throw new NVException(ErrorCode.PLATFORM_FEE_REQUIRED);
-        }
+        request.getObjectPrices().forEach(fee -> {
+                    if (fee.getPlatformFee() == null) {
+                        throw new NVException(ErrorCode.PLATFORM_FEE_REQUIRED);
+                    }
+                }
+        );
 
-        return null;
+        Map<Long, BigDecimal> mapPlatformFee = request.getObjectPrices().stream()
+                .collect(Collectors.toMap(ProgramAdminApproveForm.PlatFormFeeForm::getId, ProgramAdminApproveForm.PlatFormFeeForm::getPlatformFee));
+        product.getProductPackages().forEach(productPackage ->
+                productPackage.getPackagePrograms().forEach(productPackageProgram ->
+                        productPackageProgram.getObjectPrices().forEach(objectPrice -> {
+                                    BigDecimal fee = mapPlatformFee.get(objectPrice.getId());
+                                    if (fee != null) {
+                                        objectPrice.setPlatformFee(mapPlatformFee.get(objectPrice.getId()));
+                                    }
+                                }
+                        )));
+        productRepository.save(product);
+        return true;
+    }
+
+    @Override
+    public Boolean verifyopenSale(Integer id) {
+        Product product = productRepository.getDetail(id);
+        if (product == null) {
+            throw new NVException(ErrorCode.PRODUCT_NOT_FOUND);
+        }
+        product.getProductPackages().forEach(productPackage -> {
+            productPackage.getPackagePrograms().forEach(productPackageProgram -> {
+                productPackageProgram.getObjectPrices().forEach(objectPrice -> {
+                    if(objectPrice.getPlatformFee()==null){
+                        throw new NVException(ErrorCode.PLATFORM_FEE_REQUIRED);
+                    }
+                });
+            });
+        });
+        product.setStatus(2);
+        productRepository.save(product);
+        return true;
+    }
+
+    @Override
+    public Page<ProgramListItemSelect> getProgramListSelect(Long id, Pageable pageable){
+        List<ProductPackage> productPackageList = productPackageRepository.findByProduct_Id(id);
+        List<ProgramListItemSelect> listItemSelects = productPackageList.stream().map(data-> modelMapper.map(data,ProgramListItemSelect.class)).toList();
+        return new PageImpl<>(listItemSelects, pageable, productPackageList.size());
     }
 }

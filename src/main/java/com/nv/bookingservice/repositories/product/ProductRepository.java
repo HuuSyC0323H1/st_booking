@@ -48,10 +48,12 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
                 WHERE
                          (
                              :name IS NULL
+                             OR :name = ''
                              OR LOWER(p.name) LIKE LOWER(CONCAT('%', :name, '%'))
                          )
                          AND (
                              :code IS NULL
+                             OR :code = ''
                              OR LOWER(p.code) LIKE LOWER(CONCAT('%', :code, '%'))
                          )
                          AND (
@@ -68,6 +70,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
                          )
                          AND (
                              :supplier IS NULL
+                             OR :supplier = ''
                              OR p.createdBy = :supplier
                          )
             
@@ -104,5 +107,10 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     Where p.id = :id
     """)
     Product getDetail(Integer id);
+
+    @Query("""
+    select p from Product p
+    """)
+    List<Product> getAll(Pageable pageable);
 
 }

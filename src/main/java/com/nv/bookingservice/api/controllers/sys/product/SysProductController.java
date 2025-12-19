@@ -55,4 +55,10 @@ public class SysProductController {
         Page<ProductListViewTool> page = productService.searchProductTool(keyword, createdAt, status, pageable);
         return new ResponseObject(page);
     }
+
+    @GetMapping("/list/item")
+    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE)")
+    public ResponseObject getProductListItem(Pageable pageable){
+        return new ResponseObject(productService.listProductItemSelect(pageable));
+    }
 }

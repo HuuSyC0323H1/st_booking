@@ -3,10 +3,7 @@ package com.nv.bookingservice.service.product;
 import com.nv.bookingservice.api.forms.product.ApproveForm;
 import com.nv.bookingservice.api.forms.product.ProductForm;
 import com.nv.bookingservice.api.forms.product.UpdateProductForm;
-import com.nv.bookingservice.api.view.product.DetailProductViewApp;
-import com.nv.bookingservice.api.view.product.DetailProductViewTool;
-import com.nv.bookingservice.api.view.product.ProductCardView;
-import com.nv.bookingservice.api.view.product.ProductListViewTool;
+import com.nv.bookingservice.api.view.product.*;
 import com.nv.bookingservice.model.product.Product;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
@@ -35,4 +32,6 @@ public interface ProductService {
     DetailProductViewApp getDetailProduct(Long id, String langCode);
 
     Boolean approveProduct(@Valid ApproveForm request);
+
+    Page<ProductListItemSelect> listProductItemSelect(Pageable pageable);
 }
