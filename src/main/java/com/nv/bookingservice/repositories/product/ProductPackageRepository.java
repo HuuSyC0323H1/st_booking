@@ -10,5 +10,5 @@ public interface ProductPackageRepository extends JpaRepository<ProductPackage, 
     List<ProductPackage> findByProduct_Id(Long productId);
     Boolean existsByCode(String code);
     void deleteByProductId(Long productId);
-
+    List<ProductPackage> findByProductId(Long productId);
 }

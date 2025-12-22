@@ -28,6 +28,8 @@ public interface ProductService {
             Pageable pageable
     );
 
+    void deleteProduct(Long id);
+
     Page<ProductCardView> getPageProduct(String keyword, Long minPrice, Long maxPrice, Integer durationHours, String languageGuide, Double rate, String locationId, List<String> amenities, Integer filterSort, Boolean isFavorite, String langCode, Pageable pageable);
 
     DetailProductViewApp getDetailProduct(Long id, String langCode);
