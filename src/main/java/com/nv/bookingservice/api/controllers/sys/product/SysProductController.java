@@ -57,9 +57,10 @@ public class SysProductController {
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String createdAt,
             @RequestParam(required = false) Integer status,
+            @RequestParam(required = false) String key,
             @PageableDefault(size = 10) Pageable pageable
     ) {
-        Page<ProductListViewTool> page = productService.searchProductTool(keyword, createdAt, status, pageable);
+        Page<ProductListViewTool> page = productService.searchProductTool(keyword, createdAt, status, key,pageable);
         return new ResponseObject(page);
     }
 
