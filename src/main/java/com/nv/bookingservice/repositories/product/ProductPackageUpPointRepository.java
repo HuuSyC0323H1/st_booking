@@ -6,4 +6,5 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface ProductPackageUpPointRepository extends JpaRepository<ProductPackageUpPoint, Long> {
+    void deleteByProductPackageId(Long productPackageId);
 }

@@ -4,6 +4,7 @@ import com.nv.bookingservice.api.forms.product.ProductForm;
 import com.nv.bookingservice.api.forms.product.UpdateProductForm;
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.api.view.product.ProductListViewTool;
+import com.nv.bookingservice.infrastructure.constants.ProductStatus;
 import com.nv.bookingservice.service.product.ProductService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
@@ -17,6 +18,9 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.Arrays;
+import java.util.Map;
 
 /**
  * @author Synh
@@ -37,6 +41,7 @@ public class SysProductController {
         return new ResponseObject(productService.createProduct(request));
     }
     @PostMapping("/update/{id}")
+    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).EDIT)")
     public ResponseObject updateProduct(@PathVariable Long id, @RequestBody @Valid UpdateProductForm request
     ) {
         return new ResponseObject(productService.updateProduct(id, request));
@@ -46,6 +51,7 @@ public class SysProductController {
         return new ResponseObject(productService.getDetailProductTool(id));
     }
     @GetMapping("/page")
+    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE)")
     public ResponseObject getProductList(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String createdAt,
@@ -61,4 +67,20 @@ public class SysProductController {
     public ResponseObject getProductListItem(Pageable pageable){
         return new ResponseObject(productService.listProductItemSelect(pageable));
     }
+    @GetMapping("/list/status")
+    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE)")
+    public ResponseObject getProductStatus() {
+        return new ResponseObject(Arrays.stream(ProductStatus.values()).map(s -> Map.of(
+                                "status", s.getStatus(),
+                                "name", s.getLabel()
+                        )).toList()
+        );
+    }
+    @PostMapping("/delete/{id}")
+    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).DELETE)")
+    public ResponseObject deleteProduct(@PathVariable Long id) {
+        productService.deleteProduct(id);
+        return new ResponseObject(true);
+    }
+
 }

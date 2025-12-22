@@ -5,6 +5,7 @@ import com.nv.bookingservice.api.view.product.*;
 import com.nv.bookingservice.infrastructure.config.EntityPageIntoDtoPage;
 import com.nv.bookingservice.infrastructure.constants.Constant;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
+import com.nv.bookingservice.infrastructure.constants.ProductStatus;
 import com.nv.bookingservice.infrastructure.exception.NVException;
 import com.nv.bookingservice.model.document.Region;
 import com.nv.bookingservice.model.product.*;
@@ -177,10 +178,8 @@ public class ProductServiceImpl implements ProductService {
             //TODO
         }
 
-
         return product;
     }
-
 
     @Override
     @Transactional
@@ -189,6 +188,15 @@ public class ProductServiceImpl implements ProductService {
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
         LocalDateTime now = LocalDateTime.now();
+        updateBasicInfo(product, request, now);
+        updateLocations(id, request, now);
+        updateImages(id, request, now);
+        updatePolicies(id, request, now);
+        updatePackages(id, request, now);
+        return toProductView(product);
+    }
+    private void updateBasicInfo(Product product, UpdateProductForm request, LocalDateTime now) {
+
         if (request.getName() != null)
             product.setName(request.getName());
 
@@ -206,152 +214,248 @@ public class ProductServiceImpl implements ProductService {
 
         product.setUpdatedAt(now);
         product.setUpdatedBy(request.getUpdatedBy());
-
         productRepository.save(product);
-        if (request.getProductLocations() != null) {
-            for (ProductLocationForm f : request.getProductLocations()) {
+    }
+    private void updateLocations(Long productId, UpdateProductForm request, LocalDateTime now) {
 
-                if (f.getId() == null) {
-                    ProductLocation loc = new ProductLocation();
-                    loc.setProductId(id);
-                    loc.setIdLocation(f.getIdLocation());
-                    loc.setNameLocation(f.getNameLocation());
-                    loc.setCreatedAt(now);
-                    loc.setCreatedBy(request.getUpdatedBy());
-                    productLocationRepository.save(loc);
-                    continue;
-                }
+        if (request.getProductLocations() == null) return;
 
-                ProductLocation loc = productLocationRepository.findById(f.getId())
-                        .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_LOCATION_NOT_FOUND));
+        for (ProductLocationForm f : request.getProductLocations()) {
 
-                if (!loc.getProductId().equals(id))
-                    throw new NVException(ErrorCode.DATA_INVALID);
-
-                if (f.getIdLocation() != null)
-                    loc.setIdLocation(f.getIdLocation());
-
-                if (f.getNameLocation() != null)
-                    loc.setNameLocation(f.getNameLocation());
-
-                loc.setUpdatedAt(now);
-                loc.setUpdatedBy(request.getUpdatedBy());
+            if (f.getId() == null) {
+                ProductLocation loc = new ProductLocation();
+                loc.setProductId(productId);
+                loc.setIdLocation(f.getIdLocation());
+                loc.setNameLocation(f.getNameLocation());
+                loc.setCreatedAt(now);
+                loc.setCreatedBy(request.getUpdatedBy());
+                productLocationRepository.save(loc);
+                continue;
             }
+
+            ProductLocation loc = productLocationRepository.findById(f.getId())
+                    .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_LOCATION_NOT_FOUND));
+
+            if (f.getIdLocation() != null)
+                loc.setIdLocation(f.getIdLocation());
+
+            if (f.getNameLocation() != null)
+                loc.setNameLocation(f.getNameLocation());
+
+            loc.setUpdatedAt(now);
+            loc.setUpdatedBy(request.getUpdatedBy());
         }
-        if (request.getProductImagesDescription() != null) {
-            for (ProductImagesDescriptionForm f : request.getProductImagesDescription()) {
+    }
+    private void updateImages(Long productId, UpdateProductForm request, LocalDateTime now) {
 
-                if (f.getId() == null) {
-                    ProductImagesDescription img = new ProductImagesDescription();
-                    img.setProductId(id);
-                    img.setUrl(f.getUrl());
-                    img.setDescription(f.getDescription());
-                    img.setCreatedAt(now);
-                    img.setCreatedBy(request.getUpdatedBy());
-                    productImagesDescriptionRepository.save(img);
-                    continue;
-                }
-                ProductImagesDescription img = productImagesDescriptionRepository.findById(f.getId())
-                        .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_IMAGE_NOT_FOUND));
+        if (request.getProductImagesDescription() == null) return;
 
-                if (!img.getProductId().equals(id))
-                    throw new NVException(ErrorCode.DATA_INVALID);
+        for (ProductImagesDescriptionForm f : request.getProductImagesDescription()) {
 
-                if (f.getUrl() != null)
-                    img.setUrl(f.getUrl());
-
-                if (f.getDescription() != null)
-                    img.setDescription(f.getDescription());
-
-                img.setUpdatedAt(now);
-                img.setUpdatedBy(request.getUpdatedBy());
+            if (f.getId() == null) {
+                ProductImagesDescription img = new ProductImagesDescription();
+                img.setProductId(productId);
+                img.setUrl(f.getUrl());
+                img.setDescription(f.getDescription());
+                img.setCreatedAt(now);
+                img.setCreatedBy(request.getUpdatedBy());
+                productImagesDescriptionRepository.save(img);
+                continue;
             }
+
+            ProductImagesDescription img = productImagesDescriptionRepository.findById(f.getId())
+                    .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_IMAGE_NOT_FOUND));
+
+            if (f.getUrl() != null)
+                img.setUrl(f.getUrl());
+
+            if (f.getDescription() != null)
+                img.setDescription(f.getDescription());
+
+            img.setUpdatedAt(now);
+            img.setUpdatedBy(request.getUpdatedBy());
         }
-        if (request.getProductPolicies() != null) {
-            for (ProductPoliciesForm f : request.getProductPolicies()) {
+    }
+    private void updatePolicies(Long productId, UpdateProductForm request, LocalDateTime now) {
 
-                if (f.getId() == null) {
-                    ProductPolicies p = new ProductPolicies();
-                    p.setProductId(id);
-                    p.setProductTypePolicyId(f.getProductTypePolicyId());
-                    p.setValue(f.getValue());
-                    p.setCreatedAt(now);
-                    p.setCreatedBy(request.getUpdatedBy());
-                    productPoliciesRepository.save(p);
-                    continue;
-                }
-                ProductPolicies p = productPoliciesRepository.findById(f.getId())
-                        .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_POLICY_NOT_FOUND));
+        if (request.getProductPolicies() == null) return;
 
-                if (!p.getProductId().equals(id))
-                    throw new NVException(ErrorCode.DATA_INVALID);
+        for (ProductPoliciesForm f : request.getProductPolicies()) {
 
-                if (f.getValue() != null)
-                    p.setValue(f.getValue());
-                p.setUpdatedAt(now);
-                p.setUpdatedBy(request.getUpdatedBy());
+            if (f.getId() == null) {
+                ProductPolicies p = new ProductPolicies();
+                p.setProductId(productId);
+                p.setProductTypePolicyId(f.getProductTypePolicyId());
+                p.setValue(f.getValue());
+                p.setCreatedAt(now);
+                p.setCreatedBy(request.getUpdatedBy());
+                productPoliciesRepository.save(p);
+                continue;
             }
+
+            ProductPolicies p = productPoliciesRepository.findById(f.getId())
+                    .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_POLICY_NOT_FOUND));
+
+            if (f.getValue() != null)
+                p.setValue(f.getValue());
+
+            p.setUpdatedAt(now);
+            p.setUpdatedBy(request.getUpdatedBy());
         }
-        if (request.getPackages() != null) {
-            for (ProductPackageForm f : request.getPackages()) {
+    }
+    private void updatePackages(Long productId, UpdateProductForm request, LocalDateTime now) {
 
-                ProductPackage pkg;
+        if (request.getPackages() == null) return;
 
-                if (f.getId() == null) {
-                    pkg = modelMapper.map(f, ProductPackage.class);
-                    pkg.setProductId(id);
-                    pkg.setCode(generateCode(now, request.getProductTypeCode(), true));
-                    pkg.setCreatedAt(now);
-                    pkg.setCreatedBy(request.getUpdatedBy());
-                    productPackageRepository.save(pkg);
-                } else {
-                    pkg = productPackageRepository.findById(f.getId())
-                            .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_PACKAGE_NOT_FOUND));
+        for (ProductPackageForm f : request.getPackages()) {
 
-                    if (!pkg.getProductId().equals(id))
-                        throw new NVException(ErrorCode.DATA_INVALID);
+            ProductPackage pkg = saveOrUpdatePackage(productId, request, f, now);
+            updateUpPoints(pkg, request, f, now);
+            updateGroupSchedules(pkg, request, f, now);
+            updatePackageObjects(pkg, request, f, now);
+            updatePackageSurcharges(pkg, request, f, now);
+        }
+    }
+    private void updateGroupSchedules(ProductPackage pkg,
+                                      UpdateProductForm request,
+                                      ProductPackageForm f,
+                                      LocalDateTime now) {
 
-                    if (f.getName() != null)
-                        pkg.setName(f.getName());
+        if (f.getGroupPackageScheduleForms() == null) return;
 
-                    if (f.getDescription() != null)
-                        pkg.setDescription(f.getDescription());
+        for (GroupPackageScheduleForm gForm : f.getGroupPackageScheduleForms()) {
 
-                    if (f.getTicketBookingDeadline() != null)
-                        pkg.setTicketBookingDeadline(f.getTicketBookingDeadline());
+            ProductGroupPackageSchedule group;
 
-                    if (f.getRegulationsCustomer() != null)
-                        pkg.setRegulationsCustomer(f.getRegulationsCustomer());
-
-                    pkg.setUpdatedAt(now);
-                    pkg.setUpdatedBy(request.getUpdatedBy());
-                }
-                if (f.getUpPoints() != null) {
-                    for (ProductPackageUpPointForm upForm : f.getUpPoints()) {
-
-                        if (upForm.getId() == null) {
-                            ProductPackageUpPoint up = modelMapper.map(upForm, ProductPackageUpPoint.class);
-                            up.setProductPackage(pkg);
-                            up.setCreatedAt(now);
-                            up.setCreatedBy(request.getUpdatedBy());
-                            productPackageUpPointRepository.save(up);
-                            continue;
-                        }
-
-                        ProductPackageUpPoint up = productPackageUpPointRepository.findById(upForm.getId())
-                                .orElseThrow(() -> new NVException(ErrorCode.UP_POINT_NOT_FOUND));
-
-                        if (!up.getProductPackage().getId().equals(pkg.getId()))
-                            throw new NVException(ErrorCode.DATA_INVALID);
-
-                        modelMapper.map(upForm, up);
-                        up.setUpdatedAt(now);
-                        up.setUpdatedBy(request.getUpdatedBy());
-                    }
-                }
+            if (gForm.getId() == null) {
+                group = new ProductGroupPackageSchedule();
+                group.setCreatedAt(now);
+                group.setCreatedBy(request.getUpdatedBy());
+            } else {
+                group = productGroupPackageScheduleRepository.findById(gForm.getId())
+                        .orElseThrow(() -> new NVException(ErrorCode.GROUP_PACKAGE_SCHEDULE_NOT_FOUND));
+                group.setUpdatedAt(now);
+                group.setUpdatedBy(request.getUpdatedBy());
             }
+
+            modelMapper.map(gForm, group);
+            group.setProductPackage(pkg);
+            productGroupPackageScheduleRepository.save(group);
+            updatePackageInfoSchedules(group, request, gForm, now);
         }
-        return toProductView(product);
+    }
+    private void updatePackageInfoSchedules(ProductGroupPackageSchedule group,
+                                            UpdateProductForm request,
+                                            GroupPackageScheduleForm gForm,
+                                            LocalDateTime now) {
+
+        if (gForm.getPackageInfoScheduleForms() == null) return;
+
+        for (PackageInfoScheduleForm infoForm : gForm.getPackageInfoScheduleForms()) {
+
+            ProductPackageInfoSchedule info;
+
+            if (infoForm.getId() == null) {
+                info = new ProductPackageInfoSchedule();
+                info.setCreatedAt(now);
+                info.setCreatedBy(request.getUpdatedBy());
+            } else {
+                info = productPackageInfoScheduleRepository.findById(infoForm.getId())
+                        .orElseThrow(() -> new NVException(ErrorCode.PACKAGE_INFO_SCHEDULE_NOT_FOUND));
+                info.setUpdatedAt(now);
+                info.setUpdatedBy(request.getUpdatedBy());
+            }
+
+            modelMapper.map(infoForm, info);
+            info.setUrlImages(String.join(",", infoForm.getUrlImages()));
+            info.setProductGroupPackageSchedule(group);
+
+            productPackageInfoScheduleRepository.save(info);
+        }
+    }
+
+    private ProductPackage saveOrUpdatePackage(
+            Long productId, UpdateProductForm request,
+            ProductPackageForm f, LocalDateTime now) {
+
+        ProductPackage pkg;
+
+        if (f.getId() == null) {
+            pkg = new ProductPackage();
+            pkg.setProductId(productId);
+            pkg.setCode(generateCode(now, request.getProductTypeCode(), true));
+            pkg.setCreatedAt(now);
+            pkg.setCreatedBy(request.getUpdatedBy());
+        } else {
+            pkg = productPackageRepository.findById(f.getId())
+                    .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_PACKAGE_NOT_FOUND));
+            pkg.setUpdatedAt(now);
+            pkg.setUpdatedBy(request.getUpdatedBy());
+        }
+
+        pkg.setName(f.getName());
+        pkg.setDescription(f.getDescription());
+        pkg.setTicketBookingDeadline(f.getTicketBookingDeadline());
+        pkg.setRegulationsCustomer(f.getRegulationsCustomer());
+
+        return productPackageRepository.save(pkg);
+    }
+    private void updateUpPoints(ProductPackage pkg, UpdateProductForm request,
+                                ProductPackageForm f, LocalDateTime now) {
+
+        for (ProductPackageUpPointForm upForm : f.getUpPoints()) {
+            if (upForm.getId() == null) {
+                ProductPackageUpPoint up = modelMapper.map(upForm, ProductPackageUpPoint.class);
+                up.setProductPackage(pkg);
+                up.setCreatedAt(now);
+                up.setCreatedBy(request.getUpdatedBy());
+                productPackageUpPointRepository.save(up);
+                continue;
+            }
+            ProductPackageUpPoint up = productPackageUpPointRepository.findById(upForm.getId())
+                    .orElseThrow(() -> new NVException(ErrorCode.UP_POINT_NOT_FOUND));
+            modelMapper.map(upForm, up);
+            up.setUpdatedAt(now);
+            up.setUpdatedBy(request.getUpdatedBy());
+        }
+    }
+    private void updatePackageObjects(ProductPackage pkg, UpdateProductForm request,
+                                      ProductPackageForm f, LocalDateTime now) {
+
+        for (PackageObjectForm o : f.getPackageObjectForms()) {
+            if (o.getId() == null) {
+                ProductPackageObject obj = modelMapper.map(o, ProductPackageObject.class);
+                obj.setProductPackage(pkg);
+                obj.setCreatedAt(now);
+                obj.setCreatedBy(request.getUpdatedBy());
+                productPackageObjectRepository.save(obj);
+                continue;
+            }
+            ProductPackageObject obj = productPackageObjectRepository.findById(o.getId())
+                    .orElseThrow(() -> new NVException(ErrorCode.PACKAGE_OBJECT_NOT_FOUND));
+            modelMapper.map(o, obj);
+            obj.setUpdatedAt(now);
+            obj.setUpdatedBy(request.getUpdatedBy());
+        }
+    }
+    private void updatePackageSurcharges(ProductPackage pkg, UpdateProductForm request,
+                                         ProductPackageForm f, LocalDateTime now) {
+
+        for (PackageSurchargeForm s : f.getPackageSurcharges()) {
+            if (s.getId() == null) {
+                ProductPackageSurcharge sc = modelMapper.map(s, ProductPackageSurcharge.class);
+                sc.setProductPackage(pkg);
+                sc.setCreatedAt(now);
+                sc.setCreatedBy(request.getUpdatedBy());
+                productPackageSurchargeRepository.save(sc);
+                continue;
+            }
+            ProductPackageSurcharge sc = productPackageSurchargeRepository.findById(s.getId())
+                    .orElseThrow(() -> new NVException(ErrorCode.PACKAGE_SURCHARGE_NOT_FOUND));
+            modelMapper.map(s, sc);
+            sc.setUpdatedAt(now);
+            sc.setUpdatedBy(request.getUpdatedBy());
+        }
     }
     private ProductView toProductView(Product product) {
 
@@ -388,7 +492,6 @@ public class ProductServiceImpl implements ProductService {
                 .updatedBy(product.getUpdatedBy())
                 .build();
     }
-
 
     @Override
     public DetailProductViewTool getDetailProductTool(Long id) {
@@ -566,6 +669,40 @@ public class ProductServiceImpl implements ProductService {
                 .orElse(null);
     }
 
+    @Override
+    @Transactional
+    public void deleteProduct(Long id) {
+        Product product = productRepository.findById(id)
+                .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
+        if (!Objects.equals(product.getStatus(), ProductStatus.DRAFT.getStatus())) {
+            throw new NVException(ErrorCode.STATUS_INVALID);
+        }
+        List<ProductPackage> packages = productPackageRepository.findByProductId(id);
+
+        for (ProductPackage pkg : packages) {
+
+            Long pkgId = pkg.getId();
+
+            productPackageUpPointRepository.deleteByProductPackageId(pkgId);
+
+            List<ProductGroupPackageSchedule> groups =
+                    productGroupPackageScheduleRepository.findByProductPackageId(pkgId);
+
+            for (ProductGroupPackageSchedule g : groups) {
+                productPackageInfoScheduleRepository
+                        .deleteByProductGroupPackageScheduleId(g.getId());
+            }
+
+            productGroupPackageScheduleRepository.deleteByProductPackageId(pkgId);
+            productPackageObjectRepository.deleteByProductPackageId(pkgId);
+            productPackageSurchargeRepository.deleteByProductPackageId(pkgId);
+        }
+        productPackageRepository.deleteByProductId(id);
+        productLocationRepository.deleteByProductId(id);
+        productImagesDescriptionRepository.deleteByProductId(id);
+        productPoliciesRepository.deleteByProductId(id);
+        productRepository.delete(product);
+    }
 
     private String generateCode(LocalDateTime local, String codeTypeProduct, Boolean isPackage) {
         String code;
@@ -719,6 +856,5 @@ public class ProductServiceImpl implements ProductService {
         List<ProductListItemSelect> view = listProduct.stream().map(data -> modelMapper.map(data, ProductListItemSelect.class)).toList();
         return new PageImpl<>(view, pageable, listProduct.size());
     }
-
 
 }
