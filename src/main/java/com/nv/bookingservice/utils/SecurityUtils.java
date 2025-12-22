@@ -1,5 +1,8 @@
 package com.nv.bookingservice.utils;
 
+import com.nv.bookingservice.infrastructure.constants.ErrorCode;
+import com.nv.bookingservice.infrastructure.exception.NVException;
+import jakarta.servlet.http.HttpServletRequest;
 import org.apache.commons.codec.binary.Base64;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.io.IOUtils;
@@ -201,6 +204,15 @@ public class SecurityUtils {
             hexString.append(hex);
         }
         return hexString.toString();
+    }
+
+    public static String getTokenFormHttpServletRequest(HttpServletRequest request) {
+        String token = request.getHeader("Authorization");
+        if (token != null && token.startsWith("Bearer ")) {
+            return token.substring(7);
+        } else {
+            throw new NVException(ErrorCode.SC_UNAUTHORIZED);
+        }
     }
 }
 

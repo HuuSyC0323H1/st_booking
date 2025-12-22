@@ -4,7 +4,9 @@ import com.nv.bookingservice.api.forms.product.ApproveForm;
 import com.nv.bookingservice.api.forms.product.ProductForm;
 import com.nv.bookingservice.api.forms.product.UpdateProductForm;
 import com.nv.bookingservice.api.view.product.*;
+import com.nv.bookingservice.infrastructure.rabbitmq.message.UpdateRateMessage;
 import com.nv.bookingservice.model.product.Product;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -14,7 +16,7 @@ import java.util.List;
 @SuppressWarnings({"java:S107"})
 public interface ProductService {
 
-    Product createProduct(ProductForm request);
+    Product createProduct(ProductForm request, HttpServletRequest httpServletRequest);
 
     DetailProductViewTool getDetailProductTool(Long id);
 
@@ -37,4 +39,6 @@ public interface ProductService {
     Boolean approveProduct(@Valid ApproveForm request);
 
     Page<ProductListItemSelect> listProductItemSelect(Pageable pageable);
+
+    void updateInfoProduct(UpdateRateMessage message);
 }

@@ -38,7 +38,7 @@ public class UserServiceImpl implements UserService {
         try {
             ResponseObject userResponse = userRepository.findUser(token);
             UserInfo user = mapper.convertValue(userResponse.getData(), UserInfo.class);
-            return new JwtUser(user.getUsername(), user.getUuid(), user.getPermissions());
+            return new JwtUser(user.getUsername(), user.getEmail(), user.getUuid(), user.getPermissions());
         } catch (Exception e) {
             log.error(e.getMessage(), e);
             throw new NVException(ErrorCode.TOKEN_INVALID);

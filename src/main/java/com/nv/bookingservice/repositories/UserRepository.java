@@ -15,5 +15,7 @@ public interface UserRepository {
 
     List<UserInfo> getUserId(List<Long> id);
 
+    List<UserInfo> getUserAdmin(String token);
+
     ResponseObject findUser(String token);
 }

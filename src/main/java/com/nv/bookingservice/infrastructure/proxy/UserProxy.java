@@ -35,6 +35,7 @@ public class UserProxy implements UserRepository {
     ObjectMapper mapper = new ObjectMapper();
 
     private static final String FIND_USER_VERIFY = "/sys/v1/user-system/account/detail/other-tool";
+    private static final String FIND_USER_BY_LIST_UUID = "/sys/v1/user-system/account/admins";
 
     @Override
     public ResponseObject getInfo(String token) {
@@ -77,5 +78,25 @@ public class UserProxy implements UserRepository {
         } catch (Exception e) {
             throw new NVException(e.getMessage());
         }
+    }
+
+    @Override
+    public List<UserInfo> getUserAdmin(String token) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.add("Content-Type", "application/json");
+        headers.add("tool", applicationConfig.getToolConfig());
+        headers.add("Authorization", "Bearer " + token);
+        try {
+            ResponseEntity<ResponseObject> responseEntity = restTemplate.exchange(applicationConfig.getInternalUrl() + FIND_USER_BY_LIST_UUID, HttpMethod.GET, new HttpEntity<>(headers), ResponseObject.class);
+            if (responseEntity.getStatusCode() == HttpStatus.OK) {
+                ResponseObject responseObject = responseEntity.getBody();
+                if (responseObject != null) {
+                    return mapper.convertValue(responseObject.getData(), new TypeReference<>() {});
+                }
+            }
+        } catch (Exception e) {
+            log.error(e.getMessage());
+        }
+        return List.of();
     }
 }

@@ -43,4 +43,10 @@ public class ApplicationConfig {
 
     @Value("${tool.config}")
     private String toolConfig;
+
+    @Value("${send.mail.exchange}")
+    private String sendMailExchange;
+
+    @Value("${send.mail.routingkey}")
+    private String sendMailRoutingKey;
 }
