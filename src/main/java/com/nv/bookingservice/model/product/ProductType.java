@@ -25,6 +25,9 @@ public class ProductType {
     @Column(length = 20)
     private String code;
 
+    @Column(name = "product_type_logic_id")
+    private Long productTypeLogicId;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
