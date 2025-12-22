@@ -8,6 +8,7 @@ import com.nv.bookingservice.infrastructure.constants.ProductStatus;
 import com.nv.bookingservice.service.product.ProductService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -37,8 +38,8 @@ public class SysProductController {
 
     @PostMapping("/create")
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).CREATE)")
-    public ResponseObject createProduct(@RequestBody @Valid ProductForm request) {
-        return new ResponseObject(productService.createProduct(request));
+    public ResponseObject createProduct(@RequestBody @Valid ProductForm request, HttpServletRequest httpServletRequest) {
+        return new ResponseObject(productService.createProduct(request, httpServletRequest));
     }
     @PostMapping("/update/{id}")
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).EDIT)")

@@ -5,6 +5,7 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -77,10 +78,25 @@ public class Product {
     @Column(columnDefinition = "text")
     private String video;
 
-    private Double rate;
+    private BigDecimal rate;
 
     @Column(name = "comment_count")
-    private Integer commentCount;
+    private Long commentCount;
+
+    @Column(name = "count_1")
+    private Long count1;
+
+    @Column(name = "count_2")
+    private Long count2;
+
+    @Column(name = "count_3")
+    private Long count3;
+
+    @Column(name = "count_4")
+    private Long count4;
+
+    @Column(name = "count_5")
+    private Long count5;
 
     @Column(name = "is_trend")
     private Boolean isTrend;

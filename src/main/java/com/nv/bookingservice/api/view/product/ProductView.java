@@ -1,6 +1,8 @@
 package com.nv.bookingservice.api.view.product;
 import lombok.*;
-        import java.time.LocalDate;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -31,8 +33,8 @@ public class ProductView {
     private List<String> thumbnail;
     private String video;
 
-    private Double rate;
-    private Integer commentCount;
+    private BigDecimal rate;
+    private Long commentCount;
     private Boolean isTrend;
 
     private LocalDateTime createdAt;

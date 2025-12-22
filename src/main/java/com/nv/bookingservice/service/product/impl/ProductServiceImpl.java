@@ -2,17 +2,25 @@ package com.nv.bookingservice.service.product.impl;
 
 import com.nv.bookingservice.api.forms.product.*;
 import com.nv.bookingservice.api.view.product.*;
+import com.nv.bookingservice.api.view.user.UserInfo;
 import com.nv.bookingservice.infrastructure.config.EntityPageIntoDtoPage;
 import com.nv.bookingservice.infrastructure.constants.Constant;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
-import com.nv.bookingservice.infrastructure.constants.ProductStatus;
+import com.nv.bookingservice.infrastructure.constants.MailType;
 import com.nv.bookingservice.infrastructure.exception.NVException;
+import com.nv.bookingservice.infrastructure.proxy.UserProxy;
+import com.nv.bookingservice.infrastructure.rabbitmq.message.UpdateRateMessage;
+import com.nv.bookingservice.model.MailTemplate;
 import com.nv.bookingservice.model.document.Region;
 import com.nv.bookingservice.model.product.*;
+import com.nv.bookingservice.repositories.MailTemplateRepository;
 import com.nv.bookingservice.repositories.nosql.RegionCustomRepository;
 import com.nv.bookingservice.repositories.product.*;
+import com.nv.bookingservice.service.MailService;
 import com.nv.bookingservice.service.product.ProductService;
+import com.nv.bookingservice.utils.SecurityUtils;
 import jakarta.annotation.Resource;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -65,12 +73,19 @@ public class ProductServiceImpl implements ProductService {
     private RegionCustomRepository regionCustomRepository;
     @Resource
     private EntityPageIntoDtoPage entityPageIntoDtoPage;
+    @Resource
+    private MailService mailService;
+    @Resource
+    private MailTemplateRepository mailTemplateRepository;
+    @Resource
+    private UserProxy userProxy;
 
     private final Random random = new Random();
 
     @Override
     @Transactional
-    public Product createProduct(ProductForm request) {
+    public Product createProduct(ProductForm request, HttpServletRequest httpServletRequest) {
+        String token = SecurityUtils.getTokenFormHttpServletRequest(httpServletRequest);
         log.info("Create product {}", request.toString());
         LocalDateTime now = LocalDateTime.now();
         Product product = modelMapper.map(request, Product.class);
@@ -175,7 +190,20 @@ public class ProductServiceImpl implements ProductService {
 
         //Gửi thông báo và mail đến admin
         if (request.getStatus() == 1) {
-            //TODO
+            List<UserInfo> userInfos = userProxy.getUserAdmin(token);
+            for (UserInfo userInfo : userInfos) {
+                if (userInfo != null) {
+                    if (StringUtils.isNotBlank(userInfo.getEmail())) {
+                        MailTemplate mailTemplate = mailTemplateRepository.findByCode(MailType.APPROVE_SERVICE.getCode());
+                        mailService.sendMail(mailTemplate, MailType.APPROVE_SERVICE.getCode(), userInfo.getEmail());
+                    }
+                    Map<String, Object> data = new HashMap<>();
+                    data.put("uuid", userInfo.getUuid());
+                    data.put("title", "Có dịch vụ mới đã được đăng ký");
+                    data.put("body", "Dịch vụ " + product.getName() + " đã được cập nhật và chờ duyệt");
+                    data.put("type", "PRODUCT_SERVICE");
+                }
+            }
         }
 
         return product;
@@ -857,4 +885,33 @@ public class ProductServiceImpl implements ProductService {
         return new PageImpl<>(view, pageable, listProduct.size());
     }
 
+    @Override
+    public void updateInfoProduct(UpdateRateMessage message) {
+        try {
+            productRepository.findById(Long.valueOf(message.getContentId())).ifPresentOrElse(product -> {
+                Long commentCount = product.getCommentCount();
+                if (message.getType() > 0) {
+                    product.setCommentCount(commentCount != null ? commentCount + 1 : 1);
+                } else {
+                    commentCount = commentCount - 1;
+                    product.setCommentCount(commentCount < 0 ? 0 : commentCount);
+                }
+                switch (message.getPostRate()) {
+                    case 1 -> product.setCount1(product.getCount1() + 1);
+                    case 2 -> product.setCount1(product.getCount2() + 1);
+                    case 3 -> product.setCount1(product.getCount3() + 1);
+                    case 4 -> product.setCount1(product.getCount4() + 1);
+                    case 5 -> product.setCount1(product.getCount5() + 1);
+                }
+                Long countPoint = product.getCount1() * 2 + product.getCount2() * 4 + product.getCount3() * 6 + product.getCount4() * 8 + product.getCount5() * 10;
+                BigDecimal rate = BigDecimal.valueOf(countPoint / product.getCommentCount());
+                product.setRate(rate);
+                productRepository.save(product);
+            },
+            () -> log.warn("Update info product error: {} - {} with comment: {} - {} - {}", message.getContentId(), message.getContentType(),
+                    message.getCommentId(), message.getType(), message.getPostRate()));
+        } catch (Exception e) {
+            log.warn(e.getMessage());
+        }
+    }
 }

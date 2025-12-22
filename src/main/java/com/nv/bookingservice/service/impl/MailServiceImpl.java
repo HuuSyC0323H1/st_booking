@@ -3,9 +3,11 @@ package com.nv.bookingservice.service.impl;
 import com.nv.bookingservice.api.forms.ticket.BookingTicketMailInfo;
 import com.nv.bookingservice.api.forms.ticket.BookingTicketSuccessMailInfo;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
+import com.nv.bookingservice.infrastructure.rabbitmq.message.MailInfoMessage;
 import com.nv.bookingservice.infrastructure.rabbitmq.message.SendMailMessage;
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.SendMailProducer;
 import com.nv.bookingservice.infrastructure.vntrip.constants.BookingType;
+import com.nv.bookingservice.model.MailTemplate;
 import com.nv.bookingservice.service.MailService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -16,6 +18,8 @@ import org.springframework.stereotype.Service;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * @author Tieppv
@@ -121,5 +125,33 @@ public class MailServiceImpl implements MailService {
         sendMailMessage.setHtmlContent(html);
 
         sendMailProducer.sendToQueue(sendMailMessage);
+    }
+
+    @Override
+    public void sendMail(MailTemplate mailTemplate, String typeMail, String mailReceiver) {
+        if (mailTemplate != null) {
+            MailInfoMessage message = new MailInfoMessage();
+            message.setType("SERVICE");
+
+            Map<String, Object> data = new HashMap<>();
+
+            String contentHtml = mailTemplate.getContentHtml()
+                    .replace("${linkIcon}", applicationConfig.getCdnUrl() + "/" + mailTemplate.getIcon())
+                    .replace("${linkLogo}", applicationConfig.getCdnUrl() + "/" + mailTemplate.getLogo())
+                    .replace("${title}", mailTemplate.getTitle())
+                    .replace("${merchant}", "Huu Sy")
+                    .replace("${product}", "San pham du lich")
+                    .replace("${linkUrl}", "https://www.huusy.com");
+
+            data.put("contentHtml", contentHtml);
+            data.put("sender", mailTemplate.getSender());
+            data.put("typeMail", typeMail);
+            data.put("password", mailTemplate.getPassword());
+            data.put("mailReceiver", mailReceiver);
+            data.put("subject", mailTemplate.getSubject());
+
+            message.setData(data);
+            sendMailProducer.sendMailToQueue(message);
+        }
     }
 }

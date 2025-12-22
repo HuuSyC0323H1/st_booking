@@ -27,4 +27,8 @@ public class UserInfo {
     private Integer status;
 
     private List<String> permissions;
+
+    private String device;
+
+    private String type;
 }
