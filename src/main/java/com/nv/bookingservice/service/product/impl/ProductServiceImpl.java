@@ -630,71 +630,32 @@ public class ProductServiceImpl implements ProductService {
             String keyword,
             String createdAt,
             Integer status,
+            String key,
             Pageable pageable) {
-
-        if (keyword != null && keyword.trim().isEmpty()) {
-            keyword = null;
-        }
-
         LocalDateTime startOfDay = null;
         if (createdAt != null && !createdAt.isEmpty()) {
             DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd-MM-yyyy");
             LocalDate date = LocalDate.parse(createdAt, formatter);
             startOfDay = date.atStartOfDay();
         }
-
-        Page<Product> productPage = productRepository.searchProductTool(
-                keyword,
-                startOfDay,
-                status,
-                pageable
-        );
-        BigDecimal minAdultPrice = findMinAdultPrice(productPage.getContent());
+        Page<Product> productPage = productRepository.searchProductTool(keyword, startOfDay, status, key, pageable);
+        List<Long> productIds = productPage.stream().map(Product::getId).toList();
+        List<BigDecimal> prices = productIds.stream()
+                .map(productRepository::findMinAdultPriceByProductId)
+                .filter(Objects::nonNull)
+                .toList();
+        BigDecimal minAdultPrice = prices.stream().min(BigDecimal::compareTo).orElse(null);
         return productPage.map(product -> {
-            ProductListViewTool view =
-                    modelMapper.map(product, ProductListViewTool.class);
-
+            ProductListViewTool view = modelMapper.map(product, ProductListViewTool.class);
+            view.setPriceText("Từ " + minAdultPrice);
             Integer timeDay = product.getTimeDay();
             Integer timeNight = product.getTimeNight();
-            view.setTime(
-                    (timeNight != null && timeNight > 0)
-                            ? timeDay + "N" + timeNight + "Đ"
-                            : timeDay + " ngày"
-            );
-
+            view.setTime((timeNight != null && timeNight > 0) ? timeDay + "N" + timeNight + "Đ" : timeDay + " ngày");
             if (product.getProductType() != null) {
                 view.setProductTypeName(product.getProductType().getName());
             }
-            if (minAdultPrice != null) {
-                view.setPriceText("Từ " + minAdultPrice);
-            }
             return view;
         });
-    }
-    private BigDecimal findMinAdultPrice(List<Product> products) {
-
-        if (products == null || products.isEmpty()) {
-            return null;
-        }
-
-        return products.stream()
-                .filter(p -> p.getProductPackages() != null)
-                .flatMap(p -> p.getProductPackages().stream())
-
-                .filter(pkg -> pkg.getPackagePrograms() != null)
-                .flatMap(pkg -> pkg.getPackagePrograms().stream())
-
-                .filter(program -> program.getObjectPrices() != null)
-                .flatMap(program -> program.getObjectPrices().stream())
-
-                .filter(op ->
-                        op.getObjectEntity() != null
-                                && "ADULT".equalsIgnoreCase(op.getObjectEntity().getCode())
-                                && op.getPrice() != null
-                )
-                .map(ObjectPrice::getPrice)
-                .min(BigDecimal::compareTo)
-                .orElse(null);
     }
 
     @Override

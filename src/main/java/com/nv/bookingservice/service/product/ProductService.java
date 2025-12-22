@@ -27,6 +27,7 @@ public interface ProductService {
             String keyword,
             String createdAt,
             Integer status,
+            String key,
             Pageable pageable
     );
 

@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -87,19 +88,31 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     );
 
     @Query("""
-        SELECT p FROM Product p
-        WHERE (:keyword IS NULL OR
-               LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%')) OR
-               LOWER(p.code) LIKE LOWER(CONCAT('%', :keyword, '%')))
-          AND (:status IS NULL OR p.status = :status)
-          AND (:createdAt IS NULL OR p.createdAt >= :createdAt)
-    """)
+    SELECT DISTINCT p FROM Product p
+    LEFT JOIN ProductTypeKey ptk ON ptk.productTypeId = p.productType.id
+    WHERE (:keyword IS NULL OR
+           LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%')) OR
+           LOWER(p.code) LIKE LOWER(CONCAT('%', :keyword, '%')))
+      AND (:status IS NULL OR p.status = :status)
+      AND (:createdAt IS NULL OR p.createdAt >= :createdAt)
+      AND (:key IS NULL OR LOWER(ptk.key) = LOWER(:key))
+""")
     Page<Product> searchProductTool(
             @Param("keyword") String keyword,
             @Param("createdAt") LocalDateTime createdAt,
             @Param("status") Integer status,
+            @Param("key") String key,
             Pageable pageable
     );
+    @Query("""
+        SELECT MIN(op.price) FROM ProductPackage pkg
+        JOIN pkg.packagePrograms prog
+        JOIN prog.objectPrices op
+        JOIN op.objectEntity oe
+        WHERE pkg.product.id = :productId
+          AND LOWER(oe.code) = 'adult'
+    """)
+    BigDecimal findMinAdultPriceByProductId(@Param("productId") Long productId);
 
     @Query("""
     select p from Product p
