@@ -7,6 +7,7 @@ import com.nv.bookingservice.infrastructure.config.EntityPageIntoDtoPage;
 import com.nv.bookingservice.infrastructure.constants.Constant;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import com.nv.bookingservice.infrastructure.constants.MailType;
+import com.nv.bookingservice.infrastructure.constants.ProductStatus;
 import com.nv.bookingservice.infrastructure.exception.NVException;
 import com.nv.bookingservice.infrastructure.proxy.UserProxy;
 import com.nv.bookingservice.infrastructure.rabbitmq.message.UpdateRateMessage;
@@ -630,7 +631,7 @@ public class ProductServiceImpl implements ProductService {
             String keyword,
             String createdAt,
             Integer status,
-            String key,
+            String type,
             Pageable pageable) {
         LocalDateTime startOfDay = null;
         if (createdAt != null && !createdAt.isEmpty()) {
@@ -638,7 +639,7 @@ public class ProductServiceImpl implements ProductService {
             LocalDate date = LocalDate.parse(createdAt, formatter);
             startOfDay = date.atStartOfDay();
         }
-        Page<Product> productPage = productRepository.searchProductTool(keyword, startOfDay, status, key, pageable);
+        Page<Product> productPage = productRepository.searchProductTool(keyword, startOfDay, status, type, pageable);
         List<Long> productIds = productPage.stream().map(Product::getId).toList();
         List<BigDecimal> prices = productIds.stream()
                 .map(productRepository::findMinAdultPriceByProductId)

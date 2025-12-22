@@ -23,6 +23,9 @@ public class ProductTypePolicy {
     @JoinColumn(name = "id_product_type", referencedColumnName = "id")
     private ProductType productType;
 
+    @Column(name = "product_type_logic_id")
+    private Long productTypeLogicId;
+
     @Column(length = 100, nullable = false)
     private String name;
 

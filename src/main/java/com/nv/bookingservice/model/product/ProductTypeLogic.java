@@ -1,7 +1,10 @@
 package com.nv.bookingservice.model.product;
 
 import jakarta.persistence.*;
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 
@@ -10,20 +13,18 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @Builder
 @Entity
-@Table(name = "product_type_key")
-public class ProductTypeKey {
+@Table(name = "product_type_logic")
+public class ProductTypeLogic {
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "product_type_id", nullable = false)
-    private Long productTypeId;
+    @Column(name = "type", length = 50, nullable = false)
+    private String type; // Tên loại logic nghiệp vụ
 
-    @Column(name = "key", length = 50, nullable = false)
-    private String key;
-
-    @Column(length = 255)
-    private String description;
+    @Column(name = "description", length = 255)
+    private String description; // Mô tả thêm
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
