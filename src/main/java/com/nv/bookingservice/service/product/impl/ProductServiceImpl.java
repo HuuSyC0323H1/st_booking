@@ -3,31 +3,26 @@ package com.nv.bookingservice.service.product.impl;
 import com.nv.bookingservice.api.forms.product.*;
 import com.nv.bookingservice.api.view.product.*;
 import com.nv.bookingservice.api.view.user.UserInfo;
-import com.nv.bookingservice.api.view.user.UserInfo;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.config.EntityPageIntoDtoPage;
 import com.nv.bookingservice.infrastructure.constants.Constant;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import com.nv.bookingservice.infrastructure.constants.MailType;
-import com.nv.bookingservice.infrastructure.constants.MailType;
 import com.nv.bookingservice.infrastructure.constants.ProductStatus;
 import com.nv.bookingservice.infrastructure.exception.NVException;
 import com.nv.bookingservice.infrastructure.object.JwtUser;
-import com.nv.bookingservice.infrastructure.proxy.UserProxy;
-import com.nv.bookingservice.infrastructure.security.JwtTokenUtil;
-import com.nv.bookingservice.model.MailTemplate;
 import com.nv.bookingservice.infrastructure.proxy.UserProxy;
 import com.nv.bookingservice.infrastructure.rabbitmq.message.SentripNotifiMessage;
 import com.nv.bookingservice.infrastructure.rabbitmq.message.UpdateRateMessage;
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.NotificationProducer;
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.SendFileTransferProducer;
+import com.nv.bookingservice.infrastructure.security.JwtTokenUtil;
 import com.nv.bookingservice.model.MailTemplate;
 import com.nv.bookingservice.model.document.Region;
 import com.nv.bookingservice.model.elk.ProductElk;
 import com.nv.bookingservice.model.product.*;
 import com.nv.bookingservice.repositories.MailTemplateRepository;
 import com.nv.bookingservice.repositories.elk.custom.ProductServiceElkRepositoryCustom;
-import com.nv.bookingservice.repositories.MailTemplateRepository;
 import com.nv.bookingservice.repositories.nosql.RegionCustomRepository;
 import com.nv.bookingservice.repositories.product.*;
 import com.nv.bookingservice.service.MailService;
@@ -39,7 +34,6 @@ import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.modelmapper.ModelMapper;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -792,7 +786,17 @@ public class ProductServiceImpl implements ProductService {
     @Override
     public Page<ProductCardView> getPageProduct(String keyword, Long minPrice, Long maxPrice, Integer durationHours, String languageGuide, Double rate,
                                                 String locationId, List<String> amenities, Integer filterSort, Boolean isFavorite, String langCode,
-                                                Pageable pageable) {
+                                                Pageable pageable, HttpServletRequest request) {
+        String requestTokenHeader = request.getHeader(applicationConfig.getTokenKey());
+        JwtUser jwtUser = jwtTokenUtil.getJwUserFromToken(requestTokenHeader);
+        if (jwtUser != null && StringUtils.isNotBlank(keyword)) {
+            HistoryUserProduct historySearch = new HistoryUserProduct();
+            historySearch.setUserId(jwtUser.getId());
+            historySearch.setKeySearch(keyword);
+            historySearch.setIsSearch(0);
+            historySearch.setCreated(LocalDate.now());
+            historyUserProductRepository.save(historySearch);
+        }
         Page<Product> productPage = findPageProductBy(isFavorite, keyword, rate, locationId, pageable);
 
         Map<Long, List<ProductPackageObject>> map =
@@ -864,7 +868,7 @@ public class ProductServiceImpl implements ProductService {
     @Override
     public DetailProductViewApp getDetailProduct(Long id, String langCode, HttpServletRequest header) {
         Product product = productRepository.findById(id).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
-        String requestTokenHeader = header.getHeader("NVTRAVEL-TOKEN");
+        String requestTokenHeader = header.getHeader(applicationConfig.getTokenKey());
         JwtUser jwtUser = jwtTokenUtil.getJwUserFromToken(requestTokenHeader);
         DetailProductViewApp detailProductViewApp = modelMapper.map(product, DetailProductViewApp.class);
 
@@ -926,7 +930,7 @@ public class ProductServiceImpl implements ProductService {
                     case 2 -> product.setCount1(product.getCount2() + 1);
                     case 3 -> product.setCount1(product.getCount3() + 1);
                     case 4 -> product.setCount1(product.getCount4() + 1);
-                    case 5 -> product.setCount1(product.getCount5() + 1);
+                    default -> product.setCount1(product.getCount5() + 1);
                 }
                 Long countPoint = product.getCount1() * 2 + product.getCount2() * 4 + product.getCount3() * 6 + product.getCount4() * 8 + product.getCount5() * 10;
                 BigDecimal rate = BigDecimal.valueOf(countPoint / product.getCommentCount());
@@ -961,7 +965,7 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public List<ProductInspirationPlaces> getHistoryProduct(Long userId,HttpServletRequest header, Pageable pageable){
-        String requestTokenHeader = header.getHeader("NVTRAVEL-TOKEN");
+        String requestTokenHeader = header.getHeader(applicationConfig.getTokenKey());
         JwtUser jwtUser = jwtTokenUtil.getJwUserFromToken(requestTokenHeader);
         List<HistoryUserProduct> historyUserProducts = historyUserProductRepository.listProductHistory(jwtUser.getId(), pageable);
         if(historyUserProducts != null){
@@ -974,4 +978,16 @@ public class ProductServiceImpl implements ProductService {
         return new ArrayList<>();
     }
 
+    @Override
+    public List<Map<String, Object>> getHistorySearch(HttpServletRequest header) {
+        String requestTokenHeader = header.getHeader(applicationConfig.getTokenKey());
+        JwtUser jwtUser = jwtTokenUtil.getJwUserFromToken(requestTokenHeader);
+        List<HistoryUserProduct> historyUserProducts = historyUserProductRepository.listSearchHistory(jwtUser.getId());
+        return historyUserProducts.stream()
+                .map(historyUserProduct -> Map.<String, Object> of(
+                        "id", historyUserProduct.getId(),
+                        "value", historyUserProduct.getKeySearch()
+                ))
+                .toList();
+    }
 }
