@@ -7,8 +7,10 @@ import com.nv.bookingservice.api.forms.product.ProgramFormCreate;
 import com.nv.bookingservice.api.view.product.ProgramListItemSelect;
 import com.nv.bookingservice.api.view.sale_services.SaleOpenDetail;
 import com.nv.bookingservice.api.view.sale_services.SaleOpenViewList;
+import com.nv.bookingservice.api.view.user.UsersInfoView;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import com.nv.bookingservice.infrastructure.exception.NVException;
+import com.nv.bookingservice.infrastructure.proxy.UserProxy;
 import com.nv.bookingservice.model.product.*;
 import com.nv.bookingservice.repositories.product.ObjectEntityRepository;
 import com.nv.bookingservice.repositories.product.ProductPackageProgramRepository;
@@ -18,6 +20,7 @@ import com.nv.bookingservice.service.product.ProgramService;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -43,6 +46,8 @@ public class ProgramServiceImpl implements ProgramService {
     private ModelMapper modelMapper;
     @Resource
     private ProductPackageProgramRepository productPackageProgramRepository;
+    @Autowired
+    private UserProxy userProxy;
 
     @Override
     public Boolean createProgram(ProgramFormCreate request) {
@@ -148,11 +153,14 @@ public class ProgramServiceImpl implements ProgramService {
             from = publishDate.atStartOfDay();
             to = from.plusDays(1);
         }
-        List<Product> pageQuery = productRepository.searchProduct(name, code, serviceType, from, to, status, supplier, pageable);
-        List<String> packageName = pageQuery.stream().filter(p -> p.getProductPackages() != null).flatMap(pn -> pn.getProductPackages().stream()).map(ProductPackage::getName).toList();
-
-        List<SaleOpenViewList> view = pageQuery.stream().map(data -> {
+        List<Product> productList = productRepository.searchProduct(name, code, serviceType, from, to, status, supplier, pageable);
+        List<String> packageName = productList.stream().filter(p -> p.getProductPackages() != null).flatMap(pn -> pn.getProductPackages().stream()).map(ProductPackage::getName).toList();
+        List<String> userId = productList.stream().map(Product::getCreatedBy).toList();
+        List<UsersInfoView> userData = userProxy.getUsers(userId);
+        Map<String,String> mapName = userData.stream().collect(Collectors.toMap(UsersInfoView::getUuid, UsersInfoView::getName));
+        List<SaleOpenViewList> view = productList.stream().map(data -> {
             SaleOpenViewList item = modelMapper.map(data, SaleOpenViewList.class);
+            item.setCreatedBy(mapName.get(data.getCreatedBy()));
             DoubleSummaryStatistics prices =
                     data.getProductPackages().stream()
                             .flatMap(pk -> pk.getProductPackageObjects().stream())
@@ -172,7 +180,7 @@ public class ProgramServiceImpl implements ProgramService {
             return item;
         }).toList();
 
-        return new PageImpl<>(view, pageable, pageQuery.size());
+        return new PageImpl<>(view, pageable, productList.size());
     }
 
     @Override

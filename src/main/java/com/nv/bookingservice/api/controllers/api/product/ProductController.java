@@ -1,10 +1,12 @@
 package com.nv.bookingservice.api.controllers.api.product;
 
+import com.nv.bookingservice.api.forms.product.HistoryProductForm;
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.service.product.ProductService;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.AllArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.data.domain.Pageable;
@@ -57,9 +59,30 @@ public class ProductController {
 
     @GetMapping("/detail")
     public ResponseObject pageProduct(@Parameter(description = "Id của dịch vụ", example = "1") @RequestParam(value = "id") Long id,
-                                      @RequestParam(value = "langCode", defaultValue = "vi") String langCode) {
+                                      @RequestParam(value = "langCode", defaultValue = "vi") String langCode,
+                                      HttpServletRequest header) {
         String langCodeVariable = "vi";
         if (Boolean.TRUE.equals(StringUtils.isBlank(langCode))) langCode = langCodeVariable;
-        return new ResponseObject(productService.getDetailProduct(id, langCode));
+        return new ResponseObject(productService.getDetailProduct(id, langCode, header));
+    }
+
+    @GetMapping("/home/inspire")
+    public ResponseObject getInspirationPlaces(@RequestParam(value = "locationId",required = false) String locationId,
+                                               @RequestParam(value = "address", required = false) String address,
+                                               @RequestParam(value = "isSmall") Boolean isSmall,
+                                               Pageable pageable){
+        return new ResponseObject(productService.getInpireationPlaces(locationId, address, isSmall, pageable));
+    }
+
+    @GetMapping("/home/top10")
+    public ResponseObject getTopExperience(Pageable pageable){
+        return new ResponseObject(productService.getTopExperience(pageable));
+    }
+
+    @GetMapping("/home/get-view-history")
+    public ResponseObject getNearViewHome(@RequestParam(value = "userId") Long id,
+                                          HttpServletRequest header,
+                                          Pageable pageable){
+        return new ResponseObject(productService.getHistoryProduct(id,header, pageable));
     }
 }

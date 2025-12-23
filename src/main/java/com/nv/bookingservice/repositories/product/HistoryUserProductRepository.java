@@ -1,0 +1,19 @@
+package com.nv.bookingservice.repositories.product;
+
+import com.nv.bookingservice.model.product.HistoryUserProduct;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+
+@Repository
+public interface HistoryUserProductRepository extends JpaRepository<HistoryUserProduct, Long> {
+    @Query("""
+    select hp FROM HistoryUserProduct hp
+        where hp.userId = :userId
+            ORDER BY hp.userId DESC
+    """)
+    List<HistoryUserProduct> listProductHistory(Long userId, Pageable pageable);
+}

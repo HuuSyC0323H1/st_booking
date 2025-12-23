@@ -5,19 +5,19 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nv.bookingservice.api.forms.RequestForm;
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.api.view.user.UserInfo;
+import com.nv.bookingservice.api.view.user.UsersInfoView;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import com.nv.bookingservice.infrastructure.exception.NVException;
 import com.nv.bookingservice.repositories.UserRepository;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
 import org.springframework.http.*;
 import org.springframework.stereotype.Repository;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -55,11 +55,12 @@ public class UserProxy implements UserRepository {
         try {
             body = restTemplate.postForObject(applicationConfig.getUserIdUrl(), requestForm, ResponseObject.class);
             if (body != null) {
-                return mapper.convertValue(body.getData(), new TypeReference<>() {});
+                return mapper.convertValue(body.getData(), new TypeReference<>() {
+                });
             }
         } catch (RestClientException ignored) {
         }
-        return null;
+        return Collections.emptyList();
     }
 
     @Override
@@ -80,6 +81,32 @@ public class UserProxy implements UserRepository {
         }
     }
 
+    public List<UsersInfoView> getUsers(List<String> ids) {
+        HttpHeaders headers = new HttpHeaders();
+        HttpEntity<List<String>> request = new HttpEntity<>(ids, headers);
+        try {
+            ResponseEntity<ResponseObject> responseEntity =
+                    restTemplate.exchange(
+                            applicationConfig.getUsersInfoUrl(),
+                            HttpMethod.POST,
+                            request,
+                            ResponseObject.class
+                    );
+
+
+            if (responseEntity.getStatusCode() == HttpStatus.OK) {
+                ResponseObject body = responseEntity.getBody();
+                if (body != null) {
+                    return mapper.convertValue(body.getData(), new TypeReference<>() {
+                    });
+                }
+            }
+        } catch (Exception e) {
+            throw new NVException(e.getMessage());
+        }
+        return null;
+    }
+
     @Override
     public List<UserInfo> getUserAdmin(String token) {
         HttpHeaders headers = new HttpHeaders();
@@ -91,7 +118,8 @@ public class UserProxy implements UserRepository {
             if (responseEntity.getStatusCode() == HttpStatus.OK) {
                 ResponseObject responseObject = responseEntity.getBody();
                 if (responseObject != null) {
-                    return mapper.convertValue(responseObject.getData(), new TypeReference<>() {});
+                    return mapper.convertValue(responseObject.getData(), new TypeReference<>() {
+                    });
                 }
             }
         } catch (Exception e) {

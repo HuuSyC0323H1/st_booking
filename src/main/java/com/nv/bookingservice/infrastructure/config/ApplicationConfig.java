@@ -73,4 +73,7 @@ public class ApplicationConfig {
 
     @Value("${bucket.service}")
     private String bucketService;
+
+    @Value("${get.users.info}")
+    private String usersInfoUrl;
 }

@@ -1,10 +1,12 @@
 package com.nv.bookingservice.service.product;
 
 import com.nv.bookingservice.api.forms.product.ApproveForm;
+import com.nv.bookingservice.api.forms.product.HistoryProductForm;
 import com.nv.bookingservice.api.forms.product.ProductForm;
 import com.nv.bookingservice.api.forms.product.UpdateProductForm;
 import com.nv.bookingservice.api.view.product.*;
 import com.nv.bookingservice.infrastructure.rabbitmq.message.UpdateRateMessage;
+import com.nv.bookingservice.model.product.HistoryUserProduct;
 import com.nv.bookingservice.model.product.Product;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -35,11 +37,18 @@ public interface ProductService {
 
     Page<ProductCardView> getPageProduct(String keyword, Long minPrice, Long maxPrice, Integer durationHours, String languageGuide, Double rate, String locationId, List<String> amenities, Integer filterSort, Boolean isFavorite, String langCode, Pageable pageable);
 
-    DetailProductViewApp getDetailProduct(Long id, String langCode);
+
+    DetailProductViewApp getDetailProduct(Long id, String langCode, HttpServletRequest header);
 
     Boolean approveProduct(@Valid ApproveForm request);
 
     Page<ProductListItemSelect> listProductItemSelect(Pageable pageable);
 
     void updateInfoProduct(UpdateRateMessage message);
+
+    List<ProductInspirationPlaces> getInpireationPlaces(String locationId, String address, Boolean isSmall, Pageable pageable);
+
+    List<ProductInspirationPlaces> getTopExperience(Pageable pageable);
+
+    List<ProductInspirationPlaces> getHistoryProduct(Long userId,HttpServletRequest header, Pageable pageable);
 }
