@@ -3,13 +3,19 @@ package com.nv.bookingservice.service.product.impl;
 import com.nv.bookingservice.api.forms.product.*;
 import com.nv.bookingservice.api.view.product.*;
 import com.nv.bookingservice.api.view.user.UserInfo;
+import com.nv.bookingservice.api.view.user.UserInfo;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.config.EntityPageIntoDtoPage;
 import com.nv.bookingservice.infrastructure.constants.Constant;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import com.nv.bookingservice.infrastructure.constants.MailType;
+import com.nv.bookingservice.infrastructure.constants.MailType;
 import com.nv.bookingservice.infrastructure.constants.ProductStatus;
 import com.nv.bookingservice.infrastructure.exception.NVException;
+import com.nv.bookingservice.infrastructure.object.JwtUser;
+import com.nv.bookingservice.infrastructure.proxy.UserProxy;
+import com.nv.bookingservice.infrastructure.security.JwtTokenUtil;
+import com.nv.bookingservice.model.MailTemplate;
 import com.nv.bookingservice.infrastructure.proxy.UserProxy;
 import com.nv.bookingservice.infrastructure.rabbitmq.message.SentripNotifiMessage;
 import com.nv.bookingservice.infrastructure.rabbitmq.message.UpdateRateMessage;
@@ -17,7 +23,10 @@ import com.nv.bookingservice.infrastructure.rabbitmq.producer.NotificationProduc
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.SendFileTransferProducer;
 import com.nv.bookingservice.model.MailTemplate;
 import com.nv.bookingservice.model.document.Region;
+import com.nv.bookingservice.model.elk.ProductElk;
 import com.nv.bookingservice.model.product.*;
+import com.nv.bookingservice.repositories.MailTemplateRepository;
+import com.nv.bookingservice.repositories.elk.custom.ProductServiceElkRepositoryCustom;
 import com.nv.bookingservice.repositories.MailTemplateRepository;
 import com.nv.bookingservice.repositories.nosql.RegionCustomRepository;
 import com.nv.bookingservice.repositories.product.*;
@@ -91,6 +100,12 @@ public class ProductServiceImpl implements ProductService {
     private SendFileTransferProducer sendFileTransferProducer;
     @Resource
     private ApplicationConfig applicationConfig;
+    @Resource
+    private ProductServiceElkRepositoryCustom productServiceElkRepositoryCustom;
+    @Resource
+    private HistoryUserProductRepository historyUserProductRepository;
+    @Resource
+    private JwtTokenUtil jwtTokenUtil;
 
     private final Random random = new Random();
 
@@ -594,6 +609,7 @@ public class ProductServiceImpl implements ProductService {
 
         return view;
     }
+
     private ProductLocationView toLocationView(ProductLocation e) {
         ProductLocationView v = new ProductLocationView();
         v.setId(e.getId());
@@ -601,12 +617,14 @@ public class ProductServiceImpl implements ProductService {
         v.setNameLocation(e.getNameLocation());
         return v;
     }
+
     private ProductImagesDescriptionView toImageView(ProductImagesDescription e) {
         return ProductImagesDescriptionView.builder()
                 .url(e.getUrl())
                 .description(e.getDescription())
                 .build();
     }
+
     private ProductPoliciesView toPolicyView(ProductPolicies e) {
 
         ProductPoliciesView v = new ProductPoliciesView();
@@ -620,6 +638,7 @@ public class ProductServiceImpl implements ProductService {
 
         return v;
     }
+
     private ProductPackageView toPackageView(ProductPackage p) {
 
         ProductPackageView v = new ProductPackageView();
@@ -664,6 +683,7 @@ public class ProductServiceImpl implements ProductService {
 
         return v;
     }
+
     @Override
     public Page<ProductListViewTool> searchProductTool(
             String keyword,
@@ -842,9 +862,10 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
-    public DetailProductViewApp getDetailProduct(Long id, String langCode) {
+    public DetailProductViewApp getDetailProduct(Long id, String langCode, HttpServletRequest header) {
         Product product = productRepository.findById(id).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
-
+        String requestTokenHeader = header.getHeader("NVTRAVEL-TOKEN");
+        JwtUser jwtUser = jwtTokenUtil.getJwUserFromToken(requestTokenHeader);
         DetailProductViewApp detailProductViewApp = modelMapper.map(product, DetailProductViewApp.class);
 
         List<ProductImagesDescription> imagesDescriptions = productImagesDescriptionRepository.findAByProductId(id);
@@ -861,7 +882,7 @@ public class ProductServiceImpl implements ProductService {
         List<Long> productTypePolicy = detailProductViewApp.getProductPolicies().stream().map(ProductPoliciesView::getProductTypePolicyId).toList();
         List<ProductTypePolicy> productTypePolicyList = productTypePolicyRepository.findAllById(productTypePolicy);
         Map<Long, ProductTypePolicy> mapProductTypePolicy = productTypePolicyList.stream().collect(
-                Collectors.toMap(ProductTypePolicy::getId, u -> u, (a,b) -> a));
+                Collectors.toMap(ProductTypePolicy::getId, u -> u, (a, b) -> a));
         for (ProductPoliciesView productPoliciesView : detailProductViewApp.getProductPolicies()) {
             ProductTypePolicy policy = mapProductTypePolicy.get(productPoliciesView.getProductTypePolicyId());
             productPoliciesView.setName(policy != null ? policy.getName() : "Chính sách áp dụng");
@@ -870,6 +891,10 @@ public class ProductServiceImpl implements ProductService {
         detailProductViewApp.setProductImages(imagesViews);
         detailProductViewApp.setListPrice(minAdultPrice);
         detailProductViewApp.setBookedCount(80000);
+        HistoryUserProduct history = new HistoryUserProduct();
+        history.setUserId(jwtUser.getId());
+        history.setProductId(product.getId());
+        historyUserProductRepository.save(history);
         return detailProductViewApp;
     }
 
@@ -879,7 +904,7 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
-    public Page<ProductListItemSelect> listProductItemSelect(Pageable pageable){
+    public Page<ProductListItemSelect> listProductItemSelect(Pageable pageable) {
         List<Product> listProduct = productRepository.getAll(pageable);
         List<ProductListItemSelect> view = listProduct.stream().map(data -> modelMapper.map(data, ProductListItemSelect.class)).toList();
         return new PageImpl<>(view, pageable, listProduct.size());
@@ -914,4 +939,39 @@ public class ProductServiceImpl implements ProductService {
             log.warn(e.getMessage());
         }
     }
+    @Override
+    public List<ProductInspirationPlaces> getInpireationPlaces(String locationId, String address, Boolean isSmall, Pageable pageable) {
+        List<ProductElk> productElk = productServiceElkRepositoryCustom.getListProductWithFilter(locationId, address, isSmall, pageable);
+        List<ProductInspirationPlaces> view = new ArrayList<>();
+        if (productElk != null) {
+            view = productElk.stream().map(pe -> modelMapper.map(pe, ProductInspirationPlaces.class)).toList();
+        }
+        return view;
+    }
+
+    @Override
+    public List<ProductInspirationPlaces> getTopExperience(Pageable pageable) {
+        List<ProductElk> productElks = productServiceElkRepositoryCustom.getListProduct(pageable);
+        List<ProductInspirationPlaces> view = new ArrayList<>();
+        if (productElks != null) {
+            view = productElks.stream().map(pe -> modelMapper.map(pe, ProductInspirationPlaces.class)).toList();
+        }
+        return view;
+    }
+
+    @Override
+    public List<ProductInspirationPlaces> getHistoryProduct(Long userId,HttpServletRequest header, Pageable pageable){
+        String requestTokenHeader = header.getHeader("NVTRAVEL-TOKEN");
+        JwtUser jwtUser = jwtTokenUtil.getJwUserFromToken(requestTokenHeader);
+        List<HistoryUserProduct> historyUserProducts = historyUserProductRepository.listProductHistory(jwtUser.getId(), pageable);
+        if(historyUserProducts != null){
+            List<Long> listId = historyUserProducts.stream().map(HistoryUserProduct::getId).toList();
+            List<ProductElk> productElksLists = productServiceElkRepositoryCustom.getListProductByIds(listId, pageable);
+            if (productElksLists != null) {
+                return productElksLists.stream().map(pe -> modelMapper.map(pe, ProductInspirationPlaces.class)).toList();
+            }
+        }
+        return new ArrayList<>();
+    }
+
 }

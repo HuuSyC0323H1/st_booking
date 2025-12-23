@@ -29,4 +29,9 @@ public class LocationController {
                                            Pageable pageable){
         return new ResponseObject(locationService.getWardList(name, provinceId, pageable));
     }
+
+    @GetMapping("/inspired")
+    public ResponseObject getInspireLocation(){
+        return new ResponseObject(locationService.getInpirationLocation());
+    }
 }
