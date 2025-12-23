@@ -12,8 +12,9 @@ import java.util.List;
 public interface HistoryUserProductRepository extends JpaRepository<HistoryUserProduct, Long> {
     @Query("""
     select hp FROM HistoryUserProduct hp
-        where hp.userId = :userId
-            ORDER BY hp.userId DESC
+        where hp.userId = :userId and hp.isSearch = 1
+            ORDER BY hp.created DESC
+                limit 10
     """)
     List<HistoryUserProduct> listProductHistory(Long userId, Pageable pageable);
 
