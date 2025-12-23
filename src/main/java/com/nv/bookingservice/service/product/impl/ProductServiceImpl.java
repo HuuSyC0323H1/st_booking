@@ -61,6 +61,8 @@ public class ProductServiceImpl implements ProductService {
     @Resource
     private ProductPackageRepository productPackageRepository;
     @Resource
+    private ProductTypeRepository productTypeRepository;
+    @Resource
     private ProductLocationRepository productLocationRepository;
     @Resource
     private ProductPoliciesRepository productPoliciesRepository;
@@ -904,6 +906,13 @@ public class ProductServiceImpl implements ProductService {
         List<Product> listProduct = productRepository.getAll(pageable);
         List<ProductListItemSelect> view = listProduct.stream().map(data -> modelMapper.map(data, ProductListItemSelect.class)).toList();
         return new PageImpl<>(view, pageable, listProduct.size());
+    }
+    @Override
+    public Page<ProductTypeView> listProductType(Pageable pageable) {
+        Page<ProductType> page = productTypeRepository.findAll(pageable);
+        return page.map(productType ->
+                modelMapper.map(productType, ProductTypeView.class)
+        );
     }
 
     @Override
