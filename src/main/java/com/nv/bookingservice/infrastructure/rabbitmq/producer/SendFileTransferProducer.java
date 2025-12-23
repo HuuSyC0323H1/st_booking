@@ -1,5 +1,7 @@
 package com.nv.bookingservice.infrastructure.rabbitmq.producer;
 
+import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
+import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.AmqpException;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
@@ -17,19 +19,24 @@ import java.util.List;
 @Component
 @Slf4j
 public class SendFileTransferProducer {
-    @Autowired
+    @Resource
     private RabbitTemplate rabbitTemplate;
-
-    @Value("${storage.transfer.exchange}")
-    private String storageTransferExchange;
-
-    @Value("${storage.transfer.routingkey}")
-    private String storageTransferRoutingkey;
+    @Resource
+    private ApplicationConfig applicationConfig;
 
     public void sendToQueue(List<String> urlFileList) {
         try {
-            rabbitTemplate.convertAndSend(storageTransferExchange, storageTransferRoutingkey, urlFileList);
+            rabbitTemplate.convertAndSend(applicationConfig.getStorageTransferExchange(), applicationConfig.getStorageTransferRoutingkey(), urlFileList);
         } catch (AmqpException e) {
+            log.error(e.getMessage(), e);
+        }
+    }
+
+    public void sendToQueue(String... url) {
+        try {
+            rabbitTemplate.convertAndSend(applicationConfig.getTransferFileExchange(), applicationConfig.getTransferFileRoutingKey(), url);
+        } catch (
+                AmqpException e) {
             log.error(e.getMessage(), e);
         }
     }

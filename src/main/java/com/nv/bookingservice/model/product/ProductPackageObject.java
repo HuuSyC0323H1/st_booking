@@ -35,6 +35,12 @@ public class ProductPackageObject {
     @Column(name = "list_price", precision = 15, scale = 2)
     private BigDecimal listPrice;
 
+    @Column(name = "minimum_quantity")
+    private Integer minimumQuantity;
+
+    @Column(name = "multiples")
+    private Integer multiples;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
