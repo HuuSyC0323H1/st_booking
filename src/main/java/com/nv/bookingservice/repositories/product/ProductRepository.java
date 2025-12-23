@@ -129,4 +129,11 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     """)
     List<Product> getAll(Pageable pageable);
 
+    @Query("""
+    SELECT DISTINCT p FROM Product p JOIN ProductType pt ON pt.id = p.productTypeId WHERE pt.code IN :codeList
+    """)
+    Page<Product> findProductByProductTypeAndLangCode(
+            @Param("codeList") List<String> codeList,
+            Pageable pageable
+    );
 }

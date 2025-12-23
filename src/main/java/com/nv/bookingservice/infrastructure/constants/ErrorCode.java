@@ -5,6 +5,7 @@ import java.io.Serializable;
 public enum ErrorCode implements Serializable {
     SUCCESS,
     ERRORS,
+    ERR_REQUIRE_ADULT,
     TOKEN_INVALID,
     CHECKSUM_INVALID,
     SYSTEM_ERROR,
@@ -65,6 +66,7 @@ public enum ErrorCode implements Serializable {
     INVALID_PARAMETER_TYPE,
 
     PRODUCT_TYPE_POLICY_NOT_FOUND,
+    PRODUCT_TYPE_MISS,
     PRODUCT_NOT_FOUND,
     PLATFORM_FEE_REQUIRED,
     PRODUCT_LOCATION_NOT_FOUND,
