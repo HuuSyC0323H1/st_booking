@@ -868,7 +868,14 @@ public class ProductServiceImpl implements ProductService {
     @Override
     public DetailProductViewApp getDetailProduct(Long id, String langCode, HttpServletRequest header) {
         Product product = productRepository.findById(id).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
-        String requestTokenHeader = header.getHeader(applicationConfig.getTokenKey());
+        String requestTokenHeader = header.getHeader("NVTRAVEL-TOKEN");
+        if (StringUtils.isBlank(requestTokenHeader)) {
+            JwtUser jwtUser = jwtTokenUtil.getJwUserFromToken(requestTokenHeader);
+            HistoryUserProduct history = new HistoryUserProduct();
+            history.setUserId(jwtUser.getId());
+            history.setProductId(product.getId());
+            historyUserProductRepository.save(history);
+        }
         JwtUser jwtUser = jwtTokenUtil.getJwUserFromToken(requestTokenHeader);
         DetailProductViewApp detailProductViewApp = modelMapper.map(product, DetailProductViewApp.class);
 
@@ -895,10 +902,6 @@ public class ProductServiceImpl implements ProductService {
         detailProductViewApp.setProductImages(imagesViews);
         detailProductViewApp.setListPrice(minAdultPrice);
         detailProductViewApp.setBookedCount(80000);
-        HistoryUserProduct history = new HistoryUserProduct();
-        history.setUserId(jwtUser.getId());
-        history.setProductId(product.getId());
-        historyUserProductRepository.save(history);
         return detailProductViewApp;
     }
 
@@ -943,6 +946,7 @@ public class ProductServiceImpl implements ProductService {
             log.warn(e.getMessage());
         }
     }
+
     @Override
     public List<ProductInspirationPlaces> getInpireationPlaces(String locationId, String address, Boolean isSmall, Pageable pageable) {
         List<ProductElk> productElk = productServiceElkRepositoryCustom.getListProductWithFilter(locationId, address, isSmall, pageable);
@@ -964,11 +968,11 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
-    public List<ProductInspirationPlaces> getHistoryProduct(Long userId,HttpServletRequest header, Pageable pageable){
-        String requestTokenHeader = header.getHeader(applicationConfig.getTokenKey());
+    public List<ProductInspirationPlaces> getHistoryProduct(HttpServletRequest header, Pageable pageable) {
+        String requestTokenHeader = header.getHeader("NVTRAVEL-TOKEN");
         JwtUser jwtUser = jwtTokenUtil.getJwUserFromToken(requestTokenHeader);
         List<HistoryUserProduct> historyUserProducts = historyUserProductRepository.listProductHistory(jwtUser.getId(), pageable);
-        if(historyUserProducts != null){
+        if (historyUserProducts != null) {
             List<Long> listId = historyUserProducts.stream().map(HistoryUserProduct::getId).toList();
             List<ProductElk> productElksLists = productServiceElkRepositoryCustom.getListProductByIds(listId, pageable);
             if (productElksLists != null) {

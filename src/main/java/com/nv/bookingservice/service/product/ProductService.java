@@ -1,12 +1,10 @@
 package com.nv.bookingservice.service.product;
 
 import com.nv.bookingservice.api.forms.product.ApproveForm;
-import com.nv.bookingservice.api.forms.product.HistoryProductForm;
 import com.nv.bookingservice.api.forms.product.ProductForm;
 import com.nv.bookingservice.api.forms.product.UpdateProductForm;
 import com.nv.bookingservice.api.view.product.*;
 import com.nv.bookingservice.infrastructure.rabbitmq.message.UpdateRateMessage;
-import com.nv.bookingservice.model.product.HistoryUserProduct;
 import com.nv.bookingservice.model.product.Product;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -53,7 +51,7 @@ public interface ProductService {
 
     List<ProductInspirationPlaces> getTopExperience(Pageable pageable);
 
-    List<ProductInspirationPlaces> getHistoryProduct(Long userId,HttpServletRequest header, Pageable pageable);
+    List<ProductInspirationPlaces> getHistoryProduct(HttpServletRequest header, Pageable pageable);
 
     List<Map<String, Object>> getHistorySearch(HttpServletRequest header);
 }
