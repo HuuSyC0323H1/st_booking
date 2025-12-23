@@ -162,6 +162,14 @@ public class ProductServiceImpl implements ProductService {
 
         List<ProductPackage> productPackageList = new ArrayList<>();
         for (ProductPackageForm productPackageForm : request.getPackages()) {
+            Set<Long> objectIds = productPackageForm.getPackageObjectForms().stream().map(PackageObjectForm::getObjectId).collect(Collectors.toSet());
+            List<ObjectEntity> objectEntities = objectRepository.findObjectEntitiesByIdIn(new ArrayList<>(objectIds));
+            boolean hasAdult = objectEntities.stream()
+                    .anyMatch(o -> Constant.ObjectEntity.ObjectCode.ADULT.equals(o.getCode()));
+            if (!hasAdult) {
+                throw new NVException(ErrorCode.ERR_REQUIRE_ADULT);
+            }
+
             ProductPackage productPackage = modelMapper.map(productPackageForm, ProductPackage.class);
             productPackage.setCode(generateCode(now, request.getProductTypeCode(), true));
             productPackage.setProductId(productId);
@@ -759,6 +767,11 @@ public class ProductServiceImpl implements ProductService {
         return code;
     }
 
+    private List<String> groupCodeProductType(Integer type) {
+        Map<Integer, List<String>> groups = Map.of(1, List.of("TICKET", "SPA"), 2, List.of("DAY_TOUR", "MULTI_DAY_TOUR"), 3, List.of("DAY_CRUISE", "OVERNIGHT_CRUISE"));
+        return groups.getOrDefault(type, null);
+    }
+
     private String generateAutoCode(LocalDateTime local, Boolean isPackage, String key) {
         String yy = String.format("%02d", local.getYear() % 100);
         String mm = String.format("%02d", local.getMonthValue());
@@ -807,32 +820,9 @@ public class ProductServiceImpl implements ProductService {
                                         .flatMap(pkg -> pkg.getProductPackageObjects().stream())
                                         .toList()
                         ));
-        return entityPageIntoDtoPage.mapFilterEntityPageIntoDtoPages(productPage, null, product -> {
-            ProductCardView cardView = modelMapper.map(product, ProductCardView.class);
-
-            List<ProductPackageObject> productPackageObjects = map.get(product.getId());
-            Map<Long, List<ProductPackageObject>> mapProductPackageObjects = productPackageObjects.stream().collect(
-                    Collectors.groupingBy(ProductPackageObject::getObjectId));
-
-            ObjectEntity objectEntity = objectRepository.findByCode(Constant.ObjectEntity.ObjectCode.ADULT);
-            List<ProductPackageObject> productPackageObjectList = mapProductPackageObjects.get(objectEntity.getId());
-
-            BigDecimal price = productPackageObjectList.stream().min(Comparator.comparing(ProductPackageObject::getListPrice))
-                    .map(ProductPackageObject::getListPrice).orElse(null);
-
-            cardView.setThumbnailUrl(product.getThumbnail());
-            cardView.setDiscountPercent(20);
-            cardView.setTag("Tour trải nghiệm");
-            cardView.setBookedCount(80000);
-            cardView.setListPrice(price);
-            if (minPrice != null && maxPrice != null) {
-                if (price != null && price.compareTo(BigDecimal.valueOf(minPrice)) >= 0 && price.compareTo(BigDecimal.valueOf(maxPrice)) <= 0) {
-                    return cardView;
-                }
-                return null;
-            }
-            return cardView;
-        }, buildProductCardComparator(filterSort), pageable);
+        return entityPageIntoDtoPage.mapFilterEntityPageIntoDtoPages(productPage, null,
+                product -> mapProductCardViewFormProduct(product, map, minPrice, maxPrice),
+                buildProductCardComparator(filterSort), pageable);
     }
 
     private Page<Product> findPageProductBy(Boolean isFavorite, String keyword, Double rate, String locationId, Pageable pageable) {
@@ -876,7 +866,6 @@ public class ProductServiceImpl implements ProductService {
             history.setProductId(product.getId());
             historyUserProductRepository.save(history);
         }
-        JwtUser jwtUser = jwtTokenUtil.getJwUserFromToken(requestTokenHeader);
         DetailProductViewApp detailProductViewApp = modelMapper.map(product, DetailProductViewApp.class);
 
         List<ProductImagesDescription> imagesDescriptions = productImagesDescriptionRepository.findAByProductId(id);
@@ -993,5 +982,53 @@ public class ProductServiceImpl implements ProductService {
                         "value", historyUserProduct.getKeySearch()
                 ))
                 .toList();
+    }
+
+    @Override
+    public Page<ProductCardView> pageTabProduct(Integer type, String langCode, Pageable pageable, HttpServletRequest request) {
+        List<String> productTypeCode = groupCodeProductType(type);
+        if (productTypeCode != null) {
+            Page<Product> productPage = productRepository.findProductByProductTypeAndLangCode(productTypeCode, pageable);
+            Map<Long, List<ProductPackageObject>> map =
+                    productPage.stream()
+                            .collect(Collectors.toMap(
+                                    Product::getId,
+                                    product -> product.getProductPackages().stream()
+                                            .flatMap(pkg -> pkg.getProductPackageObjects().stream())
+                                            .toList()
+                            ));
+            return entityPageIntoDtoPage.mapFilterEntityPageIntoDtoPages(productPage, null,
+                    product -> mapProductCardViewFormProduct(product, map, null, null),
+                    buildProductCardComparator(null), pageable);
+        } else {
+            throw new NVException(ErrorCode.PRODUCT_TYPE_MISS);
+        }
+    }
+
+    private ProductCardView mapProductCardViewFormProduct(Product product, Map<Long, List<ProductPackageObject>> map, Long minPrice, Long maxPrice) {
+        ProductCardView cardView = modelMapper.map(product, ProductCardView.class);
+
+        List<ProductPackageObject> productPackageObjects = map.get(product.getId());
+        Map<Long, List<ProductPackageObject>> mapProductPackageObjects = productPackageObjects.stream().collect(
+                Collectors.groupingBy(ProductPackageObject::getObjectId));
+
+        ObjectEntity objectEntity = objectRepository.findByCode(Constant.ObjectEntity.ObjectCode.ADULT);
+        List<ProductPackageObject> productPackageObjectList = mapProductPackageObjects.get(objectEntity.getId());
+
+        BigDecimal price = productPackageObjectList.stream().min(Comparator.comparing(ProductPackageObject::getListPrice))
+                .map(ProductPackageObject::getListPrice).orElse(null);
+
+        cardView.setThumbnailUrl(product.getThumbnail());
+        cardView.setDiscountPercent(20);
+        cardView.setTag("Tour trải nghiệm");
+        cardView.setBookedCount(80000);
+        cardView.setListPrice(price);
+        if (minPrice != null && maxPrice != null) {
+            if (price != null && price.compareTo(BigDecimal.valueOf(minPrice)) >= 0 && price.compareTo(BigDecimal.valueOf(maxPrice)) <= 0) {
+                return cardView;
+            }
+            return null;
+        }
+        return cardView;
     }
 }
