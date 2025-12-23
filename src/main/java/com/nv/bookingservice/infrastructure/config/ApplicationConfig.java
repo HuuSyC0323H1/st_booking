@@ -49,4 +49,28 @@ public class ApplicationConfig {
 
     @Value("${send.mail.routingkey}")
     private String sendMailRoutingKey;
+
+    @Value("${st.handler.noti.exchange}")
+    private String handlerNotiExchange;
+
+    @Value("${st.handler.noti.routingkey}")
+    public String handlerNotiRoutingKey;
+
+    @Value("${transfer.file.exchange}")
+    private String transferFileExchange;
+
+    @Value("${transfer.file.routingkey}")
+    private String transferFileRoutingKey;
+
+    @Value("${storage.transfer.exchange}")
+    private String storageTransferExchange;
+
+    @Value("${storage.transfer.routingkey}")
+    private String storageTransferRoutingkey;
+
+    @Value("${bucket.tmp}")
+    private String bucketTmp;
+
+    @Value("${bucket.service}")
+    private String bucketService;
 }

@@ -36,4 +36,16 @@ public class Constant {
             interface Department {}
         }
     }
+
+    public interface Account {
+        Integer ADMIN_INTERNAL_USER_SYSTEM = 0;
+        Integer ADMIN_INTERNAL_TOUR = 1;
+        Integer ADMIN_MERCHANT = 2;
+        Integer MERCHANT = 3;
+    }
+
+    public interface KeyAvailable {
+        String APPROVE_SERVICE = "APPROVE_SERVICE";
+        String REJECT_SERVICE = "REJECT_SERVICE";
+    }
 }

@@ -3,6 +3,7 @@ package com.nv.bookingservice.service.product.impl;
 import com.nv.bookingservice.api.forms.product.*;
 import com.nv.bookingservice.api.view.product.*;
 import com.nv.bookingservice.api.view.user.UserInfo;
+import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.config.EntityPageIntoDtoPage;
 import com.nv.bookingservice.infrastructure.constants.Constant;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
@@ -10,7 +11,10 @@ import com.nv.bookingservice.infrastructure.constants.MailType;
 import com.nv.bookingservice.infrastructure.constants.ProductStatus;
 import com.nv.bookingservice.infrastructure.exception.NVException;
 import com.nv.bookingservice.infrastructure.proxy.UserProxy;
+import com.nv.bookingservice.infrastructure.rabbitmq.message.SentripNotifiMessage;
 import com.nv.bookingservice.infrastructure.rabbitmq.message.UpdateRateMessage;
+import com.nv.bookingservice.infrastructure.rabbitmq.producer.NotificationProducer;
+import com.nv.bookingservice.infrastructure.rabbitmq.producer.SendFileTransferProducer;
 import com.nv.bookingservice.model.MailTemplate;
 import com.nv.bookingservice.model.document.Region;
 import com.nv.bookingservice.model.product.*;
@@ -26,6 +30,7 @@ import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.modelmapper.ModelMapper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -80,6 +85,12 @@ public class ProductServiceImpl implements ProductService {
     private MailTemplateRepository mailTemplateRepository;
     @Resource
     private UserProxy userProxy;
+    @Resource
+    private NotificationProducer notificationProducer;
+    @Resource
+    private SendFileTransferProducer sendFileTransferProducer;
+    @Resource
+    private ApplicationConfig applicationConfig;
 
     private final Random random = new Random();
 
@@ -89,12 +100,19 @@ public class ProductServiceImpl implements ProductService {
         String token = SecurityUtils.getTokenFormHttpServletRequest(httpServletRequest);
         log.info("Create product {}", request.toString());
         LocalDateTime now = LocalDateTime.now();
+        List<String> urlFile = new ArrayList<>();
         Product product = modelMapper.map(request, Product.class);
         product.setCode(generateCode(now, request.getProductTypeCode(), false));
         product.setThumbnail(String.join(",", request.getThumbnail()));
         product.setCreatedAt(now);
         product.setStatus(request.getStatus());
         product = productRepository.save(product);
+
+        for (String url : request.getThumbnail()) {
+            String urlImage = url.substring(applicationConfig.getBucketTmp().length() + 1);
+            urlFile.add(urlImage);
+        }
+
         Long productId = product.getId();
         List<ProductLocation> productLocations = request.getProductLocations().stream().map(t -> {
             ProductLocation productLocation = modelMapper.map(t, ProductLocation.class);
@@ -111,6 +129,8 @@ public class ProductServiceImpl implements ProductService {
                     productImagesDescription.setProductId(productId);
                     productImagesDescription.setCreatedAt(now);
                     productImagesDescription.setCreatedBy(request.getCreatedBy());
+                    String urlImage = productImagesDescriptionReq.getUrl().substring(applicationConfig.getBucketTmp().length() + 1);
+                    urlFile.add(urlImage);
                     return productImagesDescription;
                 })
                 .toList();
@@ -157,6 +177,10 @@ public class ProductServiceImpl implements ProductService {
                     ProductPackageInfoSchedule info = modelMapper.map(infoForm, ProductPackageInfoSchedule.class);
                     info.setProductGroupPackageSchedule(group);
                     info.setCreatedBy(request.getCreatedBy());
+                    for (String url : infoForm.getUrlImages()) {
+                        String urlImage = url.substring(applicationConfig.getBucketTmp().length() + 1);
+                        urlFile.add(urlImage);
+                    }
                     info.setUrlImages(String.join(",", infoForm.getUrlImages()));
                     info.setCreatedAt(now);
                     return info;
@@ -188,22 +212,36 @@ public class ProductServiceImpl implements ProductService {
             productPackageList.add(productPackage);
         }
         productPackageRepository.saveAll(productPackageList);
-
+        // Move files from tmp folder -> service
+        urlFile.forEach(url -> sendFileTransferProducer.sendToQueue(url, url, applicationConfig.getBucketTmp(), applicationConfig.getBucketService()));
         //Gửi thông báo và mail đến admin
         if (request.getStatus() == 1) {
+            Map<String, Object> data = new HashMap<>();
+            data.put("code", Constant.KeyAvailable.APPROVE_SERVICE);
+
             List<UserInfo> userInfos = userProxy.getUserAdmin(token);
+            List<Map<String, Object>> accounts = new ArrayList<>();
             for (UserInfo userInfo : userInfos) {
-                if (userInfo != null) {
-                    if (StringUtils.isNotBlank(userInfo.getEmail())) {
-                        MailTemplate mailTemplate = mailTemplateRepository.findByCode(MailType.APPROVE_SERVICE.getCode());
-                        mailService.sendMail(mailTemplate, MailType.APPROVE_SERVICE.getCode(), userInfo.getEmail());
-                    }
-                    Map<String, Object> data = new HashMap<>();
-                    data.put("uuid", userInfo.getUuid());
-                    data.put("title", "Có dịch vụ mới đã được đăng ký");
-                    data.put("body", "Dịch vụ " + product.getName() + " đã được cập nhật và chờ duyệt");
-                    data.put("type", "PRODUCT_SERVICE");
+                if (userInfo != null && StringUtils.isNotBlank(userInfo.getEmail()) &&
+                        (Constant.Account.ADMIN_INTERNAL_USER_SYSTEM.equals(userInfo.getRole()) || Constant.Account.ADMIN_INTERNAL_TOUR.equals(userInfo.getRole()))
+                ) {
+                    MailTemplate mailTemplate = mailTemplateRepository.findByCode(MailType.APPROVE_SERVICE.getCode());
+                    mailService.sendMail(mailTemplate, MailType.APPROVE_SERVICE.getCode(), userInfo.getEmail());
+
+                    Map<String, Object> account = new HashMap<>();
+                    account.put("uuid", userInfo.getUuid());
+                    accounts.add(account);
                 }
+            }
+            data.put("serviceId", product.getId());
+            data.put("serviceName", product.getName());
+            data.put("accounts", accounts);
+            data.put("langCode", "vi");
+            if (!accounts.isEmpty()) {
+                SentripNotifiMessage sentripNotifiMessage = new SentripNotifiMessage();
+                sentripNotifiMessage.setData(data);
+                sentripNotifiMessage.setNotificationType("SERVICE");
+                notificationProducer.sendToQueue(sentripNotifiMessage);
             }
         }
 

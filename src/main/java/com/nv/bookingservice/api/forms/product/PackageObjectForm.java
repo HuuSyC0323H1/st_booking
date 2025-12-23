@@ -15,4 +15,8 @@ public class PackageObjectForm {
     private Long objectId;
 
     private Long listPrice;
+
+    private Integer minimumQuantity;
+
+    private Integer multiples;
 }

@@ -30,5 +30,5 @@ public class UserInfo {
 
     private String device;
 
-    private String type;
+    private Integer role;
 }
