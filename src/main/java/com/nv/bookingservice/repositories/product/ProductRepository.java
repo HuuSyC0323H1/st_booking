@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface ProductRepository extends JpaRepository<Product, Long> {
@@ -87,17 +88,31 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             Pageable pageable
     );
 
-    @Query("""
-    SELECT DISTINCT p FROM Product p
-    LEFT JOIN ProductType pt ON pt.id = p.productTypeId
-    LEFT JOIN ProductTypeLogic ptl ON ptl.id = pt.productTypeLogicId
-    WHERE (:keyword IS NULL OR
-           LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%')) OR
-           LOWER(p.code) LIKE LOWER(CONCAT('%', :keyword, '%')))
-      AND (:status IS NULL OR p.status = :status)
-      AND (:createdAt IS NULL OR p.createdAt >= :createdAt)
-      AND (:type IS NULL OR LOWER(ptl.type) = LOWER(:type))
-""")
+    @Query(
+            value = """
+        SELECT p.*
+        FROM product p
+        LEFT JOIN product_type pt ON pt.id = p.product_type_id
+        WHERE (:keyword IS NULL 
+               OR LOWER(p.name) LIKE CONCAT('%', LOWER(:keyword), '%')
+               OR LOWER(p.code) LIKE CONCAT('%', LOWER(:keyword), '%'))
+          AND (:status IS NULL OR p.status = :status)
+          AND (:createdAt IS NULL OR p.created_at >= :createdAt)
+          AND (:type IS NULL OR LOWER(pt.code) = LOWER(:type))
+        """,
+            countQuery = """
+        SELECT COUNT(*)
+        FROM product p
+        LEFT JOIN product_type pt ON pt.id = p.product_type_id
+        WHERE (:keyword IS NULL 
+               OR LOWER(p.name) LIKE CONCAT('%', LOWER(:keyword), '%')
+               OR LOWER(p.code) LIKE CONCAT('%', LOWER(:keyword), '%'))
+          AND (:status IS NULL OR p.status = :status)
+          AND (:createdAt IS NULL OR p.created_at >= :createdAt)
+          AND (:type IS NULL OR LOWER(pt.code) = LOWER(:type))
+        """,
+            nativeQuery = true
+    )
     Page<Product> searchProductTool(
             @Param("keyword") String keyword,
             @Param("createdAt") LocalDateTime createdAt,
@@ -105,7 +120,6 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             @Param("type") String type,
             Pageable pageable
     );
-
 
     @Query("""
         SELECT MIN(op.price) FROM ProductPackage pkg

@@ -2,6 +2,7 @@ package com.nv.bookingservice.api.controllers.sys.product.approve;
 
 import com.nv.bookingservice.api.forms.product.ApproveForm;
 import com.nv.bookingservice.api.forms.product.ProductPackageProgramForm;
+import com.nv.bookingservice.api.forms.product.ProgramAdminApproveForm;
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.service.product.PackageProgramService;
 import com.nv.bookingservice.service.product.ProductService;
@@ -9,10 +10,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
@@ -49,5 +47,14 @@ public class SysApproveController {
             "&& T(com.nv.bookingservice.infrastructure.constants.Constant$Product).EDIT_PRO)")
     public ResponseObject approveUpdateProgram(@RequestBody @Valid List<ProductPackageProgramForm> request) {
         return new ResponseObject(programService.approveUpdateProgram(request));
+    }
+    @PostMapping("/approve")
+    public ResponseObject openSale(@RequestBody @Valid ProgramAdminApproveForm request){
+        return new ResponseObject(programService.openSale(request));
+    }
+
+    @PostMapping("/verify")
+    public ResponseObject openSale(@RequestParam(value = "id") Integer id){
+        return new ResponseObject(programService.verifyopenSale(id));
     }
 }

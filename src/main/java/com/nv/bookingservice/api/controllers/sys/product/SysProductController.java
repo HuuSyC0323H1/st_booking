@@ -69,6 +69,11 @@ public class SysProductController {
     public ResponseObject getProductListItem(Pageable pageable){
         return new ResponseObject(productService.listProductItemSelect(pageable));
     }
+    @GetMapping("/list/productType")
+    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE)")
+    public ResponseObject getProductTypeList(Pageable pageable) {
+        return new ResponseObject(productService.listProductType(pageable));
+    }
     @GetMapping("/list/status")
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE)")
     public ResponseObject getProductStatus() {

@@ -50,16 +50,6 @@ public class SysProgramController {
         return new ResponseObject(programService.getSaleOpenServiceDetail(id));
     }
 
-    @PostMapping("/approve")
-    public ResponseObject openSale(@RequestBody @Valid ProgramAdminApproveForm request){
-        return new ResponseObject(programService.openSale(request));
-    }
-
-    @PostMapping("/verify")
-    public ResponseObject openSale(@RequestParam(value = "id") Integer id){
-        return new ResponseObject(programService.verifyopenSale(id));
-    }
-
     @GetMapping("/list/item")
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE_PRO)")
     public ResponseObject listProgramItem(@RequestParam(value = "productId") Long id,

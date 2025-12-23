@@ -28,9 +28,11 @@ public interface ProductService {
             String keyword,
             String createdAt,
             Integer status,
-            String key,
+            String type,
             Pageable pageable
     );
+
+    Page<ProductTypeView> listProductType(Pageable pageable);
 
     void deleteProduct(Long id);
 

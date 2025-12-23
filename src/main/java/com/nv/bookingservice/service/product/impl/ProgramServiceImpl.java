@@ -197,50 +197,6 @@ public class ProgramServiceImpl implements ProgramService {
         }
     }
 
-    public Boolean openSale(ProgramAdminApproveForm request) {
-        Product product = productRepository.getDetail(request.getId());
-        request.getObjectPrices().forEach(fee -> {
-                    if (fee.getPlatformFee() == null) {
-                        throw new NVException(ErrorCode.PLATFORM_FEE_REQUIRED);
-                    }
-                }
-        );
-
-        Map<Long, BigDecimal> mapPlatformFee = request.getObjectPrices().stream()
-                .collect(Collectors.toMap(ProgramAdminApproveForm.PlatFormFeeForm::getId, ProgramAdminApproveForm.PlatFormFeeForm::getPlatformFee));
-        product.getProductPackages().forEach(productPackage ->
-                productPackage.getPackagePrograms().forEach(productPackageProgram ->
-                        productPackageProgram.getObjectPrices().forEach(objectPrice -> {
-                                    BigDecimal fee = mapPlatformFee.get(objectPrice.getId());
-                                    if (fee != null) {
-                                        objectPrice.setPlatformFee(mapPlatformFee.get(objectPrice.getId()));
-                                    }
-                                }
-                        )));
-        productRepository.save(product);
-        return true;
-    }
-
-    @Override
-    public Boolean verifyopenSale(Integer id) {
-        Product product = productRepository.getDetail(id);
-        if (product == null) {
-            throw new NVException(ErrorCode.PRODUCT_NOT_FOUND);
-        }
-        product.getProductPackages().forEach(productPackage -> {
-            productPackage.getPackagePrograms().forEach(productPackageProgram -> {
-                productPackageProgram.getObjectPrices().forEach(objectPrice -> {
-                    if(objectPrice.getPlatformFee()==null){
-                        throw new NVException(ErrorCode.PLATFORM_FEE_REQUIRED);
-                    }
-                });
-            });
-        });
-        product.setStatus(2);
-        productRepository.save(product);
-        return true;
-    }
-
     @Override
     public Page<ProgramListItemSelect> getProgramListSelect(Long id, Pageable pageable){
         List<ProductPackage> productPackageList = productPackageRepository.findByProduct_Id(id);
