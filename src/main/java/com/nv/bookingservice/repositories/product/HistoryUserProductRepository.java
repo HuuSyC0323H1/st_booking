@@ -21,6 +21,7 @@ public interface HistoryUserProductRepository extends JpaRepository<HistoryUserP
     select hp FROM HistoryUserProduct hp
         where hp.userId = :userId and hp.isSearch = 0
             ORDER BY hp.created DESC
+                LIMIT 5
     """)
     List<HistoryUserProduct> listSearchHistory(Long userId);
 }

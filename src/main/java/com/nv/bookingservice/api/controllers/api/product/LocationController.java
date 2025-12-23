@@ -30,7 +30,7 @@ public class LocationController {
         return new ResponseObject(locationService.getWardList(name, provinceId, pageable));
     }
 
-    @GetMapping("/inspired")
+    @GetMapping("/inspiration")
     public ResponseObject getInspireLocation(){
         return new ResponseObject(locationService.getInpirationLocation());
     }

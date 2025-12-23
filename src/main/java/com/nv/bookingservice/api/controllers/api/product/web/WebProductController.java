@@ -8,6 +8,7 @@ import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.AllArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.web.bind.annotation.*;
 
@@ -52,7 +53,7 @@ public class WebProductController {
                                           @RequestParam(value = "langCode", defaultValue = "vi") String langCode,
                                       Pageable pageable, HttpServletRequest request) {
         String langCodeVariable = "vi";
-        if (Boolean.TRUE.equals(StringUtils.isBlank(langCode))) langCode = langCodeVariable;
+        if (StringUtils.isBlank(langCode)) langCode = langCodeVariable;
         return new ResponseObject(productService.getPageProduct(keyword, minPrice, maxPrice, durationHours, languageGuide, rate,
                 locationId, amenities, filterSort, isFavorite, langCode, pageable, request));
     }
@@ -62,12 +63,12 @@ public class WebProductController {
                                       @RequestParam(value = "langCode", defaultValue = "vi") String langCode,
                                       HttpServletRequest header) {
         String langCodeVariable = "vi";
-        if (Boolean.TRUE.equals(StringUtils.isBlank(langCode))) langCode = langCodeVariable;
+        if (StringUtils.isBlank(langCode)) langCode = langCodeVariable;
         return new ResponseObject(productService.getDetailProduct(id, langCode, header));
     }
 
-    @GetMapping("/home/inspire")
-    public ResponseObject getInspirationPlaces(@RequestParam(value = "locationId",required = false) String locationId,
+    @GetMapping("/home/inspiration")
+    public ResponseObject getInspirationPlaces(@RequestParam(value = "locationId", required = false) String locationId,
                                                @RequestParam(value = "address", required = false) String address,
                                                @RequestParam(value = "isSmall") Boolean isSmall,
                                                Pageable pageable){
@@ -75,15 +76,14 @@ public class WebProductController {
     }
 
     @GetMapping("/home/top10")
-    public ResponseObject getTopExperience(Pageable pageable){
+    public ResponseObject getTopExperience(Pageable pageable) {
         return new ResponseObject(productService.getTopExperience(pageable));
     }
 
     @GetMapping("/home/get-view-history")
-    public ResponseObject getNearViewHome(@RequestParam(value = "userId") Long id,
-                                          HttpServletRequest header,
-                                          Pageable pageable){
-        return new ResponseObject(productService.getHistoryProduct(id,header, pageable));
+    public ResponseObject getNearViewHome(HttpServletRequest header) {
+        Pageable pageable = PageRequest.of(0, 10);
+        return new ResponseObject(productService.getHistoryProduct(header, pageable));
     }
 
     @GetMapping("/home/get-view-history-search")

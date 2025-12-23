@@ -1,8 +1,10 @@
 package com.nv.bookingservice.api.view.product;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Data;
 
 @Data
+@JsonInclude(JsonInclude.Include.ALWAYS)
 public class ProductInspirationPlaces {
     private String id;
     private String name;
@@ -12,5 +14,6 @@ public class ProductInspirationPlaces {
     private Long commentCount;
     private Long listPrice;
     private String locationId;
+    private Integer discountPercent;
 
 }
