@@ -14,6 +14,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
 import java.util.List;
+import java.util.Map;
 
 @SuppressWarnings({"java:S107"})
 public interface ProductService {
@@ -35,7 +36,9 @@ public interface ProductService {
 
     void deleteProduct(Long id);
 
-    Page<ProductCardView> getPageProduct(String keyword, Long minPrice, Long maxPrice, Integer durationHours, String languageGuide, Double rate, String locationId, List<String> amenities, Integer filterSort, Boolean isFavorite, String langCode, Pageable pageable);
+    Page<ProductCardView> getPageProduct(String keyword, Long minPrice, Long maxPrice, Integer durationHours, String languageGuide,
+                                         Double rate, String locationId, List<String> amenities, Integer filterSort, Boolean isFavorite,
+                                         String langCode, Pageable pageable, HttpServletRequest request);
 
 
     DetailProductViewApp getDetailProduct(Long id, String langCode, HttpServletRequest header);
@@ -51,4 +54,6 @@ public interface ProductService {
     List<ProductInspirationPlaces> getTopExperience(Pageable pageable);
 
     List<ProductInspirationPlaces> getHistoryProduct(Long userId,HttpServletRequest header, Pageable pageable);
+
+    List<Map<String, Object>> getHistorySearch(HttpServletRequest header);
 }

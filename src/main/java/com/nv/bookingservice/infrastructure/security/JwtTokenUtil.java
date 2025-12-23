@@ -62,6 +62,9 @@ public class JwtTokenUtil implements Serializable {
         } catch (ExpiredJwtException e) {
             log.error("JWT Token has expired", e);
             throw new NVException(ErrorCode.EXPIRED_JWT);
+        } catch (Exception e) {
+            log.error("JWT Token could not be parsed", e);
+            throw new NVException(ErrorCode.SC_UNAUTHORIZED);
         }
     }
 

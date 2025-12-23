@@ -16,4 +16,11 @@ public interface HistoryUserProductRepository extends JpaRepository<HistoryUserP
             ORDER BY hp.userId DESC
     """)
     List<HistoryUserProduct> listProductHistory(Long userId, Pageable pageable);
+
+    @Query("""
+    select hp FROM HistoryUserProduct hp
+        where hp.userId = :userId and hp.isSearch = 0
+            ORDER BY hp.created DESC
+    """)
+    List<HistoryUserProduct> listSearchHistory(Long userId);
 }

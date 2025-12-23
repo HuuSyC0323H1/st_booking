@@ -1,6 +1,5 @@
-package com.nv.bookingservice.api.controllers.api.product;
+package com.nv.bookingservice.api.controllers.api.product.web;
 
-import com.nv.bookingservice.api.forms.product.HistoryProductForm;
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.service.product.ProductService;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -23,7 +22,7 @@ import java.util.List;
 @AllArgsConstructor
 @RequestMapping(value = "/api/v1/booking/product")
 @Tag(name = "Danh sách API về các dịch vụ")
-public class ProductController {
+public class WebProductController {
 
     @Resource
     private ProductService productService;
@@ -51,10 +50,11 @@ public class ProductController {
                                           @RequestParam(value = "isFavorite", defaultValue = "false") Boolean isFavorite,
                                       @Parameter(description = "Ngôn ngữ hệ thống sử dụng", example = "vi")
                                           @RequestParam(value = "langCode", defaultValue = "vi") String langCode,
-                                      Pageable pageable) {
+                                      Pageable pageable, HttpServletRequest request) {
         String langCodeVariable = "vi";
         if (Boolean.TRUE.equals(StringUtils.isBlank(langCode))) langCode = langCodeVariable;
-        return new ResponseObject(productService.getPageProduct(keyword, minPrice, maxPrice, durationHours, languageGuide, rate, locationId, amenities, filterSort, isFavorite, langCode, pageable));
+        return new ResponseObject(productService.getPageProduct(keyword, minPrice, maxPrice, durationHours, languageGuide, rate,
+                locationId, amenities, filterSort, isFavorite, langCode, pageable, request));
     }
 
     @GetMapping("/detail")
@@ -84,5 +84,10 @@ public class ProductController {
                                           HttpServletRequest header,
                                           Pageable pageable){
         return new ResponseObject(productService.getHistoryProduct(id,header, pageable));
+    }
+
+    @GetMapping("/home/get-view-history-search")
+    public ResponseObject getHistorySearch(HttpServletRequest header){
+        return new ResponseObject(productService.getHistorySearch(header));
     }
 }
