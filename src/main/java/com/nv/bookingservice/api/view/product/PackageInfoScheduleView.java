@@ -18,12 +18,5 @@ public class PackageInfoScheduleView {
 
     private String description;
 
-    @JsonIgnore
-    private String urlImages;
-
-    private List<String> images;
-
-    public List<String> getImages() {
-        return Arrays.asList(urlImages.split(","));
-    }
+    private List<String> urlImages;
 }
