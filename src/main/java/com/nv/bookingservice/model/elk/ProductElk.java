@@ -1,6 +1,7 @@
 package com.nv.bookingservice.model.elk;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.persistence.Column;
 import jakarta.persistence.Id;
 import lombok.Data;
 import org.springframework.data.elasticsearch.annotations.Document;
@@ -8,6 +9,8 @@ import org.springframework.data.elasticsearch.annotations.Field;
 import org.springframework.data.elasticsearch.annotations.FieldType;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
 
 @Document(indexName = "product_service")
 @Data
@@ -19,19 +22,43 @@ public class ProductElk {
 
     private String name;                                        // Tên của dịch vụ
 
-    private String locationId;                                  // Id của địa điểm
+    private String code;                                        // Mã của dịch vụ
+
+    private Integer status;                                     // Trạng thái của dịch vụ
+
+    @Field(type = FieldType.Text, name = "short_description")
+    private String shortDescription;                            // Mã tả ngắn của dịch vụ
+
+    private String description;                                 // Mô tả của dịch vụ
+
+    private List<Locations> locations;                          // Các địa điểm được gắn vào dịch vụ
 
     private String image;                                       // Ảnh của dịch vụ hoặc của địa điểm nhỏ
-
-    private String address;
 
     @Field(type = FieldType.Scaled_Float, scalingFactor = 10)
     private BigDecimal rate;                                    // Điểm đánh giá của dich vụ hoặc địa điểm nhỏ
 
+    @Field(type = FieldType.Long, name = "comment_count")
     private Long commentCount;                                  // Số đánh giá của dịch vụ hoặc địa điểm nhỏ
 
-    @Field(type = FieldType.Long, scalingFactor = 10)
-    private Long listPrice;                                     // Giá niêm yết của dịch vụ
+    @Field(type = FieldType.Text, name = "start_date")
+    private LocalDate startDate;
 
+    @Field(type = FieldType.Text, name = "end_date")
+    private LocalDate endDate;
+
+    @Field(type = FieldType.Text, name = "start_hour")
+    private String startHour;
+
+    @Field(type = FieldType.Integer, name = "time_day")
+    private Integer timeDay;
+
+    @Field(type = FieldType.Integer, name = "time_night")
+    private Integer timeNight;
+
+    @Field(type = FieldType.Scaled_Float, scalingFactor = 10, name = "list_price")
+    private BigDecimal listPrice;                                     // Giá niêm yết của dịch vụ
+
+    @Field(type = FieldType.Integer, name = "discount_percent")
     private Integer discountPercent;
 }

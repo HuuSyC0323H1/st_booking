@@ -11,9 +11,9 @@ import org.springframework.stereotype.Repository;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
 
 @Repository
+@SuppressWarnings({"java:S107"})
 public interface ProductRepository extends JpaRepository<Product, Long> {
 
     Boolean existsByCode(String code);
@@ -26,7 +26,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             (LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
             OR LOWER(pl.nameLocation) LIKE LOWER(CONCAT('%', :keyword, '%')))
                 OR (:locationIds IS NULL OR pl.idLocation IN :locationIds)
-        )
+        ) AND p.status = 2
         AND (:rate IS NULL OR p.rate = :rate)
     """)
     Page<Product> searchByNameOrLocation(
@@ -40,6 +40,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
         SELECT p
         FROM Product p
         LEFT JOIN p.locations l
+        WHERE p.status = 2
         ORDER BY function('RAND')
     """)
     Page<Product> searchRandom(Pageable pageable);
@@ -131,7 +132,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     List<Product> getAll(Pageable pageable);
 
     @Query("""
-    SELECT DISTINCT p FROM Product p JOIN ProductType pt ON pt.id = p.productTypeId WHERE pt.code IN :codeList
+    SELECT DISTINCT p FROM Product p JOIN ProductType pt ON pt.id = p.productTypeId WHERE pt.code IN :codeList AND p.status = 2
     """)
     Page<Product> findProductByProductTypeAndLangCode(
             @Param("codeList") List<String> codeList,

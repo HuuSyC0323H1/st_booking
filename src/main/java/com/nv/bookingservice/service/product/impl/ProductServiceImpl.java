@@ -18,10 +18,13 @@ import com.nv.bookingservice.infrastructure.rabbitmq.producer.NotificationProduc
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.SendFileTransferProducer;
 import com.nv.bookingservice.infrastructure.security.JwtTokenUtil;
 import com.nv.bookingservice.model.MailTemplate;
+import com.nv.bookingservice.model.document.Content;
 import com.nv.bookingservice.model.document.Region;
+import com.nv.bookingservice.model.elk.Locations;
 import com.nv.bookingservice.model.elk.ProductElk;
 import com.nv.bookingservice.model.product.*;
 import com.nv.bookingservice.repositories.MailTemplateRepository;
+import com.nv.bookingservice.repositories.elk.ProductServiceElkRepository;
 import com.nv.bookingservice.repositories.elk.custom.ProductServiceElkRepositoryCustom;
 import com.nv.bookingservice.repositories.nosql.RegionCustomRepository;
 import com.nv.bookingservice.repositories.product.*;
@@ -45,6 +48,8 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.stream.Collectors;
 
 @Service
@@ -101,14 +106,19 @@ public class ProductServiceImpl implements ProductService {
     @Resource
     private HistoryUserProductRepository historyUserProductRepository;
     @Resource
+    private ContentRepository contentRepository;
+    @Resource
+    private ProductServiceElkRepository productServiceElkRepository;
+    @Resource
     private JwtTokenUtil jwtTokenUtil;
+    @Resource
+    private ThreadPoolExecutor threadPoolExecutor;
 
     private final Random random = new Random();
 
     @Override
     @Transactional
     public Product createProduct(ProductForm request, HttpServletRequest httpServletRequest) {
-        String token = SecurityUtils.getTokenFormHttpServletRequest(httpServletRequest);
         log.info("Create product {}", request.toString());
         LocalDateTime now = LocalDateTime.now();
         List<String> urlFile = new ArrayList<>();
@@ -236,7 +246,15 @@ public class ProductServiceImpl implements ProductService {
         // Move files from tmp folder -> service
         urlFile.forEach(url -> sendFileTransferProducer.sendToQueue(url, url, applicationConfig.getBucketTmp(), applicationConfig.getBucketService()));
         //Gửi thông báo và mail đến admin
-        if (request.getStatus() == 1) {
+        sendNotificationAndMail(product, httpServletRequest);
+
+        pushProductElk(1, productId);
+        return product;
+    }
+
+    private void sendNotificationAndMail(Product product, HttpServletRequest httpServletRequest) {
+        if (product.getStatus() == 1) {
+            String token = SecurityUtils.getTokenFormHttpServletRequest(httpServletRequest);
             Map<String, Object> data = new HashMap<>();
             data.put("code", Constant.KeyAvailable.APPROVE_SERVICE);
 
@@ -265,8 +283,70 @@ public class ProductServiceImpl implements ProductService {
                 notificationProducer.sendToQueue(sentripNotifiMessage);
             }
         }
+    }
 
-        return product;
+    // Cập nhật product lên elk
+    private void pushProductElk (Integer type, Long productId) {
+        CompletableFuture.runAsync(() -> {
+            try {
+                switch (type) {
+                    // Tạo mới product trên elk
+                    case 1 -> createProductElk(productId);
+                    // Cập nhật thông tin product trên elk
+                    case 2 -> log.info("");
+                    // Cập nhật trạng thái product trên elk
+                    case 3 -> updateStatusProductElk(productId);
+                    default -> log.info("");
+                }
+            } catch (Exception e) {
+                log.error("Push product failed: {} - {}", type, productId, e);
+            }
+        }, threadPoolExecutor);
+    }
+
+    private void createProductElk(Long productId) {
+        Product product = productRepository.findById(productId).orElse(null);
+        if (product != null) {
+            ProductElk productElk = modelMapper.map(product, ProductElk.class);
+            List<Locations> locations = product.getLocations().stream().map(pl -> {
+                Locations location = modelMapper.map(pl, Locations.class);
+                Content content = contentRepository.findContentById(pl.getIdLocation());
+                location.setAddress(content.getMetaData().getAddress());
+                return location;
+            }).toList();
+            productElk.setLocations(locations);
+
+            List<ProductPackageObject> productPackageObjects = product.getProductPackages().stream()
+                                            .flatMap(pkg -> pkg.getProductPackageObjects().stream())
+                                            .toList();
+
+            ObjectEntity objectEntity = objectRepository.findByCode(Constant.ObjectEntity.ObjectCode.ADULT);
+            Map<Long, List<ProductPackageObject>> mapProductPackageObjects = productPackageObjects.stream().collect(
+                    Collectors.groupingBy(ProductPackageObject::getObjectId));
+
+            List<ProductPackageObject> productPackageObjectList = mapProductPackageObjects.get(objectEntity.getId());
+
+            // Lấy giá nhỏ nhất từ giá của các đối tượng thuộc các gói được áp dụng trong dịch vụ
+            BigDecimal price = productPackageObjectList.stream().min(Comparator.comparing(ProductPackageObject::getListPrice))
+                    .map(ProductPackageObject::getListPrice).orElse(null);
+
+            productElk.setListPrice(price);
+            productServiceElkRepository.save(productElk);
+        } else {
+            log.warn("Product with id {} not found", productId);
+        }
+    }
+
+    private void updateStatusProductElk(Long productId) {
+        Product product = productRepository.findById(productId).orElse(null);
+        if (product != null) {
+            productServiceElkRepository.findById(productId).ifPresentOrElse( elk -> {
+                elk.setStatus(product.getStatus());
+                productServiceElkRepository.save(elk);
+            }, () -> log.error(""));
+        } else {
+            log.warn("Product with id {} not found form update status", productId);
+        }
     }
 
     @Override
