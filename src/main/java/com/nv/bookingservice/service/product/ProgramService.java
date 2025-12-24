@@ -26,4 +26,6 @@ public interface ProgramService {
     Page<ProgramListItemSelect> getProgramListSelect(Long id, Pageable pageable);
 
     Boolean updateProgram(@Valid ProgramUpdateForm request);
+
+    Boolean cloneProgram(Long id);
 }
