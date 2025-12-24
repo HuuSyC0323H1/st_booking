@@ -114,15 +114,14 @@ public class ProductServiceImpl implements ProductService {
         List<String> urlFile = new ArrayList<>();
         Product product = modelMapper.map(request, Product.class);
         product.setCode(generateCode(now, request.getProductTypeCode(), false));
-        product.setThumbnail(String.join(",", request.getThumbnail()));
-        product.setCreatedAt(now);
-        product.setStatus(request.getStatus());
-        product = productRepository.save(product);
-
         for (String url : request.getThumbnail()) {
             String urlImage = url.substring(applicationConfig.getBucketTmp().length() + 1);
             urlFile.add(urlImage);
         }
+        product.setThumbnail(String.join(",", urlFile));
+        product.setCreatedAt(now);
+        product.setStatus(request.getStatus());
+        product = productRepository.save(product);
 
         Long productId = product.getId();
         List<ProductLocation> productLocations = request.getProductLocations().stream().map(t -> {
@@ -142,6 +141,7 @@ public class ProductServiceImpl implements ProductService {
                     productImagesDescription.setCreatedBy(request.getCreatedBy());
                     String urlImage = productImagesDescriptionReq.getUrl().substring(applicationConfig.getBucketTmp().length() + 1);
                     urlFile.add(urlImage);
+                    productImagesDescription.setUrl(urlImage);
                     return productImagesDescription;
                 })
                 .toList();
@@ -192,18 +192,20 @@ public class ProductServiceImpl implements ProductService {
                 group.setCreatedBy(request.getCreatedBy());
                 group.setCreatedAt(now);
 
+                List<String> urls = new ArrayList<>();
                 List<ProductPackageInfoSchedule> infoSchedules = groupForm.getPackageInfoScheduleForms().stream().map(infoForm -> {
                     ProductPackageInfoSchedule info = modelMapper.map(infoForm, ProductPackageInfoSchedule.class);
                     info.setProductGroupPackageSchedule(group);
                     info.setCreatedBy(request.getCreatedBy());
                     for (String url : infoForm.getUrlImages()) {
                         String urlImage = url.substring(applicationConfig.getBucketTmp().length() + 1);
-                        urlFile.add(urlImage);
+                        urls.add(urlImage);
                     }
-                    info.setUrlImages(String.join(",", infoForm.getUrlImages()));
+                    info.setUrlImages(String.join(",", urls));
                     info.setCreatedAt(now);
                     return info;
                 }).toList();
+                urlFile.addAll(urls);
                 group.setInfoSchedules(infoSchedules);
                 return group;
             }).toList();
