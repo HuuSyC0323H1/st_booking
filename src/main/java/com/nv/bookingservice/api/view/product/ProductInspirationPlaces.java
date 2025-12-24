@@ -15,5 +15,5 @@ public class ProductInspirationPlaces {
     private Long listPrice;
     private String locationId;
     private Integer discountPercent;
-
+    private ProductTypeView productType;
 }

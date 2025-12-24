@@ -1,6 +1,7 @@
 package com.nv.bookingservice.model.elk;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.Id;
 import lombok.Data;
 import org.springframework.data.elasticsearch.annotations.Document;
@@ -19,6 +20,10 @@ public class ProductElk {
     @Id
     private Long id;                                            // Id của dịch vụ
 
+    @Field(type = FieldType.Long, name = "product_type_id")
+    @JsonProperty("product_type_id")
+    private Long productTypeId;
+
     private String name;                                        // Tên của dịch vụ
 
     private String code;                                        // Mã của dịch vụ
@@ -26,6 +31,7 @@ public class ProductElk {
     private Integer status;                                     // Trạng thái của dịch vụ
 
     @Field(type = FieldType.Text, name = "short_description")
+    @JsonProperty("short_description")
     private String shortDescription;                            // Mã tả ngắn của dịch vụ
 
     private String description;                                 // Mô tả của dịch vụ
@@ -38,26 +44,34 @@ public class ProductElk {
     private BigDecimal rate;                                    // Điểm đánh giá của dich vụ hoặc địa điểm nhỏ
 
     @Field(type = FieldType.Long, name = "comment_count")
+    @JsonProperty("comment_count")
     private Long commentCount;                                  // Số đánh giá của dịch vụ hoặc địa điểm nhỏ
 
     @Field(type = FieldType.Text, name = "start_date")
+    @JsonProperty("start_date")
     private LocalDate startDate;
 
     @Field(type = FieldType.Text, name = "end_date")
+    @JsonProperty("end_date")
     private LocalDate endDate;
 
     @Field(type = FieldType.Text, name = "start_hour")
+    @JsonProperty("start_hour")
     private String startHour;
 
     @Field(type = FieldType.Integer, name = "time_day")
+    @JsonProperty("time_day")
     private Integer timeDay;
 
     @Field(type = FieldType.Integer, name = "time_night")
+    @JsonProperty("time_night")
     private Integer timeNight;
 
     @Field(type = FieldType.Scaled_Float, scalingFactor = 10, name = "list_price")
+    @JsonProperty("list_price")
     private BigDecimal listPrice;                                     // Giá niêm yết của dịch vụ
 
     @Field(type = FieldType.Integer, name = "discount_percent")
+    @JsonProperty("discount_percent")
     private Integer discountPercent;
 }

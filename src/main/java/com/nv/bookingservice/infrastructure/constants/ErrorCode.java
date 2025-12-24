@@ -34,6 +34,7 @@ public enum ErrorCode implements Serializable {
     CANNOT_GENERATE_ORDER_CODE,
     ITEM_ORDER_EMPTY,
     ORDER_NOT_FOUND,
+    ONLY_ONE_POINT_ASSIGNED,
     CAN_NOT_GET_USER,
     CAN_NOT_MAKE_PAYMENT_URL,
 
