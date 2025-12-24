@@ -695,6 +695,7 @@ public class ProductServiceImpl implements ProductService {
             String keyword,
             String createdAt,
             Integer status,
+            String code,
             String type,
             Pageable pageable) {
         LocalDateTime startOfDay = null;
@@ -703,7 +704,7 @@ public class ProductServiceImpl implements ProductService {
             LocalDate date = LocalDate.parse(createdAt, formatter);
             startOfDay = date.atStartOfDay();
         }
-        Page<Product> productPage = productRepository.searchProductTool(keyword, startOfDay, status, type, pageable);
+        Page<Product> productPage = productRepository.searchProductTool(keyword, startOfDay, status, code,type, pageable);
         List<Long> productIds = productPage.stream().map(Product::getId).toList();
         List<BigDecimal> prices = productIds.stream()
                 .map(productRepository::findMinAdultPriceByProductId)
@@ -910,8 +911,8 @@ public class ProductServiceImpl implements ProductService {
         return new PageImpl<>(view, pageable, listProduct.size());
     }
     @Override
-    public Page<ProductTypeView> listProductType(Pageable pageable) {
-        Page<ProductType> page = productTypeRepository.findAll(pageable);
+    public Page<ProductTypeView> listProductType(String type, Pageable pageable) {
+        Page<ProductType> page = productTypeRepository.findAllByType(type, pageable);
         return page.map(productType ->
                 modelMapper.map(productType, ProductTypeView.class)
         );
