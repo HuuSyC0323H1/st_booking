@@ -296,7 +296,7 @@ public class ProductServiceImpl implements ProductService {
                     // Tạo mới product trên elk
                     case 1 -> createProductElk(productId);
                     // Cập nhật thông tin product trên elk
-                    case 2 -> log.info("");
+                    case 2 -> updateProductElk(productId);
                     // Cập nhật trạng thái product trên elk
                     case 3 -> updateStatusProductElk(productId);
                     default -> log.info("");
@@ -311,33 +311,65 @@ public class ProductServiceImpl implements ProductService {
         Product product = productRepository.findById(productId).orElse(null);
         if (product != null) {
             ProductElk productElk = modelMapper.map(product, ProductElk.class);
-            List<Locations> locations = product.getLocations().stream().map(pl -> {
-                Locations location = modelMapper.map(pl, Locations.class);
-                Content content = contentRepository.findContentById(pl.getIdLocation());
-                location.setAddress(content.getMetaData().getAddress());
-                return location;
-            }).toList();
-            productElk.setLocations(locations);
-
-            List<ProductPackageObject> productPackageObjects = product.getProductPackages().stream()
-                                            .flatMap(pkg -> pkg.getProductPackageObjects().stream())
-                                            .toList();
-
-            ObjectEntity objectEntity = objectRepository.findByCode(Constant.ObjectEntity.ObjectCode.ADULT);
-            Map<Long, List<ProductPackageObject>> mapProductPackageObjects = productPackageObjects.stream().collect(
-                    Collectors.groupingBy(ProductPackageObject::getObjectId));
-
-            List<ProductPackageObject> productPackageObjectList = mapProductPackageObjects.get(objectEntity.getId());
-
-            // Lấy giá nhỏ nhất từ giá của các đối tượng thuộc các gói được áp dụng trong dịch vụ
-            BigDecimal price = productPackageObjectList.stream().min(Comparator.comparing(ProductPackageObject::getListPrice))
-                    .map(ProductPackageObject::getListPrice).orElse(null);
-
-            productElk.setListPrice(price);
+            findLocationOfProduct(product, productElk);
+            findMinPriceOfProdcutPackage(productElk, product.getProductPackages());
             productServiceElkRepository.save(productElk);
         } else {
-            log.warn("Product with id {} not found", productId);
+            log.warn("Product with id {} not found to create", productId);
         }
+    }
+
+    private void updateProductElk(Long productId) {
+        Product product = productRepository.findById(productId).orElse(null);
+        if (product != null) {
+            ProductElk productElk = productServiceElkRepository.findById(productId).orElse(null);
+            if (productElk != null) {
+                productElk.setDescription(product.getDescription());
+                productElk.setName(product.getName());
+                productElk.setProductTypeId(product.getProductTypeId());
+                productElk.setShortDescription(product.getShortDescription());
+                productElk.setDescription(product.getDescription());
+                productElk.setStatus(product.getStatus());
+                productElk.setImage(product.getThumbnail());
+                productElk.setTimeDay(product.getTimeDay());
+                productElk.setTimeNight(product.getTimeNight());
+                findLocationOfProduct(product, productElk);
+                findMinPriceOfProdcutPackage(productElk, product.getProductPackages());
+                productServiceElkRepository.save(productElk);
+            } else {
+                createProductElk(productId);
+            }
+        } else {
+            log.warn("Product with id {} not found to update", productId);
+        }
+    }
+
+    private void findLocationOfProduct(Product product, ProductElk productElk) {
+        List<Locations> locations = product.getLocations().stream().map(pl -> {
+            Locations location = modelMapper.map(pl, Locations.class);
+            Content content = contentRepository.findContentById(pl.getIdLocation());
+            location.setAddress(content.getMetaData().getAddress());
+            return location;
+        }).toList();
+        productElk.setLocations(locations);
+    }
+
+    private void findMinPriceOfProdcutPackage(ProductElk productElk, List<ProductPackage> productPackages) {
+        List<ProductPackageObject> productPackageObjects = productPackages.stream()
+                .flatMap(pkg -> pkg.getProductPackageObjects().stream())
+                .toList();
+
+        ObjectEntity objectEntity = objectRepository.findByCode(Constant.ObjectEntity.ObjectCode.ADULT);
+        Map<Long, List<ProductPackageObject>> mapProductPackageObjects = productPackageObjects.stream().collect(
+                Collectors.groupingBy(ProductPackageObject::getObjectId));
+
+        List<ProductPackageObject> productPackageObjectList = mapProductPackageObjects.get(objectEntity.getId());
+
+        // Lấy giá nhỏ nhất từ giá của các đối tượng thuộc các gói được áp dụng trong dịch vụ
+        BigDecimal price = productPackageObjectList.stream().min(Comparator.comparing(ProductPackageObject::getListPrice))
+                .map(ProductPackageObject::getListPrice).orElse(null);
+
+        productElk.setListPrice(price);
     }
 
     private void updateStatusProductElk(Long productId) {
@@ -364,6 +396,8 @@ public class ProductServiceImpl implements ProductService {
         updateImages(id, request, now);
         updatePolicies(id, request, now);
         updatePackages(id, request, now);
+
+        pushProductElk(2, id);
         return toProductView(product);
     }
     private void updateBasicInfo(Product product, UpdateProductForm request, LocalDateTime now) {
