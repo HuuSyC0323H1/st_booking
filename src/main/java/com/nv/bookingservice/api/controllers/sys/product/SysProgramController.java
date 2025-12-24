@@ -59,7 +59,6 @@ public class SysProgramController {
     }
 
     @PostMapping("/update")
-    @PreAuthorize("T(com.nv.bookingservice.infrastructure.constants.Constant$Product).CREATE_PRO")
     public ResponseObject updateProgram(@RequestBody @Valid ProgramUpdateForm request) {
         return new ResponseObject(programService.updateProgram(request));
     }

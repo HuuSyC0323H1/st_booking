@@ -11,8 +11,6 @@ import java.util.List;
 
 @Data
 public class ProgramUpdateForm {
-    private Long id;
-
     @NotNull(message = Message.NOT_NULL)
     private Long productId;
 
@@ -30,7 +28,7 @@ public class ProgramUpdateForm {
 
     @NotEmpty(message = Message.NOT_EMPTY)
     @Valid
-    private List<ProgramForm> programForms;
+    private List<ProductPackageProgramUpdateForm> programForms;
 
     @NotNull(message = Message.NOT_NULL)
     private String updatedBy;
