@@ -1,9 +1,6 @@
 package com.nv.bookingservice.service.product.impl;
 
-import com.nv.bookingservice.api.forms.product.DayTimeOfPackageForm;
-import com.nv.bookingservice.api.forms.product.ProgramAdminApproveForm;
-import com.nv.bookingservice.api.forms.product.ProgramForm;
-import com.nv.bookingservice.api.forms.product.ProgramFormCreate;
+import com.nv.bookingservice.api.forms.product.*;
 import com.nv.bookingservice.api.view.product.ProgramListItemSelect;
 import com.nv.bookingservice.api.view.sale_services.SaleOpenDetail;
 import com.nv.bookingservice.api.view.sale_services.SaleOpenViewList;
@@ -12,19 +9,16 @@ import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import com.nv.bookingservice.infrastructure.exception.NVException;
 import com.nv.bookingservice.infrastructure.proxy.UserProxy;
 import com.nv.bookingservice.model.product.*;
-import com.nv.bookingservice.repositories.product.ObjectEntityRepository;
-import com.nv.bookingservice.repositories.product.ProductPackageProgramRepository;
-import com.nv.bookingservice.repositories.product.ProductPackageRepository;
-import com.nv.bookingservice.repositories.product.ProductRepository;
+import com.nv.bookingservice.repositories.product.*;
 import com.nv.bookingservice.service.product.ProgramService;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -46,8 +40,12 @@ public class ProgramServiceImpl implements ProgramService {
     private ModelMapper modelMapper;
     @Resource
     private ProductPackageProgramRepository productPackageProgramRepository;
-    @Autowired
+    @Resource
     private UserProxy userProxy;
+    @Resource
+    private DayTimeOfPackageRepository dayTimeOfPackageRepository;
+    @Resource
+    private ObjectPriceRepository objectPriceRepository;
 
     @Override
     public Boolean createProgram(ProgramFormCreate request) {
@@ -157,7 +155,7 @@ public class ProgramServiceImpl implements ProgramService {
         List<String> packageName = productList.stream().filter(p -> p.getProductPackages() != null).flatMap(pn -> pn.getProductPackages().stream()).map(ProductPackage::getName).toList();
         List<String> userId = productList.stream().map(Product::getCreatedBy).toList();
         List<UsersInfoView> userData = userProxy.getUsers(userId);
-        Map<String,String> mapName = userData.stream().collect(Collectors.toMap(UsersInfoView::getUuid, UsersInfoView::getName));
+        Map<String, String> mapName = userData.stream().collect(Collectors.toMap(UsersInfoView::getUuid, UsersInfoView::getName));
         List<SaleOpenViewList> view = productList.stream().map(data -> {
             SaleOpenViewList item = modelMapper.map(data, SaleOpenViewList.class);
             item.setCreatedBy(mapName.get(data.getCreatedBy()));
@@ -198,9 +196,80 @@ public class ProgramServiceImpl implements ProgramService {
     }
 
     @Override
-    public Page<ProgramListItemSelect> getProgramListSelect(Long id, Pageable pageable){
+    public Page<ProgramListItemSelect> getProgramListSelect(Long id, Pageable pageable) {
         List<ProductPackage> productPackageList = productPackageRepository.findByProduct_Id(id);
-        List<ProgramListItemSelect> listItemSelects = productPackageList.stream().map(data-> modelMapper.map(data,ProgramListItemSelect.class)).toList();
+        List<ProgramListItemSelect> listItemSelects = productPackageList.stream().map(data -> modelMapper.map(data, ProgramListItemSelect.class)).toList();
         return new PageImpl<>(listItemSelects, pageable, productPackageList.size());
     }
+
+    @Transactional
+    public Boolean updateProgram(ProgramUpdateForm request) {
+        Product detailProduct = productRepository.findById(request.getProductId())
+                .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
+        List<Long> productProgramIds = request.getProgramForms().stream().map(ProductPackageProgramUpdateForm::getId).toList();
+        List<ProductPackageProgram> listProgram = productPackageProgramRepository.findAllById(productProgramIds);
+        LocalDateTime newUpdateTime = LocalDateTime.now();
+        detailProduct.setStartDate(request.getStartDate());
+        detailProduct.setEndDate(request.getEndDate());
+        detailProduct.setUpdatedAt(newUpdateTime);
+        if (request.getHours() != null && !request.getHours().isEmpty()) {
+            detailProduct.setStartHour(String.join(",", request.getHours()));
+        }
+        productRepository.save(detailProduct);
+        Map<Long, ProductPackageProgramUpdateForm> mapProgram = request.getProgramForms().stream().collect(Collectors.toMap(ProductPackageProgramUpdateForm::getId, o -> o));
+        listProgram.forEach(data -> {
+            ProductPackageProgramUpdateForm itemProgram = mapProgram.get(data.getId());
+            data.setName(itemProgram.getName());
+            data.setUpdatedAt(newUpdateTime);
+            data.setType(itemProgram.getType());
+        });
+        List<Long> allDayTimeIds = new ArrayList<>();
+        List<Long> allPriceIds = new ArrayList<>();
+        Map<Long, DayTimeOfPackageFormUpdate> mapDayTimeUpdate = new HashMap<>();
+        Map<Long, CustomerPriceFormUpdate> mapPriceUpdate = new HashMap<>();
+
+        if (request.getProgramForms() != null) {
+            request.getProgramForms().forEach(data -> {
+                if (data.getDayTimeOfPackageForms() != null) {
+                    data.getDayTimeOfPackageForms().forEach(dt -> {
+                        allDayTimeIds.add(dt.getId());
+                        mapDayTimeUpdate.put(dt.getId(), dt);
+                    });
+                }
+                if (data.getCustomerPriceForms() != null) {
+                    data.getCustomerPriceForms().forEach(cp -> {
+                        allPriceIds.add(cp.getId());
+                        mapPriceUpdate.put(cp.getId(), cp);
+                    });
+                }
+            });
+        }
+
+        if (!allDayTimeIds.isEmpty()) {
+            List<DayTimeOfPackage> dayTimeList = dayTimeOfPackageRepository.findAllById(allDayTimeIds);
+            dayTimeList.forEach(item -> {
+                DayTimeOfPackageFormUpdate form = mapDayTimeUpdate.get(item.getId());
+                if (form != null) {
+                    modelMapper.map(form, item);
+                    item.setUpdatedAt(newUpdateTime);
+                }
+            });
+            dayTimeOfPackageRepository.saveAll(dayTimeList);
+        }
+
+        if (!allPriceIds.isEmpty()) {
+            List<ObjectPrice> priceList = objectPriceRepository.findAllById(allPriceIds);
+            priceList.forEach(item -> {
+                CustomerPriceFormUpdate form = mapPriceUpdate.get(item.getId());
+                if (form != null) {
+                    modelMapper.map(form, item);
+                    item.setUpdatedAt(newUpdateTime);
+                }
+            });
+            objectPriceRepository.saveAll(priceList);
+        }
+        productPackageProgramRepository.saveAll(listProgram);
+        return true;
+    }
+
 }

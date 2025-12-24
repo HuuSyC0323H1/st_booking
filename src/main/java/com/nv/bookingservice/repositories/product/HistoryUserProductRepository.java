@@ -16,7 +16,7 @@ public interface HistoryUserProductRepository extends JpaRepository<HistoryUserP
             ORDER BY hp.created DESC
                 limit 10
     """)
-    List<HistoryUserProduct> listProductHistory(Long userId, Pageable pageable);
+    List<HistoryUserProduct> listProductHistory(Long userId);
 
     @Query("""
     select hp FROM HistoryUserProduct hp
