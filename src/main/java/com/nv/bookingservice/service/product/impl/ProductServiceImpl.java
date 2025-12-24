@@ -948,8 +948,8 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
-    public List<ProductInspirationPlaces> getInpireationPlaces(String locationId, String address, Boolean isSmall, Pageable pageable) {
-        List<ProductElk> productElk = productServiceElkRepositoryCustom.getListProductWithFilter(locationId, address, isSmall, pageable);
+    public List<ProductInspirationPlaces> getInpireationPlaces(String locationId, String address, Pageable pageable) {
+        List<ProductElk> productElk = productServiceElkRepositoryCustom.getListProductWithFilter(locationId, address, pageable);
         List<ProductInspirationPlaces> view = new ArrayList<>();
         if (productElk != null) {
             view = productElk.stream().map(pe -> modelMapper.map(pe, ProductInspirationPlaces.class)).toList();

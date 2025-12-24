@@ -70,9 +70,8 @@ public class WebProductController {
     @GetMapping("/home/inspiration")
     public ResponseObject getInspirationPlaces(@RequestParam(value = "locationId", required = false) String locationId,
                                                @RequestParam(value = "address", required = false) String address,
-                                               @RequestParam(value = "isSmall") Boolean isSmall,
                                                Pageable pageable){
-        return new ResponseObject(productService.getInpireationPlaces(locationId, address, isSmall, pageable));
+        return new ResponseObject(productService.getInpireationPlaces(locationId, address, pageable));
     }
 
     @GetMapping("/home/top10")

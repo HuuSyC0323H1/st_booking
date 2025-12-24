@@ -2,9 +2,11 @@ package com.nv.bookingservice.service.product;
 
 import com.nv.bookingservice.api.forms.product.ProgramAdminApproveForm;
 import com.nv.bookingservice.api.forms.product.ProgramFormCreate;
+import com.nv.bookingservice.api.forms.product.ProgramUpdateForm;
 import com.nv.bookingservice.api.view.product.ProgramListItemSelect;
 import com.nv.bookingservice.api.view.sale_services.SaleOpenDetail;
 import com.nv.bookingservice.api.view.sale_services.SaleOpenViewList;
+import com.nv.bookingservice.model.product.ProductPackageProgram;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -26,4 +28,6 @@ public interface ProgramService {
     Boolean verifyopenSale(Integer id);
 
     Page<ProgramListItemSelect> getProgramListSelect(Long id, Pageable pageable);
+
+    Boolean updateProgram(@Valid ProgramUpdateForm request);
 }

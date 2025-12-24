@@ -1,9 +1,6 @@
 package com.nv.bookingservice.service.product.impl;
 
-import com.nv.bookingservice.api.forms.product.DayTimeOfPackageForm;
-import com.nv.bookingservice.api.forms.product.ProgramAdminApproveForm;
-import com.nv.bookingservice.api.forms.product.ProgramForm;
-import com.nv.bookingservice.api.forms.product.ProgramFormCreate;
+import com.nv.bookingservice.api.forms.product.*;
 import com.nv.bookingservice.api.view.product.ProgramListItemSelect;
 import com.nv.bookingservice.api.view.sale_services.SaleOpenDetail;
 import com.nv.bookingservice.api.view.sale_services.SaleOpenViewList;
@@ -246,5 +243,18 @@ public class ProgramServiceImpl implements ProgramService {
         List<ProductPackage> productPackageList = productPackageRepository.findByProduct_Id(id);
         List<ProgramListItemSelect> listItemSelects = productPackageList.stream().map(data-> modelMapper.map(data,ProgramListItemSelect.class)).toList();
         return new PageImpl<>(listItemSelects, pageable, productPackageList.size());
+    }
+
+    @Override
+    public Boolean updateProgram(ProgramUpdateForm request) {
+        Product detailProduct = productRepository.findById(request.getProductId()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
+        ProductPackage detailPackage = productPackageRepository.findById(request.getId()).orElseThrow(() -> new NVException(ErrorCode.PROGRAM_NOT_FOUND));
+        ProductPackageProgram detailProductProgram = productPackageProgramRepository.findById(request.getId()).orElseThrow(() -> new NVException(ErrorCode.PROGRAM_NOT_FOUND));
+        LocalDateTime newUpdateTime = LocalDateTime.now();
+        detailPackage.setUpdatedAt(newUpdateTime);
+        detailProduct.setStartDate(request.getStartDate());
+        detailProduct.setEndDate(request.getEndDate());
+        detailProductProgram.setStatus(request.getStatus());
+        return null;
     }
 }

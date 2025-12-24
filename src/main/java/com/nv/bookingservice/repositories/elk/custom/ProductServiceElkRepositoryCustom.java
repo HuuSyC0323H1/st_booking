@@ -9,6 +9,7 @@ import co.elastic.clients.elasticsearch.core.SearchResponse;
 import com.nv.bookingservice.model.elk.ProductElk;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Component;
 
@@ -22,12 +23,11 @@ public class ProductServiceElkRepositoryCustom {
     @Resource
     private ElasticsearchClient elasticsearchClient;
 
-    public List<ProductElk> getListProductWithFilter(String locationId, String address, Boolean isSmall, Pageable pageable){
+    public List<ProductElk> getListProductWithFilter(String locationId, String address, Pageable pageable){
         BoolQuery.Builder boolQuery = new BoolQuery.Builder();
-        if(!Boolean.TRUE.equals(isSmall)){
+        if(StringUtils.isBlank(locationId)){
             boolQuery.filter(f -> f.term(t -> t.field("locationId.keyword").value(locationId)));
-
-        }else{
+        }else if(StringUtils.isBlank(address)){
             boolQuery.filter(f -> f.matchPhrasePrefix(t -> t.field("address").query(address)));
         }
         return queryElkRandomWithQuery(boolQuery.build(), pageable);
