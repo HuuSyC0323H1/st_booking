@@ -724,9 +724,7 @@ public class ProductServiceImpl implements ProductService {
 
         return v;
     }
-
     private ProductPackageView toPackageView(ProductPackage p) {
-
         ProductPackageView v = new ProductPackageView();
         v.setId(p.getId());
         v.setCode(p.getCode());
@@ -734,7 +732,6 @@ public class ProductServiceImpl implements ProductService {
         v.setTicketBookingDeadline(p.getTicketBookingDeadline());
         v.setDescription(p.getDescription());
         v.setRegulationsCustomer(p.getRegulationsCustomer());
-
         if (p.getUpPoints() != null) {
             v.setUpPoints(
                     p.getUpPoints().stream()
@@ -742,7 +739,6 @@ public class ProductServiceImpl implements ProductService {
                             .toList()
             );
         }
-
         if (p.getPackageSurcharges() != null) {
             v.setPackageSurcharges(
                     p.getPackageSurcharges().stream()
@@ -750,20 +746,57 @@ public class ProductServiceImpl implements ProductService {
                             .toList()
             );
         }
-
         if (p.getGroupPackageSchedules() != null) {
-            v.setGroupPackageSchedules(
-                    p.getGroupPackageSchedules().stream()
-                            .map(gs -> modelMapper.map(gs, PackageScheduleView.class))
-                            .toList()
+            v.setGroupPackageScheduleForms(
+                    p.getGroupPackageSchedules().stream().map(gs -> {
+
+                        PackageScheduleView gsv = new PackageScheduleView();
+                        gsv.setId(gs.getId());
+                        gsv.setStt(gs.getStt());
+                        gsv.setName(gs.getName());
+
+                        gsv.setPackageInfoScheduleForms(
+                                gs.getInfoSchedules().stream().map(info -> {
+
+                                    PackageInfoScheduleView isv = new PackageInfoScheduleView();
+                                    isv.setId(info.getId());
+                                    isv.setHours(info.getHours());
+                                    isv.setAddress(info.getAddress());
+                                    isv.setDescription(info.getDescription());
+                                    if (info.getUrlImages() != null && !info.getUrlImages().isBlank()) {
+                                        isv.setUrlImages(
+                                                Arrays.stream(info.getUrlImages().split(","))
+                                                        .map(String::trim)
+                                                        .toList()
+                                        );
+                                    } else {
+                                        isv.setUrlImages(List.of());
+                                    }
+                                    return isv;
+                                }).toList()
+                        );
+
+                        return gsv;
+                    }).toList()
             );
         }
+        if (p.getProductPackageObjects() != null) {
+            v.setPackageObjectForms(
+                    p.getProductPackageObjects().stream().map(po -> {
 
-        if (p.getPackagePrograms() != null) {
-            v.setPackagePrograms(
-                    p.getPackagePrograms().stream()
-                            .map(pg -> modelMapper.map(pg, PackagePriceView.class))
-                            .toList()
+                        PackageObjectView pov = new PackageObjectView();
+                        pov.setId(po.getId());
+                        pov.setObjectId(po.getObjectId());
+
+                        if (po.getListPrice() != null) {
+                            pov.setListPrice(po.getListPrice().longValue());
+                        }
+
+                        pov.setMinimumQuantity(po.getMinimumQuantity());
+                        pov.setMultiples(po.getMultiples());
+
+                        return pov;
+                    }).toList()
             );
         }
 
@@ -779,6 +812,9 @@ public class ProductServiceImpl implements ProductService {
             String type,
             Pageable pageable) {
         LocalDateTime startOfDay = null;
+        keyword = (keyword == null || keyword.trim().isEmpty()) ? null : keyword;
+        code    = (code == null || code.trim().isEmpty()) ? null : code;
+        type    = (type == null || type.trim().isEmpty()) ? null : type;
         if (createdAt != null && !createdAt.isEmpty()) {
             DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd-MM-yyyy");
             LocalDate date = LocalDate.parse(createdAt, formatter);
@@ -992,6 +1028,9 @@ public class ProductServiceImpl implements ProductService {
     }
     @Override
     public Page<ProductTypeView> listProductType(String type, Pageable pageable) {
+        if (type != null && type.trim().isEmpty()) {
+            type = null;
+        }
         Page<ProductType> page = productTypeRepository.findAllByType(type, pageable);
         return page.map(productType ->
                 modelMapper.map(productType, ProductTypeView.class)

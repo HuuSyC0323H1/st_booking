@@ -90,15 +90,20 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     );
 
     @Query("""
-    SELECT DISTINCT p FROM Product p
-    LEFT JOIN ProductType pt ON pt.id = p.productTypeId
-    LEFT JOIN ProductTypeLogic ptl ON ptl.id = pt.productTypeLogicId
-    WHERE (:keyword IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
-       OR LOWER(p.code) LIKE LOWER(CONCAT('%', :keyword, '%')))
-      AND (:status IS NULL OR p.status = :status)
-      AND (:createdAt IS NULL OR p.createdAt >= :createdAt)
-      And (:code IS NULL OR (pt.code IS NOT NULL AND LOWER(pt.code) = LOWER(:code)))
-      AND (:type IS NULL OR (ptl.type IS NOT NULL AND LOWER(ptl.type) = LOWER(:type)))
+SELECT DISTINCT p
+FROM Product p
+LEFT JOIN ProductType pt ON pt.id = p.productTypeId
+LEFT JOIN ProductTypeLogic ptl ON ptl.id = pt.productTypeLogicId
+WHERE
+    (
+        :keyword IS NULL
+        OR LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
+        OR LOWER(p.code) LIKE LOWER(CONCAT('%', :keyword, '%'))
+    )
+AND (:status IS NULL OR p.status = :status)
+AND (:createdAt IS NULL OR p.createdAt >= :createdAt)
+AND (:code IS NULL OR LOWER(pt.code) = LOWER(:code))
+AND (:type IS NULL OR LOWER(ptl.type) = LOWER(:type))
 """)
     Page<Product> searchProductTool(
             @Param("keyword") String keyword,
@@ -108,6 +113,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             @Param("type") String type,
             Pageable pageable
     );
+
 
     @Query("""
         SELECT MIN(op.price) FROM ProductPackage pkg
