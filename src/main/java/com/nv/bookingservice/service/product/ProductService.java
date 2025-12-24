@@ -50,7 +50,7 @@ public interface ProductService {
 
     void updateInfoProduct(UpdateRateMessage message);
 
-    List<ProductInspirationPlaces> getInpireationPlaces(String locationId, String address, Boolean isSmall, Pageable pageable);
+    List<ProductInspirationPlaces> getInpireationPlaces(String locationId, String address, Pageable pageable);
 
     List<ProductInspirationPlaces> getTopExperience(Pageable pageable);
 

@@ -134,6 +134,9 @@ public class ProductServiceImpl implements ProductService {
         product = productRepository.save(product);
 
         Long productId = product.getId();
+        if (List.of("TICKET", "SPA").contains(request.getProductTypeCode()) && request.getProductLocations().size() > 1) {
+            throw new NVException(ErrorCode.ONLY_ONE_POINT_ASSIGNED);
+        }
         List<ProductLocation> productLocations = request.getProductLocations().stream().map(t -> {
             ProductLocation productLocation = modelMapper.map(t, ProductLocation.class);
             productLocation.setProductId(productId);
@@ -1068,22 +1071,40 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
-    public List<ProductInspirationPlaces> getInpireationPlaces(String locationId, String address, Boolean isSmall, Pageable pageable) {
-        List<ProductElk> productElk = productServiceElkRepositoryCustom.getListProductWithFilter(locationId, address, isSmall, pageable);
-        List<ProductInspirationPlaces> view = new ArrayList<>();
-        if (productElk != null) {
-            view = productElk.stream().map(pe -> modelMapper.map(pe, ProductInspirationPlaces.class)).toList();
-        }
-        return view;
+    public List<ProductInspirationPlaces> getInpireationPlaces(String locationId, String address, Pageable pageable) {
+        List<ProductElk> productElk = productServiceElkRepositoryCustom.getListProductWithFilter(locationId, address, pageable);
+        return resultProductInspirationPlaces(productElk);
     }
 
     @Override
     public List<ProductInspirationPlaces> getTopExperience(Pageable pageable) {
         List<ProductElk> productElks = productServiceElkRepositoryCustom.getListProduct(pageable);
+        return resultProductInspirationPlaces(productElks);
+    }
+
+    private List<ProductInspirationPlaces> resultProductInspirationPlaces(List<ProductElk> productElks) {
         List<ProductInspirationPlaces> view = new ArrayList<>();
-        if (productElks != null) {
-            view = productElks.stream().map(pe -> modelMapper.map(pe, ProductInspirationPlaces.class)).toList();
+        if (!productElks.isEmpty()) {
+            List<Long> productTypeId = productElks.stream().map(ProductElk::getProductTypeId).toList();
+
+            List<ProductType> productTypes = productTypeRepository.findAllById(productTypeId);
+            Map<Long, ProductType> mapProductType = productTypes.stream().collect(Collectors.toMap(ProductType::getId, u -> u));
+            view = productElks.stream().map(pe -> {
+                ProductInspirationPlaces productInspirationPlaces = modelMapper.map(pe, ProductInspirationPlaces.class);
+
+                ProductType productType = mapProductType.getOrDefault(pe.getProductTypeId(), null);
+                ProductTypeView productTypeView = modelMapper.map(productType, ProductTypeView.class);
+                productInspirationPlaces.setProductType(productTypeView);
+
+                pe.getLocations().stream().filter(lo -> StringUtils.isNotBlank(lo.getAddress())).findFirst()
+                        .ifPresent(location -> {
+                            productInspirationPlaces.setLocationId(location.getId());
+                            productInspirationPlaces.setAddress(location.getAddress());
+                        });
+                return productInspirationPlaces;
+            }).toList();
         }
+
         return view;
     }
 
@@ -1091,7 +1112,7 @@ public class ProductServiceImpl implements ProductService {
     public List<ProductInspirationPlaces> getHistoryProduct(HttpServletRequest header, Pageable pageable) {
         String requestTokenHeader = header.getHeader("NVTRAVEL-TOKEN");
         JwtUser jwtUser = jwtTokenUtil.getJwUserFromToken(requestTokenHeader);
-        List<HistoryUserProduct> historyUserProducts = historyUserProductRepository.listProductHistory(jwtUser.getId(), pageable);
+        List<HistoryUserProduct> historyUserProducts = historyUserProductRepository.listProductHistory(jwtUser.getId());
         if (historyUserProducts != null) {
             List<Long> listId = historyUserProducts.stream().map(HistoryUserProduct::getId).toList();
             List<ProductElk> productElksLists = productServiceElkRepositoryCustom.getListProductByIds(listId, pageable);

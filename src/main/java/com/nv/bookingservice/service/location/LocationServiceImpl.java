@@ -48,7 +48,7 @@ public class LocationServiceImpl implements LocationService {
     @Override
     public List<Map<String, Object>> getInpirationLocation(){
         return List.of(
-                Map.of("id", "5555bee2c4a1608e6e9a1610",        "name", "Hà Nội",        "isSmall", false),
+                Map.of("id", "5555bee2c4a1608e6e9a1610",        "name", "Hà Nội",        "isSmall", false, "background",""),
                 Map.of("id", "5555bf02c4a1608e6e9a1672",   "name", "Hồ Chí Minh",   "isSmall", false),
                 Map.of("id", "5555bef7c4a1608e6e9a164e",       "name", "Đà Nẵng",       "isSmall", false),
                 Map.of("id", "",      "name", "Phú Quốc",      "isSmall", true),

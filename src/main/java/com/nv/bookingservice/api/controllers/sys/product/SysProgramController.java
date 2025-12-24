@@ -2,6 +2,7 @@ package com.nv.bookingservice.api.controllers.sys.product;
 
 import com.nv.bookingservice.api.forms.product.ProgramAdminApproveForm;
 import com.nv.bookingservice.api.forms.product.ProgramFormCreate;
+import com.nv.bookingservice.api.forms.product.ProgramUpdateForm;
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.infrastructure.constants.Constant;
 import com.nv.bookingservice.service.product.ProgramService;
@@ -55,5 +56,10 @@ public class SysProgramController {
     public ResponseObject listProgramItem(@RequestParam(value = "productId") Long id,
                                           Pageable pageable){
         return new ResponseObject(programService.getProgramListSelect(id, pageable));
+    }
+
+    @PostMapping("/update")
+    public ResponseObject updateProgram(@RequestBody @Valid ProgramUpdateForm request) {
+        return new ResponseObject(programService.updateProgram(request));
     }
 }

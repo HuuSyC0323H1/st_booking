@@ -5,7 +5,6 @@ import java.io.Serializable;
 public enum ErrorCode implements Serializable {
     SUCCESS,
     ERRORS,
-    ERR_REQUIRE_ADULT,
     TOKEN_INVALID,
     CHECKSUM_INVALID,
     SYSTEM_ERROR,
@@ -35,6 +34,7 @@ public enum ErrorCode implements Serializable {
     CANNOT_GENERATE_ORDER_CODE,
     ITEM_ORDER_EMPTY,
     ORDER_NOT_FOUND,
+    ONLY_ONE_POINT_ASSIGNED,
     CAN_NOT_GET_USER,
     CAN_NOT_MAKE_PAYMENT_URL,
 
@@ -85,5 +85,7 @@ public enum ErrorCode implements Serializable {
     OBJECT_PRICE_REQUIRED,
     OBJECT_PRICE_NOT_FOUND,
     INVALID_PROGRAM_STATUS,
-    PROGRAM_NOT_IN_PENDING
+    PROGRAM_NOT_IN_PENDING,
+    PROGRAM_NOT_FOUND,
+    ERR_REQUIRE_ADULT
 }
