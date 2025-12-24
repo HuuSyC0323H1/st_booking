@@ -123,7 +123,8 @@ public class ProductServiceImpl implements ProductService {
         LocalDateTime now = LocalDateTime.now();
         List<String> urlFile = new ArrayList<>();
         Product product = modelMapper.map(request, Product.class);
-        product.setCode(generateCode(now, request.getProductTypeCode(), false));
+        ProductType productType = productTypeRepository.findById(request.getProductTypeId()).orElseThrow(()-> new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND));
+        product.setCode(generateCode(now, productType.getCode(), false));
         for (String url : request.getThumbnail()) {
             String urlImage = url.substring(applicationConfig.getBucketTmp().length() + 1);
             urlFile.add(urlImage);
@@ -134,7 +135,7 @@ public class ProductServiceImpl implements ProductService {
         product = productRepository.save(product);
 
         Long productId = product.getId();
-        if (List.of("TICKET", "SPA").contains(request.getProductTypeCode()) && request.getProductLocations().size() > 1) {
+        if (List.of("TICKET", "SPA").contains(productType.getCode()) && request.getProductLocations().size() > 1) {
             throw new NVException(ErrorCode.ONLY_ONE_POINT_ASSIGNED);
         }
         List<ProductLocation> productLocations = request.getProductLocations().stream().map(t -> {
@@ -186,7 +187,7 @@ public class ProductServiceImpl implements ProductService {
             }
 
             ProductPackage productPackage = modelMapper.map(productPackageForm, ProductPackage.class);
-            productPackage.setCode(generateCode(now, request.getProductTypeCode(), true));
+            productPackage.setCode(generateCode(now, productType.getCode(), true));
             productPackage.setProductId(productId);
             productPackage.setCreatedBy(request.getCreatedBy());
             productPackage.setCreatedAt(now);

@@ -272,4 +272,16 @@ public class ProgramServiceImpl implements ProgramService {
         return true;
     }
 
+    @Override
+    public Boolean cloneProgram(Long id) {
+        ProductPackageProgram detailProduct = productPackageProgramRepository.findById(id).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
+        ProductPackageProgram cloneProductProgram = new ProductPackageProgram();
+        LocalDateTime createDate = LocalDateTime.now();
+        modelMapper.map(detailProduct, cloneProductProgram);
+        cloneProductProgram.setId(null);
+        cloneProductProgram.setCreatedAt(createDate);
+        productPackageProgramRepository.save(cloneProductProgram);
+        return true;
+    }
+
 }

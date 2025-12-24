@@ -34,11 +34,8 @@ public class ProductForm {
     @NotNull(message = Message.NOT_NULL)
     private Integer timeNight;
 
-    @NotBlank(message = Message.NOT_EMPTY)
-    private String productTypeId;
-
-    @NotBlank(message = Message.NOT_EMPTY)
-    private String productTypeCode;
+    @NotNull(message = Message.NOT_NULL)
+    private Long productTypeId;
 
     @NotBlank(message = Message.NOT_EMPTY)
     private String shortDescription;

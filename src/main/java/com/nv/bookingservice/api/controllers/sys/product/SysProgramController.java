@@ -62,4 +62,9 @@ public class SysProgramController {
     public ResponseObject updateProgram(@RequestBody @Valid ProgramUpdateForm request) {
         return new ResponseObject(programService.updateProgram(request));
     }
+
+    @PostMapping("/clone/{id}")
+    public ResponseObject updateProgram(@PathVariable Long id) {
+        return new ResponseObject(programService.cloneProgram(id));
+    }
 }
