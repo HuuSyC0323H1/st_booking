@@ -23,10 +23,6 @@ public interface ProgramService {
 
     SaleOpenDetail getSaleOpenServiceDetail(Integer id);
 
-    Boolean openSale(ProgramAdminApproveForm request);
-
-    Boolean verifyopenSale(Integer id);
-
     Page<ProgramListItemSelect> getProgramListSelect(Long id, Pageable pageable);
 
     Boolean updateProgram(@Valid ProgramUpdateForm request);

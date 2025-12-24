@@ -13,6 +13,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 @Repository
+@SuppressWarnings({"java:S107"})
 public interface ProductRepository extends JpaRepository<Product, Long> {
 
     Boolean existsByCode(String code);
@@ -25,7 +26,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             (LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
             OR LOWER(pl.nameLocation) LIKE LOWER(CONCAT('%', :keyword, '%')))
                 OR (:locationIds IS NULL OR pl.idLocation IN :locationIds)
-        )
+        ) AND p.status = 2
         AND (:rate IS NULL OR p.rate = :rate)
     """)
     Page<Product> searchByNameOrLocation(
@@ -39,6 +40,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
         SELECT p
         FROM Product p
         LEFT JOIN p.locations l
+        WHERE p.status = 2
         ORDER BY function('RAND')
     """)
     Page<Product> searchRandom(Pageable pageable);
@@ -91,21 +93,21 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     SELECT DISTINCT p FROM Product p
     LEFT JOIN ProductType pt ON pt.id = p.productTypeId
     LEFT JOIN ProductTypeLogic ptl ON ptl.id = pt.productTypeLogicId
-    WHERE (:keyword IS NULL OR
-           LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%')) OR
-           LOWER(p.code) LIKE LOWER(CONCAT('%', :keyword, '%')))
+    WHERE (:keyword IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
+       OR LOWER(p.code) LIKE LOWER(CONCAT('%', :keyword, '%')))
       AND (:status IS NULL OR p.status = :status)
       AND (:createdAt IS NULL OR p.createdAt >= :createdAt)
-      AND (:type IS NULL OR LOWER(ptl.type) = LOWER(:type))
+      And (:code IS NULL OR (pt.code IS NOT NULL AND LOWER(pt.code) = LOWER(:code)))
+      AND (:type IS NULL OR (ptl.type IS NOT NULL AND LOWER(ptl.type) = LOWER(:type)))
 """)
     Page<Product> searchProductTool(
             @Param("keyword") String keyword,
             @Param("createdAt") LocalDateTime createdAt,
             @Param("status") Integer status,
+            @Param("code") String code,
             @Param("type") String type,
             Pageable pageable
     );
-
 
     @Query("""
         SELECT MIN(op.price) FROM ProductPackage pkg
@@ -129,4 +131,11 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     """)
     List<Product> getAll(Pageable pageable);
 
+    @Query("""
+    SELECT DISTINCT p FROM Product p JOIN ProductType pt ON pt.id = p.productTypeId WHERE pt.code IN :codeList AND p.status = 2
+    """)
+    Page<Product> findProductByProductTypeAndLangCode(
+            @Param("codeList") List<String> codeList,
+            Pageable pageable
+    );
 }

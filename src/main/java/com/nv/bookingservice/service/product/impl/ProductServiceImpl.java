@@ -18,10 +18,13 @@ import com.nv.bookingservice.infrastructure.rabbitmq.producer.NotificationProduc
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.SendFileTransferProducer;
 import com.nv.bookingservice.infrastructure.security.JwtTokenUtil;
 import com.nv.bookingservice.model.MailTemplate;
+import com.nv.bookingservice.model.document.Content;
 import com.nv.bookingservice.model.document.Region;
+import com.nv.bookingservice.model.elk.Locations;
 import com.nv.bookingservice.model.elk.ProductElk;
 import com.nv.bookingservice.model.product.*;
 import com.nv.bookingservice.repositories.MailTemplateRepository;
+import com.nv.bookingservice.repositories.elk.ProductServiceElkRepository;
 import com.nv.bookingservice.repositories.elk.custom.ProductServiceElkRepositoryCustom;
 import com.nv.bookingservice.repositories.nosql.RegionCustomRepository;
 import com.nv.bookingservice.repositories.product.*;
@@ -45,6 +48,8 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.stream.Collectors;
 
 @Service
@@ -60,6 +65,8 @@ public class ProductServiceImpl implements ProductService {
     private ProductImagesDescriptionRepository productImagesDescriptionRepository;
     @Resource
     private ProductPackageRepository productPackageRepository;
+    @Resource
+    private ProductTypeRepository productTypeRepository;
     @Resource
     private ProductLocationRepository productLocationRepository;
     @Resource
@@ -99,28 +106,32 @@ public class ProductServiceImpl implements ProductService {
     @Resource
     private HistoryUserProductRepository historyUserProductRepository;
     @Resource
+    private ContentRepository contentRepository;
+    @Resource
+    private ProductServiceElkRepository productServiceElkRepository;
+    @Resource
     private JwtTokenUtil jwtTokenUtil;
+    @Resource
+    private ThreadPoolExecutor threadPoolExecutor;
 
     private final Random random = new Random();
 
     @Override
     @Transactional
     public Product createProduct(ProductForm request, HttpServletRequest httpServletRequest) {
-        String token = SecurityUtils.getTokenFormHttpServletRequest(httpServletRequest);
         log.info("Create product {}", request.toString());
         LocalDateTime now = LocalDateTime.now();
         List<String> urlFile = new ArrayList<>();
         Product product = modelMapper.map(request, Product.class);
         product.setCode(generateCode(now, request.getProductTypeCode(), false));
-        product.setThumbnail(String.join(",", request.getThumbnail()));
-        product.setCreatedAt(now);
-        product.setStatus(request.getStatus());
-        product = productRepository.save(product);
-
         for (String url : request.getThumbnail()) {
             String urlImage = url.substring(applicationConfig.getBucketTmp().length() + 1);
             urlFile.add(urlImage);
         }
+        product.setThumbnail(String.join(",", urlFile));
+        product.setCreatedAt(now);
+        product.setStatus(request.getStatus());
+        product = productRepository.save(product);
 
         Long productId = product.getId();
         List<ProductLocation> productLocations = request.getProductLocations().stream().map(t -> {
@@ -140,6 +151,7 @@ public class ProductServiceImpl implements ProductService {
                     productImagesDescription.setCreatedBy(request.getCreatedBy());
                     String urlImage = productImagesDescriptionReq.getUrl().substring(applicationConfig.getBucketTmp().length() + 1);
                     urlFile.add(urlImage);
+                    productImagesDescription.setUrl(urlImage);
                     return productImagesDescription;
                 })
                 .toList();
@@ -162,6 +174,14 @@ public class ProductServiceImpl implements ProductService {
 
         List<ProductPackage> productPackageList = new ArrayList<>();
         for (ProductPackageForm productPackageForm : request.getPackages()) {
+            Set<Long> objectIds = productPackageForm.getPackageObjectForms().stream().map(PackageObjectForm::getObjectId).collect(Collectors.toSet());
+            List<ObjectEntity> objectEntities = objectRepository.findObjectEntitiesByIdIn(new ArrayList<>(objectIds));
+            boolean hasAdult = objectEntities.stream()
+                    .anyMatch(o -> Constant.ObjectEntity.ObjectCode.ADULT.equals(o.getCode()));
+            if (!hasAdult) {
+                throw new NVException(ErrorCode.ERR_REQUIRE_ADULT);
+            }
+
             ProductPackage productPackage = modelMapper.map(productPackageForm, ProductPackage.class);
             productPackage.setCode(generateCode(now, request.getProductTypeCode(), true));
             productPackage.setProductId(productId);
@@ -182,18 +202,20 @@ public class ProductServiceImpl implements ProductService {
                 group.setCreatedBy(request.getCreatedBy());
                 group.setCreatedAt(now);
 
+                List<String> urls = new ArrayList<>();
                 List<ProductPackageInfoSchedule> infoSchedules = groupForm.getPackageInfoScheduleForms().stream().map(infoForm -> {
                     ProductPackageInfoSchedule info = modelMapper.map(infoForm, ProductPackageInfoSchedule.class);
                     info.setProductGroupPackageSchedule(group);
                     info.setCreatedBy(request.getCreatedBy());
                     for (String url : infoForm.getUrlImages()) {
                         String urlImage = url.substring(applicationConfig.getBucketTmp().length() + 1);
-                        urlFile.add(urlImage);
+                        urls.add(urlImage);
                     }
-                    info.setUrlImages(String.join(",", infoForm.getUrlImages()));
+                    info.setUrlImages(String.join(",", urls));
                     info.setCreatedAt(now);
                     return info;
                 }).toList();
+                urlFile.addAll(urls);
                 group.setInfoSchedules(infoSchedules);
                 return group;
             }).toList();
@@ -224,7 +246,15 @@ public class ProductServiceImpl implements ProductService {
         // Move files from tmp folder -> service
         urlFile.forEach(url -> sendFileTransferProducer.sendToQueue(url, url, applicationConfig.getBucketTmp(), applicationConfig.getBucketService()));
         //Gửi thông báo và mail đến admin
-        if (request.getStatus() == 1) {
+        sendNotificationAndMail(product, httpServletRequest);
+
+        pushProductElk(1, productId);
+        return product;
+    }
+
+    private void sendNotificationAndMail(Product product, HttpServletRequest httpServletRequest) {
+        if (product.getStatus() == 1) {
+            String token = SecurityUtils.getTokenFormHttpServletRequest(httpServletRequest);
             Map<String, Object> data = new HashMap<>();
             data.put("code", Constant.KeyAvailable.APPROVE_SERVICE);
 
@@ -253,8 +283,70 @@ public class ProductServiceImpl implements ProductService {
                 notificationProducer.sendToQueue(sentripNotifiMessage);
             }
         }
+    }
 
-        return product;
+    // Cập nhật product lên elk
+    private void pushProductElk (Integer type, Long productId) {
+        CompletableFuture.runAsync(() -> {
+            try {
+                switch (type) {
+                    // Tạo mới product trên elk
+                    case 1 -> createProductElk(productId);
+                    // Cập nhật thông tin product trên elk
+                    case 2 -> log.info("");
+                    // Cập nhật trạng thái product trên elk
+                    case 3 -> updateStatusProductElk(productId);
+                    default -> log.info("");
+                }
+            } catch (Exception e) {
+                log.error("Push product failed: {} - {}", type, productId, e);
+            }
+        }, threadPoolExecutor);
+    }
+
+    private void createProductElk(Long productId) {
+        Product product = productRepository.findById(productId).orElse(null);
+        if (product != null) {
+            ProductElk productElk = modelMapper.map(product, ProductElk.class);
+            List<Locations> locations = product.getLocations().stream().map(pl -> {
+                Locations location = modelMapper.map(pl, Locations.class);
+                Content content = contentRepository.findContentById(pl.getIdLocation());
+                location.setAddress(content.getMetaData().getAddress());
+                return location;
+            }).toList();
+            productElk.setLocations(locations);
+
+            List<ProductPackageObject> productPackageObjects = product.getProductPackages().stream()
+                                            .flatMap(pkg -> pkg.getProductPackageObjects().stream())
+                                            .toList();
+
+            ObjectEntity objectEntity = objectRepository.findByCode(Constant.ObjectEntity.ObjectCode.ADULT);
+            Map<Long, List<ProductPackageObject>> mapProductPackageObjects = productPackageObjects.stream().collect(
+                    Collectors.groupingBy(ProductPackageObject::getObjectId));
+
+            List<ProductPackageObject> productPackageObjectList = mapProductPackageObjects.get(objectEntity.getId());
+
+            // Lấy giá nhỏ nhất từ giá của các đối tượng thuộc các gói được áp dụng trong dịch vụ
+            BigDecimal price = productPackageObjectList.stream().min(Comparator.comparing(ProductPackageObject::getListPrice))
+                    .map(ProductPackageObject::getListPrice).orElse(null);
+
+            productElk.setListPrice(price);
+            productServiceElkRepository.save(productElk);
+        } else {
+            log.warn("Product with id {} not found", productId);
+        }
+    }
+
+    private void updateStatusProductElk(Long productId) {
+        Product product = productRepository.findById(productId).orElse(null);
+        if (product != null) {
+            productServiceElkRepository.findById(productId).ifPresentOrElse( elk -> {
+                elk.setStatus(product.getStatus());
+                productServiceElkRepository.save(elk);
+            }, () -> log.error(""));
+        } else {
+            log.warn("Product with id {} not found form update status", productId);
+        }
     }
 
     @Override
@@ -683,6 +775,7 @@ public class ProductServiceImpl implements ProductService {
             String keyword,
             String createdAt,
             Integer status,
+            String code,
             String type,
             Pageable pageable) {
         LocalDateTime startOfDay = null;
@@ -691,7 +784,7 @@ public class ProductServiceImpl implements ProductService {
             LocalDate date = LocalDate.parse(createdAt, formatter);
             startOfDay = date.atStartOfDay();
         }
-        Page<Product> productPage = productRepository.searchProductTool(keyword, startOfDay, status, type, pageable);
+        Page<Product> productPage = productRepository.searchProductTool(keyword, startOfDay, status, code,type, pageable);
         List<Long> productIds = productPage.stream().map(Product::getId).toList();
         List<BigDecimal> prices = productIds.stream()
                 .map(productRepository::findMinAdultPriceByProductId)
@@ -759,6 +852,11 @@ public class ProductServiceImpl implements ProductService {
         return code;
     }
 
+    private List<String> groupCodeProductType(Integer type) {
+        Map<Integer, List<String>> groups = Map.of(1, List.of("TICKET", "SPA"), 2, List.of("DAY_TOUR", "MULTI_DAY_TOUR"), 3, List.of("DAY_CRUISE", "OVERNIGHT_CRUISE"));
+        return groups.getOrDefault(type, null);
+    }
+
     private String generateAutoCode(LocalDateTime local, Boolean isPackage, String key) {
         String yy = String.format("%02d", local.getYear() % 100);
         String mm = String.format("%02d", local.getMonthValue());
@@ -807,32 +905,9 @@ public class ProductServiceImpl implements ProductService {
                                         .flatMap(pkg -> pkg.getProductPackageObjects().stream())
                                         .toList()
                         ));
-        return entityPageIntoDtoPage.mapFilterEntityPageIntoDtoPages(productPage, null, product -> {
-            ProductCardView cardView = modelMapper.map(product, ProductCardView.class);
-
-            List<ProductPackageObject> productPackageObjects = map.get(product.getId());
-            Map<Long, List<ProductPackageObject>> mapProductPackageObjects = productPackageObjects.stream().collect(
-                    Collectors.groupingBy(ProductPackageObject::getObjectId));
-
-            ObjectEntity objectEntity = objectRepository.findByCode(Constant.ObjectEntity.ObjectCode.ADULT);
-            List<ProductPackageObject> productPackageObjectList = mapProductPackageObjects.get(objectEntity.getId());
-
-            BigDecimal price = productPackageObjectList.stream().min(Comparator.comparing(ProductPackageObject::getListPrice))
-                    .map(ProductPackageObject::getListPrice).orElse(null);
-
-            cardView.setThumbnailUrl(product.getThumbnail());
-            cardView.setDiscountPercent(20);
-            cardView.setTag("Tour trải nghiệm");
-            cardView.setBookedCount(80000);
-            cardView.setListPrice(price);
-            if (minPrice != null && maxPrice != null) {
-                if (price != null && price.compareTo(BigDecimal.valueOf(minPrice)) >= 0 && price.compareTo(BigDecimal.valueOf(maxPrice)) <= 0) {
-                    return cardView;
-                }
-                return null;
-            }
-            return cardView;
-        }, buildProductCardComparator(filterSort), pageable);
+        return entityPageIntoDtoPage.mapFilterEntityPageIntoDtoPages(productPage, null,
+                product -> mapProductCardViewFormProduct(product, map, minPrice, maxPrice),
+                buildProductCardComparator(filterSort), pageable);
     }
 
     private Page<Product> findPageProductBy(Boolean isFavorite, String keyword, Double rate, String locationId, Pageable pageable) {
@@ -876,7 +951,6 @@ public class ProductServiceImpl implements ProductService {
             history.setProductId(product.getId());
             historyUserProductRepository.save(history);
         }
-        JwtUser jwtUser = jwtTokenUtil.getJwUserFromToken(requestTokenHeader);
         DetailProductViewApp detailProductViewApp = modelMapper.map(product, DetailProductViewApp.class);
 
         List<ProductImagesDescription> imagesDescriptions = productImagesDescriptionRepository.findAByProductId(id);
@@ -915,6 +989,13 @@ public class ProductServiceImpl implements ProductService {
         List<Product> listProduct = productRepository.getAll(pageable);
         List<ProductListItemSelect> view = listProduct.stream().map(data -> modelMapper.map(data, ProductListItemSelect.class)).toList();
         return new PageImpl<>(view, pageable, listProduct.size());
+    }
+    @Override
+    public Page<ProductTypeView> listProductType(String type, Pageable pageable) {
+        Page<ProductType> page = productTypeRepository.findAllByType(type, pageable);
+        return page.map(productType ->
+                modelMapper.map(productType, ProductTypeView.class)
+        );
     }
 
     @Override
@@ -993,5 +1074,53 @@ public class ProductServiceImpl implements ProductService {
                         "value", historyUserProduct.getKeySearch()
                 ))
                 .toList();
+    }
+
+    @Override
+    public Page<ProductCardView> pageTabProduct(Integer type, String langCode, Pageable pageable, HttpServletRequest request) {
+        List<String> productTypeCode = groupCodeProductType(type);
+        if (productTypeCode != null) {
+            Page<Product> productPage = productRepository.findProductByProductTypeAndLangCode(productTypeCode, pageable);
+            Map<Long, List<ProductPackageObject>> map =
+                    productPage.stream()
+                            .collect(Collectors.toMap(
+                                    Product::getId,
+                                    product -> product.getProductPackages().stream()
+                                            .flatMap(pkg -> pkg.getProductPackageObjects().stream())
+                                            .toList()
+                            ));
+            return entityPageIntoDtoPage.mapFilterEntityPageIntoDtoPages(productPage, null,
+                    product -> mapProductCardViewFormProduct(product, map, null, null),
+                    buildProductCardComparator(null), pageable);
+        } else {
+            throw new NVException(ErrorCode.PRODUCT_TYPE_MISS);
+        }
+    }
+
+    private ProductCardView mapProductCardViewFormProduct(Product product, Map<Long, List<ProductPackageObject>> map, Long minPrice, Long maxPrice) {
+        ProductCardView cardView = modelMapper.map(product, ProductCardView.class);
+
+        List<ProductPackageObject> productPackageObjects = map.get(product.getId());
+        Map<Long, List<ProductPackageObject>> mapProductPackageObjects = productPackageObjects.stream().collect(
+                Collectors.groupingBy(ProductPackageObject::getObjectId));
+
+        ObjectEntity objectEntity = objectRepository.findByCode(Constant.ObjectEntity.ObjectCode.ADULT);
+        List<ProductPackageObject> productPackageObjectList = mapProductPackageObjects.get(objectEntity.getId());
+
+        BigDecimal price = productPackageObjectList.stream().min(Comparator.comparing(ProductPackageObject::getListPrice))
+                .map(ProductPackageObject::getListPrice).orElse(null);
+
+        cardView.setThumbnailUrl(product.getThumbnail());
+        cardView.setDiscountPercent(20);
+        cardView.setTag("Tour trải nghiệm");
+        cardView.setBookedCount(80000);
+        cardView.setListPrice(price);
+        if (minPrice != null && maxPrice != null) {
+            if (price != null && price.compareTo(BigDecimal.valueOf(minPrice)) >= 0 && price.compareTo(BigDecimal.valueOf(maxPrice)) <= 0) {
+                return cardView;
+            }
+            return null;
+        }
+        return cardView;
     }
 }

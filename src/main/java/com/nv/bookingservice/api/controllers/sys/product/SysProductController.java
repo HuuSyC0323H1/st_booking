@@ -57,10 +57,11 @@ public class SysProductController {
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String createdAt,
             @RequestParam(required = false) Integer status,
+            @RequestParam(required = false) String code,
             @RequestParam(required = false) String type,
             @PageableDefault(size = 10) Pageable pageable
     ) {
-        Page<ProductListViewTool> page = productService.searchProductTool(keyword, createdAt, status, type,pageable);
+        Page<ProductListViewTool> page = productService.searchProductTool(keyword, createdAt, status, code, type,pageable);
         return new ResponseObject(page);
     }
 
@@ -69,6 +70,15 @@ public class SysProductController {
     public ResponseObject getProductListItem(Pageable pageable){
         return new ResponseObject(productService.listProductItemSelect(pageable));
     }
+    @GetMapping("/list/productType")
+    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE)")
+    public ResponseObject getProductTypeList(
+            @RequestParam(required = false) String type,
+            @PageableDefault(size = 10) Pageable pageable
+    ) {
+        return new ResponseObject(productService.listProductType(type, pageable));
+    }
+
     @GetMapping("/list/status")
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE)")
     public ResponseObject getProductStatus() {

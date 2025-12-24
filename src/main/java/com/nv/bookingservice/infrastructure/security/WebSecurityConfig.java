@@ -63,7 +63,8 @@ public class WebSecurityConfig {
             "/api/v1/booking/product/location/**",
             "/api/v1/booking/product/product-type",
             "/api/v1/booking/product/home/top10",
-            "/api/v1/booking/product/home/inspiration"
+            "/api/v1/booking/product/home/inspiration",
+            "/api/v1/booking/product/filter"
     );
 
     @Bean

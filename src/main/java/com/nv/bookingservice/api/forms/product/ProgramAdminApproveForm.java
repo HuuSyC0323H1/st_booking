@@ -7,7 +7,7 @@ import java.util.List;
 
 @Data
 public class ProgramAdminApproveForm {
-    private Integer id;
+    private Long id;
     private List<PlatFormFeeForm> objectPrices;
 
     @Data

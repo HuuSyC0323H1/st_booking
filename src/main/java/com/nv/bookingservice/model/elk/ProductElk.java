@@ -55,8 +55,8 @@ public class ProductElk {
     @Field(type = FieldType.Integer, name = "time_night")
     private Integer timeNight;
 
-    @Field(type = FieldType.Long, scalingFactor = 10, name = "list_price")
-    private Long listPrice;                                     // Giá niêm yết của dịch vụ
+    @Field(type = FieldType.Scaled_Float, scalingFactor = 10, name = "list_price")
+    private BigDecimal listPrice;                                     // Giá niêm yết của dịch vụ
 
     @Field(type = FieldType.Integer, name = "discount_percent")
     private Integer discountPercent;

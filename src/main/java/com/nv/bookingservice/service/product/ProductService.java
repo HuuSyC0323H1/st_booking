@@ -28,9 +28,12 @@ public interface ProductService {
             String keyword,
             String createdAt,
             Integer status,
-            String key,
+            String code,
+            String type,
             Pageable pageable
     );
+
+    Page<ProductTypeView> listProductType(String type,Pageable pageable);
 
     void deleteProduct(Long id);
 
@@ -54,4 +57,6 @@ public interface ProductService {
     List<ProductInspirationPlaces> getHistoryProduct(HttpServletRequest header, Pageable pageable);
 
     List<Map<String, Object>> getHistorySearch(HttpServletRequest header);
+
+    Page<ProductCardView> pageTabProduct(Integer type, String langCode, Pageable pageable, HttpServletRequest request);
 }
