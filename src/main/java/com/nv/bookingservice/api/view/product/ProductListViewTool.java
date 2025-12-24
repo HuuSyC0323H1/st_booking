@@ -1,4 +1,5 @@
 package com.nv.bookingservice.api.view.product;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.*;
 
@@ -31,6 +32,7 @@ public class ProductListViewTool {
 
     private String createdBy;
 
+    @JsonFormat(pattern = "dd-MM-yyyy HH:mm:ss")
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;

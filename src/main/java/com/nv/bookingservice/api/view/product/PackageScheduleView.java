@@ -13,5 +13,5 @@ public class PackageScheduleView {
 
     private String name;
 
-    private List<PackageInfoScheduleView> infoSchedules;
+    private List<PackageInfoScheduleView> packageInfoScheduleForms;
 }

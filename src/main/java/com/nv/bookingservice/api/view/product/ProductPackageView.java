@@ -23,7 +23,8 @@ public class ProductPackageView {
 
     private List<PackageUpPointView> upPoints;
 
-    private List<PackageScheduleView> groupPackageSchedules;
+    private List<PackageScheduleView> groupPackageScheduleForms;
 
-    private List<PackagePriceView> packagePrograms;
+    private List<PackageObjectView> packageObjectForms;
+
 }
