@@ -27,18 +27,17 @@ public class AppProductController {
     @Resource
     private ProductService productService;
 
-    @GetMapping("/filter")
-    @Operation(summary = "API danh sách dịch vụ theo tab")
+    @GetMapping("/suggest")
+    @Operation(summary = "API danh sách đề xuất dịch vụ")
     @ApiResponse(
             responseCode = "200",
-            description = "Lấy danh sách dịch vụ theo tab",
+            description = "Lấy danh sách đề xuất dịch vụ",
             content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE)
     )
-    public ResponseObject pageTabProduct(@Parameter(description = "Tab dịch vụ (Vé & Spa - Tour - Du thuyền)", example = "1 | 2 | 3") @RequestParam(value = "type", defaultValue = "1") Integer type,
-                                      @Parameter(description = "Ngôn ngữ hệ thống sử dụng", example = "vi") @RequestParam(value = "langCode", defaultValue = "vi") String langCode,
+    public ResponseObject pageTabProductSuggest(@Parameter(description = "Ngôn ngữ hệ thống sử dụng", example = "vi") @RequestParam(value = "langCode", defaultValue = "vi") String langCode,
                                       Pageable pageable, HttpServletRequest request) {
         String langCodeVariable = "vi";
         if (Boolean.TRUE.equals(StringUtils.isBlank(langCode))) langCode = langCodeVariable;
-        return new ResponseObject(productService.pageTabProduct(type, langCode, pageable, request));
+        return new ResponseObject(productService.pageTabProductSuggest(langCode, pageable, request));
     }
 }

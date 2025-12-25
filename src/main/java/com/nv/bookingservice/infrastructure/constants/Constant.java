@@ -53,4 +53,9 @@ public class Constant {
         String FIELD_LOCATIONS_ADDRESS = "locations.address";
         String PRODUCT_SERVICE_INDEX = "product_service";
     }
+
+    public interface ActionCode {
+        String USER_GET = "USER_GET_PRODUCT_";
+        String DEVICE_GET = "DEVICE_GET_PRODUCT_";
+    }
 }

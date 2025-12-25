@@ -58,5 +58,5 @@ public interface ProductService {
 
     List<Map<String, Object>> getHistorySearch(HttpServletRequest header);
 
-    Page<ProductCardView> pageTabProduct(Integer type, String langCode, Pageable pageable, HttpServletRequest request);
+    Page<ProductCardView> pageTabProductSuggest(String langCode, Pageable pageable, HttpServletRequest request);
 }
