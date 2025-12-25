@@ -191,38 +191,44 @@ public class ProductServiceImpl implements ProductService {
             productPackage.setProductId(productId);
             productPackage.setCreatedBy(request.getCreatedBy());
             productPackage.setCreatedAt(now);
-
-            List<ProductPackageUpPoint> upPoints = productPackageForm.getUpPoints().stream().map(pPup -> {
-                ProductPackageUpPoint upPoint = modelMapper.map(pPup, ProductPackageUpPoint.class);
-                upPoint.setProductPackage(productPackage);
-                upPoint.setCreatedBy(request.getCreatedBy());
-                upPoint.setCreatedAt(now);
-                return upPoint;
-            }).toList();
-
-            List<ProductGroupPackageSchedule> groupSchedules = productPackageForm.getGroupPackageScheduleForms().stream().map(groupForm -> {
-                ProductGroupPackageSchedule group = modelMapper.map(groupForm, ProductGroupPackageSchedule.class);
-                group.setProductPackage(productPackage);
-                group.setCreatedBy(request.getCreatedBy());
-                group.setCreatedAt(now);
-
-                List<String> urls = new ArrayList<>();
-                List<ProductPackageInfoSchedule> infoSchedules = groupForm.getPackageInfoScheduleForms().stream().map(infoForm -> {
-                    ProductPackageInfoSchedule info = modelMapper.map(infoForm, ProductPackageInfoSchedule.class);
-                    info.setProductGroupPackageSchedule(group);
-                    info.setCreatedBy(request.getCreatedBy());
-                    for (String url : infoForm.getUrlImages()) {
-                        String urlImage = url.substring(applicationConfig.getBucketTmp().length() + 1);
-                        urls.add(urlImage);
-                    }
-                    info.setUrlImages(String.join(",", urls));
-                    info.setCreatedAt(now);
-                    return info;
+            List<ProductPackageUpPoint> upPoints = new ArrayList<>();
+            if(productPackageForm.getUpPoints()!= null) {
+                upPoints = productPackageForm.getUpPoints().stream().map(pPup -> {
+                    ProductPackageUpPoint upPoint = modelMapper.map(pPup, ProductPackageUpPoint.class);
+                    upPoint.setProductPackage(productPackage);
+                    upPoint.setCreatedBy(request.getCreatedBy());
+                    upPoint.setCreatedAt(now);
+                    return upPoint;
                 }).toList();
-                urlFile.addAll(urls);
-                group.setInfoSchedules(infoSchedules);
-                return group;
-            }).toList();
+            }
+
+            List<ProductGroupPackageSchedule> groupSchedules = new ArrayList<>();
+            if(productPackageForm.getGroupPackageScheduleForms()!= null){
+                groupSchedules = productPackageForm.getGroupPackageScheduleForms().stream().map(groupForm -> {
+                    ProductGroupPackageSchedule group = modelMapper.map(groupForm, ProductGroupPackageSchedule.class);
+                    group.setProductPackage(productPackage);
+                    group.setCreatedBy(request.getCreatedBy());
+                    group.setCreatedAt(now);
+
+                    List<String> urls = new ArrayList<>();
+                    List<ProductPackageInfoSchedule> infoSchedules = groupForm.getPackageInfoScheduleForms().stream().map(infoForm -> {
+                        ProductPackageInfoSchedule info = modelMapper.map(infoForm, ProductPackageInfoSchedule.class);
+                        info.setProductGroupPackageSchedule(group);
+                        info.setCreatedBy(request.getCreatedBy());
+                        for (String url : infoForm.getUrlImages()) {
+                            String urlImage = url.substring(applicationConfig.getBucketTmp().length() + 1);
+                            urls.add(urlImage);
+                        }
+                        info.setUrlImages(String.join(",", urls));
+                        info.setCreatedAt(now);
+                        return info;
+                    }).toList();
+                    urlFile.addAll(urls);
+                    group.setInfoSchedules(infoSchedules);
+                    return group;
+                }).toList();
+            }
+
 
             List<ProductPackageObject> productPackageObjects = productPackageForm.getPackageObjectForms().stream().map(pPc -> {
                 ProductPackageObject productPackageCustom = modelMapper.map(pPc, ProductPackageObject.class);
@@ -801,7 +807,7 @@ public class ProductServiceImpl implements ProductService {
 
                 packageSurchargeView.setName(entry.getKey());
                 List<PackageSurchargeView.SurchargeChildView> listChild = entry.getValue().stream().map(t -> modelMapper.map(t, PackageSurchargeView.SurchargeChildView.class)).toList();
-                packageSurchargeView.setSurchargeChildViews(listChild);
+                packageSurchargeView.setSurchargeChild(listChild);
                 surchargeViewsList.add(packageSurchargeView);
             }
 
