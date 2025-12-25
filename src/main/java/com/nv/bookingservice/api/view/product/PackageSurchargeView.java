@@ -5,28 +5,33 @@ import com.nv.bookingservice.model.product.Surcharge;
 import lombok.Data;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 @Data
 public class PackageSurchargeView {
-
-    private Long id;
-
-    private Long surchargeId;
 
     @JsonIgnore
     private Surcharge surcharge;
 
     private String name;
 
-    private String description;
+    List<SurchargeChildView> surchargeChildViews;
 
-    private BigDecimal price;
+    @Data
+    public class SurchargeChildView {
+        @JsonIgnore
+        private Surcharge surcharge;
+        private Long id;
+        private String surchargeName;
+        private BigDecimal price;
+        private String description;
 
-    public String getName() {
-        return surcharge.getName();
-    }
+        public String getSurchargeName() {
+            return surcharge.getName();
+        }
 
-    public String getDescription() {
-        return surcharge.getDescription();
+        public String getDescription() {
+            return surcharge.getDescription();
+        }
     }
 }

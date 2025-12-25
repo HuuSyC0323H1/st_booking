@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.*;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Date;
+import java.util.List;
 
 @RestController
 @RequestMapping(value = "/sys/v1/booking/product/program")
@@ -66,5 +67,11 @@ public class SysProgramController {
     @PostMapping("/clone/{id}")
     public ResponseObject updateProgram(@PathVariable Long id) {
         return new ResponseObject(programService.cloneProgram(id));
+    }
+
+    @GetMapping("/side-info")
+    public ResponseObject getProductProgramOption(@RequestParam(value = "productId") Long productId,
+                                                  @RequestParam(value = "packageIds") List<Long> packageIds){
+        return new ResponseObject(programService.getProgramOptionDetail(productId, packageIds));
     }
 }
