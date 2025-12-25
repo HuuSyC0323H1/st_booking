@@ -48,22 +48,22 @@ public class LocationServiceImpl implements LocationService {
     @Override
     public List<Map<String, Object>> getInpirationLocation(){
         return List.of(
-                Map.of("id", "5555bee2c4a1608e6e9a1610",        "name", "Hà Nội",        "isSmall", false, "background","cms/data_files/regions_files/image/202012/26/hn_ogpwb.png"),
-                Map.of("id", "5555bf02c4a1608e6e9a1672",   "name", "Hồ Chí Minh",   "isSmall", false, "background","cms/data_files/regions_files/image/201909/06/ho-chi-minh_eamts.jpg"),
-                Map.of("id", "5555bef7c4a1608e6e9a164e",       "name", "Đà Nẵng",       "isSmall", false, "background","cms/data_files/regions_files/image/201909/17/da-nang_awgop.jpg"),
-                Map.of("id", "",      "name", "Phú Quốc",      "isSmall", true, "background","service/service/image/2025/12/24/dalat.png"),
-                Map.of("id", "",     "name", "Nha Trang",     "isSmall", true, "background","service/service/image/2025/12/24/dalat.png"),
+                Map.of("id", "5555bee2c4a1608e6e9a1610",        "name", "Hà Nội",        "isSmall", false, "background","https://cdn-dev.sentrip.vn/cms/data_files/regions_files/image/202012/26/hn_ogpwb.png"),
+                Map.of("id", "5555bf02c4a1608e6e9a1672",   "name", "Hồ Chí Minh",   "isSmall", false, "background","https://cdn-dev.sentrip.vn/cms/data_files/regions_files/image/201909/06/ho-chi-minh_eamts.jpg"),
+                Map.of("id", "5555bef7c4a1608e6e9a164e",       "name", "Đà Nẵng",       "isSmall", false, "background","https://cdn-dev.sentrip.vn/cms/data_files/regions_files/image/201909/17/da-nang_awgop.jpg"),
+                Map.of("id", "",      "name", "Phú Quốc",      "isSmall", true, "background","https://cdn-dev.sentrip.vn/service/service/image/2025/12/24/dalat.png"),
+                Map.of("id", "",     "name", "Nha Trang",     "isSmall", true, "background","https://cdn-dev.sentrip.vn/service/service/image/2025/12/24/dalat.png"),
 
-                Map.of("id", "",       "name", "Hạ Long",       "isSmall", true, "background","service/service/image/2025/12/24/dalat.png"),
-                Map.of("id", "5555bf08c4a1608e6e9a1684",           "name", "Huế",           "isSmall", false, "background","cms/data_files/posts_files/image/202307/11/hue-11072023165031.png"),
-                Map.of("id", "",        "name", "Đà Lạt",        "isSmall", true, "background","service/service/image/2025/12/24/dalat.png"),
-                Map.of("id", "5555bef2c4a1608e6e9a1640",     "name", "Ninh Bình",     "isSmall", false, "background","cms/data_files/posts_files/image/202307/11/ninh-binh-11072023165111.png"),
-                Map.of("id", "",          "name", "Sapa",          "isSmall", true, "background","service/service/image/2025/12/24/dalat.png"),
-                Map.of("id", "5555bef4c4a1608e6e9a1648",    "name", "Quảng Bình",    "isSmall", false, "background","cms/data_files/regions_files/image/201909/17/quang-binh_efbsq.jpg"),
+                Map.of("id", "",       "name", "Hạ Long",       "isSmall", true, "background","https://cdn-dev.sentrip.vn/service/service/image/2025/12/24/dalat.png"),
+                Map.of("id", "5555bf08c4a1608e6e9a1684",           "name", "Huế",           "isSmall", false, "background","https://cdn-dev.sentrip.vn/cms/data_files/posts_files/image/202307/11/hue-11072023165031.png"),
+                Map.of("id", "",        "name", "Đà Lạt",        "isSmall", true, "background","https://cdn-dev.sentrip.vn/service/service/image/2025/12/24/dalat.png"),
+                Map.of("id", "5555bef2c4a1608e6e9a1640",     "name", "Ninh Bình",     "isSmall", false, "background","https://cdn-dev.sentrip.vn/cms/data_files/posts_files/image/202307/11/ninh-binh-11072023165111.png"),
+                Map.of("id", "",          "name", "Sapa",          "isSmall", true, "background","https://cdn-dev.sentrip.vn/service/service/image/2025/12/24/dalat.png"),
+                Map.of("id", "5555bef4c4a1608e6e9a1648",    "name", "Quảng Bình",    "isSmall", false, "background","https://cdn-dev.sentrip.vn/cms/data_files/regions_files/image/201909/17/quang-binh_efbsq.jpg"),
 
-                Map.of("id", "",      "name", "Quy Nhơn",      "isSmall", true, "background","service/service/image/2025/12/24/dalat.png"),
-                Map.of("id", "",    "name", "Phan Thiết",    "isSmall", true, "background","service/service/image/2025/12/24/dalat.png"),
-                Map.of("id", "5555bee3c4a1608e6e9a1612",      "name", "Hà Giang",      "isSmall", false, "background","cms/data_files/regions_files/image/201909/17/ha-giang-1_xeran.jpg")
+                Map.of("id", "",      "name", "Quy Nhơn",      "isSmall", true, "background","https://cdn-dev.sentrip.vn/service/service/image/2025/12/24/dalat.png"),
+                Map.of("id", "",    "name", "Phan Thiết",    "isSmall", true, "background","https://cdn-dev.sentrip.vn/service/service/image/2025/12/24/dalat.png"),
+                Map.of("id", "5555bee3c4a1608e6e9a1612",      "name", "Hà Giang",      "isSmall", false, "background","https://cdn-dev.sentrip.vn/cms/data_files/regions_files/image/201909/17/ha-giang-1_xeran.jpg")
         );
     }
 }

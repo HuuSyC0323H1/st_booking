@@ -30,13 +30,13 @@ public class PackageSurchargeView {
         @JsonIgnore
         private Surcharge surcharge;
         @JsonProperty("surchargeId")
-        private Long id;
+        private Long surchargeId;
         private String surchargeName;
         @JsonProperty("price")
         private BigDecimal price;
         private String description;
 
-        public String getSurchargeName() {
+        public String getName() {
             return surcharge.getName();
         }
 
