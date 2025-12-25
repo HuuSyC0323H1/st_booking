@@ -12,14 +12,14 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class PackageSurchargeForm {
-    private Long id;
-
     private String name;
 
     List<SurchargeChild> surchargeChild;
 
     @Data
-    public class SurchargeChild{
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class SurchargeChild{
         private Long surchargeId;
 
         private Long price;
