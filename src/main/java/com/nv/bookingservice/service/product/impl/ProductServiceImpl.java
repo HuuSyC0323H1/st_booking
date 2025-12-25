@@ -194,38 +194,44 @@ public class ProductServiceImpl implements ProductService {
             productPackage.setProductId(productId);
             productPackage.setCreatedBy(request.getCreatedBy());
             productPackage.setCreatedAt(now);
-
-            List<ProductPackageUpPoint> upPoints = productPackageForm.getUpPoints().stream().map(pPup -> {
-                ProductPackageUpPoint upPoint = modelMapper.map(pPup, ProductPackageUpPoint.class);
-                upPoint.setProductPackage(productPackage);
-                upPoint.setCreatedBy(request.getCreatedBy());
-                upPoint.setCreatedAt(now);
-                return upPoint;
-            }).toList();
-
-            List<ProductGroupPackageSchedule> groupSchedules = productPackageForm.getGroupPackageScheduleForms().stream().map(groupForm -> {
-                ProductGroupPackageSchedule group = modelMapper.map(groupForm, ProductGroupPackageSchedule.class);
-                group.setProductPackage(productPackage);
-                group.setCreatedBy(request.getCreatedBy());
-                group.setCreatedAt(now);
-
-                List<String> urls = new ArrayList<>();
-                List<ProductPackageInfoSchedule> infoSchedules = groupForm.getPackageInfoScheduleForms().stream().map(infoForm -> {
-                    ProductPackageInfoSchedule info = modelMapper.map(infoForm, ProductPackageInfoSchedule.class);
-                    info.setProductGroupPackageSchedule(group);
-                    info.setCreatedBy(request.getCreatedBy());
-                    for (String url : infoForm.getUrlImages()) {
-                        String urlImage = url.substring(applicationConfig.getBucketTmp().length() + 1);
-                        urls.add(urlImage);
-                    }
-                    info.setUrlImages(String.join(",", urls));
-                    info.setCreatedAt(now);
-                    return info;
+            List<ProductPackageUpPoint> upPoints = new ArrayList<>();
+            if(productPackageForm.getUpPoints()!= null) {
+                upPoints = productPackageForm.getUpPoints().stream().map(pPup -> {
+                    ProductPackageUpPoint upPoint = modelMapper.map(pPup, ProductPackageUpPoint.class);
+                    upPoint.setProductPackage(productPackage);
+                    upPoint.setCreatedBy(request.getCreatedBy());
+                    upPoint.setCreatedAt(now);
+                    return upPoint;
                 }).toList();
-                urlFile.addAll(urls);
-                group.setInfoSchedules(infoSchedules);
-                return group;
-            }).toList();
+            }
+
+            List<ProductGroupPackageSchedule> groupSchedules = new ArrayList<>();
+            if(productPackageForm.getGroupPackageScheduleForms()!= null){
+                groupSchedules = productPackageForm.getGroupPackageScheduleForms().stream().map(groupForm -> {
+                    ProductGroupPackageSchedule group = modelMapper.map(groupForm, ProductGroupPackageSchedule.class);
+                    group.setProductPackage(productPackage);
+                    group.setCreatedBy(request.getCreatedBy());
+                    group.setCreatedAt(now);
+
+                    List<String> urls = new ArrayList<>();
+                    List<ProductPackageInfoSchedule> infoSchedules = groupForm.getPackageInfoScheduleForms().stream().map(infoForm -> {
+                        ProductPackageInfoSchedule info = modelMapper.map(infoForm, ProductPackageInfoSchedule.class);
+                        info.setProductGroupPackageSchedule(group);
+                        info.setCreatedBy(request.getCreatedBy());
+                        for (String url : infoForm.getUrlImages()) {
+                            String urlImage = url.substring(applicationConfig.getBucketTmp().length() + 1);
+                            urls.add(urlImage);
+                        }
+                        info.setUrlImages(String.join(",", urls));
+                        info.setCreatedAt(now);
+                        return info;
+                    }).toList();
+                    urlFile.addAll(urls);
+                    group.setInfoSchedules(infoSchedules);
+                    return group;
+                }).toList();
+            }
+
 
             List<ProductPackageObject> productPackageObjects = productPackageForm.getPackageObjectForms().stream().map(pPc -> {
                 ProductPackageObject productPackageCustom = modelMapper.map(pPc, ProductPackageObject.class);
@@ -804,7 +810,7 @@ public class ProductServiceImpl implements ProductService {
 
                 packageSurchargeView.setName(entry.getKey());
                 List<PackageSurchargeView.SurchargeChildView> listChild = entry.getValue().stream().map(t -> modelMapper.map(t, PackageSurchargeView.SurchargeChildView.class)).toList();
-                packageSurchargeView.setSurchargeChildViews(listChild);
+                packageSurchargeView.setSurchargeChild(listChild);
                 surchargeViewsList.add(packageSurchargeView);
             }
 
@@ -1108,27 +1114,27 @@ public class ProductServiceImpl implements ProductService {
     public void updateInfoProduct(UpdateRateMessage message) {
         try {
             productRepository.findById(Long.valueOf(message.getContentId())).ifPresentOrElse(product -> {
-                        Long commentCount = product.getCommentCount();
-                        if (message.getType() > 0) {
-                            product.setCommentCount(commentCount != null ? commentCount + 1 : 1);
-                        } else {
-                            commentCount = commentCount - 1;
-                            product.setCommentCount(commentCount < 0 ? 0 : commentCount);
-                        }
-                        switch (message.getPostRate()) {
-                            case 1 -> product.setCount1(product.getCount1() + 1);
-                            case 2 -> product.setCount1(product.getCount2() + 1);
-                            case 3 -> product.setCount1(product.getCount3() + 1);
-                            case 4 -> product.setCount1(product.getCount4() + 1);
-                            default -> product.setCount1(product.getCount5() + 1);
-                        }
-                        Long countPoint = product.getCount1() * 2 + product.getCount2() * 4 + product.getCount3() * 6 + product.getCount4() * 8 + product.getCount5() * 10;
-                        BigDecimal rate = BigDecimal.valueOf(countPoint / product.getCommentCount());
-                        product.setRate(rate);
-                        productRepository.save(product);
-                    },
-                    () -> log.warn("Update info product error: {} - {} with comment: {} - {} - {}", message.getContentId(), message.getContentType(),
-                            message.getCommentId(), message.getType(), message.getPostRate()));
+                Long commentCount = product.getCommentCount();
+                if (message.getType() > 0) {
+                    product.setCommentCount(commentCount != null ? commentCount + 1 : 1);
+                } else {
+                    commentCount = commentCount - 1;
+                    product.setCommentCount(commentCount < 0 ? 0 : commentCount);
+                }
+                switch (message.getPostRate()) {
+                    case 1 -> product.setCount1(product.getCount1() + 1);
+                    case 2 -> product.setCount1(product.getCount2() + 1);
+                    case 3 -> product.setCount1(product.getCount3() + 1);
+                    case 4 -> product.setCount1(product.getCount4() + 1);
+                    default -> product.setCount1(product.getCount5() + 1);
+                }
+                Long countPoint = product.getCount1() * 2 + product.getCount2() * 4 + product.getCount3() * 6 + product.getCount4() * 8 + product.getCount5() * 10;
+                BigDecimal rate = BigDecimal.valueOf(countPoint / product.getCommentCount());
+                product.setRate(rate);
+                productRepository.save(product);
+            },
+            () -> log.warn("Update info product error: {} - {} with comment: {} - {} - {}", message.getContentId(), message.getContentType(),
+                    message.getCommentId(), message.getType(), message.getPostRate()));
         } catch (Exception e) {
             log.warn(e.getMessage());
         }
