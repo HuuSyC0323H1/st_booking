@@ -287,6 +287,7 @@ public class ProgramServiceImpl implements ProgramService {
 
     @Override
     public ProductInfoViews getProgramOptionDetail(Long productId, List<Long> packageIds) {
+        Product product = productRepository.findById(productId).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
 
         return null;
     }
