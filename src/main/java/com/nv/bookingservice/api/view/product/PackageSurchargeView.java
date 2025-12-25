@@ -2,12 +2,16 @@ package com.nv.bookingservice.api.view.product;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.nv.bookingservice.model.product.Surcharge;
+import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 import java.util.List;
 
 @Data
+@NoArgsConstructor
+@AllArgsConstructor
 public class PackageSurchargeView {
 
     @JsonIgnore
@@ -18,7 +22,9 @@ public class PackageSurchargeView {
     List<SurchargeChildView> surchargeChildViews;
 
     @Data
-    public class SurchargeChildView {
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class SurchargeChildView {
         @JsonIgnore
         private Surcharge surcharge;
         private Long id;
