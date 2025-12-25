@@ -26,7 +26,8 @@ public interface ProductService {
 
     Page<ProductListViewTool> searchProductTool(
             String keyword,
-            String createdAt,
+            String dateStart,
+            String dateEnd,
             Integer status,
             String code,
             String type,

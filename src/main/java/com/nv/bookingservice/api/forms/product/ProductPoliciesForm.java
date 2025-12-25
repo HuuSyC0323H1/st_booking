@@ -14,5 +14,7 @@ public class ProductPoliciesForm {
 
     private Long productTypePolicyId;
 
+    private String name;
+
     private String value;
 }

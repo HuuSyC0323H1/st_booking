@@ -88,7 +88,6 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             String supplier,
             Pageable pageable
     );
-
     @Query("""
 SELECT DISTINCT p
 FROM Product p
@@ -101,19 +100,22 @@ WHERE
         OR LOWER(p.code) LIKE LOWER(CONCAT('%', :keyword, '%'))
     )
 AND (:status IS NULL OR p.status = :status)
-AND (:createdAt IS NULL OR p.createdAt >= :createdAt)
+AND (
+    (:startDate IS NULL OR p.createdAt >= :startDate)
+    AND (:endDate IS NULL OR p.createdAt <= :endDate)
+)
 AND (:code IS NULL OR LOWER(pt.code) = LOWER(:code))
 AND (:type IS NULL OR LOWER(ptl.type) = LOWER(:type))
 """)
     Page<Product> searchProductTool(
             @Param("keyword") String keyword,
-            @Param("createdAt") LocalDateTime createdAt,
+            @Param("startDate") LocalDateTime startDate,
+            @Param("endDate") LocalDateTime endDate,
             @Param("status") Integer status,
             @Param("code") String code,
             @Param("type") String type,
             Pageable pageable
     );
-
 
     @Query("""
         SELECT MIN(op.price) FROM ProductPackage pkg

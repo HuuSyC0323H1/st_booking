@@ -8,6 +8,7 @@ import com.nv.bookingservice.infrastructure.rabbitmq.message.SendMailMessage;
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.SendMailProducer;
 import com.nv.bookingservice.infrastructure.vntrip.constants.BookingType;
 import com.nv.bookingservice.model.MailTemplate;
+import com.nv.bookingservice.model.product.Product;
 import com.nv.bookingservice.service.MailService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -128,7 +129,7 @@ public class MailServiceImpl implements MailService {
     }
 
     @Override
-    public void sendMail(MailTemplate mailTemplate, String typeMail, String mailReceiver) {
+    public void sendMail(MailTemplate mailTemplate, String typeMail, String mailReceiver, Product product, String merchantName) {
         if (mailTemplate != null) {
             MailInfoMessage message = new MailInfoMessage();
             message.setType("SERVICE");
@@ -139,8 +140,8 @@ public class MailServiceImpl implements MailService {
                     .replace("${linkIcon}", applicationConfig.getCdnUrl() + "/" + mailTemplate.getIcon())
                     .replace("${linkLogo}", applicationConfig.getCdnUrl() + "/" + mailTemplate.getLogo())
                     .replace("${title}", mailTemplate.getTitle())
-                    .replace("${merchant}", "Huu Sy")
-                    .replace("${product}", "San pham du lich")
+                    .replace("${merchant}", merchantName)
+                    .replace("${product}", product.getName())
                     .replace("${linkUrl}", "https://www.huusy.com");
 
             data.put("contentHtml", contentHtml);

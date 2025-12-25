@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nv.bookingservice.api.forms.RequestForm;
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.api.view.user.UserInfo;
+import com.nv.bookingservice.api.view.user.UserMerchantInfoRes;
 import com.nv.bookingservice.api.view.user.UsersInfoView;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
@@ -36,6 +37,8 @@ public class UserProxy implements UserRepository {
 
     private static final String FIND_USER_VERIFY = "/sys/v1/user-system/account/detail/other-tool";
     private static final String FIND_USER_BY_LIST_UUID = "/sys/v1/user-system/account/admins";
+    private static final String FIND_USER_BY_UUID = "/sys/v1/user-system/account/detail-merchant/{uuid}";
+
 
     @Override
     public ResponseObject getInfo(String token) {
@@ -79,6 +82,38 @@ public class UserProxy implements UserRepository {
         } catch (Exception e) {
             throw new NVException(e.getMessage());
         }
+    }
+    public UserMerchantInfoRes getUserByUuid(String uuid) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.add("tool", applicationConfig.getToolConfig());
+
+        HttpEntity<Void> request = new HttpEntity<>(headers);
+
+        try {
+            ResponseEntity<ResponseObject> response =
+                    restTemplate.exchange(
+                            applicationConfig.getInternalUrl() + FIND_USER_BY_UUID,
+                            HttpMethod.GET,
+                            request,
+                            ResponseObject.class,
+                            uuid   // 👈 path variable
+                    );
+
+            if (response.getStatusCode() == HttpStatus.OK
+                    && response.getBody() != null
+                    && response.getBody().getData() != null) {
+
+                return mapper.convertValue(
+                        response.getBody().getData(),
+                        UserMerchantInfoRes.class
+                );
+            }
+        } catch (Exception e) {
+            log.error("Get merchant by uuid {} error: {}", uuid, e.getMessage());
+        }
+
+        throw new NVException(ErrorCode.USER_NOT_FOUND);
     }
 
     public List<UsersInfoView> getUsers(List<String> ids) {
