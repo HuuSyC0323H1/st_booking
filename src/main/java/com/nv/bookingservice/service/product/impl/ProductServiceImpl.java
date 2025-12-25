@@ -28,6 +28,7 @@ import com.nv.bookingservice.repositories.elk.ProductServiceElkRepository;
 import com.nv.bookingservice.repositories.elk.custom.ProductServiceElkRepositoryCustom;
 import com.nv.bookingservice.repositories.nosql.RegionCustomRepository;
 import com.nv.bookingservice.repositories.product.*;
+import com.nv.bookingservice.service.BookingCommandService;
 import com.nv.bookingservice.service.MailService;
 import com.nv.bookingservice.service.product.ProductService;
 import com.nv.bookingservice.utils.SecurityUtils;
@@ -113,6 +114,8 @@ public class ProductServiceImpl implements ProductService {
     private JwtTokenUtil jwtTokenUtil;
     @Resource
     private ThreadPoolExecutor threadPoolExecutor;
+    @Resource
+    private BookingCommandService bookingCommandService;
 
     private final Random random = new Random();
 
@@ -1196,24 +1199,20 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
-    public Page<ProductCardView> pageTabProduct(Integer type, String langCode, Pageable pageable, HttpServletRequest request) {
-        List<String> productTypeCode = groupCodeProductType(type);
-        if (productTypeCode != null) {
-            Page<Product> productPage = productRepository.findProductByProductTypeAndLangCode(productTypeCode, pageable);
-            Map<Long, List<ProductPackageObject>> map =
-                    productPage.stream()
-                            .collect(Collectors.toMap(
-                                    Product::getId,
-                                    product -> product.getProductPackages().stream()
-                                            .flatMap(pkg -> pkg.getProductPackageObjects().stream())
-                                            .toList()
-                            ));
-            return entityPageIntoDtoPage.mapFilterEntityPageIntoDtoPages(productPage, null,
-                    product -> mapProductCardViewFormProduct(product, map, null, null),
-                    buildProductCardComparator(null), pageable);
-        } else {
-            throw new NVException(ErrorCode.PRODUCT_TYPE_MISS);
-        }
+    public Page<ProductCardView> pageTabProductSuggest(String langCode, Pageable pageable, HttpServletRequest request) {
+        Long numberRandom = bookingCommandService.generateSeed(request,null, null, pageable);
+        Page<Product> productPage = productRepository.findRandomProductActive(numberRandom, pageable);
+        Map<Long, List<ProductPackageObject>> map =
+                productPage.stream()
+                        .collect(Collectors.toMap(
+                                Product::getId,
+                                product -> product.getProductPackages().stream()
+                                        .flatMap(pkg -> pkg.getProductPackageObjects().stream())
+                                        .toList()
+                        ));
+        return entityPageIntoDtoPage.mapFilterEntityPageIntoDtoPages(productPage, null,
+                product -> mapProductCardViewFormProduct(product, map, null, null),
+                buildProductCardComparator(null), pageable);
     }
 
     private ProductCardView mapProductCardViewFormProduct(Product product, Map<Long, List<ProductPackageObject>> map, Long minPrice, Long maxPrice) {
