@@ -6,7 +6,7 @@ import lombok.Data;
 @Data
 @JsonInclude(JsonInclude.Include.ALWAYS)
 public class ProductInspirationPlaces {
-    private String id;
+    private Long id;
     private String name;
     private String image;
     private String address;
