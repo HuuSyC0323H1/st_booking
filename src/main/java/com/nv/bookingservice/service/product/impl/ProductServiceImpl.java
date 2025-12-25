@@ -661,21 +661,23 @@ public class ProductServiceImpl implements ProductService {
 
     private void updatePackageSurcharges(ProductPackage pkg, UpdateProductForm request,
                                          ProductPackageForm f, LocalDateTime now) {
-
-        for (PackageSurchargeForm s : f.getPackageSurcharges()) {
-            if (s.getId() == null) {
-                ProductPackageSurcharge sc = modelMapper.map(s, ProductPackageSurcharge.class);
-                sc.setProductPackage(pkg);
-                sc.setCreatedAt(now);
-                sc.setCreatedBy(request.getUpdatedBy());
-                productPackageSurchargeRepository.save(sc);
-                continue;
+        for(PackageSurchargeForm s : f.getPackageSurcharges())
+        {
+            for(PackageSurchargeForm.SurchargeChild child : s.getSurchargeChild()){
+                if (child.getSurchargeId() == null) {
+                    ProductPackageSurcharge sc = modelMapper.map(child, ProductPackageSurcharge.class);
+                    sc.setProductPackage(pkg);
+                    sc.setCreatedAt(now);
+                    sc.setCreatedBy(request.getUpdatedBy());
+                    productPackageSurchargeRepository.save(sc);
+                    continue;
+                }
+                ProductPackageSurcharge sc = productPackageSurchargeRepository.findById(child.getSurchargeId())
+                        .orElseThrow(() -> new NVException(ErrorCode.PACKAGE_SURCHARGE_NOT_FOUND));
+                modelMapper.map(child, sc);
+                sc.setUpdatedAt(now);
+                sc.setUpdatedBy(request.getUpdatedBy());
             }
-            ProductPackageSurcharge sc = productPackageSurchargeRepository.findById(s.getId())
-                    .orElseThrow(() -> new NVException(ErrorCode.PACKAGE_SURCHARGE_NOT_FOUND));
-            modelMapper.map(s, sc);
-            sc.setUpdatedAt(now);
-            sc.setUpdatedBy(request.getUpdatedBy());
         }
     }
 
