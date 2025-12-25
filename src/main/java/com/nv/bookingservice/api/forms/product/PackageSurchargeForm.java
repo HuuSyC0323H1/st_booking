@@ -5,6 +5,8 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.util.List;
+
 @Data
 @Builder
 @NoArgsConstructor
@@ -12,7 +14,14 @@ import lombok.NoArgsConstructor;
 public class PackageSurchargeForm {
     private Long id;
 
-    private Long surchargeId;
+    private String name;
 
-    private Long price;
+    List<SurchargeChild> surchargeChild;
+
+    @Data
+    public class SurchargeChild{
+        private Long surchargeId;
+
+        private Long price;
+    }
 }

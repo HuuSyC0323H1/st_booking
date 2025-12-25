@@ -1,6 +1,7 @@
 package com.nv.bookingservice.service.product.impl;
 
 import com.nv.bookingservice.api.forms.product.*;
+import com.nv.bookingservice.api.view.product.ProductInfoViews;
 import com.nv.bookingservice.api.view.product.ProgramListItemSelect;
 import com.nv.bookingservice.api.view.sale_services.SaleOpenDetail;
 import com.nv.bookingservice.api.view.sale_services.SaleOpenViewList;
@@ -282,6 +283,12 @@ public class ProgramServiceImpl implements ProgramService {
         cloneProductProgram.setCreatedAt(createDate);
         productPackageProgramRepository.save(cloneProductProgram);
         return true;
+    }
+
+    @Override
+    public ProductInfoViews getProgramOptionDetail(Long productId, List<Long> packageIds) {
+
+        return null;
     }
 
 }
