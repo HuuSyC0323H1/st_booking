@@ -1,8 +1,10 @@
 package com.nv.bookingservice.service.product.impl;
 
+import com.google.gson.Gson;
 import com.nv.bookingservice.api.forms.product.*;
 import com.nv.bookingservice.api.view.product.*;
 import com.nv.bookingservice.api.view.user.UserInfo;
+import com.nv.bookingservice.api.view.user.UserMerchantInfoRes;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.config.EntityPageIntoDtoPage;
 import com.nv.bookingservice.infrastructure.constants.Constant;
@@ -45,6 +47,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.time.LocalTime;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -84,6 +87,8 @@ public class ProductServiceImpl implements ProductService {
     private ProductPackageObjectRepository productPackageObjectRepository;
     @Resource
     private ProductPackageSurchargeRepository productPackageSurchargeRepository;
+    @Resource
+    private SurchargeRepository surchargeRepository;
     @Resource
     private ObjectRepository objectRepository;
     @Resource
@@ -270,9 +275,11 @@ public class ProductServiceImpl implements ProductService {
     private void sendNotificationAndMail(Product product, HttpServletRequest httpServletRequest) {
         if (product.getStatus() == 1) {
             String token = SecurityUtils.getTokenFormHttpServletRequest(httpServletRequest);
+            String accountUuid = product.getCreatedBy();
+            if (io.micrometer.common.util.StringUtils.isBlank(accountUuid)) return;
+            UserMerchantInfoRes merchant = userProxy.getUserByUuid(accountUuid);
             Map<String, Object> data = new HashMap<>();
             data.put("code", Constant.KeyAvailable.APPROVE_SERVICE);
-
             List<UserInfo> userInfos = userProxy.getUserAdmin(token);
             List<Map<String, Object>> accounts = new ArrayList<>();
             for (UserInfo userInfo : userInfos) {
@@ -280,8 +287,7 @@ public class ProductServiceImpl implements ProductService {
                         (Constant.Account.ADMIN_INTERNAL_USER_SYSTEM.equals(userInfo.getRole()) || Constant.Account.ADMIN_INTERNAL_TOUR.equals(userInfo.getRole()))
                 ) {
                     MailTemplate mailTemplate = mailTemplateRepository.findByCode(MailType.APPROVE_SERVICE.getCode());
-                    mailService.sendMail(mailTemplate, MailType.APPROVE_SERVICE.getCode(), userInfo.getEmail());
-
+                    mailService.sendMail(mailTemplate, MailType.APPROVE_SERVICE.getCode(), userInfo.getEmail(),product, merchant.getMerchant().getNameBusiness());
                     Map<String, Object> account = new HashMap<>();
                     account.put("uuid", userInfo.getUuid());
                     accounts.add(account);
@@ -665,25 +671,43 @@ public class ProductServiceImpl implements ProductService {
         }
     }
 
-    private void updatePackageSurcharges(ProductPackage pkg, UpdateProductForm request,
-                                         ProductPackageForm f, LocalDateTime now) {
-        for(PackageSurchargeForm s : f.getPackageSurcharges())
-        {
-            for(PackageSurchargeForm.SurchargeChild child : s.getSurchargeChild()){
-                if (child.getSurchargeId() == null) {
-                    ProductPackageSurcharge sc = modelMapper.map(child, ProductPackageSurcharge.class);
+    private void updatePackageSurcharges(ProductPackage pkg,
+                                         UpdateProductForm request,
+                                         ProductPackageForm f,
+                                         LocalDateTime now) {
+
+        for (PackageSurchargeForm s : f.getPackageSurcharges()) {
+            if (s.getId() == null || s.getId() <= 0) {
+
+                for (PackageSurchargeForm.SurchargeChild child : s.getSurchargeChild()) {
+
+                    Surcharge surcharge = surchargeRepository.findById(child.getSurchargeId())
+                            .orElseThrow(() -> new NVException(ErrorCode.SURCHARGE_NOT_FOUND));
+
+                    ProductPackageSurcharge sc = new ProductPackageSurcharge();
                     sc.setProductPackage(pkg);
+                    sc.setSurchargeId(surcharge.getId());
+                    sc.setName(s.getName());
+                    sc.setPrice(child.getPrice());
                     sc.setCreatedAt(now);
                     sc.setCreatedBy(request.getUpdatedBy());
+
                     productPackageSurchargeRepository.save(sc);
-                    continue;
                 }
-                ProductPackageSurcharge sc = productPackageSurchargeRepository.findById(child.getSurchargeId())
-                        .orElseThrow(() -> new NVException(ErrorCode.PACKAGE_SURCHARGE_NOT_FOUND));
-                modelMapper.map(child, sc);
-                sc.setUpdatedAt(now);
-                sc.setUpdatedBy(request.getUpdatedBy());
+                continue;
             }
+            ProductPackageSurcharge sc = productPackageSurchargeRepository
+                    .findById(s.getId())
+                    .orElseThrow(() -> new NVException(ErrorCode.PACKAGE_SURCHARGE_NOT_FOUND));
+
+            PackageSurchargeForm.SurchargeChild child = s.getSurchargeChild().get(0);
+            surchargeRepository.findById(child.getSurchargeId())
+                    .orElseThrow(() -> new NVException(ErrorCode.SURCHARGE_NOT_FOUND));
+            sc.setSurchargeId(child.getSurchargeId());
+            sc.setName(s.getName());
+            sc.setPrice(child.getPrice());
+            sc.setUpdatedAt(now);
+            sc.setUpdatedBy(request.getUpdatedBy());
         }
     }
 
@@ -876,36 +900,57 @@ public class ProductServiceImpl implements ProductService {
     @Override
     public Page<ProductListViewTool> searchProductTool(
             String keyword,
-            String createdAt,
+            String startDate,
+            String endDate,
             Integer status,
             String code,
             String type,
             Pageable pageable) {
-        LocalDateTime startOfDay = null;
+
         keyword = (keyword == null || keyword.trim().isEmpty()) ? null : keyword;
-        code = (code == null || code.trim().isEmpty()) ? null : code;
-        type = (type == null || type.trim().isEmpty()) ? null : type;
-        if (createdAt != null && !createdAt.isEmpty()) {
-            DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd-MM-yyyy");
-            LocalDate date = LocalDate.parse(createdAt, formatter);
-            startOfDay = date.atStartOfDay();
+        code    = (code == null || code.trim().isEmpty()) ? null : code;
+        type    = (type == null || type.trim().isEmpty()) ? null : type;
+
+        LocalDateTime startDateTime = null;
+        LocalDateTime endDateTime   = null;
+
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd-MM-yyyy");
+
+        if (startDate != null && !startDate.isBlank()) {
+            startDateTime = LocalDate.parse(startDate, formatter).atStartOfDay();
         }
-        Page<Product> productPage = productRepository.searchProductTool(keyword, startOfDay, status, code, type, pageable);
+
+        if (endDate != null && !endDate.isBlank()) {
+            endDateTime = LocalDate.parse(endDate, formatter).atTime(LocalTime.MAX);
+        }
+
+        Page<Product> productPage = productRepository.searchProductTool(
+                keyword,
+                startDateTime,
+                endDateTime,
+                status,
+                code,
+                type,
+                pageable
+        );
+
         List<Long> productIds = productPage.stream().map(Product::getId).toList();
+
         List<BigDecimal> prices = productIds.stream()
                 .map(productRepository::findMinAdultPriceByProductId)
                 .filter(Objects::nonNull)
                 .toList();
-        BigDecimal minAdultPrice = prices.stream().min(BigDecimal::compareTo).orElse(null);
+
+        BigDecimal minAdultPrice = prices.stream()
+                .min(BigDecimal::compareTo)
+                .orElse(null);
+
         return productPage.map(product -> {
             ProductListViewTool view = modelMapper.map(product, ProductListViewTool.class);
-            view.setPriceText("Từ " + minAdultPrice);
-            Integer timeDay = product.getTimeDay();
-            Integer timeNight = product.getTimeNight();
-            view.setTime((timeNight != null && timeNight > 0) ? timeDay + "N" + timeNight + "Đ" : timeDay + " ngày");
             if (product.getProductType() != null) {
                 view.setProductTypeName(product.getProductType().getName());
             }
+            view.setPrice(minAdultPrice);
             return view;
         });
     }
@@ -1088,9 +1133,59 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
+    @Transactional
     public Boolean approveProduct(ApproveForm request) {
-        return false;
+        Product product = productRepository.getDetail(request.getId().intValue());
+        if (product == null) {
+            throw new NVException(ErrorCode.PRODUCT_NOT_FOUND);
+        }
+        ProductStatus newStatus;
+        switch (request.getStatus()) {
+            case 2:
+                newStatus = ProductStatus.APPROVED;
+                sendNotificationSubmitForApproval(product);
+                break;
+            case 3:
+                newStatus = ProductStatus.REJECTED;
+                sendNotificationSubmitForApproval(product);
+                break;
+            default:
+                throw new NVException(ErrorCode.INVALID_STATUS);
+        }
+        product.setStatus(newStatus.getStatus());
+        productRepository.save(product);
+        return true;
     }
+    private void sendNotificationSubmitForApproval(Product product) {
+        String accountUuid = product.getCreatedBy();
+        if (io.micrometer.common.util.StringUtils.isBlank(accountUuid)) return;
+        UserMerchantInfoRes merchant = userProxy.getUserByUuid(accountUuid);
+        log.info(new Gson().toJson(merchant));
+        if (merchant == null || io.micrometer.common.util.StringUtils.isBlank(merchant.getEmail())) return;
+        MailTemplate mailTemplate = mailTemplateRepository.findByCode(
+                MailType.APPROVE_SERVICE.getCode()
+                );
+        mailService.sendMail(
+                mailTemplate,
+                MailType.APPROVE_SERVICE.getCode(),
+                merchant.getEmail(),
+                product,
+                merchant.getMerchant().getNameBusiness()
+        );
+        Map<String, Object> data = new HashMap<>();
+        data.put("code", Constant.KeyAvailable.APPROVE_SERVICE);
+        data.put("serviceId", product.getId());
+        data.put("serviceName", product.getName());
+        data.put("langCode", "vi");
+        Map<String, Object> account = new HashMap<>();
+        account.put("uuid", merchant.getUuid());
+        data.put("accounts", List.of(account));
+        SentripNotifiMessage message = new SentripNotifiMessage();
+        message.setNotificationType("SERVICE");
+        message.setData(data);
+        notificationProducer.sendToQueue(message);
+    }
+
 
     @Override
     public Page<ProductListItemSelect> listProductItemSelect(Pageable pageable) {

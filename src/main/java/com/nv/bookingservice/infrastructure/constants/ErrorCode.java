@@ -5,11 +5,11 @@ import java.io.Serializable;
 public enum ErrorCode implements Serializable {
     SUCCESS,
     ERRORS,
-    ERR_REQUIRE_ADULT,
     TOKEN_INVALID,
     CHECKSUM_INVALID,
     SYSTEM_ERROR,
     SC_UNAUTHORIZED,
+    USER_NOT_FOUND,
 
     //BOOKING
     MISS_PARAM,
@@ -88,5 +88,8 @@ public enum ErrorCode implements Serializable {
     INVALID_PROGRAM_STATUS,
     PROGRAM_NOT_IN_PENDING,
     PROGRAM_NOT_FOUND,
-    PRODUCT_TYPE_NOT_FOUND
+    PRODUCT_TYPE_NOT_FOUND,
+    ERR_REQUIRE_ADULT,
+    INVALID_STATUS,
+    SURCHARGE_NOT_FOUND
 }

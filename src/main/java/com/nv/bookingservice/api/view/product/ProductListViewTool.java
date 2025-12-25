@@ -20,13 +20,13 @@ public class ProductListViewTool {
 
     private String code;
 
-    private String time;
+    private Integer timeDay;
+
+    private Integer timeNight;
 
     private String productTypeName;
 
     private BigDecimal price;
-
-    private String priceText;
 
     private List<ProductPackageView> packages;
 
