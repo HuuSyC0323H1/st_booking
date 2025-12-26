@@ -35,7 +35,7 @@ public interface ProductService {
             Pageable pageable
     );
 
-    Page<ProductTypeView> listProductType(String type,Pageable pageable);
+    Page<ProductTypeView> listProductType(String type, Pageable pageable);
 
     void deleteProduct(Long id);
 
@@ -50,7 +50,7 @@ public interface ProductService {
 
     void updateInfoProduct(UpdateRateMessage message);
 
-    List<ProductInspirationPlaces> getInpireationPlaces(String locationId, String address, Pageable pageable);
+    List<ProductInspirationPlaces> getInspirationPlaces(String address, Pageable pageable);
 
     List<ProductInspirationPlaces> getTopExperience(Pageable pageable);
 

@@ -21,7 +21,23 @@ public class ProductPackageProgramForm {
 
     private Integer type;
 
+    private List<ProgramDayConfig> ignoreDateData;
+
     private List<DayTimeOfPackageForm> dayTimeOfPackageForms;
 
     private List<CustomerPriceForm> customerPriceForms;
+
+    @Data
+    public static class ProgramDayConfig {
+        private String name;
+
+        private Boolean isActive;
+
+        private String startDate;
+
+        private String endDate;
+
+        private List<String> date;
+
+    }
 }

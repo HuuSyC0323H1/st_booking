@@ -85,4 +85,7 @@ public class ApplicationConfig {
 
     @Value("${get.users.info}")
     private String usersInfoUrl;
+
+    @Value("${content.detail.url}")
+    private String contentUrl;
 }

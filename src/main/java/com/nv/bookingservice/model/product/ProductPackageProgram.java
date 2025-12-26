@@ -35,6 +35,9 @@ public class ProductPackageProgram {
 
     private String name;
 
+    @OneToMany(mappedBy = "productPackageProgram", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<ProductPackageProgramConfig> productPackageProgramConfigs = new ArrayList<>();
+
     private Integer type;
 
     @Column(name = "status", nullable = false)

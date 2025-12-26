@@ -26,6 +26,8 @@ public class ProductView {
     private Integer status;
     private Integer timeDay;
     private Integer timeNight;
+    private BigDecimal rate;
+    private Long commentCount;
 
     private String shortDescription;
     private String description;
@@ -33,8 +35,6 @@ public class ProductView {
     private List<String> thumbnail;
     private String video;
 
-    private BigDecimal rate;
-    private Long commentCount;
     private Boolean isTrend;
 
     private LocalDateTime createdAt;

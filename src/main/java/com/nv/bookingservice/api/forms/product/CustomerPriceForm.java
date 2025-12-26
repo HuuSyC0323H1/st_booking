@@ -12,6 +12,7 @@ import java.math.BigDecimal;
 @NoArgsConstructor
 @AllArgsConstructor
 public class CustomerPriceForm {
+    private Long id;
 
     private Long objectId;
 
