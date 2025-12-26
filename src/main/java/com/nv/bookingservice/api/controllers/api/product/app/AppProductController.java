@@ -35,9 +35,11 @@ public class AppProductController {
             content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE)
     )
     public ResponseObject pageTabProductSuggest(@Parameter(description = "Ngôn ngữ hệ thống sử dụng", example = "vi") @RequestParam(value = "langCode", defaultValue = "vi") String langCode,
+                                                @RequestParam(value = "latitude", required = false) Double latitude,
+                                                @RequestParam(value = "longitude", required = false) Double longitude,
                                       Pageable pageable, HttpServletRequest request) {
         String langCodeVariable = "vi";
         if (Boolean.TRUE.equals(StringUtils.isBlank(langCode))) langCode = langCodeVariable;
-        return new ResponseObject(productService.pageTabProductSuggest(langCode, pageable, request));
+        return new ResponseObject(productService.pageTabProductSuggest(latitude, longitude, langCode, pageable, request));
     }
 }

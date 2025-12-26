@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -21,6 +22,7 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -96,4 +98,8 @@ public class SysProductController {
         return new ResponseObject(true);
     }
 
+    @PostMapping("/find-price-location")
+    public ResponseObject deleteProduct(@RequestBody @NotEmpty List<String> contentIds) {
+        return new ResponseObject(productService.findPriceLocation(contentIds));
+    }
 }

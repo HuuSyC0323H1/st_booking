@@ -74,6 +74,15 @@ public class ApplicationConfig {
     @Value("${bucket.service}")
     private String bucketService;
 
+    @Value("${bucket.cms}")
+    private String bucketCms;
+
+    @Value("${config.constant.lat.region.default}")
+    public Double latRegionDefault;
+
+    @Value("${config.constant.lon.region.default}")
+    public Double lonRegionDefault;
+
     @Value("${get.users.info}")
     private String usersInfoUrl;
 }

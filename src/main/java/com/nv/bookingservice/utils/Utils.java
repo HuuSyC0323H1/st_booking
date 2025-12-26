@@ -2,13 +2,14 @@ package com.nv.bookingservice.utils;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.nv.bookingservice.infrastructure.constants.Constant;
+import com.nv.bookingservice.infrastructure.constants.DistanceType;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import com.nv.bookingservice.infrastructure.exception.NVException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.web.context.request.WebRequest;
 
 import java.util.HashMap;
 
@@ -16,6 +17,7 @@ import java.util.HashMap;
  * @author dupd
  */
 public class Utils {
+    private static final int EARTH_RADIUS_KM = 6371000;
 
     public static String convertMapToJson(HashMap<String, String> stringHashMap) {
         GsonBuilder gsonMapBuilder = new GsonBuilder();
@@ -122,4 +124,33 @@ public class Utils {
         return PageRequest.of(page, size, Sort.by(orders));
     }
 
+
+    public static int distance(Double lat1, Double lng1, Double lat2, Double lng2) {
+        if (lat1 == null || lng1 == null || lat2 == null || lng2 == null ||
+                Double.isNaN(lat1) || Double.isNaN(lng1) || Double.isNaN(lat2) || Double.isNaN(lng2)) {
+            return 0;
+        }
+        double dLat = Math.toRadians(lat2 - lat1);
+        double dLon = Math.toRadians(lng2 - lng1);
+
+        lat1 = Math.toRadians(lat1);
+        lat2 = Math.toRadians(lat2);
+
+        double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+                + Math.sin(dLon / 2) * Math.sin(dLon / 2) * Math.cos(lat1) * Math.cos(lat2);
+        double c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return (int) Math.round(EARTH_RADIUS_KM * c);
+    }
+
+    public static String getDistanceTextByLangCode(String langCode, DistanceType distanceType) {
+        return switch (langCode) {
+            case "vi" ->
+                    distanceType == DistanceType.YOUR_WAY ? Constant.KeyAvailable.DISTANCE_TEXT_YOUR_WAY_VI : Constant.KeyAvailable.DISTANCE_TEXT;
+            case "en" ->
+                    distanceType == DistanceType.YOUR_WAY ? Constant.KeyAvailable.DISTANCE_TEXT_YOUR_WAY_EN : Constant.KeyAvailable.DISTANCE_TEXT_EN;
+            case "zh" ->
+                    distanceType == DistanceType.YOUR_WAY ? Constant.KeyAvailable.DISTANCE_TEXT_YOUR_WAY_ZH : Constant.KeyAvailable.DISTANCE_TEXT_ZH;
+            default -> "";
+        };
+    }
 }
