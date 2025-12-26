@@ -1,8 +1,10 @@
 package com.nv.bookingservice.service.product.impl;
 
+import com.google.gson.Gson;
 import com.nv.bookingservice.api.forms.product.*;
 import com.nv.bookingservice.api.view.product.*;
 import com.nv.bookingservice.api.view.user.UserInfo;
+import com.nv.bookingservice.api.view.user.UserMerchantInfoRes;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.config.EntityPageIntoDtoPage;
 import com.nv.bookingservice.infrastructure.constants.*;
@@ -44,6 +46,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
 import java.math.BigDecimal;
+import java.time.LocalTime;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -83,6 +86,8 @@ public class ProductServiceImpl implements ProductService {
     private ProductPackageObjectRepository productPackageObjectRepository;
     @Resource
     private ProductPackageSurchargeRepository productPackageSurchargeRepository;
+    @Resource
+    private SurchargeRepository surchargeRepository;
     @Resource
     private ObjectRepository objectRepository;
     @Resource
@@ -125,7 +130,7 @@ public class ProductServiceImpl implements ProductService {
         LocalDateTime now = LocalDateTime.now();
         List<String> urlFile = new ArrayList<>();
         Product product = modelMapper.map(request, Product.class);
-        ProductType productType = productTypeRepository.findById(request.getProductTypeId()).orElseThrow(()-> new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND));
+        ProductType productType = productTypeRepository.findById(request.getProductTypeId()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND));
         product.setCode(generateCode(now, productType.getCode(), false));
         for (String url : request.getThumbnail()) {
             String urlImage = url.substring(applicationConfig.getBucketTmp().length() + 1);
@@ -193,38 +198,44 @@ public class ProductServiceImpl implements ProductService {
             productPackage.setProductId(productId);
             productPackage.setCreatedBy(request.getCreatedBy());
             productPackage.setCreatedAt(now);
-
-            List<ProductPackageUpPoint> upPoints = productPackageForm.getUpPoints().stream().map(pPup -> {
-                ProductPackageUpPoint upPoint = modelMapper.map(pPup, ProductPackageUpPoint.class);
-                upPoint.setProductPackage(productPackage);
-                upPoint.setCreatedBy(request.getCreatedBy());
-                upPoint.setCreatedAt(now);
-                return upPoint;
-            }).toList();
-
-            List<ProductGroupPackageSchedule> groupSchedules = productPackageForm.getGroupPackageScheduleForms().stream().map(groupForm -> {
-                ProductGroupPackageSchedule group = modelMapper.map(groupForm, ProductGroupPackageSchedule.class);
-                group.setProductPackage(productPackage);
-                group.setCreatedBy(request.getCreatedBy());
-                group.setCreatedAt(now);
-
-                List<String> urls = new ArrayList<>();
-                List<ProductPackageInfoSchedule> infoSchedules = groupForm.getPackageInfoScheduleForms().stream().map(infoForm -> {
-                    ProductPackageInfoSchedule info = modelMapper.map(infoForm, ProductPackageInfoSchedule.class);
-                    info.setProductGroupPackageSchedule(group);
-                    info.setCreatedBy(request.getCreatedBy());
-                    for (String url : infoForm.getUrlImages()) {
-                        String urlImage = url.substring(applicationConfig.getBucketTmp().length() + 1);
-                        urls.add(urlImage);
-                    }
-                    info.setUrlImages(String.join(",", urls));
-                    info.setCreatedAt(now);
-                    return info;
+            List<ProductPackageUpPoint> upPoints = new ArrayList<>();
+            if(productPackageForm.getUpPoints()!= null) {
+                upPoints = productPackageForm.getUpPoints().stream().map(pPup -> {
+                    ProductPackageUpPoint upPoint = modelMapper.map(pPup, ProductPackageUpPoint.class);
+                    upPoint.setProductPackage(productPackage);
+                    upPoint.setCreatedBy(request.getCreatedBy());
+                    upPoint.setCreatedAt(now);
+                    return upPoint;
                 }).toList();
-                urlFile.addAll(urls);
-                group.setInfoSchedules(infoSchedules);
-                return group;
-            }).toList();
+            }
+
+            List<ProductGroupPackageSchedule> groupSchedules = new ArrayList<>();
+            if(productPackageForm.getGroupPackageScheduleForms()!= null){
+                groupSchedules = productPackageForm.getGroupPackageScheduleForms().stream().map(groupForm -> {
+                    ProductGroupPackageSchedule group = modelMapper.map(groupForm, ProductGroupPackageSchedule.class);
+                    group.setProductPackage(productPackage);
+                    group.setCreatedBy(request.getCreatedBy());
+                    group.setCreatedAt(now);
+
+                    List<String> urls = new ArrayList<>();
+                    List<ProductPackageInfoSchedule> infoSchedules = groupForm.getPackageInfoScheduleForms().stream().map(infoForm -> {
+                        ProductPackageInfoSchedule info = modelMapper.map(infoForm, ProductPackageInfoSchedule.class);
+                        info.setProductGroupPackageSchedule(group);
+                        info.setCreatedBy(request.getCreatedBy());
+                        for (String url : infoForm.getUrlImages()) {
+                            String urlImage = url.substring(applicationConfig.getBucketTmp().length() + 1);
+                            urls.add(urlImage);
+                        }
+                        info.setUrlImages(String.join(",", urls));
+                        info.setCreatedAt(now);
+                        return info;
+                    }).toList();
+                    urlFile.addAll(urls);
+                    group.setInfoSchedules(infoSchedules);
+                    return group;
+                }).toList();
+            }
+
 
             List<ProductPackageObject> productPackageObjects = productPackageForm.getPackageObjectForms().stream().map(pPc -> {
                 ProductPackageObject productPackageCustom = modelMapper.map(pPc, ProductPackageObject.class);
@@ -234,13 +245,15 @@ public class ProductServiceImpl implements ProductService {
                 return productPackageCustom;
             }).toList();
 
-            List<ProductPackageSurcharge> productPackageSurcharges = productPackageForm.getPackageSurcharges().stream().map(tPs -> {
-                ProductPackageSurcharge productPackageSurcharge = modelMapper.map(tPs, ProductPackageSurcharge.class);
+            List<ProductPackageSurcharge> productPackageSurcharges = new ArrayList<>();
+            productPackageForm.getPackageSurcharges().forEach(tPs -> tPs.getSurchargeChild().forEach(item -> {
+                ProductPackageSurcharge productPackageSurcharge = modelMapper.map(item, ProductPackageSurcharge.class);
                 productPackageSurcharge.setProductPackage(productPackage);
+                productPackageSurcharge.setName(tPs.getName());
                 productPackageSurcharge.setCreatedBy(request.getCreatedBy());
                 productPackageSurcharge.setCreatedAt(now);
-                return productPackageSurcharge;
-            }).toList();
+                productPackageSurcharges.add(productPackageSurcharge);
+            }));
 
             productPackage.setUpPoints(upPoints);
             productPackage.setGroupPackageSchedules(groupSchedules);
@@ -261,9 +274,11 @@ public class ProductServiceImpl implements ProductService {
     private void sendNotificationAndMail(Product product, HttpServletRequest httpServletRequest) {
         if (product.getStatus() == 1) {
             String token = SecurityUtils.getTokenFormHttpServletRequest(httpServletRequest);
+            String accountUuid = product.getCreatedBy();
+            if (io.micrometer.common.util.StringUtils.isBlank(accountUuid)) return;
+            UserMerchantInfoRes merchant = userProxy.getUserByUuid(accountUuid);
             Map<String, Object> data = new HashMap<>();
             data.put("code", Constant.KeyAvailable.APPROVE_SERVICE);
-
             List<UserInfo> userInfos = userProxy.getUserAdmin(token);
             List<Map<String, Object>> accounts = new ArrayList<>();
             for (UserInfo userInfo : userInfos) {
@@ -271,8 +286,7 @@ public class ProductServiceImpl implements ProductService {
                         (Constant.Account.ADMIN_INTERNAL_USER_SYSTEM.equals(userInfo.getRole()) || Constant.Account.ADMIN_INTERNAL_TOUR.equals(userInfo.getRole()))
                 ) {
                     MailTemplate mailTemplate = mailTemplateRepository.findByCode(MailType.APPROVE_SERVICE.getCode());
-                    mailService.sendMail(mailTemplate, MailType.APPROVE_SERVICE.getCode(), userInfo.getEmail());
-
+                    mailService.sendMail(mailTemplate, MailType.APPROVE_SERVICE.getCode(), userInfo.getEmail(),product, merchant.getMerchant().getNameBusiness());
                     Map<String, Object> account = new HashMap<>();
                     account.put("uuid", userInfo.getUuid());
                     accounts.add(account);
@@ -292,7 +306,7 @@ public class ProductServiceImpl implements ProductService {
     }
 
     // Cập nhật product lên elk
-    private void pushProductElk (Integer type, Long productId) {
+    private void pushProductElk(Integer type, Long productId) {
         CompletableFuture.runAsync(() -> {
             try {
                 switch (type) {
@@ -378,7 +392,7 @@ public class ProductServiceImpl implements ProductService {
     private void updateStatusProductElk(Long productId) {
         Product product = productRepository.findById(productId).orElse(null);
         if (product != null) {
-            productServiceElkRepository.findById(productId).ifPresentOrElse( elk -> {
+            productServiceElkRepository.findById(productId).ifPresentOrElse(elk -> {
                 elk.setStatus(product.getStatus());
                 productServiceElkRepository.save(elk);
             }, () -> log.error(""));
@@ -403,6 +417,7 @@ public class ProductServiceImpl implements ProductService {
         pushProductElk(2, id);
         return toProductView(product);
     }
+
     private void updateBasicInfo(Product product, UpdateProductForm request, LocalDateTime now) {
 
         if (request.getName() != null)
@@ -424,6 +439,7 @@ public class ProductServiceImpl implements ProductService {
         product.setUpdatedBy(request.getUpdatedBy());
         productRepository.save(product);
     }
+
     private void updateLocations(Long productId, UpdateProductForm request, LocalDateTime now) {
 
         if (request.getProductLocations() == null) return;
@@ -454,6 +470,7 @@ public class ProductServiceImpl implements ProductService {
             loc.setUpdatedBy(request.getUpdatedBy());
         }
     }
+
     private void updateImages(Long productId, UpdateProductForm request, LocalDateTime now) {
 
         if (request.getProductImagesDescription() == null) return;
@@ -484,6 +501,7 @@ public class ProductServiceImpl implements ProductService {
             img.setUpdatedBy(request.getUpdatedBy());
         }
     }
+
     private void updatePolicies(Long productId, UpdateProductForm request, LocalDateTime now) {
 
         if (request.getProductPolicies() == null) return;
@@ -511,6 +529,7 @@ public class ProductServiceImpl implements ProductService {
             p.setUpdatedBy(request.getUpdatedBy());
         }
     }
+
     private void updatePackages(Long productId, UpdateProductForm request, LocalDateTime now) {
 
         if (request.getPackages() == null) return;
@@ -524,6 +543,7 @@ public class ProductServiceImpl implements ProductService {
             updatePackageSurcharges(pkg, request, f, now);
         }
     }
+
     private void updateGroupSchedules(ProductPackage pkg,
                                       UpdateProductForm request,
                                       ProductPackageForm f,
@@ -552,6 +572,7 @@ public class ProductServiceImpl implements ProductService {
             updatePackageInfoSchedules(group, request, gForm, now);
         }
     }
+
     private void updatePackageInfoSchedules(ProductGroupPackageSchedule group,
                                             UpdateProductForm request,
                                             GroupPackageScheduleForm gForm,
@@ -608,6 +629,7 @@ public class ProductServiceImpl implements ProductService {
 
         return productPackageRepository.save(pkg);
     }
+
     private void updateUpPoints(ProductPackage pkg, UpdateProductForm request,
                                 ProductPackageForm f, LocalDateTime now) {
 
@@ -627,6 +649,7 @@ public class ProductServiceImpl implements ProductService {
             up.setUpdatedBy(request.getUpdatedBy());
         }
     }
+
     private void updatePackageObjects(ProductPackage pkg, UpdateProductForm request,
                                       ProductPackageForm f, LocalDateTime now) {
 
@@ -646,25 +669,47 @@ public class ProductServiceImpl implements ProductService {
             obj.setUpdatedBy(request.getUpdatedBy());
         }
     }
-    private void updatePackageSurcharges(ProductPackage pkg, UpdateProductForm request,
-                                         ProductPackageForm f, LocalDateTime now) {
+
+    private void updatePackageSurcharges(ProductPackage pkg,
+                                         UpdateProductForm request,
+                                         ProductPackageForm f,
+                                         LocalDateTime now) {
 
         for (PackageSurchargeForm s : f.getPackageSurcharges()) {
-            if (s.getId() == null) {
-                ProductPackageSurcharge sc = modelMapper.map(s, ProductPackageSurcharge.class);
-                sc.setProductPackage(pkg);
-                sc.setCreatedAt(now);
-                sc.setCreatedBy(request.getUpdatedBy());
-                productPackageSurchargeRepository.save(sc);
+            if (s.getId() == null || s.getId() <= 0) {
+
+                for (PackageSurchargeForm.SurchargeChild child : s.getSurchargeChild()) {
+
+                    Surcharge surcharge = surchargeRepository.findById(child.getSurchargeId())
+                            .orElseThrow(() -> new NVException(ErrorCode.SURCHARGE_NOT_FOUND));
+
+                    ProductPackageSurcharge sc = new ProductPackageSurcharge();
+                    sc.setProductPackage(pkg);
+                    sc.setSurchargeId(surcharge.getId());
+                    sc.setName(s.getName());
+                    sc.setPrice(child.getPrice());
+                    sc.setCreatedAt(now);
+                    sc.setCreatedBy(request.getUpdatedBy());
+
+                    productPackageSurchargeRepository.save(sc);
+                }
                 continue;
             }
-            ProductPackageSurcharge sc = productPackageSurchargeRepository.findById(s.getId())
+            ProductPackageSurcharge sc = productPackageSurchargeRepository
+                    .findById(s.getId())
                     .orElseThrow(() -> new NVException(ErrorCode.PACKAGE_SURCHARGE_NOT_FOUND));
-            modelMapper.map(s, sc);
+
+            PackageSurchargeForm.SurchargeChild child = s.getSurchargeChild().get(0);
+            surchargeRepository.findById(child.getSurchargeId())
+                    .orElseThrow(() -> new NVException(ErrorCode.SURCHARGE_NOT_FOUND));
+            sc.setSurchargeId(child.getSurchargeId());
+            sc.setName(s.getName());
+            sc.setPrice(child.getPrice());
             sc.setUpdatedAt(now);
             sc.setUpdatedBy(request.getUpdatedBy());
         }
     }
+
     private ProductView toProductView(Product product) {
 
         return ProductView.builder()
@@ -764,6 +809,7 @@ public class ProductServiceImpl implements ProductService {
 
         return v;
     }
+
     private ProductPackageView toPackageView(ProductPackage p) {
         ProductPackageView v = new ProductPackageView();
         v.setId(p.getId());
@@ -780,11 +826,18 @@ public class ProductServiceImpl implements ProductService {
             );
         }
         if (p.getPackageSurcharges() != null) {
-            v.setPackageSurcharges(
-                    p.getPackageSurcharges().stream()
-                            .map(sc -> modelMapper.map(sc, PackageSurchargeView.class))
-                            .toList()
-            );
+            Map<String, List<ProductPackageSurcharge>> listMap = p.getPackageSurcharges().stream().collect(Collectors.groupingBy(ProductPackageSurcharge::getName));
+            List<PackageSurchargeView> surchargeViewsList = new ArrayList<>();
+            for (Map.Entry<String, List<ProductPackageSurcharge>> entry : listMap.entrySet()) {
+                PackageSurchargeView packageSurchargeView = new PackageSurchargeView();
+
+                packageSurchargeView.setName(entry.getKey());
+                List<PackageSurchargeView.SurchargeChildView> listChild = entry.getValue().stream().map(t -> modelMapper.map(t, PackageSurchargeView.SurchargeChildView.class)).toList();
+                packageSurchargeView.setSurchargeChild(listChild);
+                surchargeViewsList.add(packageSurchargeView);
+            }
+
+            v.setPackageSurcharges(surchargeViewsList);
         }
         if (p.getGroupPackageSchedules() != null) {
             v.setGroupPackageScheduleForms(
@@ -846,36 +899,57 @@ public class ProductServiceImpl implements ProductService {
     @Override
     public Page<ProductListViewTool> searchProductTool(
             String keyword,
-            String createdAt,
+            String startDate,
+            String endDate,
             Integer status,
             String code,
             String type,
             Pageable pageable) {
-        LocalDateTime startOfDay = null;
+
         keyword = (keyword == null || keyword.trim().isEmpty()) ? null : keyword;
         code    = (code == null || code.trim().isEmpty()) ? null : code;
         type    = (type == null || type.trim().isEmpty()) ? null : type;
-        if (createdAt != null && !createdAt.isEmpty()) {
-            DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd-MM-yyyy");
-            LocalDate date = LocalDate.parse(createdAt, formatter);
-            startOfDay = date.atStartOfDay();
+
+        LocalDateTime startDateTime = null;
+        LocalDateTime endDateTime   = null;
+
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd-MM-yyyy");
+
+        if (startDate != null && !startDate.isBlank()) {
+            startDateTime = LocalDate.parse(startDate, formatter).atStartOfDay();
         }
-        Page<Product> productPage = productRepository.searchProductTool(keyword, startOfDay, status, code,type, pageable);
+
+        if (endDate != null && !endDate.isBlank()) {
+            endDateTime = LocalDate.parse(endDate, formatter).atTime(LocalTime.MAX);
+        }
+
+        Page<Product> productPage = productRepository.searchProductTool(
+                keyword,
+                startDateTime,
+                endDateTime,
+                status,
+                code,
+                type,
+                pageable
+        );
+
         List<Long> productIds = productPage.stream().map(Product::getId).toList();
+
         List<BigDecimal> prices = productIds.stream()
                 .map(productRepository::findMinAdultPriceByProductId)
                 .filter(Objects::nonNull)
                 .toList();
-        BigDecimal minAdultPrice = prices.stream().min(BigDecimal::compareTo).orElse(null);
+
+        BigDecimal minAdultPrice = prices.stream()
+                .min(BigDecimal::compareTo)
+                .orElse(null);
+
         return productPage.map(product -> {
             ProductListViewTool view = modelMapper.map(product, ProductListViewTool.class);
-            view.setPriceText("Từ " + minAdultPrice);
-            Integer timeDay = product.getTimeDay();
-            Integer timeNight = product.getTimeNight();
-            view.setTime((timeNight != null && timeNight > 0) ? timeDay + "N" + timeNight + "Đ" : timeDay + " ngày");
             if (product.getProductType() != null) {
                 view.setProductTypeName(product.getProductType().getName());
             }
+            view.setPrice(minAdultPrice);
             return view;
         });
     }
@@ -1068,9 +1142,59 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
+    @Transactional
     public Boolean approveProduct(ApproveForm request) {
-        return false;
+        Product product = productRepository.getDetail(request.getId().intValue());
+        if (product == null) {
+            throw new NVException(ErrorCode.PRODUCT_NOT_FOUND);
+        }
+        ProductStatus newStatus;
+        switch (request.getStatus()) {
+            case 2:
+                newStatus = ProductStatus.APPROVED;
+                sendNotificationSubmitForApproval(product);
+                break;
+            case 3:
+                newStatus = ProductStatus.REJECTED;
+                sendNotificationSubmitForApproval(product);
+                break;
+            default:
+                throw new NVException(ErrorCode.INVALID_STATUS);
+        }
+        product.setStatus(newStatus.getStatus());
+        productRepository.save(product);
+        return true;
     }
+    private void sendNotificationSubmitForApproval(Product product) {
+        String accountUuid = product.getCreatedBy();
+        if (io.micrometer.common.util.StringUtils.isBlank(accountUuid)) return;
+        UserMerchantInfoRes merchant = userProxy.getUserByUuid(accountUuid);
+        log.info(new Gson().toJson(merchant));
+        if (merchant == null || io.micrometer.common.util.StringUtils.isBlank(merchant.getEmail())) return;
+        MailTemplate mailTemplate = mailTemplateRepository.findByCode(
+                MailType.APPROVE_SERVICE.getCode()
+                );
+        mailService.sendMail(
+                mailTemplate,
+                MailType.APPROVE_SERVICE.getCode(),
+                merchant.getEmail(),
+                product,
+                merchant.getMerchant().getNameBusiness()
+        );
+        Map<String, Object> data = new HashMap<>();
+        data.put("code", Constant.KeyAvailable.APPROVE_SERVICE);
+        data.put("serviceId", product.getId());
+        data.put("serviceName", product.getName());
+        data.put("langCode", "vi");
+        Map<String, Object> account = new HashMap<>();
+        account.put("uuid", merchant.getUuid());
+        data.put("accounts", List.of(account));
+        SentripNotifiMessage message = new SentripNotifiMessage();
+        message.setNotificationType("SERVICE");
+        message.setData(data);
+        notificationProducer.sendToQueue(message);
+    }
+
 
     @Override
     public Page<ProductListItemSelect> listProductItemSelect(Pageable pageable) {
@@ -1078,6 +1202,7 @@ public class ProductServiceImpl implements ProductService {
         List<ProductListItemSelect> view = listProduct.stream().map(data -> modelMapper.map(data, ProductListItemSelect.class)).toList();
         return new PageImpl<>(view, pageable, listProduct.size());
     }
+
     @Override
     public Page<ProductTypeView> listProductType(String type, Pageable pageable) {
         if (type != null && type.trim().isEmpty()) {
@@ -1144,7 +1269,7 @@ public class ProductServiceImpl implements ProductService {
                 ProductType productType = mapProductType.getOrDefault(pe.getProductTypeId(), null);
                 ProductTypeView productTypeView = modelMapper.map(productType, ProductTypeView.class);
                 productInspirationPlaces.setProductType(productTypeView);
-
+                productInspirationPlaces.setImage(applicationConfig.getCdnUrl()+"/"+pe.getImage());
                 pe.getLocations().stream().filter(lo -> StringUtils.isNotBlank(lo.getAddress())).findFirst()
                         .ifPresent(location -> {
                             productInspirationPlaces.setLocationId(location.getId());
@@ -1178,7 +1303,7 @@ public class ProductServiceImpl implements ProductService {
         JwtUser jwtUser = jwtTokenUtil.getJwUserFromToken(requestTokenHeader);
         List<HistoryUserProduct> historyUserProducts = historyUserProductRepository.listSearchHistory(jwtUser.getId());
         return historyUserProducts.stream()
-                .map(historyUserProduct -> Map.<String, Object> of(
+                .map(historyUserProduct -> Map.<String, Object>of(
                         "id", historyUserProduct.getId(),
                         "value", historyUserProduct.getKeySearch()
                 ))

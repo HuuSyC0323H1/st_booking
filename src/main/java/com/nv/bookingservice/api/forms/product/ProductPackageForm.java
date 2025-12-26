@@ -25,14 +25,12 @@ public class ProductPackageForm {
     @NotNull(message = Message.NOT_NULL)
     private Integer ticketBookingDeadline;
 
-    @NotEmpty(message = Message.NOT_EMPTY)
     @Valid
     private List<ProductPackageUpPointForm> upPoints;
 
     @NotBlank(message = Message.NOT_EMPTY)
     private String description;
 
-    @NotEmpty(message = Message.NOT_EMPTY)
     @Valid
     private List<GroupPackageScheduleForm> groupPackageScheduleForms;
 

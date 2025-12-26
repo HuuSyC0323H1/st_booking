@@ -1,6 +1,7 @@
 package com.nv.bookingservice.service.product.impl;
 
 import com.nv.bookingservice.api.forms.product.*;
+import com.nv.bookingservice.api.view.product.ProductInfoViews;
 import com.nv.bookingservice.api.view.product.ProgramListItemSelect;
 import com.nv.bookingservice.api.view.sale_services.SaleOpenDetail;
 import com.nv.bookingservice.api.view.sale_services.SaleOpenViewList;
@@ -282,6 +283,23 @@ public class ProgramServiceImpl implements ProgramService {
         cloneProductProgram.setCreatedAt(createDate);
         productPackageProgramRepository.save(cloneProductProgram);
         return true;
+    }
+
+    @Override
+    public ProductInfoViews getProgramOptionDetail(Long productId, List<Long> packageIds) {
+        Product product = productRepository.findById(productId).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
+        ProductInfoViews view = new ProductInfoViews();
+        modelMapper.map(product, view);
+        List<ProductPackage> productPackage = productPackageRepository.findAllById(packageIds);
+        List<ProductInfoViews.PackageListOptionView> listOptionViews = productPackage.stream().map(data -> modelMapper.map(data, ProductInfoViews.PackageListOptionView.class)).toList();
+        view.setListPackages(listOptionViews);
+        if(product.getProductTypeId()!= null){
+            view.setType(product.getProductType().getName());
+        }
+        List<Long> listProductPackage = product.getProductPackages().stream().map(ProductPackage::getId).toList();
+        List<ProductPackage> packageList = productPackageRepository.findAllById(listProductPackage);
+
+        return view;
     }
 
 }

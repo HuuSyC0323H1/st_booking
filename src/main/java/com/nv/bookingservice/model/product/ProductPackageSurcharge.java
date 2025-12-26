@@ -20,6 +20,9 @@ public class ProductPackageSurcharge {
     @Column(name = "id_product_package", insertable = false, updatable = false)
     private Long productPackageId;
 
+    @Column(name = "name", length = 50, nullable = false)
+    private String name;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "id_product_package", referencedColumnName = "id")
     private ProductPackage productPackage;

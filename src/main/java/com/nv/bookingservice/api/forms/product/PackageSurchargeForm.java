@@ -5,14 +5,25 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
+import java.util.List;
+
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 public class PackageSurchargeForm {
     private Long id;
+    private String name;
 
-    private Long surchargeId;
+    List<SurchargeChild> surchargeChild;
 
-    private Long price;
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class SurchargeChild{
+        private Long surchargeId;
+
+        private BigDecimal price;
+    }
 }

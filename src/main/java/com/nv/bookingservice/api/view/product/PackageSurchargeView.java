@@ -1,32 +1,47 @@
 package com.nv.bookingservice.api.view.product;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.nv.bookingservice.model.product.Surcharge;
+import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 @Data
+@NoArgsConstructor
+@AllArgsConstructor
 public class PackageSurchargeView {
-
-    private Long id;
-
-    private Long surchargeId;
 
     @JsonIgnore
     private Surcharge surcharge;
 
     private String name;
 
-    private String description;
+    @JsonProperty("surchargeChild")
+    List<SurchargeChildView> surchargeChild;
 
-    private BigDecimal price;
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class SurchargeChildView {
+        @JsonIgnore
+        private Surcharge surcharge;
+        @JsonProperty("surchargeId")
+        private Long surchargeId;
+        private String surchargeName;
+        @JsonProperty("price")
+        private BigDecimal price;
+        private String description;
 
-    public String getName() {
-        return surcharge.getName();
-    }
+        public String getName() {
+            return surcharge.getName();
+        }
 
-    public String getDescription() {
-        return surcharge.getDescription();
+        public String getDescription() {
+            return surcharge.getDescription();
+        }
     }
 }
