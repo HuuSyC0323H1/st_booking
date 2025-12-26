@@ -10,6 +10,10 @@ import java.util.List;
 @Data
 public class MetaDataElk {
 
+    @JsonProperty("open_hours")
+    @Field(value = "open_hours")
+    private OpenHoursElk openHours;
+
     @JsonProperty("relations")
     @Field(value = "relations")
     private List<String> relations;

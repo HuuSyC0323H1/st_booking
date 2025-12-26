@@ -49,9 +49,12 @@ public class Constant {
         String REJECT_SERVICE = "REJECT_SERVICE";
         String FIELD_STATUS = "status";
         String FIELD_LOCATIONS = "locations";
+        String FIELD_LANG_CODE = "lang_code";
         String FIELD_LOCATIONS_ID = "locations.id";
         String FIELD_LOCATIONS_ADDRESS = "locations.address";
+        String FIELD_METADATA_ADDRESS = "meta_data.address";
         String PRODUCT_SERVICE_INDEX = "product_service";
+        String CONTENT_INDEX = "smarttravel_v2";
         String DISTANCE_TEXT_YOUR_WAY_VI = "Cách bạn";
         String DISTANCE_TEXT_YOUR_WAY_EN = "Your Way";
         String DISTANCE_TEXT_YOUR_WAY_ZH = "你的方式";

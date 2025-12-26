@@ -26,6 +26,7 @@ import com.nv.bookingservice.model.product.*;
 import com.nv.bookingservice.repositories.MailTemplateRepository;
 import com.nv.bookingservice.repositories.elk.ContentElkRepository;
 import com.nv.bookingservice.repositories.elk.ProductServiceElkRepository;
+import com.nv.bookingservice.repositories.elk.custom.ContentElkRepositoryCustom;
 import com.nv.bookingservice.repositories.elk.custom.ProductServiceElkRepositoryCustom;
 import com.nv.bookingservice.repositories.nosql.RegionCustomRepository;
 import com.nv.bookingservice.repositories.product.*;
@@ -40,6 +41,8 @@ import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.modelmapper.ModelMapper;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -124,6 +127,8 @@ public class ProductServiceImpl implements ProductService {
     private BookingCommandService bookingCommandService;
     @Resource
     private ContentElkRepository contentElkRepository;
+    @Resource
+    private ContentElkRepositoryCustom elkContentRepo;
     private final Random random = new Random();
 
     @Override
@@ -1082,9 +1087,11 @@ public class ProductServiceImpl implements ProductService {
             if (StringUtils.isNotBlank(keyword)) {
                 List<Region> regionList = regionCustomRepository.getRegionCustom(keyword, "vi");
                 idLocationList.addAll(regionList.stream().map(Region::getId).toList());
-                if (locationName != null) {
-                    idLocationList.add(locationName);
-                }
+            }
+            if (StringUtils.isNotBlank(locationName)) {
+                List<String> locationNames = Arrays.asList(locationName.split(","));
+                List<ContentElk> contentElkList = elkContentRepo.getListContentByListLocationInAddress(locationNames);
+                idLocationList.addAll(contentElkList.stream().map(ContentElk::getId).toList());
             }
             List<String> productTypes = null;
             if (StringUtils.isNotBlank(productType)) {
