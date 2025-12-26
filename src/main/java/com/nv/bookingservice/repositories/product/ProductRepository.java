@@ -23,12 +23,24 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
         FROM Product p
         LEFT JOIN p.locations pl
         JOIN p.productType pt
-        WHERE (:keyword IS NULL OR
-            (LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
-            OR LOWER(pl.nameLocation) LIKE LOWER(CONCAT('%', :keyword, '%')))
-                OR (:locationIds IS NULL OR pl.idLocation IN :locationIds)
-        ) AND p.status = 2 AND (:productTypes IS NULL OR pt.code IN :productTypes)
-        AND (:rate IS NULL OR p.rate = :rate)
+        WHERE p.status = 2
+        AND (
+            :keyword IS NULL
+            OR LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
+            OR LOWER(pl.nameLocation) LIKE LOWER(CONCAT('%', :keyword, '%'))
+        )
+        AND (
+            :locationIds IS NULL
+            OR pl.idLocation IN :locationIds
+        )
+        AND (
+            :productTypes IS NULL
+            OR pt.code IN :productTypes
+        )
+        AND (
+            :rate IS NULL
+            OR p.rate = :rate
+        )
     """)
     Page<Product> searchByNameOrLocation(
             @Param("keyword") String keyword,

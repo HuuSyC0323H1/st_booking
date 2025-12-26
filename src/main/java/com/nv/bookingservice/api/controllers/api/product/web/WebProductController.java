@@ -40,7 +40,7 @@ public class WebProductController {
                                       @Parameter(description = "Lọc dịch vụ theo hạng đánh giá (1: 1 sao, 2: 2 sao, 3: 3 sao, 4: 4 sao, 5: 5 sao)", example = "1")
                                           @RequestParam(value = "rate", required = false) Double rate,
                                       @Parameter(description = "Lọc dịch vụ địa điểm", example = "Hà Nội")
-                                          @RequestParam(value = "locationId", required = false) String locationName,
+                                          @RequestParam(value = "locationName", required = false) String locationName,
                                       @Parameter(description = "Sắp xếp dịch vụ (1: dược ưu chuộng, 2: giá thấp nhất trước, 3: xếp hạng cao nhất trước)", example = "1")
                                           @RequestParam(value = "filterSort", required = false) Integer filterSort,
                                       @Parameter(description = "Lấy danh sách có thể yêu thích", example = "true")
