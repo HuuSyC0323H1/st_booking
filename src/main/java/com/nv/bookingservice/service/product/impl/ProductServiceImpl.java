@@ -1044,12 +1044,12 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
-    public Page<ProductCardView> getPageProduct(String keyword, Long minPrice, Long maxPrice, Integer durationHours, String languageGuide, Double rate,
-                                                String locationId, List<String> amenities, Integer filterSort, Boolean isFavorite, String langCode,
+    public Page<ProductCardView> getPageProduct(String keyword, String productType, Long minPrice, Long maxPrice, Double rate,
+                                                String locationName, Integer filterSort, Boolean isFavorite, String langCode,
                                                 Pageable pageable, HttpServletRequest request) {
         String requestTokenHeader = request.getHeader(applicationConfig.getTokenKey());
-        JwtUser jwtUser = jwtTokenUtil.getJwUserFromToken(requestTokenHeader);
-        if (jwtUser != null && StringUtils.isNotBlank(keyword)) {
+        if (requestTokenHeader != null && StringUtils.isNotBlank(keyword)) {
+            JwtUser jwtUser = jwtTokenUtil.getJwUserFromToken(requestTokenHeader);
             HistoryUserProduct historySearch = new HistoryUserProduct();
             historySearch.setUserId(jwtUser.getId());
             historySearch.setKeySearch(keyword);
@@ -1057,7 +1057,7 @@ public class ProductServiceImpl implements ProductService {
             historySearch.setCreated(LocalDate.now());
             historyUserProductRepository.save(historySearch);
         }
-        Page<Product> productPage = findPageProductBy(isFavorite, keyword, rate, locationId, pageable);
+        Page<Product> productPage = findPageProductBy(isFavorite, keyword, productType, rate, locationName, pageable);
 
         Map<Long, List<ProductPackageObject>> map =
                 productPage.stream()
@@ -1072,18 +1072,23 @@ public class ProductServiceImpl implements ProductService {
                 buildProductCardComparator(filterSort), pageable);
     }
 
-    private Page<Product> findPageProductBy(Boolean isFavorite, String keyword, Double rate, String locationId, Pageable pageable) {
+    private Page<Product> findPageProductBy(Boolean isFavorite, String keyword, String productType, Double rate, String locationName, Pageable pageable) {
         Page<Product> productPage;
         if (Boolean.FALSE.equals(isFavorite)) {
             List<String> idLocationList = new ArrayList<>();
             if (StringUtils.isNotBlank(keyword)) {
                 List<Region> regionList = regionCustomRepository.getRegionCustom(keyword, "vi");
                 idLocationList.addAll(regionList.stream().map(Region::getId).toList());
-                if (locationId != null) {
-                    idLocationList.add(locationId);
+                if (locationName != null) {
+                    idLocationList.add(locationName);
                 }
             }
-            productPage = productRepository.searchByNameOrLocation(keyword, idLocationList.isEmpty() ? null : idLocationList, rate, pageable);
+            List<String> productTypes = null;
+            if (StringUtils.isNotBlank(productType)) {
+                productTypes = Arrays.asList(productType.split(","));
+            }
+            productPage = productRepository.searchByNameOrLocation(keyword, productTypes, idLocationList.isEmpty() ? null : idLocationList, rate, pageable);
+
         } else {
             productPage = productRepository.searchRandom(PageRequest.of(0, 5));
         }
@@ -1096,8 +1101,8 @@ public class ProductServiceImpl implements ProductService {
             return null;
         }
         return switch (filterSort) {
-            case 2 -> Comparator.comparing(ProductCardView::getListPrice, Comparator.nullsLast(BigDecimal::compareTo)).reversed();
-            case 3 -> Comparator.comparing(ProductCardView::getRate, Comparator.nullsLast(BigDecimal::compareTo)).reversed();
+            case 2 -> Comparator.comparing(ProductCardView::getListPrice, Comparator.nullsLast(BigDecimal::compareTo));
+            case 3 -> Comparator.comparing(ProductCardView::getRate, Comparator.nullsLast(BigDecimal::compareTo).reversed());
             default -> null;
         };
     }
@@ -1364,9 +1369,9 @@ public class ProductServiceImpl implements ProductService {
             cardView.setDistance(distance);
             cardView.setDistanceText(distanceText);
         } else {
-            cardView.setThumbnailUrl(product.getThumbnail());
-            cardView.setCommentCount(product.getCommentCount());
-            cardView.setRate(product.getRate());
+            cardView.setThumbnailUrl(getLinkFullCdn(applicationConfig.getBucketService(), product.getThumbnail()));
+            cardView.setCommentCount(product.getCommentCount() == null ? 0 : product.getCommentCount());
+            cardView.setRate(Objects.equals(product.getRate(), BigDecimal.valueOf(0)) || product.getRate() == null ? BigDecimal.valueOf(5) : product.getRate());
         }
         List<ProductPackageObject> productPackageObjects = map.get(product.getId());
         Map<Long, List<ProductPackageObject>> mapProductPackageObjects = productPackageObjects.stream().collect(
@@ -1380,7 +1385,8 @@ public class ProductServiceImpl implements ProductService {
 
         cardView.setDiscountPercent(20);
         cardView.setListPrice(price);
-
+        cardView.setBookedCount(80000);
+        cardView.setDetailLink(getDetailLink(product.getId(), langCode, productTypeView.getCode()));
         if (minPrice != null && maxPrice != null) {
             if (price != null && price.compareTo(BigDecimal.valueOf(minPrice)) >= 0 && price.compareTo(BigDecimal.valueOf(maxPrice)) <= 0) {
                 return cardView;
@@ -1436,5 +1442,9 @@ public class ProductServiceImpl implements ProductService {
 
     public String getLinkFullCdn(String bucket, String path) {
         return applicationConfig.getCdnUrl() + "/" + bucket + "/" + path;
+    }
+
+    public String getDetailLink(Long productId, String langCode, String productType) {
+        return applicationConfig.getAppUrl() + "/api/v1/booking/product?id=" + productId + "&langCode=" + langCode + "&productType=" + productType;
     }
 }
