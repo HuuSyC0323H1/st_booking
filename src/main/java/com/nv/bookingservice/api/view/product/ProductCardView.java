@@ -1,10 +1,12 @@
 package com.nv.bookingservice.api.view.product;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Data;
 
 import java.math.BigDecimal;
 
 @Data
+@JsonInclude(JsonInclude.Include.ALWAYS)
 public class ProductCardView {
 
     private Long id;
@@ -25,5 +27,9 @@ public class ProductCardView {
 
     private String distanceText;
 
+    private Integer bookedCount;
+
     private ProductTypeView productType;
+
+    private String detailLink;
 }

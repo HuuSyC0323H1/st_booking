@@ -39,10 +39,8 @@ public interface ProductService {
 
     void deleteProduct(Long id);
 
-    Page<ProductCardView> getPageProduct(String keyword, Long minPrice, Long maxPrice, Integer durationHours, String languageGuide,
-                                         Double rate, String locationId, List<String> amenities, Integer filterSort, Boolean isFavorite,
-                                         String langCode, Pageable pageable, HttpServletRequest request);
-
+    Page<ProductCardView> getPageProduct(String keyword, String productType, Long minPrice, Long maxPrice, Double rate, String locationName,
+                                         Integer filterSort, Boolean isFavorite, String langCode, Pageable pageable, HttpServletRequest request);
 
     DetailProductViewApp getDetailProduct(Long id, String langCode, HttpServletRequest header);
 
