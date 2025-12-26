@@ -13,6 +13,7 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class DayTimeOfPackageForm {
+    private Long id;
 
     private LocalDate startDate;
 

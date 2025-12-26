@@ -9,7 +9,6 @@ import com.nv.bookingservice.infrastructure.constants.Constant;
 import com.nv.bookingservice.model.elk.ProductElk;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Component;
 
@@ -23,36 +22,25 @@ public class ProductServiceElkRepositoryCustom {
     @Resource
     private ElasticsearchClient elasticsearchClient;
 
-    public List<ProductElk> getListProductWithFilter(String locationId, String address, Pageable pageable){
+    public List<ProductElk> getListProductWithFilter(String address, Pageable pageable) {
         BoolQuery.Builder boolQuery = new BoolQuery.Builder();
-        if (StringUtils.isNotBlank(locationId)){
-            boolQuery.filter(f -> f.nested(n -> n.path(Constant.KeyAvailable.FIELD_LOCATIONS)
-                    .query(q -> q
-                            .term(t -> t
-                                    .field(Constant.KeyAvailable.FIELD_LOCATIONS_ID)
-                                    .value(locationId)
-                            )
-                    )
-            ));
-        } else if (StringUtils.isNotBlank(address)){
-            boolQuery.filter(f -> f.nested(n -> n.path(Constant.KeyAvailable.FIELD_LOCATIONS)
-                    .query(q -> q.matchPhrasePrefix(m -> m
-                            .field(Constant.KeyAvailable.FIELD_LOCATIONS_ADDRESS)
-                            .query(address)
-                    ))
-            ));
-        }
+        boolQuery.filter(f -> f.nested(n -> n.path(Constant.KeyAvailable.FIELD_LOCATIONS)
+                .query(q -> q.matchPhrasePrefix(m -> m
+                        .field(Constant.KeyAvailable.FIELD_LOCATIONS_ADDRESS)
+                        .query(address)
+                ))
+        ));
         boolQuery.must(m -> m.term(t -> t.field(Constant.KeyAvailable.FIELD_STATUS).value(2)));
         return queryElkRandomWithQuery(boolQuery.build(), pageable);
     }
 
-    public List<ProductElk> getListProduct(Pageable pageable){
+    public List<ProductElk> getListProduct(Pageable pageable) {
         BoolQuery.Builder boolQuery = new BoolQuery.Builder();
         boolQuery.must(m -> m.term(t -> t.field(Constant.KeyAvailable.FIELD_STATUS).value(2)));
         return queryElkRandomWithQuery(boolQuery.build(), pageable);
     }
 
-    private List<ProductElk> queryElkRandomWithQuery(BoolQuery boolquery, Pageable pageable){
+    private List<ProductElk> queryElkRandomWithQuery(BoolQuery boolquery, Pageable pageable) {
         SearchResponse<ProductElk> response = null;
         try {
             response = elasticsearchClient.search(s -> s.index(Constant.KeyAvailable.PRODUCT_SERVICE_INDEX)
@@ -71,14 +59,14 @@ public class ProductServiceElkRepositoryCustom {
         return mapResultToProduct(response);
     }
 
-    public List<ProductElk> getListProductByIds(List<Long> ids, Pageable pageable){
+    public List<ProductElk> getListProductByIds(List<Long> ids, Pageable pageable) {
         BoolQuery.Builder query = new BoolQuery.Builder();
         query.filter(f -> f.terms(t -> t.field("id").terms(ts -> ts.value(ids.stream().map(FieldValue::of).toList()))));
         query.must(m -> m.term(t -> t.field(Constant.KeyAvailable.FIELD_STATUS).value(2)));
-        return queryElkQuery(query.build(),pageable);
+        return queryElkQuery(query.build(), pageable);
     }
 
-    private List<ProductElk> queryElkQuery(BoolQuery boolquery, Pageable pageable){
+    private List<ProductElk> queryElkQuery(BoolQuery boolquery, Pageable pageable) {
         SearchResponse<ProductElk> response = null;
         try {
             response = elasticsearchClient.search(s -> s.index(Constant.KeyAvailable.PRODUCT_SERVICE_INDEX)
@@ -93,10 +81,10 @@ public class ProductServiceElkRepositoryCustom {
 
     private List<ProductElk> mapResultToProduct(SearchResponse<ProductElk> response) {
         List<ProductElk> productElkList = new ArrayList<>();
-        if (response != null ) {
-            productElkList = response.hits().hits().stream().map(hit->{
-                ProductElk newsElk  = hit.source();
-                if (newsElk!= null) {
+        if (response != null) {
+            productElkList = response.hits().hits().stream().map(hit -> {
+                ProductElk newsElk = hit.source();
+                if (newsElk != null) {
                     assert hit.id() != null;
                     newsElk.setId(Long.valueOf(hit.id()));
                 }

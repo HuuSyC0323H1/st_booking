@@ -60,14 +60,13 @@ public class WebProductController {
                                       HttpServletRequest header) {
         String langCodeVariable = "vi";
         if (StringUtils.isBlank(langCode)) langCode = langCodeVariable;
-        return new ResponseObject(productService.getDetailProduct(id, langCode, header));
+        return new ResponseObject(productService.getDetailProduct(id,langCode, header));
     }
 
     @GetMapping("/home/inspiration")
-    public ResponseObject getInspirationPlaces(@RequestParam(value = "locationId", required = false) String locationId,
-                                               @RequestParam(value = "address", required = false) String address,
+    public ResponseObject getInspirationPlaces(@RequestParam(value = "address", required = false) String address,
                                                Pageable pageable){
-        return new ResponseObject(productService.getInpireationPlaces(locationId, address, pageable));
+        return new ResponseObject(productService.getInspirationPlaces(address, pageable));
     }
 
     @GetMapping("/home/top10")
