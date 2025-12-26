@@ -21,7 +21,7 @@ public class ProductPackageProgramForm {
 
     private Integer type;
 
-    private List<ProgramDayConfig> ignoreDateData;
+    private List<ProgramDayConfig> ignoreDate;
 
     private List<DayTimeOfPackageForm> dayTimeOfPackageForms;
 

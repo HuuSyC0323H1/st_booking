@@ -101,7 +101,7 @@ public class ProgramServiceImpl implements ProgramService {
                         return objectPrice;
                     }).toList();
 
-                    List<ProductPackageProgramConfig> productPackageProgramConfigs = tPp.getIgnoreDateData().stream().map(programDayConfig -> {
+                    List<ProductPackageProgramConfig> productPackageProgramConfigs = tPp.getIgnoreDate().stream().map(programDayConfig -> {
                         ProductPackageProgramConfig config = new ProductPackageProgramConfig();
                         modelMapper.map(programDayConfig, config);
                         if(programDayConfig.getName().equals("ignoreTimeRange")){
