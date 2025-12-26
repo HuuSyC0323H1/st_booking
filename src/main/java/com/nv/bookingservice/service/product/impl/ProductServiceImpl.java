@@ -5,10 +5,7 @@ import com.nv.bookingservice.api.view.product.*;
 import com.nv.bookingservice.api.view.user.UserInfo;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.config.EntityPageIntoDtoPage;
-import com.nv.bookingservice.infrastructure.constants.Constant;
-import com.nv.bookingservice.infrastructure.constants.ErrorCode;
-import com.nv.bookingservice.infrastructure.constants.MailType;
-import com.nv.bookingservice.infrastructure.constants.ProductStatus;
+import com.nv.bookingservice.infrastructure.constants.*;
 import com.nv.bookingservice.infrastructure.exception.NVException;
 import com.nv.bookingservice.infrastructure.object.JwtUser;
 import com.nv.bookingservice.infrastructure.proxy.UserProxy;
@@ -32,6 +29,7 @@ import com.nv.bookingservice.service.BookingCommandService;
 import com.nv.bookingservice.service.MailService;
 import com.nv.bookingservice.service.product.ProductService;
 import com.nv.bookingservice.utils.SecurityUtils;
+import com.nv.bookingservice.utils.Utils;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
@@ -43,6 +41,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.util.CollectionUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -930,8 +929,20 @@ public class ProductServiceImpl implements ProductService {
     }
 
     private List<String> groupCodeProductType(Integer type) {
-        Map<Integer, List<String>> groups = Map.of(1, List.of("TICKET", "SPA"), 2, List.of("DAY_TOUR", "MULTI_DAY_TOUR"), 3, List.of("DAY_CRUISE", "OVERNIGHT_CRUISE"));
-        return groups.getOrDefault(type, null);
+        return codeProductType().getOrDefault(type, null);
+    }
+
+    private Integer groupProductType(String code) {
+        return codeProductType().entrySet()
+                .stream()
+                .filter(e -> e.getValue().contains(code))
+                .map(Map.Entry::getKey)
+                .findFirst()
+                .orElse(null);
+    }
+
+    private Map<Integer, List<String>> codeProductType() {
+        return Map.of(1, List.of("TICKET", "SPA"), 2, List.of("DAY_TOUR", "MULTI_DAY_TOUR"), 3, List.of("DAY_CRUISE", "OVERNIGHT_CRUISE"));
     }
 
     private String generateAutoCode(LocalDateTime local, Boolean isPackage, String key) {
@@ -983,7 +994,7 @@ public class ProductServiceImpl implements ProductService {
                                         .toList()
                         ));
         return entityPageIntoDtoPage.mapFilterEntityPageIntoDtoPages(productPage, null,
-                product -> mapProductCardViewFormProduct(product, map, minPrice, maxPrice),
+                product -> mapProductCardViewFormProduct(langCode, product, map, minPrice, maxPrice, null, null),
                 buildProductCardComparator(filterSort), pageable);
     }
 
@@ -1012,7 +1023,7 @@ public class ProductServiceImpl implements ProductService {
         }
         return switch (filterSort) {
             case 2 -> Comparator.comparing(ProductCardView::getListPrice, Comparator.nullsLast(BigDecimal::compareTo)).reversed();
-            case 3 -> Comparator.comparing(ProductCardView::getRate, Comparator.nullsLast(Double::compareTo)).reversed();
+            case 3 -> Comparator.comparing(ProductCardView::getRate, Comparator.nullsLast(BigDecimal::compareTo)).reversed();
             default -> null;
         };
     }
@@ -1175,7 +1186,7 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
-    public Page<ProductCardView> pageTabProductSuggest(String langCode, Pageable pageable, HttpServletRequest request) {
+    public Page<ProductCardView> pageTabProductSuggest(Double latitude, Double longitude, String langCode, Pageable pageable, HttpServletRequest request) {
         Long numberRandom = bookingCommandService.generateSeed(request,null, null, pageable);
         Page<Product> productPage = productRepository.findRandomProductActive(numberRandom, pageable);
         Map<Long, List<ProductPackageObject>> map =
@@ -1186,14 +1197,52 @@ public class ProductServiceImpl implements ProductService {
                                         .flatMap(pkg -> pkg.getProductPackageObjects().stream())
                                         .toList()
                         ));
+
         return entityPageIntoDtoPage.mapFilterEntityPageIntoDtoPages(productPage, null,
-                product -> mapProductCardViewFormProduct(product, map, null, null),
+                product -> mapProductCardViewFormProduct(langCode, product, map, null, null, latitude, longitude),
                 buildProductCardComparator(null), pageable);
     }
 
-    private ProductCardView mapProductCardViewFormProduct(Product product, Map<Long, List<ProductPackageObject>> map, Long minPrice, Long maxPrice) {
+    private ProductCardView mapProductCardViewFormProduct(String langCode, Product product, Map<Long, List<ProductPackageObject>> map, Long minPrice, Long maxPrice, Double latitude, Double longitude) {
         ProductCardView cardView = modelMapper.map(product, ProductCardView.class);
+        ProductTypeView productTypeView = modelMapper.map(product.getProductType(), ProductTypeView.class);
+        cardView.setProductType(productTypeView);
+        Integer type = groupProductType(productTypeView.getCode());
+        if (type != null && type == 1) {
+            Content content = contentRepository.findContentById(product.getLocations().getFirst().getIdLocation());
+            if (content == null) {
+                return null;
+            }
+            cardView.setThumbnailUrl(getLinkFullCdn(applicationConfig.getBucketCms(), content.getLogo()));
+            cardView.setCommentCount(content.getCommentData().getCommentCount());
+            cardView.setRate(BigDecimal.valueOf(content.getCommentData().getEvaluatePoint() > 5 ? content.getCommentData().getEvaluatePoint() / 2 : content.getCommentData().getEvaluatePoint() == 0 ? 5 : content.getCommentData().getEvaluatePoint()));
+            String distanceText;
+            int distance = 0;
+            Double latitudeContent = (double) 0;
+            Double longitudeContent = (double) 0;
+            if (content.getMetaData() != null && content.getMetaData().getLoc() != null) {
+                Content.Loc loc = content.getMetaData().getLoc();
+                if (loc.getCoordinates() != null && !CollectionUtils.isEmpty(loc.getCoordinates())) {
+                    latitudeContent = loc.getCoordinates().getLast();
+                    longitudeContent = loc.getCoordinates().getFirst();
+                }
+            }
 
+            if (latitude == null || longitude == null) {
+                latitude = applicationConfig.getLatRegionDefault();
+                longitude = applicationConfig.getLonRegionDefault();
+                distance = Utils.distance(latitude, longitude, latitudeContent, longitudeContent);
+                distanceText = Utils.getDistanceTextByLangCode(langCode, DistanceType.AWAY_THE_CENTER);
+            } else {
+                distanceText = Utils.getDistanceTextByLangCode(langCode, DistanceType.YOUR_WAY);
+            }
+            cardView.setDistance(distance);
+            cardView.setDistanceText(distanceText);
+        } else {
+            cardView.setThumbnailUrl(product.getThumbnail());
+            cardView.setCommentCount(product.getCommentCount());
+            cardView.setRate(product.getRate());
+        }
         List<ProductPackageObject> productPackageObjects = map.get(product.getId());
         Map<Long, List<ProductPackageObject>> mapProductPackageObjects = productPackageObjects.stream().collect(
                 Collectors.groupingBy(ProductPackageObject::getObjectId));
@@ -1204,11 +1253,9 @@ public class ProductServiceImpl implements ProductService {
         BigDecimal price = productPackageObjectList.stream().min(Comparator.comparing(ProductPackageObject::getListPrice))
                 .map(ProductPackageObject::getListPrice).orElse(null);
 
-        cardView.setThumbnailUrl(product.getThumbnail());
         cardView.setDiscountPercent(20);
-        cardView.setTag("Tour trải nghiệm");
-        cardView.setBookedCount(80000);
         cardView.setListPrice(price);
+
         if (minPrice != null && maxPrice != null) {
             if (price != null && price.compareTo(BigDecimal.valueOf(minPrice)) >= 0 && price.compareTo(BigDecimal.valueOf(maxPrice)) <= 0) {
                 return cardView;
@@ -1216,5 +1263,53 @@ public class ProductServiceImpl implements ProductService {
             return null;
         }
         return cardView;
+    }
+
+    @Override
+    public List<Map<String, Object>> findPriceLocation(List<String> contentIds) {
+
+        List<Product> products = productRepository.findProductByLocations(contentIds, groupCodeProductType(1));
+
+        ObjectEntity adultObject = objectRepository
+                .findByCode(Constant.ObjectEntity.ObjectCode.ADULT);
+
+        if (adultObject == null) {
+            return Collections.emptyList();
+        }
+
+        Long adultObjectId = adultObject.getId();
+
+        return products.stream()
+                .flatMap(product -> {
+                    BigDecimal minPrice = Optional.ofNullable(product.getProductPackages())
+                            .orElse(Collections.emptyList())
+                            .stream()
+                            .flatMap(pkg -> Optional.ofNullable(pkg.getProductPackageObjects())
+                                    .orElse(Collections.emptyList())
+                                    .stream())
+                            .filter(p -> adultObjectId.equals(p.getObjectId()))
+                            .map(ProductPackageObject::getListPrice)
+                            .filter(Objects::nonNull)
+                            .min(BigDecimal::compareTo)
+                            .orElse(null);
+
+                    return Optional.ofNullable(product.getLocations())
+                            .orElse(Collections.emptyList())
+                            .stream()
+                            .map(location -> {
+                                Map<String, Object> map = new HashMap<>();
+                                map.put("id", product.getId());
+                                map.put("name", product.getName());
+                                map.put("listPrice", minPrice);
+                                map.put("locationId", location != null ? location.getIdLocation() : null );
+                                map.put("productType", product.getProductType() != null ? product.getProductType().getName() : "Vé");
+                                return map;
+                            });
+                })
+                .toList();
+    }
+
+    public String getLinkFullCdn(String bucket, String path) {
+        return applicationConfig.getCdnUrl() + "/" + bucket + "/" + path;
     }
 }

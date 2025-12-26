@@ -8,6 +8,7 @@ import com.nv.bookingservice.infrastructure.rabbitmq.message.UpdateRateMessage;
 import com.nv.bookingservice.model.product.Product;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -58,5 +59,7 @@ public interface ProductService {
 
     List<Map<String, Object>> getHistorySearch(HttpServletRequest header);
 
-    Page<ProductCardView> pageTabProductSuggest(String langCode, Pageable pageable, HttpServletRequest request);
+    Page<ProductCardView> pageTabProductSuggest(Double latitude, Double longitude, String langCode, Pageable pageable, HttpServletRequest request);
+
+    List<Map<String, Object>> findPriceLocation(@NotEmpty List<String> contentIds);
 }

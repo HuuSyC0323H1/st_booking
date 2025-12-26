@@ -52,6 +52,12 @@ public class Constant {
         String FIELD_LOCATIONS_ID = "locations.id";
         String FIELD_LOCATIONS_ADDRESS = "locations.address";
         String PRODUCT_SERVICE_INDEX = "product_service";
+        String DISTANCE_TEXT_YOUR_WAY_VI = "Cách bạn";
+        String DISTANCE_TEXT_YOUR_WAY_EN = "Your Way";
+        String DISTANCE_TEXT_YOUR_WAY_ZH = "你的方式";
+        String DISTANCE_TEXT = "Cách trung tâm thành phố";
+        String DISTANCE_TEXT_EN = "Distance from city center";
+        String DISTANCE_TEXT_ZH = "距离市中心";
     }
 
     public interface ActionCode {

@@ -138,10 +138,18 @@ AND (:type IS NULL OR LOWER(ptl.type) = LOWER(:type))
     List<Product> getAll(Pageable pageable);
 
     @Query("""
-    SELECT DISTINCT p FROM Product p JOIN ProductType pt ON pt.id = p.productTypeId WHERE p.status = 2 ORDER BY RAND(:randomSeed)
+    SELECT DISTINCT p FROM Product p JOIN ProductPackage pk ON pk.productId = p.id
+         JOIN ProductPackageProgram ppp ON ppp.productPackageId = pk.id
+    WHERE p.status = 2 ORDER BY RAND(:randomSeed)
     """)
     Page<Product> findRandomProductActive(
             @Param("randomSeed") Long randomSeed,
             Pageable pageable
     );
+
+    @Query("""
+    SELECT DISTINCT p FROM Product p JOIN ProductLocation pl ON pl.productId = p.id JOIN ProductType pt ON pt.id = p.productTypeId
+    WHERE p.status = 2 AND pl.idLocation IN :contentIds AND pt.code IN :productTypeCodes
+    """)
+    List<Product> findProductByLocations(List<String> contentIds, List<String> productTypeCodes);
 }

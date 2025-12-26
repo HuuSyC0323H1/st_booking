@@ -5,6 +5,8 @@ import lombok.Data;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
 
+import java.util.List;
+
 @Data
 @Document(collection = "posts")
 public class Content {
@@ -24,11 +26,44 @@ public class Content {
     @Field(name = "content_type")
     private String contentType;
 
+    @Field(name = "logo")
+    private String logo;
+
     @Field(name = "meta_data")
     private MetaData metaData;
+
+    @Field(name = "comment_data")
+    private CommentData commentData;
 
     @Data
     public static class MetaData {
         private String address;
+
+        private Loc loc;
+    }
+
+    @Data
+    public static class CommentData {
+        @Field(name = "comment_count")
+        private Long commentCount;
+        @Field(name = "count_1")
+        private Long count1;
+        @Field(name = "count_2")
+        private Long count2;
+        @Field(name = "count_3")
+        private Long count3;
+        @Field(name = "count_4")
+        private Long count4;
+        @Field(name = "count_5")
+        private Long count5;
+        @Field(name = "evaluate_point")
+        private Long evaluatePoint;
+    }
+
+    @Data
+    public static class Loc {
+        private String type;
+        @Field(value = "coordinates")
+        private List<Double> coordinates;
     }
 }

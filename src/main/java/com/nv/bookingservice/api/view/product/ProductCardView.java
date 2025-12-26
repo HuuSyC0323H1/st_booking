@@ -17,11 +17,13 @@ public class ProductCardView {
 
     private Integer discountPercent;
 
-    private Double rate;
+    private BigDecimal rate;
 
-    private Integer commentCount;
+    private Long commentCount;
 
-    private Integer bookedCount;
+    private Integer distance;
 
-    private String tag;
+    private String distanceText;
+
+    private ProductTypeView productType;
 }
