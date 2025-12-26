@@ -91,5 +91,6 @@ public enum ErrorCode implements Serializable {
     PRODUCT_TYPE_NOT_FOUND,
     ERR_REQUIRE_ADULT,
     INVALID_STATUS,
-    SURCHARGE_NOT_FOUND
+    SURCHARGE_NOT_FOUND,
+    REASON_REQUIRED
 }

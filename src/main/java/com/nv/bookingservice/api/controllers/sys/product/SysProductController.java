@@ -91,6 +91,12 @@ public class SysProductController {
                         )).toList()
         );
     }
+    @PostMapping("/toggle-high/{id}")
+    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).EDIT)")
+    public ResponseObject toggleHighProduct(@PathVariable Long id) {
+        return new ResponseObject(productService.toggleHigh(id));
+    }
+
     @PostMapping("/delete/{id}")
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).DELETE)")
     public ResponseObject deleteProduct(@PathVariable Long id) {

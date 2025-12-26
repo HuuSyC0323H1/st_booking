@@ -10,4 +10,5 @@ public class ApproveForm {
     private Long id;
     @NotNull(message = Message.NOT_NULL)
     private Integer status;
+    private String reason;
 }

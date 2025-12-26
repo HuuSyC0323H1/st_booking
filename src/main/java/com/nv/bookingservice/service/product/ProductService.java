@@ -24,7 +24,7 @@ public interface ProductService {
 
     ProductView updateProduct(Long id, UpdateProductForm request);
 
-
+    Map<String, Object> toggleHigh(Long productId);
     Page<ProductListViewTool> searchProductTool(
             String keyword,
             String dateStart,
