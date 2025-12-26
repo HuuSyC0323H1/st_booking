@@ -125,13 +125,20 @@ public class WebRestControllerAdvice {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ResponseObject> validationFailedResponse(MethodArgumentNotValidException ex, WebRequest webRequest) {
         ResponseObject result = new ResponseObject();
-
-        FieldError fieldError = ex.getBindingResult().getFieldError();
-        result.setErrorCode("VALIDATION_ERROR");
-        String message = fieldError != null
-                ? "Thiếu thông tin thuộc tính " + fieldError.getField()
+        FieldError firstError = ex.getBindingResult().getFieldError();
+        String message = firstError != null
+                ? "Thiếu thông tin thuộc tính " + firstError.getField()
                 : "Validation failed";
         result.setMessage(message);
+        result.setErrorCode("VALIDATION_ERROR");
+        List<Map<String, String>> errors = new ArrayList<>();
+        ex.getBindingResult().getFieldErrors().forEach(error -> {
+            errors.add(Map.of(
+                    "field", error.getField(),
+                    "message", error.getDefaultMessage() != null ? error.getDefaultMessage() : "Invalid value"
+            ));
+        });
+        result.setData(errors);
         logError(ex, message);
         return new ResponseEntity<>(result, HttpStatus.BAD_REQUEST);
     }

@@ -19,29 +19,23 @@ import java.util.List;
 public class ProductPackageForm {
     private Long id;
 
-    @NotBlank(message = Message.NOT_EMPTY)
     private String name;
 
-    @NotNull(message = Message.NOT_NULL)
     private Integer ticketBookingDeadline;
 
     @Valid
     private List<ProductPackageUpPointForm> upPoints;
 
-    @NotBlank(message = Message.NOT_EMPTY)
     private String description;
 
     @Valid
     private List<GroupPackageScheduleForm> groupPackageScheduleForms;
 
-    @NotBlank(message = Message.NOT_EMPTY)
     private String regulationsCustomer;
 
-    @NotEmpty(message = Message.NOT_EMPTY)
     @Valid
     private List<PackageObjectForm> packageObjectForms;
 
-    @NotEmpty(message = Message.NOT_EMPTY)
     @Valid
     private List<PackageSurchargeForm> packageSurcharges;
 }
