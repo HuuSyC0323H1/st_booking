@@ -158,8 +158,13 @@ public class ProgramServiceImpl implements ProgramService {
 
     @Override
     public Page<SaleOpenViewList> getSaleOpenService(String name, String code, Integer serviceType, LocalDate startDate, LocalDate endDate, Integer status, String supplier, Pageable pageable) {
-
-        List<Product> productList = productRepository.searchProduct(name, code, serviceType, startDate.atStartOfDay(), endDate.atStartOfDay(), status, supplier, pageable);
+        LocalDateTime start = null;
+        LocalDateTime end = null;
+        if(startDate!= null && endDate!= null){
+            start = startDate.atStartOfDay();
+            end = endDate.atStartOfDay();
+        }
+        List<Product> productList = productRepository.searchProduct(name, code, serviceType, start, end, status, supplier, pageable);
         List<String> packageName = productList.stream().filter(p -> p.getProductPackages() != null).flatMap(pn -> pn.getProductPackages().stream()).map(ProductPackage::getName).toList();
         List<String> userId = productList.stream().map(Product::getCreatedBy).toList();
         List<UsersInfoView> userData = userProxy.getUsers(userId);
