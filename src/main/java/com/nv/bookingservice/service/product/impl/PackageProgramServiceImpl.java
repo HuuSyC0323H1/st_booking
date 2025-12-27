@@ -1,9 +1,7 @@
 package com.nv.bookingservice.service.product.impl;
 
 import com.nv.bookingservice.api.forms.product.ApproveForm;
-import com.nv.bookingservice.api.forms.product.ProductPackageProgramForm;
 import com.nv.bookingservice.api.forms.product.ProgramAdminApproveForm;
-import com.nv.bookingservice.api.view.user.UserInfo;
 import com.nv.bookingservice.api.view.user.UserMerchantInfoRes;
 import com.nv.bookingservice.infrastructure.constants.Constant;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
@@ -15,6 +13,7 @@ import com.nv.bookingservice.infrastructure.rabbitmq.message.SentripNotifiMessag
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.NotificationProducer;
 import com.nv.bookingservice.model.MailTemplate;
 import com.nv.bookingservice.model.product.Product;
+import com.nv.bookingservice.model.product.ProductPackageProgram;
 import com.nv.bookingservice.repositories.MailTemplateRepository;
 import com.nv.bookingservice.repositories.product.ObjectPriceRepository;
 import com.nv.bookingservice.repositories.product.ProductRepository;
@@ -26,7 +25,6 @@ import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -66,23 +64,17 @@ public class PackageProgramServiceImpl implements PackageProgramService {
         }
         if (newStatus == ProgramStatus.RUNNING) {
             verifyopenSale(product.getId().intValue());
-            sendNotificationSubmitForApproval(product);
+            sendNotificationSubmitForApproval(product, new ProductPackageProgram(), request);
         }
-        if(newStatus== ProgramStatus.REJECTED){
+        if (newStatus == ProgramStatus.REJECTED) {
             verifyopenSale(product.getId().intValue());
-            sendNotificationSubmitForApproval(product);
+            sendNotificationSubmitForApproval(product, new ProductPackageProgram(), request);
         }
         product.setStatus(newStatus.getValue());
         product.setUpdatedAt(LocalDateTime.now());
         productRepository.save(product);
 
         return true;
-    }
-
-
-    @Override
-    public Boolean approveUpdateProgram(List<ProductPackageProgramForm> request) {
-        return null;
     }
 
     @Override
@@ -119,10 +111,10 @@ public class PackageProgramServiceImpl implements PackageProgramService {
                 throw new NVException(ErrorCode.OBJECT_PRICE_NOT_FOUND);
             }
         }
-//        sendNotificationSubmitForApproval(product);
         return true;
     }
-    private void sendNotificationSubmitForApproval(Product product) {
+
+    private void sendNotificationSubmitForApproval(Product product, ProductPackageProgram program, ApproveForm request) {
         String accountUuid = product.getCreatedBy();
         if (StringUtils.isBlank(accountUuid)) return;
         UserMerchantInfoRes merchant = userProxy.getUserByUuid(accountUuid);
@@ -136,6 +128,8 @@ public class PackageProgramServiceImpl implements PackageProgramService {
                 MailType.APPROVE_SERVICE.getCode(),
                 merchant.getEmail(),
                 product,
+                request,
+                program,
                 merchant.getMerchant().getNameBusiness()
         );
         Map<String, Object> data = new HashMap<>();
