@@ -61,6 +61,11 @@ public class SysProgramController {
     }
 
     @PostMapping("/clone/{id}")
+    @PreAuthorize(
+            "hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE_PRO) " +
+                    "and hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).CREATE_PRO) " +
+                    "and hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).EDIT_PRO)"
+    )
     public ResponseObject updateProgram(@PathVariable Long id) {
         return new ResponseObject(programService.cloneProgram(id));
     }
