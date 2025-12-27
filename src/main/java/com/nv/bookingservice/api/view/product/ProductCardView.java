@@ -17,6 +17,8 @@ public class ProductCardView {
 
     private BigDecimal listPrice;
 
+    private BigDecimal discountedPrice ;
+
     private Integer discountPercent;
 
     private BigDecimal rate;
@@ -32,4 +34,6 @@ public class ProductCardView {
     private ProductTypeView productType;
 
     private String detailLink;
+
+    private String address;
 }

@@ -41,8 +41,6 @@ import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.modelmapper.ModelMapper;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -131,159 +129,20 @@ public class ProductServiceImpl implements ProductService {
     private ContentElkRepositoryCustom elkContentRepo;
     private final Random random = new Random();
 
-//    @Override
-//    @Transactional
-//    public Product createProduct(ProductForm request, HttpServletRequest httpServletRequest) {
-//        log.info("Create product {}", request.toString());
-//        LocalDateTime now = LocalDateTime.now();
-//        List<String> urlFile = new ArrayList<>();
-//        Product product = modelMapper.map(request, Product.class);
-//        ProductType productType = productTypeRepository.findById(request.getProductTypeId()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND));
-//        product.setCode(generateCode(now, productType.getCode(), false));
-//        for (String url : request.getThumbnail()) {
-//            String urlImage = url.substring(applicationConfig.getBucketTmp().length() + 1);
-//            urlFile.add(urlImage);
-//        }
-//        product.setThumbnail(String.join(",", urlFile));
-//        product.setCreatedAt(now);
-//        product.setStatus(request.getStatus());
-//        product.setIsHigh(true);
-//        product = productRepository.save(product);
-//        Long productId = product.getId();
-//        if (List.of("TICKET", "SPA").contains(productType.getCode()) && request.getProductLocations().size() > 1) {
-//            throw new NVException(ErrorCode.ONLY_ONE_POINT_ASSIGNED);
-//        }
-//        List<ProductLocation> productLocations = request.getProductLocations().stream().map(t -> {
-//            ProductLocation productLocation = modelMapper.map(t, ProductLocation.class);
-//            productLocation.setProductId(productId);
-//            productLocation.setCreatedAt(now);
-//            productLocation.setCreatedBy(request.getCreatedBy());
-//            return productLocation;
-//        }).toList();
-//        productLocationRepository.saveAll(productLocations);
-//        List<ProductImagesDescription> productImagesDescriptions = request.getProductImagesDescription()
-//                .stream()
-//                .map(productImagesDescriptionReq -> {
-//                    ProductImagesDescription productImagesDescription = modelMapper.map(productImagesDescriptionReq, ProductImagesDescription.class);
-//                    productImagesDescription.setProductId(productId);
-//                    productImagesDescription.setCreatedAt(now);
-//                    productImagesDescription.setCreatedBy(request.getCreatedBy());
-//                    String urlImage = productImagesDescriptionReq.getUrl().substring(applicationConfig.getBucketTmp().length() + 1);
-//                    urlFile.add(urlImage);
-//                    productImagesDescription.setUrl(urlImage);
-//                    return productImagesDescription;
-//                })
-//                .toList();
-//        productImagesDescriptionRepository.saveAll(productImagesDescriptions);
-//
-//        List<ProductPolicies> productPolicies = request.getProductPolicies().stream().map(t -> {
-//            ProductTypePolicy productTypePolicy = productTypePolicyRepository.findById(t.getProductTypePolicyId()).orElse(null);
-//            if (productTypePolicy != null) {
-//                ProductPolicies productLocation = modelMapper.map(t, ProductPolicies.class);
-//                productLocation.setProductId(productId);
-//                productLocation.setProductTypePolicyId(t.getProductTypePolicyId());
-//                productLocation.setCreatedAt(now);
-//                productLocation.setCreatedBy(request.getCreatedBy());
-//                return productLocation;
-//            } else {
-//                throw new NVException(ErrorCode.PRODUCT_TYPE_POLICY_NOT_FOUND);
-//            }
-//        }).toList();
-//        productPoliciesRepository.saveAll(productPolicies);
-//
-//        List<ProductPackage> productPackageList = new ArrayList<>();
-//        for (ProductPackageForm productPackageForm : request.getPackages()) {
-//            Set<Long> objectIds = productPackageForm.getPackageObjectForms().stream().map(PackageObjectForm::getObjectId).collect(Collectors.toSet());
-//            List<ObjectEntity> objectEntities = objectRepository.findObjectEntitiesByIdIn(new ArrayList<>(objectIds));
-//            boolean hasAdult = objectEntities.stream()
-//                    .anyMatch(o -> Constant.ObjectEntity.ObjectCode.ADULT.equals(o.getCode()));
-//            if (!hasAdult) {
-//                throw new NVException(ErrorCode.ERR_REQUIRE_ADULT);
-//            }
-//
-//            ProductPackage productPackage = modelMapper.map(productPackageForm, ProductPackage.class);
-//            productPackage.setCode(generateCode(now, productType.getCode(), true));
-//            productPackage.setProductId(productId);
-//            productPackage.setCreatedBy(request.getCreatedBy());
-//            productPackage.setCreatedAt(now);
-//            List<ProductPackageUpPoint> upPoints = new ArrayList<>();
-//            if(productPackageForm.getUpPoints()!= null) {
-//                upPoints = productPackageForm.getUpPoints().stream().map(pPup -> {
-//                    ProductPackageUpPoint upPoint = modelMapper.map(pPup, ProductPackageUpPoint.class);
-//                    upPoint.setProductPackage(productPackage);
-//                    upPoint.setCreatedBy(request.getCreatedBy());
-//                    upPoint.setCreatedAt(now);
-//                    return upPoint;
-//                }).toList();
-//            }
-//
-//            List<ProductGroupPackageSchedule> groupSchedules = new ArrayList<>();
-//            if(productPackageForm.getGroupPackageScheduleForms()!= null){
-//                groupSchedules = productPackageForm.getGroupPackageScheduleForms().stream().map(groupForm -> {
-//                    ProductGroupPackageSchedule group = modelMapper.map(groupForm, ProductGroupPackageSchedule.class);
-//                    group.setProductPackage(productPackage);
-//                    group.setCreatedBy(request.getCreatedBy());
-//                    group.setCreatedAt(now);
-//
-//                    List<String> urls = new ArrayList<>();
-//                    List<ProductPackageInfoSchedule> infoSchedules = groupForm.getPackageInfoScheduleForms().stream().map(infoForm -> {
-//                        ProductPackageInfoSchedule info = modelMapper.map(infoForm, ProductPackageInfoSchedule.class);
-//                        info.setProductGroupPackageSchedule(group);
-//                        info.setCreatedBy(request.getCreatedBy());
-//                        for (String url : infoForm.getUrlImages()) {
-//                            String urlImage = url.substring(applicationConfig.getBucketTmp().length() + 1);
-//                            urls.add(urlImage);
-//                        }
-//                        info.setUrlImages(String.join(",", urls));
-//                        info.setCreatedAt(now);
-//                        return info;
-//                    }).toList();
-//                    urlFile.addAll(urls);
-//                    group.setInfoSchedules(infoSchedules);
-//                    return group;
-//                }).toList();
-//            }
-//
-//
-//            List<ProductPackageObject> productPackageObjects = productPackageForm.getPackageObjectForms().stream().map(pPc -> {
-//                ProductPackageObject productPackageCustom = modelMapper.map(pPc, ProductPackageObject.class);
-//                productPackageCustom.setProductPackage(productPackage);
-//                productPackageCustom.setCreatedBy(request.getCreatedBy());
-//                productPackageCustom.setCreatedAt(now);
-//                return productPackageCustom;
-//            }).toList();
-//
-//            List<ProductPackageSurcharge> productPackageSurcharges = new ArrayList<>();
-//            productPackageForm.getPackageSurcharges().forEach(tPs -> tPs.getSurchargeChild().forEach(item -> {
-//                ProductPackageSurcharge productPackageSurcharge = modelMapper.map(item, ProductPackageSurcharge.class);
-//                productPackageSurcharge.setProductPackage(productPackage);
-//                productPackageSurcharge.setName(tPs.getName());
-//                productPackageSurcharge.setCreatedBy(request.getCreatedBy());
-//                productPackageSurcharge.setCreatedAt(now);
-//                productPackageSurcharges.add(productPackageSurcharge);
-//            }));
-//
-//            productPackage.setUpPoints(upPoints);
-//            productPackage.setGroupPackageSchedules(groupSchedules);
-//            productPackage.setProductPackageObjects(productPackageObjects);
-//            productPackage.setPackageSurcharges(productPackageSurcharges);
-//            productPackageList.add(productPackage);
-//        }
-//        productPackageRepository.saveAll(productPackageList);
-//        // Move files from tmp folder -> service
-//        urlFile.forEach(url -> sendFileTransferProducer.sendToQueue(url, url, applicationConfig.getBucketTmp(), applicationConfig.getBucketService()));
-//        //Gửi thông báo và mail đến admin
-//        sendNotificationAndMail(product, httpServletRequest);
-//
-//        pushProductElk(1, productId);
-//        return product;
-//    }
     @Override
     @Transactional
     public Product createProduct(ProductForm request, HttpServletRequest httpServletRequest) {
         log.info("Create product {}", request);
         LocalDateTime now = LocalDateTime.now();
         List<String> urlFile = new ArrayList<>();
+        if (request.getStatus() != 0) {
+            validate(request.getThumbnail(), ErrorCode.NOT_EMPTY);
+            validate(request.getProductLocations(), ErrorCode.PRODUCT_LOCATION_NOT_EMPTY);
+            validate(request.getProductImagesDescription(), ErrorCode.PRODUCT_IMAGE_NOT_EMPTY);
+            validate(request.getProductPolicies(), ErrorCode.PRODUCT_POLICY_NOT_EMPTY);
+            validate(request.getPackages(), ErrorCode.PRODUCT_PACKAGE_NOT_EMPTY);
+            validateProductPackages(request.getPackages());
+        }
         Product product = modelMapper.map(request, Product.class);
         ProductType productType = productTypeRepository.findById(request.getProductTypeId())
                 .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND));
@@ -292,193 +151,210 @@ public class ProductServiceImpl implements ProductService {
         product.setCreatedAt(now);
         product.setStatus(request.getStatus());
         product.setIsHigh(true);
-        if (!CollectionUtils.isEmpty(request.getThumbnail())) {
-            for (String url : request.getThumbnail()) {
-                if (url != null && !url.trim().isEmpty()) {
-                    String urlImage = url.substring(applicationConfig.getBucketTmp().length() + 1);
-                    urlFile.add(urlImage);
-                }
+        for (String url : request.getThumbnail()) {
+            if (url != null && !url.trim().isEmpty()) {
+                String urlImage = url.substring(applicationConfig.getBucketTmp().length() + 1);
+                urlFile.add(urlImage);
             }
-            product.setThumbnail(String.join(",", urlFile));
         }
+        product.setThumbnail(String.join(",", urlFile));
 
         product = productRepository.save(product);
         Long productId = product.getId();
-        if (!CollectionUtils.isEmpty(request.getProductLocations())) {
 
-            if (List.of("TICKET", "SPA").contains(productType.getCode())
-                    && request.getProductLocations().size() > 1) {
-                throw new NVException(ErrorCode.ONLY_ONE_POINT_ASSIGNED);
+        Boolean productTicketAndSpa;
+        if (List.of("TICKET", "SPA").contains(productType.getCode())) {
+            productTicketAndSpa = true;
+            if (request.getProductLocations().size() > 1) throw new NVException(ErrorCode.ONLY_ONE_POINT_ASSIGNED);
+        } else productTicketAndSpa = false;
+
+        List<ProductLocation> locations = request.getProductLocations()
+                .stream()
+                .map(t -> {
+                    ProductLocation pl = modelMapper.map(t, ProductLocation.class);
+                    pl.setProductId(productId);
+                    pl.setCreatedAt(now);
+                    pl.setCreatedBy(request.getCreatedBy());
+                    return pl;
+                }).toList();
+
+        productLocationRepository.saveAll(locations);
+
+        List<ProductImagesDescription> images = request.getProductImagesDescription()
+                .stream()
+                .map(req -> {
+                    ProductImagesDescription img = modelMapper.map(req, ProductImagesDescription.class);
+                    img.setProductId(productId);
+                    img.setCreatedAt(now);
+                    img.setCreatedBy(request.getCreatedBy());
+
+                    if (req.getUrl() != null && !req.getUrl().trim().isEmpty()) {
+                        String urlImage = req.getUrl()
+                                .substring(applicationConfig.getBucketTmp().length() + 1);
+                        img.setUrl(urlImage);
+                        urlFile.add(urlImage);
+                    }
+                    return img;
+                }).toList();
+
+        productImagesDescriptionRepository.saveAll(images);
+
+        List<ProductPolicies> policies = request.getProductPolicies()
+                .stream()
+                .map(t -> {
+                    productTypePolicyRepository
+                            .findById(t.getProductTypePolicyId())
+                            .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_TYPE_POLICY_NOT_FOUND));
+
+                    ProductPolicies p = modelMapper.map(t, ProductPolicies.class);
+                    p.setProductId(productId);
+                    p.setCreatedAt(now);
+                    p.setCreatedBy(request.getCreatedBy());
+                    return p;
+                }).toList();
+
+        productPoliciesRepository.saveAll(policies);
+
+        List<ProductPackage> productPackageList = new ArrayList<>();
+
+        for (ProductPackageForm packageForm : request.getPackages()) {
+
+            if (CollectionUtils.isEmpty(packageForm.getPackageObjectForms())) {
+                throw new NVException(ErrorCode.ERR_REQUIRE_ADULT);
             }
 
-            List<ProductLocation> locations = request.getProductLocations()
+            Set<Long> objectIds = packageForm.getPackageObjectForms()
                     .stream()
-                    .map(t -> {
-                        ProductLocation pl = modelMapper.map(t, ProductLocation.class);
-                        pl.setProductId(productId);
-                        pl.setCreatedAt(now);
-                        pl.setCreatedBy(request.getCreatedBy());
-                        return pl;
-                    }).toList();
+                    .map(PackageObjectForm::getObjectId)
+                    .collect(Collectors.toSet());
 
-            productLocationRepository.saveAll(locations);
-        }
-        if (!CollectionUtils.isEmpty(request.getProductImagesDescription())) {
-            List<ProductImagesDescription> images = request.getProductImagesDescription()
-                    .stream()
-                    .map(req -> {
-                        ProductImagesDescription img = modelMapper.map(req, ProductImagesDescription.class);
-                        img.setProductId(productId);
-                        img.setCreatedAt(now);
-                        img.setCreatedBy(request.getCreatedBy());
+            List<ObjectEntity> objectEntities =
+                    objectRepository.findObjectEntitiesByIdIn(new ArrayList<>(objectIds));
 
-                        if (req.getUrl() != null && !req.getUrl().trim().isEmpty()) {
-                            String urlImage = req.getUrl()
-                                    .substring(applicationConfig.getBucketTmp().length() + 1);
-                            img.setUrl(urlImage);
-                            urlFile.add(urlImage);
-                        }
-                        return img;
-                    }).toList();
+            boolean hasAdult = objectEntities.stream()
+                    .anyMatch(o -> Constant.ObjectEntity.ObjectCode.ADULT.equals(o.getCode()));
 
-            productImagesDescriptionRepository.saveAll(images);
-        }
-        if (!CollectionUtils.isEmpty(request.getProductPolicies())) {
-            List<ProductPolicies> policies = request.getProductPolicies()
-                    .stream()
-                    .map(t -> {
-                        ProductTypePolicy ptp = productTypePolicyRepository
-                                .findById(t.getProductTypePolicyId())
-                                .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_TYPE_POLICY_NOT_FOUND));
+            if (!hasAdult) {
+                throw new NVException(ErrorCode.ERR_REQUIRE_ADULT);
+            }
 
-                        ProductPolicies p = modelMapper.map(t, ProductPolicies.class);
-                        p.setProductId(productId);
-                        p.setCreatedAt(now);
-                        p.setCreatedBy(request.getCreatedBy());
-                        return p;
-                    }).toList();
+            ProductPackage productPackage = modelMapper.map(packageForm, ProductPackage.class);
+            productPackage.setCode(generateCode(now, productType.getCode(), true));
+            productPackage.setProductId(productId);
+            productPackage.setCreatedAt(now);
+            productPackage.setCreatedBy(request.getCreatedBy());
 
-            productPoliciesRepository.saveAll(policies);
-        }
-        if (!CollectionUtils.isEmpty(request.getPackages())) {
-
-            List<ProductPackage> productPackageList = new ArrayList<>();
-
-            for (ProductPackageForm packageForm : request.getPackages()) {
-
-                if (CollectionUtils.isEmpty(packageForm.getPackageObjectForms())) {
-                    throw new NVException(ErrorCode.ERR_REQUIRE_ADULT);
-                }
-
-                Set<Long> objectIds = packageForm.getPackageObjectForms()
-                        .stream()
-                        .map(PackageObjectForm::getObjectId)
-                        .collect(Collectors.toSet());
-
-                List<ObjectEntity> objectEntities =
-                        objectRepository.findObjectEntitiesByIdIn(new ArrayList<>(objectIds));
-
-                boolean hasAdult = objectEntities.stream()
-                        .anyMatch(o -> Constant.ObjectEntity.ObjectCode.ADULT.equals(o.getCode()));
-
-                if (!hasAdult) {
-                    throw new NVException(ErrorCode.ERR_REQUIRE_ADULT);
-                }
-
-                ProductPackage productPackage = modelMapper.map(packageForm, ProductPackage.class);
-                productPackage.setCode(generateCode(now, productType.getCode(), true));
-                productPackage.setProductId(productId);
-                productPackage.setCreatedAt(now);
-                productPackage.setCreatedBy(request.getCreatedBy());
-                if (!CollectionUtils.isEmpty(packageForm.getUpPoints())) {
-                    List<ProductPackageUpPoint> upPoints = packageForm.getUpPoints()
-                            .stream()
-                            .map(p -> {
-                                ProductPackageUpPoint up = modelMapper.map(p, ProductPackageUpPoint.class);
-                                up.setProductPackage(productPackage);
-                                up.setCreatedAt(now);
-                                up.setCreatedBy(request.getCreatedBy());
-                                return up;
-                            }).toList();
-                    productPackage.setUpPoints(upPoints);
-                }
-                if (!CollectionUtils.isEmpty(packageForm.getGroupPackageScheduleForms())) {
-                    List<ProductGroupPackageSchedule> groups =
-                            packageForm.getGroupPackageScheduleForms().stream().map(gf -> {
-                                ProductGroupPackageSchedule group =
-                                        modelMapper.map(gf, ProductGroupPackageSchedule.class);
-                                group.setProductPackage(productPackage);
-                                group.setCreatedAt(now);
-                                group.setCreatedBy(request.getCreatedBy());
-
-                                if (!CollectionUtils.isEmpty(gf.getPackageInfoScheduleForms())) {
-                                    List<ProductPackageInfoSchedule> infos =
-                                            gf.getPackageInfoScheduleForms().stream().map(infoForm -> {
-                                                ProductPackageInfoSchedule info =
-                                                        modelMapper.map(infoForm, ProductPackageInfoSchedule.class);
-                                                info.setProductGroupPackageSchedule(group);
-                                                info.setCreatedAt(now);
-                                                info.setCreatedBy(request.getCreatedBy());
-
-                                                if (!CollectionUtils.isEmpty(infoForm.getUrlImages())) {
-                                                    List<String> urls = new ArrayList<>();
-                                                    for (String url : infoForm.getUrlImages()) {
-                                                        String img = url.substring(applicationConfig.getBucketTmp().length() + 1);
-                                                        urls.add(img);
-                                                        urlFile.add(img);
-                                                    }
-                                                    info.setUrlImages(String.join(",", urls));
-                                                }
-                                                return info;
-                                            }).toList();
-                                    group.setInfoSchedules(infos);
-                                }
-                                return group;
-                            }).toList();
-
-                    productPackage.setGroupPackageSchedules(groups);
-                }
-                List<ProductPackageObject> objects = packageForm.getPackageObjectForms()
+            if (Boolean.FALSE.equals(productTicketAndSpa)) {
+                List<ProductPackageUpPoint> upPoints = packageForm.getUpPoints()
                         .stream()
                         .map(p -> {
-                            ProductPackageObject obj = modelMapper.map(p, ProductPackageObject.class);
-                            obj.setProductPackage(productPackage);
-                            obj.setCreatedAt(now);
-                            obj.setCreatedBy(request.getCreatedBy());
-                            return obj;
+                            ProductPackageUpPoint up = modelMapper.map(p, ProductPackageUpPoint.class);
+                            up.setProductPackage(productPackage);
+                            up.setCreatedAt(now);
+                            up.setCreatedBy(request.getCreatedBy());
+                            return up;
+                        }).toList();
+                productPackage.setUpPoints(upPoints);
+                List<ProductGroupPackageSchedule> groups =
+                        packageForm.getGroupPackageScheduleForms().stream().map(gf -> {
+                            ProductGroupPackageSchedule group =
+                                    modelMapper.map(gf, ProductGroupPackageSchedule.class);
+                            group.setProductPackage(productPackage);
+                            group.setCreatedAt(now);
+                            group.setCreatedBy(request.getCreatedBy());
+
+                            if (!CollectionUtils.isEmpty(gf.getPackageInfoScheduleForms())) {
+                                List<ProductPackageInfoSchedule> infos =
+                                        gf.getPackageInfoScheduleForms().stream().map(infoForm -> {
+                                            ProductPackageInfoSchedule info =
+                                                    modelMapper.map(infoForm, ProductPackageInfoSchedule.class);
+                                            info.setProductGroupPackageSchedule(group);
+                                            info.setCreatedAt(now);
+                                            info.setCreatedBy(request.getCreatedBy());
+
+                                            if (!CollectionUtils.isEmpty(infoForm.getUrlImages())) {
+                                                List<String> urls = new ArrayList<>();
+                                                for (String url : infoForm.getUrlImages()) {
+                                                    String img = url.substring(applicationConfig.getBucketTmp().length() + 1);
+                                                    urls.add(img);
+                                                    urlFile.add(img);
+                                                }
+                                                info.setUrlImages(String.join(",", urls));
+                                            }
+                                            return info;
+                                        }).toList();
+                                group.setInfoSchedules(infos);
+                            }
+                            return group;
                         }).toList();
 
-                productPackage.setProductPackageObjects(objects);
-                if (!CollectionUtils.isEmpty(packageForm.getPackageSurcharges())) {
-                    List<ProductPackageSurcharge> surcharges = new ArrayList<>();
-                    packageForm.getPackageSurcharges().forEach(ps ->
-                            ps.getSurchargeChild().forEach(child -> {
-                                ProductPackageSurcharge s = modelMapper.map(child, ProductPackageSurcharge.class);
-                                s.setProductPackage(productPackage);
-                                s.setName(ps.getName());
-                                s.setCreatedAt(now);
-                                s.setCreatedBy(request.getCreatedBy());
-                                surcharges.add(s);
-                            })
-                    );
-                    productPackage.setPackageSurcharges(surcharges);
-                }
-
-                productPackageList.add(productPackage);
+                productPackage.setGroupPackageSchedules(groups);
             }
 
-            productPackageRepository.saveAll(productPackageList);
+            List<ProductPackageObject> objects = packageForm.getPackageObjectForms()
+                    .stream()
+                    .map(p -> {
+                        ProductPackageObject obj = modelMapper.map(p, ProductPackageObject.class);
+                        obj.setProductPackage(productPackage);
+                        obj.setCreatedAt(now);
+                        obj.setCreatedBy(request.getCreatedBy());
+                        return obj;
+                    }).toList();
+
+            productPackage.setProductPackageObjects(objects);
+            if (!CollectionUtils.isEmpty(packageForm.getPackageSurcharges())) {
+                List<ProductPackageSurcharge> surcharges = new ArrayList<>();
+                packageForm.getPackageSurcharges().forEach(ps ->
+                        ps.getSurchargeChild().forEach(child -> {
+                            ProductPackageSurcharge s = modelMapper.map(child, ProductPackageSurcharge.class);
+                            s.setProductPackage(productPackage);
+                            s.setName(ps.getName());
+                            s.setCreatedAt(now);
+                            s.setCreatedBy(request.getCreatedBy());
+                            surcharges.add(s);
+                        })
+                );
+                productPackage.setPackageSurcharges(surcharges);
+            }
+
+            productPackageList.add(productPackage);
         }
+
+        productPackageRepository.saveAll(productPackageList);
         // Move files from tmp folder -> service
-        urlFile.forEach(url -> sendFileTransferProducer.sendToQueue(url, url, applicationConfig.getBucketTmp(), applicationConfig.getBucketService()
-                )
-        );
+        urlFile.forEach(url -> sendFileTransferProducer.sendToQueue(url, url, applicationConfig.getBucketTmp(), applicationConfig.getBucketService()));
+        //Gửi thông báo và mail đến admin
         sendNotificationAndMail(product, httpServletRequest);
 
         pushProductElk(1, productId);
         return product;
     }
 
+    private <T> void validate(List<T> t, ErrorCode errors) {
+        if (CollectionUtils.isEmpty(t)) {
+            throw new NVException(errors);
+        }
+    }
+
+    void validateProductPackages(List<ProductPackageForm> packages) {
+        for (ProductPackageForm pkg : packages) {
+            if (CollectionUtils.isEmpty(pkg.getUpPoints())) {
+                throw new NVException(ErrorCode.PRODUCT_UP_POINT_NOT_EMPTY);
+            }
+
+            if (CollectionUtils.isEmpty(pkg.getGroupPackageScheduleForms())) {
+                throw new NVException(ErrorCode.GROUP_PACKAGE_SCHEDULE_NOT_EMPTY);
+            }
+
+            if (CollectionUtils.isEmpty(pkg.getPackageObjectForms())) {
+                throw new NVException(ErrorCode.PACKAGE_OBJECT_NOT_EMPTY);
+            }
+
+            if (CollectionUtils.isEmpty(pkg.getPackageSurcharges())) {
+                throw new NVException(ErrorCode.PACKAGE_SURCHARGE_NOT_EMPTY);
+            }
+        }
+    }
 
     private void sendNotificationAndMail(Product product, HttpServletRequest httpServletRequest) {
         if (product.getStatus() == 1) {
@@ -486,6 +362,7 @@ public class ProductServiceImpl implements ProductService {
             String accountUuid = product.getCreatedBy();
             if (io.micrometer.common.util.StringUtils.isBlank(accountUuid)) return;
             UserMerchantInfoRes merchant = userProxy.getUserByUuid(accountUuid);
+            if (merchant.getMerchant() == null) throw new NVException(ErrorCode.SC_UNAUTHORIZED);
             Map<String, Object> data = new HashMap<>();
             data.put("code", Constant.KeyAvailable.APPROVE_SERVICE);
             List<UserInfo> userInfos = userProxy.getUserAdmin(token);
@@ -493,6 +370,7 @@ public class ProductServiceImpl implements ProductService {
             for (UserInfo userInfo : userInfos) {
                 if (userInfo != null && StringUtils.isNotBlank(userInfo.getEmail()) &&
                         (Constant.Account.ADMIN_INTERNAL_USER_SYSTEM.equals(userInfo.getRole()) || Constant.Account.ADMIN_INTERNAL_TOUR.equals(userInfo.getRole()))
+                        && merchant.getMerchant() != null && StringUtils.isNotBlank(merchant.getMerchant().getNameBusiness())
                 ) {
                     MailTemplate mailTemplate = mailTemplateRepository.findByCode(MailType.APPROVE_SERVICE.getCode());
                     mailService.sendMail(mailTemplate, MailType.APPROVE_SERVICE.getCode(), userInfo.getEmail(), product, merchant.getMerchant().getNameBusiness());
@@ -613,7 +491,14 @@ public class ProductServiceImpl implements ProductService {
     @Override
     @Transactional
     public ProductView updateProduct(Long id, UpdateProductForm request) {
-
+        if (request.getStatus() != 0) {
+            validate(request.getThumbnail(), ErrorCode.NOT_EMPTY);
+            validate(request.getPackages(), ErrorCode.PRODUCT_PACKAGE_NOT_EMPTY);
+            validateProductPackages(request.getPackages());
+            validate(request.getProductLocations(), ErrorCode.PRODUCT_LOCATION_NOT_EMPTY);
+            validate(request.getProductImagesDescription(), ErrorCode.PRODUCT_IMAGE_NOT_EMPTY);
+            validate(request.getProductPolicies(), ErrorCode.PRODUCT_POLICY_NOT_EMPTY);
+        }
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
         LocalDateTime now = LocalDateTime.now();
@@ -1597,6 +1482,7 @@ public class ProductServiceImpl implements ProductService {
             }
             cardView.setDistance(distance);
             cardView.setDistanceText(distanceText);
+            cardView.setAddress(content.getMetaData().getAddress());
         } else {
             cardView.setThumbnailUrl(getLinkFullCdn(applicationConfig.getBucketService(), product.getThumbnail()));
             cardView.setCommentCount(product.getCommentCount() == null ? 0 : product.getCommentCount());
