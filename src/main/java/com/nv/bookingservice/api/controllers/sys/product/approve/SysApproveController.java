@@ -41,12 +41,6 @@ public class SysApproveController {
         return new ResponseObject(programService.approveProgram(request));
     }
 
-//    @PostMapping("/approve-program/update")
-//    @PreAuthorize("hasAnyAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product$Admin_sys).APPROVAL " +
-//            "&& T(com.nv.bookingservice.infrastructure.constants.Constant$Product).EDIT_PRO)")
-//    public ResponseObject approveUpdateProgram(@RequestBody @Valid List<ProductPackageProgramForm> request) {
-//        return new ResponseObject(programService.approveUpdateProgram(request));
-//    }
     @PostMapping("/submit-approve-program")
     public ResponseObject openSale(@RequestBody @Valid ProgramAdminApproveForm request){
         return new ResponseObject(programService.openSale(request));

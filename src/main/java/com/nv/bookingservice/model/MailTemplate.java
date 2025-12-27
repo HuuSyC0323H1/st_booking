@@ -24,4 +24,6 @@ public class MailTemplate {
     private String password;
     private String langCode;
     private String image;
+    private String phone;
+    private String mailSupport;
 }

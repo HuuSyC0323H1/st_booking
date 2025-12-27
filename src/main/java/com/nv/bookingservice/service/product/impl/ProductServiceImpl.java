@@ -377,7 +377,7 @@ public class ProductServiceImpl implements ProductService {
                         && merchant.getMerchant() != null && StringUtils.isNotBlank(merchant.getMerchant().getNameBusiness())
                 ) {
                     MailTemplate mailTemplate = mailTemplateRepository.findByCode(MailType.APPROVE_SERVICE.getCode());
-                    mailService.sendMail(mailTemplate, MailType.APPROVE_SERVICE.getCode(), userInfo.getEmail(), product, merchant.getMerchant().getNameBusiness());
+                    mailService.sendMail(mailTemplate, MailType.APPROVE_SERVICE.getCode(), userInfo.getEmail(), product, new ApproveForm(), new ProductPackageProgram(), merchant.getMerchant().getNameBusiness());
                     Map<String, Object> account = new HashMap<>();
                     account.put("uuid", userInfo.getUuid());
                     accounts.add(account);
@@ -778,8 +778,8 @@ public class ProductServiceImpl implements ProductService {
                                          ProductPackageForm f,
                                          LocalDateTime now) {
         List<PackageSurchargeForm.SurchargeChild> children = f.getPackageSurcharges().stream()
-                        .flatMap(ps -> ps.getSurchargeChild().stream())
-                        .toList();
+                .flatMap(ps -> ps.getSurchargeChild().stream())
+                .toList();
         Set<Long> surchargeIds = children.stream().map(PackageSurchargeForm.SurchargeChild::getSurchargeId).collect(Collectors.toSet());
         List<Surcharge> surchargeList = surchargeRepository.findAllById(surchargeIds);
         Map<Long, Surcharge> surchargeMap = surchargeList.stream().collect(Collectors.toMap(Surcharge::getId, Function.identity()));
@@ -1277,14 +1277,14 @@ public class ProductServiceImpl implements ProductService {
         switch (request.getStatus()) {
             case 2:
                 newStatus = ProductStatus.APPROVED;
-                sendNotificationSubmitForApproval(product);
+                sendNotificationSubmitForApproval(product, request);
                 break;
             case 3:
                 newStatus = ProductStatus.REJECTED;
                 if (request.getReason() == null) {
                     throw new NVException(ErrorCode.REASON_REQUIRED);
                 }
-                sendNotificationSubmitForApproval(product);
+                sendNotificationSubmitForApproval(product, request);
                 break;
             default:
                 throw new NVException(ErrorCode.INVALID_STATUS);
@@ -1294,24 +1294,34 @@ public class ProductServiceImpl implements ProductService {
         return true;
     }
 
-    private void sendNotificationSubmitForApproval(Product product) {
+    private void sendNotificationSubmitForApproval(Product product, ApproveForm req) {
+        String mailType;
+        if (product.getStatus() == ProductStatus.PENDING.getStatus()) {
+            mailType = MailType.APPROVE_SERVICE.getCode();
+        } else if (product.getStatus() == ProductStatus.APPROVED.getStatus()) {
+            mailType = MailType.SERVICE_SUCCESS_MERCHANT.getCode();
+        } else {
+            mailType = MailType.SERVICE_FAIL_MERCHANT.getCode();
+        }
         String accountUuid = product.getCreatedBy();
         if (io.micrometer.common.util.StringUtils.isBlank(accountUuid)) return;
         UserMerchantInfoRes merchant = userProxy.getUserByUuid(accountUuid);
         log.info(new Gson().toJson(merchant));
         if (merchant == null || io.micrometer.common.util.StringUtils.isBlank(merchant.getEmail())) return;
         MailTemplate mailTemplate = mailTemplateRepository.findByCode(
-                MailType.APPROVE_SERVICE.getCode()
+                mailType
         );
         mailService.sendMail(
                 mailTemplate,
-                MailType.APPROVE_SERVICE.getCode(),
+                mailType,
                 merchant.getEmail(),
                 product,
+                req,
+                new ProductPackageProgram(),
                 merchant.getMerchant().getNameBusiness()
         );
         Map<String, Object> data = new HashMap<>();
-        data.put("code", Constant.KeyAvailable.APPROVE_SERVICE);
+        data.put("code", mailType);
         data.put("serviceId", product.getId());
         data.put("serviceName", product.getName());
         data.put("langCode", "vi");

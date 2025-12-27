@@ -1,5 +1,6 @@
 package com.nv.bookingservice.service.impl;
 
+import com.nv.bookingservice.api.forms.product.ApproveForm;
 import com.nv.bookingservice.api.forms.ticket.BookingTicketMailInfo;
 import com.nv.bookingservice.api.forms.ticket.BookingTicketSuccessMailInfo;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
@@ -9,6 +10,7 @@ import com.nv.bookingservice.infrastructure.rabbitmq.producer.SendMailProducer;
 import com.nv.bookingservice.infrastructure.vntrip.constants.BookingType;
 import com.nv.bookingservice.model.MailTemplate;
 import com.nv.bookingservice.model.product.Product;
+import com.nv.bookingservice.model.product.ProductPackageProgram;
 import com.nv.bookingservice.service.MailService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -129,7 +131,7 @@ public class MailServiceImpl implements MailService {
     }
 
     @Override
-    public void sendMail(MailTemplate mailTemplate, String typeMail, String mailReceiver, Product product, String merchantName) {
+    public void sendMail(MailTemplate mailTemplate, String typeMail, String mailReceiver, Product product, ApproveForm req, ProductPackageProgram program, String merchantName) {
         if (mailTemplate != null) {
             MailInfoMessage message = new MailInfoMessage();
             message.setType("SERVICE");
@@ -141,6 +143,12 @@ public class MailServiceImpl implements MailService {
                     .replace("${linkLogo}", applicationConfig.getCdnUrl() + "/" + mailTemplate.getLogo())
                     .replace("${title}", mailTemplate.getTitle())
                     .replace("${merchant}", merchantName)
+//                    .replace("${programName}", program.getName())
+//                    .replace("${programCode}", program.getName())
+                    .replace("${reason}", req.getReason())
+                    .replace("${hotline}", mailTemplate.getPhone())
+                    .replace("${email}", mailTemplate.getMailSupport())
+                    .replace("${url}",applicationConfig.getCdnUrl())
                     .replace("${product}", product.getName())
                     .replace("${linkUrl}", "https://www.huusy.com");
 
