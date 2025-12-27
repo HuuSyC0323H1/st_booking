@@ -29,17 +29,22 @@ public class ProductForm {
 
     private String description;
 
-    private List<ProductLocationForm> productLocations;
+    @Builder.Default
+    private List<ProductLocationForm> productLocations = List.of();
 
-    private List<String> thumbnail;
+    @Builder.Default
+    private List<String> thumbnail = List.of();
 
     private String video;
 
-    private List<ProductImagesDescriptionForm> productImagesDescription;
+    @Builder.Default
+    private List<ProductImagesDescriptionForm> productImagesDescription = List.of();
 
-    private List<ProductPoliciesForm> productPolicies;
+    @Builder.Default
+    private List<ProductPoliciesForm> productPolicies = List.of();
 
-    private List<ProductPackageForm> packages;
+    @Builder.Default
+    private List<ProductPackageForm> packages = List.of();
 
     private String createdBy;
 }

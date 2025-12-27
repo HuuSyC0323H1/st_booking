@@ -20,15 +20,19 @@ public class ProductPackageForm {
 
     private Integer ticketBookingDeadline;
 
-    private List<ProductPackageUpPointForm> upPoints;
+    @Builder.Default
+    private List<ProductPackageUpPointForm> upPoints = List.of();
 
     private String description;
 
-    private List<GroupPackageScheduleForm> groupPackageScheduleForms;
+    @Builder.Default
+    private List<GroupPackageScheduleForm> groupPackageScheduleForms = List.of();
 
     private String regulationsCustomer;
 
-    private List<PackageObjectForm> packageObjectForms;
+    @Builder.Default
+    private List<PackageObjectForm> packageObjectForms = List.of();
 
-    private List<PackageSurchargeForm> packageSurcharges;
+    @Builder.Default
+    private List<PackageSurchargeForm> packageSurcharges = List.of();
 }

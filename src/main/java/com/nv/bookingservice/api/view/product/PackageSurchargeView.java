@@ -1,6 +1,7 @@
 package com.nv.bookingservice.api.view.product;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.nv.bookingservice.model.product.Surcharge;
 import lombok.AllArgsConstructor;
@@ -13,6 +14,7 @@ import java.util.List;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
+@JsonInclude(JsonInclude.Include.ALWAYS)
 public class PackageSurchargeView {
 
     @JsonIgnore
@@ -27,6 +29,7 @@ public class PackageSurchargeView {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class SurchargeChildView {
+        private Long id;
         @JsonIgnore
         private Surcharge surcharge;
         @JsonProperty("surchargeId")

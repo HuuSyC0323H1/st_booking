@@ -1,5 +1,6 @@
 package com.nv.bookingservice.api.forms.product;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -11,6 +12,7 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class GroupPackageScheduleForm {
     private Long id;
 
@@ -18,5 +20,6 @@ public class GroupPackageScheduleForm {
 
     private String name;
 
-    private List<PackageInfoScheduleForm> packageInfoScheduleForms;
+    @Builder.Default
+    private List<PackageInfoScheduleForm> packageInfoScheduleForms = List.of();
 }

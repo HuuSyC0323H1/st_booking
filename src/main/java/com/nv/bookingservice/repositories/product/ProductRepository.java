@@ -90,14 +90,18 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
                              OR :supplier = ''
                              OR p.createdBy = :supplier
                          )
+                         AND (
+                             :start IS NULL OR :end IS NULL
+                             OR p.createdAt BETWEEN :start AND :end
+                         )
             
             """)
     List<Product> searchProduct(
             String name,
             String code,
             Integer serviceType,
-            LocalDateTime from,
-            LocalDateTime to,
+            LocalDateTime start,
+            LocalDateTime end,
             Integer status,
             String supplier,
             Pageable pageable

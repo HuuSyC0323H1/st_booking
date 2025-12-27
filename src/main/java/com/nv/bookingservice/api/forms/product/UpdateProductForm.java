@@ -41,5 +41,5 @@ public class UpdateProductForm {
     @Valid
     private List<ProductPackageForm> packages;
 
-    private String updatedBy;
+    private String createdBy;
 }

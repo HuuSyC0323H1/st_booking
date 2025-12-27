@@ -1,5 +1,6 @@
 package com.nv.bookingservice.api.forms.product;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -12,16 +13,21 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class PackageSurchargeForm {
-    private Long id;
     private String name;
 
-    List<SurchargeChild> surchargeChild;
+    @Builder.Default
+    List<SurchargeChild> surchargeChild = List.of();
 
     @Data
     @NoArgsConstructor
     @AllArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class SurchargeChild{
+
+        private Long id;
+
         private Long surchargeId;
 
         private BigDecimal price;
