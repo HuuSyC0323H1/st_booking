@@ -135,17 +135,24 @@ public class ProductServiceImpl implements ProductService {
         log.info("Create product {}", request);
         LocalDateTime now = LocalDateTime.now();
         List<String> urlFile = new ArrayList<>();
+        Boolean productTicketAndSpa;
+        ProductType productType = productTypeRepository.findById(request.getProductTypeId())
+                .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND));
+        if (List.of("TICKET", "SPA").contains(productType.getCode())) {
+            productTicketAndSpa = true;
+            if (request.getProductLocations().size() > 1) throw new NVException(ErrorCode.ONLY_ONE_POINT_ASSIGNED);
+        } else productTicketAndSpa = false;
+
         if (request.getStatus() != 0) {
             validate(request.getThumbnail(), ErrorCode.NOT_EMPTY);
             validate(request.getProductLocations(), ErrorCode.PRODUCT_LOCATION_NOT_EMPTY);
             validate(request.getProductImagesDescription(), ErrorCode.PRODUCT_IMAGE_NOT_EMPTY);
             validate(request.getProductPolicies(), ErrorCode.PRODUCT_POLICY_NOT_EMPTY);
             validate(request.getPackages(), ErrorCode.PRODUCT_PACKAGE_NOT_EMPTY);
-            validateProductPackages(request.getPackages());
+            validateProductPackages(request.getPackages(), productTicketAndSpa);
         }
         Product product = modelMapper.map(request, Product.class);
-        ProductType productType = productTypeRepository.findById(request.getProductTypeId())
-                .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND));
+
 
         product.setCode(generateCode(now, productType.getCode(), false));
         product.setCreatedAt(now);
@@ -161,12 +168,6 @@ public class ProductServiceImpl implements ProductService {
 
         product = productRepository.save(product);
         Long productId = product.getId();
-
-        Boolean productTicketAndSpa;
-        if (List.of("TICKET", "SPA").contains(productType.getCode())) {
-            productTicketAndSpa = true;
-            if (request.getProductLocations().size() > 1) throw new NVException(ErrorCode.ONLY_ONE_POINT_ASSIGNED);
-        } else productTicketAndSpa = false;
 
         List<ProductLocation> locations = request.getProductLocations()
                 .stream()
@@ -336,14 +337,16 @@ public class ProductServiceImpl implements ProductService {
         }
     }
 
-    void validateProductPackages(List<ProductPackageForm> packages) {
+    void validateProductPackages(List<ProductPackageForm> packages, Boolean productTicketAndSpa) {
         for (ProductPackageForm pkg : packages) {
-            if (CollectionUtils.isEmpty(pkg.getUpPoints())) {
-                throw new NVException(ErrorCode.PRODUCT_UP_POINT_NOT_EMPTY);
-            }
+            if (Boolean.FALSE.equals(productTicketAndSpa)) {
+                if (CollectionUtils.isEmpty(pkg.getUpPoints())) {
+                    throw new NVException(ErrorCode.PRODUCT_UP_POINT_NOT_EMPTY);
+                }
 
-            if (CollectionUtils.isEmpty(pkg.getGroupPackageScheduleForms())) {
-                throw new NVException(ErrorCode.GROUP_PACKAGE_SCHEDULE_NOT_EMPTY);
+                if (CollectionUtils.isEmpty(pkg.getGroupPackageScheduleForms())) {
+                    throw new NVException(ErrorCode.GROUP_PACKAGE_SCHEDULE_NOT_EMPTY);
+                }
             }
 
             if (CollectionUtils.isEmpty(pkg.getPackageObjectForms())) {
@@ -491,16 +494,21 @@ public class ProductServiceImpl implements ProductService {
     @Override
     @Transactional
     public ProductView updateProduct(Long id, UpdateProductForm request) {
+        Product product = productRepository.findById(id)
+                .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
         if (request.getStatus() != 0) {
+            boolean productTicketAndSpa;
+            if (List.of("TICKET", "SPA").contains(product.getProductType().getCode())) {
+                productTicketAndSpa = true;
+                if (request.getProductLocations().size() > 1) throw new NVException(ErrorCode.ONLY_ONE_POINT_ASSIGNED);
+            } else productTicketAndSpa = false;
             validate(request.getThumbnail(), ErrorCode.NOT_EMPTY);
             validate(request.getPackages(), ErrorCode.PRODUCT_PACKAGE_NOT_EMPTY);
-            validateProductPackages(request.getPackages());
+            validateProductPackages(request.getPackages(), productTicketAndSpa);
             validate(request.getProductLocations(), ErrorCode.PRODUCT_LOCATION_NOT_EMPTY);
             validate(request.getProductImagesDescription(), ErrorCode.PRODUCT_IMAGE_NOT_EMPTY);
             validate(request.getProductPolicies(), ErrorCode.PRODUCT_POLICY_NOT_EMPTY);
         }
-        Product product = productRepository.findById(id)
-                .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
         LocalDateTime now = LocalDateTime.now();
         updateBasicInfo(product, request, now);
         updateLocations(id, request, now);

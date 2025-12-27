@@ -303,6 +303,7 @@ public class ProgramServiceImpl implements ProgramService {
         modelMapper.map(detailProduct, cloneProductProgram);
         cloneProductProgram.setId(null);
         cloneProductProgram.setCreatedAt(createDate);
+        cloneProductProgram.setStatus(0);
         productPackageProgramRepository.save(cloneProductProgram);
         return true;
     }
