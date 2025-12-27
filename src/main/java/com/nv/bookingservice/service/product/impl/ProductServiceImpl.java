@@ -221,7 +221,7 @@ public class ProductServiceImpl implements ProductService {
 
         for (ProductPackageForm packageForm : request.getPackages()) {
 
-            if (CollectionUtils.isEmpty(packageForm.getPackageObjectForms())) {
+            if (CollectionUtils.isEmpty(packageForm.getPackageObjectForms()) && request.getStatus() != 0) {
                 throw new NVException(ErrorCode.ERR_REQUIRE_ADULT);
             }
 
@@ -236,7 +236,7 @@ public class ProductServiceImpl implements ProductService {
             boolean hasAdult = objectEntities.stream()
                     .anyMatch(o -> Constant.ObjectEntity.ObjectCode.ADULT.equals(o.getCode()));
 
-            if (!hasAdult) {
+            if (!hasAdult && request.getStatus() != 0) {
                 throw new NVException(ErrorCode.ERR_REQUIRE_ADULT);
             }
 
@@ -865,7 +865,8 @@ public class ProductServiceImpl implements ProductService {
         Product product = productRepository.findById(id).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
         DetailProductViewTool view = modelMapper.map(product, DetailProductViewTool.class);
         if (product.getThumbnail() != null) {
-            view.setThumbnail(List.of(product.getThumbnail().split(",")));
+            List<String> thumbnail = List.of(Arrays.stream(product.getThumbnail().split(",")).map(st -> applicationConfig.getBucketService() + "/" + st).toArray(String[]::new));
+            view.setThumbnail(thumbnail);
         }
         List<ProductLocationView> locationViews =
                 productLocationRepository.findByProduct_Id(id)
@@ -905,7 +906,7 @@ public class ProductServiceImpl implements ProductService {
 
     private ProductImagesDescriptionView toImageView(ProductImagesDescription e) {
         return ProductImagesDescriptionView.builder()
-                .url(e.getUrl())
+                .url(applicationConfig.getBucketService() + "/" + e.getUrl())
                 .description(e.getDescription())
                 .build();
     }
@@ -1276,13 +1277,13 @@ public class ProductServiceImpl implements ProductService {
         switch (request.getStatus()) {
             case 2:
                 newStatus = ProductStatus.APPROVED;
-                if (request.getReason() == null) {
-                    throw new NVException(ErrorCode.REASON_REQUIRED);
-                }
                 sendNotificationSubmitForApproval(product);
                 break;
             case 3:
                 newStatus = ProductStatus.REJECTED;
+                if (request.getReason() == null) {
+                    throw new NVException(ErrorCode.REASON_REQUIRED);
+                }
                 sendNotificationSubmitForApproval(product);
                 break;
             default:
