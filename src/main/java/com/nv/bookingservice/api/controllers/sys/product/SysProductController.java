@@ -40,7 +40,7 @@ public class SysProductController {
 
     @PostMapping("/create")
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).CREATE)")
-    public ResponseObject createProduct(@RequestBody @Valid ProductForm request, HttpServletRequest httpServletRequest) {
+    public ResponseObject createProduct(@RequestBody ProductForm request, HttpServletRequest httpServletRequest) {
         return new ResponseObject(productService.createProduct(request, httpServletRequest));
     }
     @PostMapping("/update/{id}")

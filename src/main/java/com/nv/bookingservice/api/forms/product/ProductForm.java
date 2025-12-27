@@ -1,8 +1,6 @@
 package com.nv.bookingservice.api.forms.product;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.nv.bookingservice.validation.CreateProductValid;
-import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -14,7 +12,6 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@CreateProductValid
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class ProductForm {
 
@@ -32,20 +29,16 @@ public class ProductForm {
 
     private String description;
 
-    @Valid
     private List<ProductLocationForm> productLocations;
 
     private List<String> thumbnail;
 
     private String video;
 
-    @Valid
     private List<ProductImagesDescriptionForm> productImagesDescription;
 
-    @Valid
     private List<ProductPoliciesForm> productPolicies;
 
-    @Valid
     private List<ProductPackageForm> packages;
 
     private String createdBy;

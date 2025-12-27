@@ -1,9 +1,6 @@
 package com.nv.bookingservice.api.forms.product;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.nv.bookingservice.infrastructure.constants.Message;
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -23,19 +20,15 @@ public class ProductPackageForm {
 
     private Integer ticketBookingDeadline;
 
-    @Valid
     private List<ProductPackageUpPointForm> upPoints;
 
     private String description;
 
-    @Valid
     private List<GroupPackageScheduleForm> groupPackageScheduleForms;
 
     private String regulationsCustomer;
 
-    @Valid
     private List<PackageObjectForm> packageObjectForms;
 
-    @Valid
     private List<PackageSurchargeForm> packageSurcharges;
 }

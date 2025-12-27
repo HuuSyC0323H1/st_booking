@@ -1,6 +1,5 @@
 package com.nv.bookingservice.api.forms.product;
 
-import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -19,6 +18,5 @@ public class GroupPackageScheduleForm {
 
     private String name;
 
-    @Valid
     private List<PackageInfoScheduleForm> packageInfoScheduleForms;
 }
