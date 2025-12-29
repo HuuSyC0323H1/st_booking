@@ -26,6 +26,8 @@ public class ProductListViewTool {
 
     private BigDecimal price;
 
+    private Boolean isHide;
+
     private List<ProductPackageView> packages;
 
     private String createdBy;
