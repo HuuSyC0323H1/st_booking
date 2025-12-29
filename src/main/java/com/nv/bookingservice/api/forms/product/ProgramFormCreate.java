@@ -1,5 +1,6 @@
 package com.nv.bookingservice.api.forms.product;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.nv.bookingservice.infrastructure.constants.Message;
 import jakarta.validation.Valid;
@@ -27,9 +28,11 @@ public class ProgramFormCreate {
     private Integer status;
 
     @NotNull(message = Message.NOT_NULL)
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "dd-MM-yyyy")
     private LocalDate startDate;
 
     @NotNull(message = Message.NOT_NULL)
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "dd-MM-yyyy")
     private LocalDate endDate;
 
     @NotEmpty(message = Message.NOT_EMPTY)

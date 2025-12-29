@@ -1,6 +1,7 @@
 package com.nv.bookingservice.api.forms.product;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -23,6 +24,7 @@ public class ProductPackageProgramForm {
 
     private List<ProgramDayConfig> ignoreDate;
 
+    @Valid
     private List<DayTimeOfPackageForm> dayTimeOfPackageForms;
 
     private List<CustomerPriceForm> customerPriceForms;
@@ -39,7 +41,7 @@ public class ProductPackageProgramForm {
 
         private String endDate;
 
-        private List<String> date;
+        private List<String> dates;
 
     }
 }

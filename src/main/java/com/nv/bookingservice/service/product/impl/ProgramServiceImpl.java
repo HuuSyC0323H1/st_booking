@@ -109,7 +109,9 @@ public class ProgramServiceImpl implements ProgramService {
                             String dateJoin = String.join(",", programDayConfig.getStartDate(), programDayConfig.getEndDate());
                             config.setDate(dateJoin);
                         }
-                        config.setDate(String.join(",",programDayConfig.getDate()));
+                        if(programDayConfig.getDates()!= null&&!programDayConfig.getDates().isEmpty()){
+                            config.setDate(String.join(",",programDayConfig.getDates()));
+                        }
                         config.setProductPackageProgram(productPackageProgram);
                         config.setCreatedAt(now);
                         return config;
