@@ -226,7 +226,6 @@ public class ProgramServiceImpl implements ProgramService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Boolean updateProgram(ProgramFormCreate request) {
-        // 1. Update Product Info
         Product detailProduct = productRepository.findById(request.getProductId())
                 .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
 
@@ -240,7 +239,6 @@ public class ProgramServiceImpl implements ProgramService {
         }
         productRepository.save(detailProduct);
 
-        // 2. Prepare Maps and Lists for Bulk Update
         List<Long> productProgramIds = request.getProgramForms().stream()
                 .flatMap(map -> map.getProductPackageProgramForms().stream().map(ProductPackageProgramForm::getId))
                 .collect(Collectors.toList());
@@ -251,14 +249,12 @@ public class ProgramServiceImpl implements ProgramService {
                 .flatMap(map -> map.getProductPackageProgramForms().stream())
                 .collect(Collectors.toMap(ProductPackageProgramForm::getId, o -> o));
 
-        // Update ProductPackageProgram basic info
         listProgram.forEach(data -> {
             ProductPackageProgramForm itemProgram = mapProgram.get(data.getId());
             if (itemProgram != null) {
                 data.setName(itemProgram.getName());
                 data.setUpdatedAt(newUpdateTime);
                 data.setType(itemProgram.getType());
-                // Lưu ý: Nếu có update status hay các field khác thì thêm vào đây
             }
         });
 
@@ -389,6 +385,13 @@ public class ProgramServiceImpl implements ProgramService {
         }
         view.setTo(String.join(",", listLocationName));
         return view;
+    }
+
+    @Override
+    public void deleteProgram(Long id){
+        ProductPackageProgram getDetail = productPackageProgramRepository.findById(id).orElseThrow(() -> new NVException(ErrorCode.PROGRAM_NOT_FOUND));
+
+
     }
 
 }
