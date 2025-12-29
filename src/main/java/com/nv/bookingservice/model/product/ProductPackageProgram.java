@@ -54,4 +54,7 @@ public class ProductPackageProgram {
 
     @Column(name = "updated_by", length = 50)
     private String updatedBy;
+
+    @Column(name = "code", nullable = false)
+    private String code;
 }

@@ -13,5 +13,5 @@ public interface LocationService {
 
     List<LocationListView> getWardList(String name, Integer provinceId, Pageable pageable);
 
-    List<Map<String, Object>> getInpirationLocation();
+    List<Map<String, Object>> getInpirationLocation(String keyword);
 }

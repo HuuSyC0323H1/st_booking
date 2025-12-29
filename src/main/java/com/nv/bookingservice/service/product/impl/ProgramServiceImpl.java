@@ -24,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -119,6 +120,7 @@ public class ProgramServiceImpl implements ProgramService {
                     productPackageProgram.setProductPackageProgramConfigs(productPackageProgramConfigs);
                     productPackageProgram.setDayTimeOfPackages(dayTimeOfPackages);
                     productPackageProgram.setObjectPrices(customerPrices);
+                    productPackageProgram.setCode(genCode());
                     return productPackageProgram;
                 }).collect(Collectors.toList());
                 if (productPackage.getPackagePrograms() == null) {
@@ -135,6 +137,28 @@ public class ProgramServiceImpl implements ProgramService {
         }
         productPackageRepository.saveAll(packages);
         return true;
+    }
+
+    public String genCode() {
+        LocalDate now = LocalDate.now();
+        String timePart = now.format(DateTimeFormatter.ofPattern("yyMM"));
+        String prefix = "OS_" + timePart;
+
+        String maxCode = productPackageProgramRepository.findMaxCodeByPrefix(prefix);
+
+        int nextSequence = 0;
+        if (maxCode != null && maxCode.length() >= 4) {
+            String suffix = maxCode.substring(maxCode.length() - 4);
+            try {
+                int currentSequence = Integer.parseInt(suffix);
+                nextSequence = currentSequence + 1;
+            } catch (NumberFormatException e) {
+            }
+        }
+        if (nextSequence > 9999) {
+            nextSequence = 0;
+        }
+        return prefix + "_" + String.format("%04d", nextSequence);
     }
 
     private void validateNoOverlappingDates(List<DayTimeOfPackageForm> list) {
@@ -168,47 +192,43 @@ public class ProgramServiceImpl implements ProgramService {
     public Page<SaleOpenViewList> getSaleOpenService(String name, String code, Integer serviceType, LocalDate startDate, LocalDate endDate, Integer status, String supplier, Pageable pageable) {
         LocalDateTime start = null;
         LocalDateTime end = null;
+        List<UsersInfoView> userData = new ArrayList<>();
         if(startDate!= null && endDate!= null){
             start = startDate.atStartOfDay();
             end = endDate.atStartOfDay();
         }
-        List<Product> productList = productRepository.searchProduct(name, code, serviceType, start, end, status, supplier, pageable);
-        List<String> packageName = productList.stream().filter(p -> p.getProductPackages() != null).flatMap(pn -> pn.getProductPackages().stream()).map(ProductPackage::getName).toList();
-        List<String> userId = productList.stream().map(Product::getCreatedBy).toList();
-        List<UsersInfoView> userData = userProxy.getUsers(userId);
+        List<ProductPackageProgram> programList = productPackageProgramRepository.searchProgram(name, code, serviceType, start, end, status, supplier, pageable);
+        List<String> userIds = programList.stream()
+                .map(ProductPackageProgram::getCreatedBy)
+                .collect(Collectors.toList());
+        if(!userIds.isEmpty()){
+            userData = userProxy.getUsers(userIds);
+
+        }
         Map<String, String> mapName = userData.stream().collect(Collectors.toMap(UsersInfoView::getUuid, UsersInfoView::getName));
-        List<SaleOpenViewList> view = productList.stream().map(data -> {
+        List<SaleOpenViewList> view = programList.stream().map(data -> {
             SaleOpenViewList item = modelMapper.map(data, SaleOpenViewList.class);
             item.setCreatedBy(mapName.get(data.getCreatedBy()));
-            DoubleSummaryStatistics prices =
-                    data.getProductPackages().stream()
-                            .flatMap(pk -> pk.getProductPackageObjects().stream())
-                            .filter(po -> po.getObjectId() == 1)
-                            .map(ProductPackageObject::getListPrice)
-                            .filter(Objects::nonNull)
-                            .mapToDouble(BigDecimal::doubleValue)
-                            .summaryStatistics();
-
+            item.setStartDate(data.getProductPackage().getProduct().getStartDate());
+            item.setEndDate(data.getProductPackage().getProduct().getEndDate());
+            String packageName = data.getProductPackage().getName();
+            DoubleSummaryStatistics prices = data.getObjectPrices().stream().map(ObjectPrice::getPrice).mapToDouble(BigDecimal::doubleValue)
+                    .summaryStatistics();
             item.setMinPrice((long) prices.getMin());
             item.setMaxPrice((long) prices.getMax());
-            if (data.getProductType() != null) {
-                item.setServiceType(data.getProductType().getName());
-            }
-
+            String type = data.getProductPackage().getProduct().getProductType().getName();
+            item.setServiceType(type);
             item.setPackageAppliedName(packageName);
             return item;
         }).toList();
 
-        return new PageImpl<>(view, pageable, productList.size());
+        return new PageImpl<>(view, pageable, programList.size());
     }
 
     @Override
     public SaleOpenDetail getSaleOpenServiceDetail(Long id) {
         try {
-            ProductPackageProgram detailProgram = productPackageProgramRepository.findById(id).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
-            if (detailProgram == null) {
-                throw new NVException(ErrorCode.PRODUCT_NOT_FOUND);
-            }
+            ProductPackageProgram detailProgram = productPackageProgramRepository.findById(id).orElseThrow(() -> new NVException(ErrorCode.PROGRAM_NOT_FOUND));
             return modelMapper.map(detailProgram, SaleOpenDetail.class);
         } catch (NVException e) {
             log.error(e.getMessage(), e);

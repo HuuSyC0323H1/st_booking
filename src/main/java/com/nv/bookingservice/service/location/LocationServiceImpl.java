@@ -11,9 +11,12 @@ import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 @Service
 public class LocationServiceImpl implements LocationService {
@@ -45,23 +48,43 @@ public class LocationServiceImpl implements LocationService {
         return new ArrayList<>();
     }
 
+    private String removeAccent(String s) {
+        if (s == null) return "";
+        String temp = Normalizer.normalize(s, Normalizer.Form.NFD);
+        Pattern pattern = Pattern.compile("\\p{InCombiningDiacriticalMarks}+");
+        return pattern.matcher(temp).replaceAll("").replace('đ','d').replace('Đ','D');
+    }
+
     @Override
-    public List<Map<String, Object>> getInpirationLocation(){
-        return List.of(
-                Map.of("id", "5555bee2c4a1608e6e9a1610",        "address", "Hà Nội",        "isSmall", false, "background","https://cdn-dev.sentrip.vn/cms/data_files/regions_files/image/202012/26/hn_ogpwb.png"),
-                Map.of("id", "5555bf02c4a1608e6e9a1672",   "address", "Hồ Chí Minh",   "isSmall", false, "background","https://cdn-dev.sentrip.vn/cms/data_files/regions_files/image/201909/06/ho-chi-minh_eamts.jpg"),
-                Map.of("id", "5555bef7c4a1608e6e9a164e",       "address", "Đà Nẵng",       "isSmall", false, "background","https://cdn-dev.sentrip.vn/cms/data_files/regions_files/image/201909/17/da-nang_awgop.jpg"),
-                Map.of("id", "",      "address", "Phú Quốc",      "isSmall", true, "background","https://cdn-dev.sentrip.vn/service/service/image/2025/12/24/dalat.png"),
-                Map.of("id", "",     "address", "Nha Trang",     "isSmall", true, "background","https://cdn-dev.sentrip.vn/service/service/image/2025/12/24/dalat.png"),
-                Map.of("id", "",       "address", "Hạ Long",       "isSmall", true, "background","https://cdn-dev.sentrip.vn/service/service/image/2025/12/24/dalat.png"),
-                Map.of("id", "5555bf08c4a1608e6e9a1684",           "address", "Huế",           "isSmall", false, "background","https://cdn-dev.sentrip.vn/cms/data_files/posts_files/image/202307/11/hue-11072023165031.png"),
-                Map.of("id", "",        "address", "Đà Lạt",        "isSmall", true, "background","https://cdn-dev.sentrip.vn/service/service/image/2025/12/24/dalat.png"),
-                Map.of("id", "5555bef2c4a1608e6e9a1640",     "address", "Ninh Bình",     "isSmall", false, "background","https://cdn-dev.sentrip.vn/cms/data_files/posts_files/image/202307/11/ninh-binh-11072023165111.png"),
-                Map.of("id", "",          "address", "Sapa",          "isSmall", true, "background","https://cdn-dev.sentrip.vn/service/service/image/2025/12/24/dalat.png"),
-                Map.of("id", "5555bef4c4a1608e6e9a1648",    "address", "Quảng Bình",    "isSmall", false, "background","https://cdn-dev.sentrip.vn/cms/data_files/regions_files/image/201909/17/quang-binh_efbsq.jpg"),
-                Map.of("id", "",      "address", "Quy Nhơn",      "isSmall", true, "background","https://cdn-dev.sentrip.vn/service/service/image/2025/12/24/dalat.png"),
-                Map.of("id", "",    "address", "Phan Thiết",    "isSmall", true, "background","https://cdn-dev.sentrip.vn/service/service/image/2025/12/24/dalat.png"),
-                Map.of("id", "5555bee3c4a1608e6e9a1612",      "address", "Hà Giang",      "isSmall", false, "background","https://cdn-dev.sentrip.vn/cms/data_files/regions_files/image/201909/17/ha-giang-1_xeran.jpg")
+    public List<Map<String, Object>> getInpirationLocation(String keyword) {
+        List<Map<String, Object>> allLocations = List.of(
+                Map.of("id", "5555bee2c4a1608e6e9a1610", "address", "Hà Nội", "isSmall", false, "background", "https://cdn-dev.sentrip.vn/cms/data_files/regions_files/image/202012/26/hn_ogpwb.png"),
+                Map.of("id", "5555bf02c4a1608e6e9a1672", "address", "Hồ Chí Minh", "isSmall", false, "background", "https://cdn-dev.sentrip.vn/cms/data_files/regions_files/image/201909/06/ho-chi-minh_eamts.jpg"),
+                Map.of("id", "5555bef7c4a1608e6e9a164e", "address", "Đà Nẵng", "isSmall", false, "background", "https://cdn-dev.sentrip.vn/cms/data_files/regions_files/image/201909/17/da-nang_awgop.jpg"),
+                Map.of("id", "", "address", "Phú Quốc", "isSmall", true, "background", "https://cdn-dev.sentrip.vn/service/service/image/2025/12/24/dalat.png"),
+                Map.of("id", "", "address", "Nha Trang", "isSmall", true, "background", "https://cdn-dev.sentrip.vn/service/service/image/2025/12/24/dalat.png"),
+                Map.of("id", "", "address", "Hạ Long", "isSmall", true, "background", "https://cdn-dev.sentrip.vn/service/service/image/2025/12/24/dalat.png"),
+                Map.of("id", "5555bf08c4a1608e6e9a1684", "address", "Huế", "isSmall", false, "background", "https://cdn-dev.sentrip.vn/cms/data_files/posts_files/image/202307/11/hue-11072023165031.png"),
+                Map.of("id", "", "address", "Đà Lạt", "isSmall", true, "background", "https://cdn-dev.sentrip.vn/service/service/image/2025/12/24/dalat.png"),
+                Map.of("id", "5555bef2c4a1608e6e9a1640", "address", "Ninh Bình", "isSmall", false, "background", "https://cdn-dev.sentrip.vn/cms/data_files/posts_files/image/202307/11/ninh-binh-11072023165111.png"),
+                Map.of("id", "", "address", "Sapa", "isSmall", true, "background", "https://cdn-dev.sentrip.vn/service/service/image/2025/12/24/dalat.png"),
+                Map.of("id", "5555bef4c4a1608e6e9a1648", "address", "Quảng Bình", "isSmall", false, "background", "https://cdn-dev.sentrip.vn/cms/data_files/regions_files/image/201909/17/quang-binh_efbsq.jpg"),
+                Map.of("id", "", "address", "Quy Nhơn", "isSmall", true, "background", "https://cdn-dev.sentrip.vn/service/service/image/2025/12/24/dalat.png"),
+                Map.of("id", "", "address", "Phan Thiết", "isSmall", true, "background", "https://cdn-dev.sentrip.vn/service/service/image/2025/12/24/dalat.png"),
+                Map.of("id", "5555bee3c4a1608e6e9a1612", "address", "Hà Giang", "isSmall", false, "background", "https://cdn-dev.sentrip.vn/cms/data_files/regions_files/image/201909/17/ha-giang-1_xeran.jpg")
         );
+
+        if (keyword == null || keyword.trim().isEmpty()) {
+            return allLocations;
+        }
+        String searchKey = removeAccent(keyword.trim().toLowerCase());
+
+        return allLocations.stream()
+                .filter(location -> {
+                    String address = (String) location.get("address");
+                    String normalizedAddress = removeAccent(address.toLowerCase());
+                    return normalizedAddress.contains(searchKey);
+                })
+                .collect(Collectors.toList());
     }
 }

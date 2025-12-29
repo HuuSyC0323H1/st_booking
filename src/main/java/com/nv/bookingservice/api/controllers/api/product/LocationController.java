@@ -31,7 +31,7 @@ public class LocationController {
     }
 
     @GetMapping("/inspiration")
-    public ResponseObject getInspireLocation(){
-        return new ResponseObject(locationService.getInpirationLocation());
+    public ResponseObject getInspireLocation(@RequestParam String address){
+        return new ResponseObject(locationService.getInpirationLocation(address));
     }
 }
