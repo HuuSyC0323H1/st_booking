@@ -1,7 +1,9 @@
 package com.nv.bookingservice.api.forms.product;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.nv.bookingservice.infrastructure.constants.Message;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -22,11 +24,14 @@ public class ProductPackageProgramForm {
 
     private Integer type;
 
+    @NotEmpty(message = Message.NOT_EMPTY)
     private List<ProgramDayConfig> ignoreDate;
 
     @Valid
+    @NotEmpty(message = Message.NOT_EMPTY)
     private List<DayTimeOfPackageForm> dayTimeOfPackageForms;
 
+    @NotEmpty(message = Message.NOT_EMPTY)
     private List<CustomerPriceForm> customerPriceForms;
 
     @Data
