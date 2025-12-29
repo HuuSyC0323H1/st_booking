@@ -94,7 +94,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
                              :start IS NULL OR :end IS NULL
                              OR p.createdAt BETWEEN :start AND :end
                          )
-            
+                            ORDER BY p.createdAt DESC 
             """)
     List<Product> searchProduct(
             String name,
