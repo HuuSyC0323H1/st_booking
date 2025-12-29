@@ -3,10 +3,7 @@ package com.nv.bookingservice.service.product.impl;
 import com.nv.bookingservice.api.forms.product.ApproveForm;
 import com.nv.bookingservice.api.forms.product.ProgramAdminApproveForm;
 import com.nv.bookingservice.api.view.user.UserMerchantInfoRes;
-import com.nv.bookingservice.infrastructure.constants.Constant;
-import com.nv.bookingservice.infrastructure.constants.ErrorCode;
-import com.nv.bookingservice.infrastructure.constants.MailType;
-import com.nv.bookingservice.infrastructure.constants.ProgramStatus;
+import com.nv.bookingservice.infrastructure.constants.*;
 import com.nv.bookingservice.infrastructure.exception.NVException;
 import com.nv.bookingservice.infrastructure.proxy.UserProxy;
 import com.nv.bookingservice.infrastructure.rabbitmq.message.SentripNotifiMessage;
@@ -16,6 +13,7 @@ import com.nv.bookingservice.model.product.Product;
 import com.nv.bookingservice.model.product.ProductPackageProgram;
 import com.nv.bookingservice.repositories.MailTemplateRepository;
 import com.nv.bookingservice.repositories.product.ObjectPriceRepository;
+import com.nv.bookingservice.repositories.product.ProductPackageProgramRepository;
 import com.nv.bookingservice.repositories.product.ProductRepository;
 import com.nv.bookingservice.service.MailService;
 import com.nv.bookingservice.service.product.PackageProgramService;
@@ -28,11 +26,14 @@ import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 @Service
 public class PackageProgramServiceImpl implements PackageProgramService {
     @Resource
     private ProductRepository productRepository;
+    @Resource
+    private ProductPackageProgramRepository productPackageProgramRepository;
     @Resource
     private ObjectPriceRepository objectPriceRepository;
     @Resource
@@ -50,32 +51,29 @@ public class PackageProgramServiceImpl implements PackageProgramService {
     @Override
     @Transactional
     public Boolean approveProgram(ApproveForm request) {
-        Product product = productRepository.getDetail(request.getId().intValue());
-        if (product == null) {
-            throw new NVException(ErrorCode.PRODUCT_NOT_FOUND);
-        }
-        ProgramStatus currentStatus = ProgramStatus.fromValue(product.getStatus());
+        ProductPackageProgram program =
+                productPackageProgramRepository.findById(request.getId())
+                        .orElseThrow(() -> new NVException(ErrorCode.PROGRAM_NOT_FOUND));
         ProgramStatus newStatus = ProgramStatus.fromValue(request.getStatus());
-        if (currentStatus != ProgramStatus.PENDING) {
+        if (newStatus != ProgramStatus.RUNNING
+                && newStatus != ProgramStatus.REJECTED
+                && newStatus != ProgramStatus.PENDING) {
             throw new NVException(ErrorCode.INVALID_STATUS);
         }
-        if (newStatus != ProgramStatus.RUNNING && newStatus != ProgramStatus.REJECTED) {
-            throw new NVException(ErrorCode.INVALID_STATUS);
-        }
+        Product product = program.getProductPackage().getProduct();
         if (newStatus == ProgramStatus.RUNNING) {
             verifyopenSale(product.getId().intValue());
-            sendNotificationSubmitForApproval(product, new ProductPackageProgram(), request);
         }
-        if (newStatus == ProgramStatus.REJECTED) {
-            verifyopenSale(product.getId().intValue());
-            sendNotificationSubmitForApproval(product, new ProductPackageProgram(), request);
+        if (newStatus == ProgramStatus.REJECTED && StringUtils.isBlank(request.getReason())) {
+            throw new NVException(ErrorCode.REASON_REQUIRED);
         }
-        product.setStatus(newStatus.getValue());
-        product.setUpdatedAt(LocalDateTime.now());
-        productRepository.save(product);
-
+        program.setStatus(newStatus.getValue());
+        program.setUpdatedAt(LocalDateTime.now());
+        productPackageProgramRepository.save(program);
+        sendNotificationSubmitForApproval(product, program, request);
         return true;
     }
+
 
     @Override
     @Transactional
@@ -115,17 +113,24 @@ public class PackageProgramServiceImpl implements PackageProgramService {
     }
 
     private void sendNotificationSubmitForApproval(Product product, ProductPackageProgram program, ApproveForm request) {
+        String mailType;
+        if (Objects.equals(program.getStatus(), ProgramStatus.PENDING.getValue())) {
+            mailType = MailType.APPROVE_PROGRAM.getCode();
+        } else if (Objects.equals(program.getStatus(), ProgramStatus.RUNNING.getValue())) {
+            mailType = MailType.PROGRAM_SUCCESS_MERCHANT.getCode();
+        } else {
+            mailType = MailType.REJECT_PROGRAM_MERCHANT.getCode();
+        }
         String accountUuid = product.getCreatedBy();
-        if (StringUtils.isBlank(accountUuid)) return;
+        if (io.micrometer.common.util.StringUtils.isBlank(accountUuid)) return;
         UserMerchantInfoRes merchant = userProxy.getUserByUuid(accountUuid);
-        if (merchant == null || StringUtils.isBlank(merchant.getEmail())) return;
-        MailTemplate mailTemplate =
-                mailTemplateRepository.findByCode(
-                        MailType.APPROVE_SERVICE.getCode()
-                );
+        if (merchant == null || io.micrometer.common.util.StringUtils.isBlank(merchant.getEmail())) return;
+        MailTemplate mailTemplate = mailTemplateRepository.findByCode(
+                mailType
+        );
         mailService.sendMail(
                 mailTemplate,
-                MailType.APPROVE_SERVICE.getCode(),
+                mailType,
                 merchant.getEmail(),
                 product,
                 request,
@@ -133,7 +138,7 @@ public class PackageProgramServiceImpl implements PackageProgramService {
                 merchant.getMerchant().getNameBusiness()
         );
         Map<String, Object> data = new HashMap<>();
-        data.put("code", Constant.KeyAvailable.APPROVE_SERVICE);
+        data.put("code", mailType);
         data.put("serviceId", product.getId());
         data.put("serviceName", product.getName());
         data.put("langCode", "vi");
@@ -147,23 +152,16 @@ public class PackageProgramServiceImpl implements PackageProgramService {
     }
 
     @Override
-    @Transactional
-    public Boolean verifyopenSale(Integer id) {
-        Product product = productRepository.getDetail(id);
+    public Boolean verifyopenSale(Integer productId) {
+        Product product = productRepository.getDetail(productId);
         if (product == null) {
             throw new NVException(ErrorCode.PRODUCT_NOT_FOUND);
         }
-        product.getProductPackages().forEach(productPackage ->
-                productPackage.getPackagePrograms().forEach(program ->
-                        program.getObjectPrices().forEach(objectPrice -> {
-                            if (objectPrice.getPlatformFee() == null) {
-                                throw new NVException(ErrorCode.PLATFORM_FEE_REQUIRED);
-                            }
-                        })
-                )
-        );
-        productRepository.save(product);
+        long missingCount = objectPriceRepository
+                .countObjectPriceMissingPlatformFee(product.getId());
+        if (missingCount > 0) {
+            throw new NVException(ErrorCode.PLATFORM_FEE_REQUIRED);
+        }
         return true;
     }
-
 }

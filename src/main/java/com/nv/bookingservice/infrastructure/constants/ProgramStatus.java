@@ -3,6 +3,8 @@ package com.nv.bookingservice.infrastructure.constants;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
+import java.util.Objects;
+
 @Getter
 @AllArgsConstructor
 public enum ProgramStatus {
@@ -12,10 +14,10 @@ public enum ProgramStatus {
     REJECTED(3),
     STOPPED(4),
     FINISHED(5);
-    private final int value;
-    public static ProgramStatus fromValue(int value) {
+    private final Integer value;
+    public static ProgramStatus fromValue(Integer value) {
         for (ProgramStatus status : values()) {
-            if (status.value == value) return status;
+            if (Objects.equals(status.value, value)) return status;
         }
         throw new IllegalArgumentException("Invalid ProgramStatus value: " + value);
     }

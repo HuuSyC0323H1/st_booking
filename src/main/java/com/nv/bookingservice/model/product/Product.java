@@ -98,7 +98,7 @@ public class Product {
     @Column(name = "count_5")
     private Long count5;
 
-    @Column(name = "is_high", nullable = false)
+    @Column(name = "is_high", nullable = false)             //bật tắt dịch vụ
     private Boolean isHigh;
 
     @Column(name = "is_trend")
