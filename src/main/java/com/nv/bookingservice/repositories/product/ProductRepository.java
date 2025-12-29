@@ -78,8 +78,8 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
                              OR p.productTypeId = :serviceType
                          )
                          AND (
-                             :from IS NULL
-                             OR (p.createdAt >= :from AND p.createdAt < :to)
+                             :start IS NULL
+                             OR (p.createdAt >= :start AND p.createdAt < :end)
                          )
                          AND (
                              :status IS NULL
