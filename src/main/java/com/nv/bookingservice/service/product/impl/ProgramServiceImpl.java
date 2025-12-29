@@ -201,13 +201,13 @@ public class ProgramServiceImpl implements ProgramService {
     }
 
     @Override
-    public SaleOpenDetail getSaleOpenServiceDetail(Integer id) {
+    public SaleOpenDetail getSaleOpenServiceDetail(Long id) {
         try {
-            Product detailProduct = productRepository.getDetail(id);
-            if (detailProduct == null) {
+            ProductPackageProgram detailProgram = productPackageProgramRepository.findById(id).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
+            if (detailProgram == null) {
                 throw new NVException(ErrorCode.PRODUCT_NOT_FOUND);
             }
-            return modelMapper.map(detailProduct, SaleOpenDetail.class);
+            return modelMapper.map(detailProgram, SaleOpenDetail.class);
         } catch (NVException e) {
             log.error(e.getMessage(), e);
             return null;
