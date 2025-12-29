@@ -208,6 +208,7 @@ public class ProgramServiceImpl implements ProgramService {
         Map<String, String> mapName = userData.stream().collect(Collectors.toMap(UsersInfoView::getUuid, UsersInfoView::getName));
         List<SaleOpenViewList> view = programList.stream().map(data -> {
             SaleOpenViewList item = modelMapper.map(data, SaleOpenViewList.class);
+            item.setName(data.getProductPackage().getProduct().getName());
             item.setCreatedBy(mapName.get(data.getCreatedBy()));
             item.setStartDate(data.getProductPackage().getProduct().getStartDate());
             item.setEndDate(data.getProductPackage().getProduct().getEndDate());
@@ -229,7 +230,9 @@ public class ProgramServiceImpl implements ProgramService {
     public SaleOpenDetail getSaleOpenServiceDetail(Long id) {
         try {
             ProductPackageProgram detailProgram = productPackageProgramRepository.findById(id).orElseThrow(() -> new NVException(ErrorCode.PROGRAM_NOT_FOUND));
-            return modelMapper.map(detailProgram, SaleOpenDetail.class);
+            Long getDetailProduct = detailProgram.getProductPackage().getProduct().getId();
+            Product detailProduct = productRepository.findById(getDetailProduct).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
+            return modelMapper.map(detailProduct, SaleOpenDetail.class);
         } catch (NVException e) {
             log.error(e.getMessage(), e);
             return null;
@@ -383,7 +386,7 @@ public class ProgramServiceImpl implements ProgramService {
 
     @Override
     public Boolean cloneProgram(Long id) {
-        ProductPackageProgram detailProduct = productPackageProgramRepository.findById(id).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
+        ProductPackageProgram detailProduct = productPackageProgramRepository.findById(id).orElseThrow(() -> new NVException(ErrorCode.PROGRAM_NOT_FOUND));
         ProductPackageProgram cloneProductProgram = new ProductPackageProgram();
         LocalDateTime createDate = LocalDateTime.now();
         modelMapper.map(detailProduct, cloneProductProgram);
