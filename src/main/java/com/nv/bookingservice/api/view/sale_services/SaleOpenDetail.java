@@ -36,6 +36,7 @@ public class SaleOpenDetail {
         private Integer type;
         List<ProgramTime> dayTimeOfPackages;
         List<Object> objectPrices;
+        List<IgnoreDateConfig> ignoreDate;
 
     }
 
@@ -65,6 +66,32 @@ public class SaleOpenDetail {
         @JsonProperty
         public String getName() {
             return objectEntity.getName();
+        }
+    }
+
+    @Data
+    public static class IgnoreDateConfig{
+        private String name;
+
+        private Boolean isActive;
+
+        private String startDate;
+
+        private String endDate;
+
+        public void setDate(String date) {
+            if (date == null || date.isEmpty()) {
+                return;
+            }
+            if (date.contains(",")) {
+                String[] parts = date.split(",");
+                this.startDate = parts[0].trim();
+                if (parts.length > 1) {
+                    this.endDate = parts[1].trim();
+                }
+            } else {
+                this.startDate = date;
+            }
         }
     }
 
