@@ -24,13 +24,11 @@ public class SysProgramController {
     private ProgramService programService;
 
     @PostMapping("/create")
-    @PreAuthorize("T(com.nv.bookingservice.infrastructure.constants.Constant$Product).CREATE_PRO")
     public ResponseObject createProgram(@RequestBody @Valid ProgramFormCreate request) {
         return new ResponseObject(programService.createProgram(request));
     }
 
     @GetMapping("/list")
-    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE_PRO)")
     public ResponseObject getSaleOpeningList(@RequestParam(value = "name", required = false) String name,
                                              @RequestParam(value = "code", required = false) String code,
                                              @RequestParam(value = "type", required = false) Integer serviceType,
@@ -43,13 +41,11 @@ public class SysProgramController {
     }
 
     @GetMapping("/detail")
-    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE_PRO)")
     public ResponseObject getDetailOpeningSale(@RequestParam(value = "id") Long id) {
         return new ResponseObject(programService.getSaleOpenServiceDetail(id));
     }
 
     @GetMapping("/list/item")
-    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE_PRO)")
     public ResponseObject listProgramItem(@RequestParam(value = "productId") Long id,
                                           Pageable pageable) {
         return new ResponseObject(programService.getProgramListSelect(id, pageable));
@@ -74,5 +70,11 @@ public class SysProgramController {
     public ResponseObject getProductProgramOption(@RequestParam(value = "productId") Long productId,
                                                   @RequestParam(value = "packageIds") List<Long> packageIds) {
         return new ResponseObject(programService.getProgramOptionDetail(productId, packageIds));
+    }
+
+    @PostMapping("/delete/{id}")
+    public ResponseObject deleteProgram(@PathVariable Long id) {
+        programService.deleteProgram(id);
+        return new ResponseObject(true);
     }
 }
