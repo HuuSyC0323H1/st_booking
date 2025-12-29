@@ -57,14 +57,14 @@ public class SysProductController {
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE)")
     public ResponseObject getProductList(
             @RequestParam(required = false) String keyword,
-            @RequestParam(required = false) String dateStart,
-            @RequestParam(required = false) String dateEnd,
+            @RequestParam(required = false) String startDate,
+            @RequestParam(required = false) String endDate,
             @RequestParam(required = false) Integer status,
             @RequestParam(required = false) String code,
             @RequestParam(required = false) String type,
             @PageableDefault(size = 10) Pageable pageable) {
         Page<ProductListViewTool> page =
-                productService.searchProductTool(keyword, dateStart, dateEnd, status, code, type, pageable);
+                productService.searchProductTool(keyword, startDate, endDate, status, code, type, pageable);
         return new ResponseObject(page);
     }
 
@@ -91,13 +91,13 @@ public class SysProductController {
                         )).toList()
         );
     }
-    @PostMapping("/toggle-high/{id}")
+    @PostMapping("/toggle-hide/{id}")
     @PreAuthorize(
             "hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE) " +
             "and hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).EDIT)"
     )
-    public ResponseObject toggleHighProduct(@PathVariable Long id) {
-        return new ResponseObject(productService.toggleHigh(id));
+    public ResponseObject toggleHideProduct(@PathVariable Long id) {
+        return new ResponseObject(productService.toggleHide(id));
     }
 
     @PostMapping("/delete/{id}")

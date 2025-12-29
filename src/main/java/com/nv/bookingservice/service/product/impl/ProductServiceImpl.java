@@ -41,10 +41,7 @@ import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.modelmapper.ModelMapper;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.*;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
@@ -158,7 +155,7 @@ public class ProductServiceImpl implements ProductService {
         product.setCode(request.getStatus() != 0 ? generateCode(now, productType.getCode(), false) : null);
         product.setCreatedAt(now);
         product.setStatus(request.getStatus());
-        product.setIsHigh(true);
+        product.setIsHide(true);
         for (String url : request.getThumbnail()) {
             if (url != null && !url.trim().isEmpty()) {
                 String urlImage = url.substring(applicationConfig.getBucketTmp().length() + 1);
@@ -1033,6 +1030,11 @@ public class ProductServiceImpl implements ProductService {
         LocalDateTime endDateTime = null;
 
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd-MM-yyyy");
+        Pageable sortedPageable = PageRequest.of(
+                pageable.getPageNumber(),
+                pageable.getPageSize(),
+                Sort.by(Sort.Direction.DESC, "createdAt")
+        );
 
         if (startDate != null && !startDate.isBlank()) {
             startDateTime = LocalDate.parse(startDate, formatter).atStartOfDay();
@@ -1048,7 +1050,7 @@ public class ProductServiceImpl implements ProductService {
                 status,
                 code,
                 type,
-                pageable
+                sortedPageable
         );
         return productPage.map(product -> {
             ProductListViewTool view = modelMapper.map(product, ProductListViewTool.class);
@@ -1357,16 +1359,16 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     @Transactional
-    public Map<String, Object> toggleHigh(Long productId) {
+    public Map<String, Object> toggleHide(Long productId) {
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
-        product.setIsHigh(!Boolean.TRUE.equals(product.getIsHigh()));
+        product.setIsHide(!Boolean.TRUE.equals(product.getIsHide()));
         product.setUpdatedAt(LocalDateTime.now());
         productRepository.save(product);
         return Map.of(
                 "id", product.getId(),
-                "isHigh", product.getIsHigh(),
-                "statusText", product.getIsHigh() ? "On" : "Off"
+                "isHide", product.getIsHide(),
+                "statusText", product.getIsHide() ? "On" : "Off"
         );
     }
 
