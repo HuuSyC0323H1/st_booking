@@ -1277,26 +1277,22 @@ public class ProductServiceImpl implements ProductService {
         if (product == null) {
             throw new NVException(ErrorCode.PRODUCT_NOT_FOUND);
         }
-        ProductStatus newStatus;
-        switch (request.getStatus()) {
-            case 2:
-                newStatus = ProductStatus.APPROVED;
-                sendNotificationSubmitForApproval(product, request);
-                break;
-            case 3:
-                newStatus = ProductStatus.REJECTED;
-                if (request.getReason() == null) {
-                    throw new NVException(ErrorCode.REASON_REQUIRED);
-                }
-                sendNotificationSubmitForApproval(product, request);
-                break;
-            default:
-                throw new NVException(ErrorCode.INVALID_STATUS);
+        ProductStatus newStatus = ProductStatus.fromStatus(request.getStatus());
+        if (newStatus != ProductStatus.PENDING
+                && newStatus != ProductStatus.APPROVED
+                && newStatus != ProductStatus.REJECTED) {
+            throw new NVException(ErrorCode.INVALID_STATUS);
+        }
+        if (newStatus == ProductStatus.REJECTED
+                && StringUtils.isBlank(request.getReason())) {
+            throw new NVException(ErrorCode.REASON_REQUIRED);
         }
         product.setStatus(newStatus.getStatus());
         productRepository.save(product);
+        sendNotificationSubmitForApproval(product, request);
         return true;
     }
+
 
     private void sendNotificationSubmitForApproval(Product product, ApproveForm req) {
         String mailType;
