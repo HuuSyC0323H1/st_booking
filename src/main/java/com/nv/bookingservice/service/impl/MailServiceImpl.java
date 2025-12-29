@@ -4,6 +4,8 @@ import com.nv.bookingservice.api.forms.product.ApproveForm;
 import com.nv.bookingservice.api.forms.ticket.BookingTicketMailInfo;
 import com.nv.bookingservice.api.forms.ticket.BookingTicketSuccessMailInfo;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
+import com.nv.bookingservice.infrastructure.constants.ProductStatus;
+import com.nv.bookingservice.infrastructure.constants.ProgramStatus;
 import com.nv.bookingservice.infrastructure.rabbitmq.message.MailInfoMessage;
 import com.nv.bookingservice.infrastructure.rabbitmq.message.SendMailMessage;
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.SendMailProducer;
@@ -18,6 +20,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -143,14 +146,29 @@ public class MailServiceImpl implements MailService {
                     .replace("${linkLogo}", applicationConfig.getCdnUrl() + "/" + mailTemplate.getLogo())
                     .replace("${title}", mailTemplate.getTitle())
                     .replace("${merchant}", merchantName)
-//                    .replace("${programName}", program.getName())
-//                    .replace("${programCode}", program.getName())
-                    .replace("${reason}", req.getReason())
                     .replace("${hotline}", mailTemplate.getPhone())
                     .replace("${email}", mailTemplate.getMailSupport())
                     .replace("${url}",applicationConfig.getCdnUrl())
                     .replace("${product}", product.getName())
                     .replace("${linkUrl}", "https://www.huusy.com");
+            if (program.getName() != null) {
+                contentHtml = contentHtml
+                        .replace("${programName}", program.getName())
+                        .replace("${programCode}", product.getName());
+            } else {
+                contentHtml = contentHtml
+                        .replace("${programName}", "")
+                        .replace("${programCode}", "");
+            }
+            if (ProductStatus.REJECTED.getStatus().equals(product != null ? product.getStatus() : null)
+                            || ProgramStatus.STOPPED.getValue().equals(program != null ? program.getStatus() : null
+                            )
+            ) {
+                contentHtml = contentHtml.replace("${reason}", req.getReason());
+            } else {
+                contentHtml = contentHtml.replace("${reason}", "");
+            }
+
 
             data.put("contentHtml", contentHtml);
             data.put("sender", mailTemplate.getSender());

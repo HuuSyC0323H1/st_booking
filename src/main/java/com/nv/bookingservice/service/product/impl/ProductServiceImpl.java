@@ -1041,7 +1041,6 @@ public class ProductServiceImpl implements ProductService {
         if (endDate != null && !endDate.isBlank()) {
             endDateTime = LocalDate.parse(endDate, formatter).atTime(LocalTime.MAX);
         }
-
         Page<Product> productPage = productRepository.searchProductTool(
                 keyword,
                 startDateTime,
@@ -1056,8 +1055,11 @@ public class ProductServiceImpl implements ProductService {
             if (product.getProductType() != null) {
                 view.setProductTypeName(product.getProductType().getName());
             }
-            BigDecimal minAdultPrice = productRepository.findMinAdultPriceByProductId(product.getId());
-            view.setPrice(minAdultPrice != null ? minAdultPrice : BigDecimal.ZERO);
+            BigDecimal minAdultPrice = productRepository.findMinAdultPrice();
+            if (minAdultPrice == null) {
+                view.setPrice(BigDecimal.ZERO);
+            }
+            view.setPrice(minAdultPrice);
             return view;
         });
     }
@@ -1296,9 +1298,9 @@ public class ProductServiceImpl implements ProductService {
 
     private void sendNotificationSubmitForApproval(Product product, ApproveForm req) {
         String mailType;
-        if (product.getStatus() == ProductStatus.PENDING.getStatus()) {
+        if (Objects.equals(product.getStatus(), ProductStatus.PENDING.getStatus())) {
             mailType = MailType.APPROVE_SERVICE.getCode();
-        } else if (product.getStatus() == ProductStatus.APPROVED.getStatus()) {
+        } else if (Objects.equals(product.getStatus(), ProductStatus.APPROVED.getStatus())) {
             mailType = MailType.SERVICE_SUCCESS_MERCHANT.getCode();
         } else {
             mailType = MailType.SERVICE_FAIL_MERCHANT.getCode();

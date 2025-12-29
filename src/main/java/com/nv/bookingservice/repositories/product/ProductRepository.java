@@ -136,14 +136,12 @@ AND (:type IS NULL OR LOWER(ptl.type) = LOWER(:type))
     );
 
     @Query("""
-        SELECT MIN(op.price) FROM ProductPackage pkg
-        JOIN pkg.packagePrograms prog
-        JOIN prog.objectPrices op
-        JOIN op.objectEntity oe
-        WHERE pkg.product.id = :productId
-          AND LOWER(oe.code) = 'adult'
-    """)
-    BigDecimal findMinAdultPriceByProductId(@Param("productId") Long productId);
+    SELECT MIN(op.price)
+    FROM ObjectPrice op
+    JOIN op.objectEntity oe
+    WHERE LOWER(oe.code) = 'adult'
+""")
+    BigDecimal findMinAdultPrice();
 
     @Query("""
     select p from Product p

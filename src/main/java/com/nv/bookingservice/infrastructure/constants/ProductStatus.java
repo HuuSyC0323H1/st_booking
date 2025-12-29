@@ -8,6 +8,6 @@ public enum ProductStatus {
     PENDING(1, "Chờ phê duyệt"),
     APPROVED(2, "Đã Duyệt"),
     REJECTED(3, "Bị từ chối");
-    private final int status;
+    private final Integer status;
     private final String label;
 }
