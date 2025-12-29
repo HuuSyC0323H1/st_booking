@@ -24,7 +24,6 @@ public class SysProgramController {
     private ProgramService programService;
 
     @PostMapping("/create")
-    @PreAuthorize("T(com.nv.bookingservice.infrastructure.constants.Constant$Product).CREATE_PRO")
     public ResponseObject createProgram(@RequestBody @Valid ProgramFormCreate request) {
         return new ResponseObject(programService.createProgram(request));
     }
@@ -43,7 +42,6 @@ public class SysProgramController {
     }
 
     @GetMapping("/detail")
-    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE_PRO)")
     public ResponseObject getDetailOpeningSale(@RequestParam(value = "id") Integer id) {
         return new ResponseObject(programService.getSaleOpenServiceDetail(id));
     }
@@ -55,7 +53,7 @@ public class SysProgramController {
         return new ResponseObject(programService.getProgramListSelect(id, pageable));
     }
 
-    @PostMapping("/update/{id}")
+    @PostMapping("/update")
     public ResponseObject updateProgram(@RequestBody @Valid ProgramFormCreate request) {
         return new ResponseObject(programService.updateProgram(request));
     }
