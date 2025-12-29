@@ -4,6 +4,7 @@ import com.nv.bookingservice.api.forms.product.ApproveForm;
 import com.nv.bookingservice.api.forms.ticket.BookingTicketMailInfo;
 import com.nv.bookingservice.api.forms.ticket.BookingTicketSuccessMailInfo;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
+import com.nv.bookingservice.infrastructure.constants.MailType;
 import com.nv.bookingservice.infrastructure.constants.ProductStatus;
 import com.nv.bookingservice.infrastructure.constants.ProgramStatus;
 import com.nv.bookingservice.infrastructure.rabbitmq.message.MailInfoMessage;
@@ -26,6 +27,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * @author Tieppv
@@ -146,9 +148,6 @@ public class MailServiceImpl implements MailService {
                     .replace("${linkLogo}", applicationConfig.getCdnUrl() + "/" + mailTemplate.getLogo())
                     .replace("${title}", mailTemplate.getTitle())
                     .replace("${merchant}", merchantName)
-                    .replace("${hotline}", mailTemplate.getPhone())
-                    .replace("${email}", mailTemplate.getMailSupport())
-                    .replace("${url}",applicationConfig.getCdnUrl())
                     .replace("${product}", product.getName())
                     .replace("${linkUrl}", "https://www.huusy.com");
             if (program.getName() != null) {
@@ -160,10 +159,19 @@ public class MailServiceImpl implements MailService {
                         .replace("${programName}", "")
                         .replace("${programCode}", "");
             }
-            if (ProductStatus.REJECTED.getStatus().equals(product != null ? product.getStatus() : null)
-                            || ProgramStatus.STOPPED.getValue().equals(program != null ? program.getStatus() : null
-                            )
-            ) {
+            if (Objects.equals(typeMail, MailType.APPROVE_SERVICE.getCode()) || Objects.equals(typeMail, MailType.APPROVE_PROGRAM.getCode())) {
+                contentHtml = contentHtml
+                        .replace("${hotline}", "")
+                        .replace("${email}", "")
+                        .replace("${url}", "");
+            } else {
+                contentHtml = contentHtml
+                        .replace("${hotline}", mailTemplate.getPhone())
+                        .replace("${email}", mailTemplate.getMailSupport())
+                        .replace("${url}", applicationConfig.getCdnUrl());
+            }
+            if (req.getReason()!= null)
+            {
                 contentHtml = contentHtml.replace("${reason}", req.getReason());
             } else {
                 contentHtml = contentHtml.replace("${reason}", "");

@@ -10,4 +10,15 @@ public enum ProductStatus {
     REJECTED(3, "Bị từ chối");
     private final Integer status;
     private final String label;
+    public static ProductStatus fromStatus(Integer status) {
+        if (status == null) {
+            return null;
+        }
+        for (ProductStatus ps : values()) {
+            if (ps.status.equals(status)) {
+                return ps;
+            }
+        }
+        return null;
+    }
 }
