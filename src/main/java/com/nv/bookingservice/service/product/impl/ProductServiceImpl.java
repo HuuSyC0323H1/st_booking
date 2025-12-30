@@ -1,4 +1,5 @@
 package com.nv.bookingservice.service.product.impl;
+
 import com.google.gson.Gson;
 import com.nv.bookingservice.api.forms.product.*;
 import com.nv.bookingservice.api.view.product.*;
@@ -337,16 +338,18 @@ public class ProductServiceImpl implements ProductService {
         return product;
     }
 
-        private <T> void validate(List<T> t, ErrorCode errors) {
-            if (CollectionUtils.isEmpty(t)) {
-                throw new NVException(errors);
-            }
+    private <T> void validate(List<T> t, ErrorCode errors) {
+        if (CollectionUtils.isEmpty(t)) {
+            throw new NVException(errors);
         }
+    }
+
     private void validateText(String value, ErrorCode error) {
         if (value == null || value.trim().isEmpty()) {
             throw new NVException(error);
         }
     }
+
     private void validateNumber(Integer value, ErrorCode error) {
         if (value == null) {
             throw new NVException(error);
@@ -422,6 +425,8 @@ public class ProductServiceImpl implements ProductService {
                     case 2 -> updateProductElk(productId);
                     // Cập nhật trạng thái product trên elk
                     case 3 -> updateStatusProductElk(productId);
+                    // Cập nhật ẩn hiện product trên elk
+                    case 4 ->updateHideProductElk(productId);
                     default -> log.info("");
                 }
             } catch (Exception e) {
@@ -432,14 +437,23 @@ public class ProductServiceImpl implements ProductService {
 
     private void createProductElk(Long productId) {
         Product product = productRepository.findById(productId).orElse(null);
-        if (product != null) {
-            ProductElk productElk = modelMapper.map(product, ProductElk.class);
-            findLocationOfProduct(product, productElk);
-            findMinPriceOfProdcutPackage(productElk, product.getProductPackages());
-            productServiceElkRepository.save(productElk);
-        } else {
-            log.warn("Product with id {} not found to create", productId);
-        }
+        if (product == null) return;
+        ProductElk elk = new ProductElk();
+        elk.setId(product.getId());
+        elk.setName(product.getName());
+        elk.setDescription(product.getDescription());
+        elk.setShortDescription(product.getShortDescription());
+        elk.setStatus(product.getStatus());
+        elk.setIsHide(product.getIsHide());
+        elk.setProductTypeId(product.getProductTypeId());
+        elk.setImage(product.getThumbnail());
+        elk.setTimeDay(product.getTimeDay());
+        elk.setTimeNight(product.getTimeNight());
+        findLocationOfProduct(product, elk);
+        List<ProductPackage> packages =
+                productPackageRepository.findByProductIdFetchObjects(productId);
+        findMinPriceOfProdcutPackage(elk, packages);
+        productServiceElkRepository.save(elk);
     }
 
     private void updateProductElk(Long productId) {
@@ -450,6 +464,7 @@ public class ProductServiceImpl implements ProductService {
                 productElk.setDescription(product.getDescription());
                 productElk.setName(product.getName());
                 productElk.setProductTypeId(product.getProductTypeId());
+                productElk.setIsHide(product.getIsHide());
                 productElk.setShortDescription(product.getShortDescription());
                 productElk.setDescription(product.getDescription());
                 productElk.setStatus(product.getStatus());
@@ -467,11 +482,32 @@ public class ProductServiceImpl implements ProductService {
         }
     }
 
+    //    private void findLocationOfProduct(Product product, ProductElk productElk) {
+//        List<Locations> locations = product.getLocations().stream().map(pl -> {
+//            Locations location = modelMapper.map(pl, Locations.class);
+//            Content content = contentRepository.findContentById(pl.getIdLocation());
+//            location.setAddress(content.getMetaData().getAddress());
+//            return location;
+//        }).toList();
+//        productElk.setLocations(locations);
+//    }
     private void findLocationOfProduct(Product product, ProductElk productElk) {
-        List<Locations> locations = product.getLocations().stream().map(pl -> {
-            Locations location = modelMapper.map(pl, Locations.class);
+        List<ProductLocation> productLocations =
+                productLocationRepository.findByProduct_Id(product.getId());
+        if (productLocations == null || productLocations.isEmpty()) {
+            productElk.setLocations(List.of());
+            return;
+        }
+        List<Locations> locations = productLocations.stream().map(pl -> {
+
+            Locations location = new Locations();
+            location.setId(pl.getIdLocation());
+            location.setName(pl.getNameLocation());
+
             Content content = contentRepository.findContentById(pl.getIdLocation());
-            location.setAddress(content.getMetaData().getAddress());
+            if (content != null && content.getMetaData() != null) {
+                location.setAddress(content.getMetaData().getAddress());
+            }
             return location;
         }).toList();
         productElk.setLocations(locations);
@@ -506,6 +542,18 @@ public class ProductServiceImpl implements ProductService {
             log.warn("Product with id {} not found form update status", productId);
         }
     }
+    private void updateHideProductElk(Long productId) {
+        Product product = productRepository.findById(productId).orElse(null);
+        if (product == null) {
+            log.warn("Product with id {} not found for update hide", productId);
+            return;
+        }
+
+        productServiceElkRepository.findById(productId).ifPresentOrElse(elk -> {
+            elk.setIsHide(product.getIsHide());
+            productServiceElkRepository.save(elk);
+        }, () -> log.warn("Product ELK with id {} not found", productId));
+    }
 
     @Override
     @Transactional
@@ -535,6 +583,7 @@ public class ProductServiceImpl implements ProductService {
         pushProductElk(2, id);
         return toProductView(product);
     }
+
     private String normalizeServiceImage(String url) {
         if (url == null) {
             return null;
@@ -551,6 +600,7 @@ public class ProductServiceImpl implements ProductService {
         }
         return url;
     }
+
     private void transferTmpFiles(List<String> urls) {
         if (CollectionUtils.isEmpty(urls)) return;
 
@@ -573,10 +623,10 @@ public class ProductServiceImpl implements ProductService {
         if (request.getName() != null)
             product.setName(request.getName());
 
-        if (request.getTimeDay() !=null)
+        if (request.getTimeDay() != null)
             product.setTimeDay(request.getTimeDay());
 
-        if (request.getTimeNight() !=null)
+        if (request.getTimeNight() != null)
             product.setTimeNight(request.getTimeNight());
 
         if (request.getShortDescription() != null)
@@ -975,6 +1025,7 @@ public class ProductServiceImpl implements ProductService {
 
     private ProductImagesDescriptionView toImageView(ProductImagesDescription e) {
         return ProductImagesDescriptionView.builder()
+                .id(e.getId())
                 .url(applicationConfig.getBucketService() + "/" + e.getUrl())
                 .description(e.getDescription())
                 .build();
@@ -1048,6 +1099,7 @@ public class ProductServiceImpl implements ProductService {
                                         isv.setUrlImages(
                                                 Arrays.stream(info.getUrlImages().split(","))
                                                         .map(String::trim)
+                                                        .map(url -> applicationConfig.getBucketService() + "/" + url)
                                                         .toList()
                                         );
                                     } else {
@@ -1093,7 +1145,10 @@ public class ProductServiceImpl implements ProductService {
             String code,
             String type,
             Pageable pageable) {
-
+        String uuidAccount = SecurityUtils.getUuidKeycloak();
+        if (uuidAccount == null || uuidAccount.isBlank()) {
+            return Page.empty(pageable);
+        }
         keyword = (keyword == null || keyword.trim().isEmpty()) ? null : keyword;
         code = (code == null || code.trim().isEmpty()) ? null : code;
         type = (type == null || type.trim().isEmpty()) ? null : type;
@@ -1122,6 +1177,7 @@ public class ProductServiceImpl implements ProductService {
                 status,
                 code,
                 type,
+                uuidAccount,
                 sortedPageable
         );
         return productPage.map(product -> {
@@ -1360,11 +1416,11 @@ public class ProductServiceImpl implements ProductService {
             throw new NVException(ErrorCode.REASON_REQUIRED);
         }
         product.setStatus(newStatus.getStatus());
-        productRepository.save(product);
+        productRepository.saveAndFlush(product);
         sendNotificationSubmitForApproval(product, request);
+        pushProductElk(3, product.getId());
         return true;
     }
-
 
     private void sendNotificationSubmitForApproval(Product product, ApproveForm req) {
         String mailType;
@@ -1432,7 +1488,8 @@ public class ProductServiceImpl implements ProductService {
                 .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
         product.setIsHide(!Boolean.TRUE.equals(product.getIsHide()));
         product.setUpdatedAt(LocalDateTime.now());
-        productRepository.save(product);
+        productRepository.saveAndFlush(product);
+        pushProductElk(4, product.getId());
         return Map.of(
                 "id", product.getId(),
                 "isHide", product.getIsHide(),

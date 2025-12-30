@@ -1,5 +1,6 @@
 package com.nv.bookingservice.repositories.product;
 import com.nv.bookingservice.model.product.ProductPackage;
+import io.lettuce.core.dynamic.annotation.Param;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
@@ -11,4 +12,13 @@ public interface ProductPackageRepository extends JpaRepository<ProductPackage, 
     Boolean existsByCode(String code);
     void deleteByProductId(Long productId);
     List<ProductPackage> findByProductId(Long productId);
+    @Query("""
+        select distinct pp
+        from ProductPackage pp
+        left join fetch pp.productPackageObjects ppo
+        where pp.product.id = :productId
+    """)
+    List<ProductPackage> findByProductIdFetchObjects(
+            @Param("productId") Long productId
+    );
 }

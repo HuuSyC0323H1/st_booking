@@ -32,7 +32,8 @@ public class Constant {
         }
 
         interface Admin_sys {
-            String APPROVAL = "APPROVAL";
+            String APPROVAL_PRODUCT = "APPROVAL/PRODUCT";
+            String APPROVAL_PROGRAM= "APPROVAL/PROGRAM";
             interface Department {}
         }
     }

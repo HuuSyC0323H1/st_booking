@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 @SuppressWarnings({"java:S107"})
@@ -124,6 +125,7 @@ AND (
 )
 AND (:code IS NULL OR LOWER(pt.code) = LOWER(:code))
 AND (:type IS NULL OR LOWER(ptl.type) = LOWER(:type))
+AND (:uuidAccount IS NULL OR p.createdBy= :uuidAccount)
 """)
     Page<Product> searchProductTool(
             @Param("keyword") String keyword,
@@ -132,6 +134,7 @@ AND (:type IS NULL OR LOWER(ptl.type) = LOWER(:type))
             @Param("status") Integer status,
             @Param("code") String code,
             @Param("type") String type,
+            @Param("uuidAccount") String uuidAccount,
             Pageable pageable
     );
 
