@@ -50,6 +50,7 @@ public class SysProductController {
         return new ResponseObject(productService.updateProduct(id, request));
     }
     @GetMapping("/detail/{id}")
+    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE)")
     public ResponseObject getDetailProductTool(@PathVariable Long id) {
         return new ResponseObject(productService.getDetailProductTool(id));
     }
