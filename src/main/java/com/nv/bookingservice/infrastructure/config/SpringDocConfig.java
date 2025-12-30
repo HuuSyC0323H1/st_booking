@@ -19,7 +19,20 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 public class SpringDocConfig implements WebMvcConfigurer {
     @Bean
     public OpenAPI customOpenAPI() {
-        return new OpenAPI().info(getApiInfo()).addServersItem(new Server().url("https://business-dev.sentrip.vn"));
+        return new OpenAPI()
+                .info(getApiInfo())
+                .addServersItem(new Server()
+                        .url("https://business-dev.sentrip.vn")
+                        .description("Development Api server"))
+                .addServersItem(new Server()
+                        .url("http://st-business.local:32263")
+                        .description("Development Sys server"))
+                .addServersItem(new Server()
+                        .url("https://business-staging.sentrip.vn")
+                        .description("Staging Api server"))
+                .addServersItem(new Server()
+                        .url("http://st-business.local:32743")
+                        .description("Staging Sys server"));
     }
 
     private Info getApiInfo() {

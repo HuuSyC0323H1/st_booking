@@ -15,7 +15,7 @@ public class SaleOpenViewList {
     private String name;
     private String code;
     private String serviceType;
-    private String packageAppliedName;
+    private List<String> packageAppliedName;
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "dd-MM-yyyy")
     private LocalDate startDate;
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "dd-MM-yyyy")

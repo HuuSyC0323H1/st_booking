@@ -2,6 +2,7 @@ package com.nv.bookingservice.api.controllers.api.product.web;
 
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.service.product.ProductService;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
@@ -10,9 +11,10 @@ import lombok.AllArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
+import java.time.LocalDate;
 
 /**
  * @author Synh
@@ -83,5 +85,16 @@ public class WebProductController {
     @GetMapping("/home/get-view-history-search")
     public ResponseObject getHistorySearch(HttpServletRequest header){
         return new ResponseObject(productService.getHistorySearch(header));
+    }
+
+    @GetMapping("/detail/package-info")
+    @Operation(
+            summary = "API danh sách gói dịch vụ theo ngày và giờ",
+            description = "API danh sách gói dịch vụ theo ngày và giờ"
+    )
+    public ResponseObject getPackageInfo(@Parameter(description = "Id của dịch vụ", example = "1") @RequestParam(value = "id") Long id,
+                                         @Parameter(description = "Ngày tìm kiếm gói dịch vụ", example = "23-12-2025") @RequestParam("date") @DateTimeFormat(pattern = "dd-MM-yyyy") LocalDate date,
+                                         HttpServletRequest header){
+        return new ResponseObject(productService.getPackageInfo(id, date, header));
     }
 }

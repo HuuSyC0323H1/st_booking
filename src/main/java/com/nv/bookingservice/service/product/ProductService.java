@@ -4,6 +4,7 @@ import com.nv.bookingservice.api.forms.product.ApproveForm;
 import com.nv.bookingservice.api.forms.product.ProductForm;
 import com.nv.bookingservice.api.forms.product.UpdateProductForm;
 import com.nv.bookingservice.api.view.product.*;
+import com.nv.bookingservice.api.view.productPackage.PackageInfoInDetailProduct;
 import com.nv.bookingservice.infrastructure.rabbitmq.message.UpdateRateMessage;
 import com.nv.bookingservice.model.product.Product;
 import jakarta.servlet.http.HttpServletRequest;
@@ -12,6 +13,7 @@ import jakarta.validation.constraints.NotEmpty;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -61,4 +63,6 @@ public interface ProductService {
     Page<ProductCardView> pageTabProductSuggest(Double latitude, Double longitude, String langCode, Pageable pageable, HttpServletRequest request);
 
     List<Map<String, Object>> findPriceLocation(@NotEmpty List<String> contentIds);
+
+    PackageInfoInDetailProduct getPackageInfo(Long id, LocalDate date, HttpServletRequest header);
 }
