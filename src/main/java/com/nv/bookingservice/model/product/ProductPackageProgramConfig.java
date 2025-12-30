@@ -21,6 +21,9 @@ public class ProductPackageProgramConfig {
 
     private String configName;
 
+    @Column(name = "type")
+    private Integer type;
+
     @Column(name = "id_product_package_program", insertable = false, updatable = false)
     private Long productPackageProgramId;
 
