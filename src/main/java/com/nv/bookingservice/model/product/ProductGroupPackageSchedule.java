@@ -27,6 +27,7 @@ public class ProductGroupPackageSchedule {
     private ProductPackage productPackage;
 
     @OneToMany(mappedBy = "productGroupPackageSchedule", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
     private List<ProductPackageInfoSchedule> infoSchedules = new ArrayList<>();
 
     @Column(nullable = false)

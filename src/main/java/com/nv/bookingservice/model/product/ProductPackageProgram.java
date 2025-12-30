@@ -28,14 +28,17 @@ public class ProductPackageProgram {
     private ProductPackage productPackage;
 
     @OneToMany(mappedBy = "productPackageProgram", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
     private List<DayTimeOfPackage> dayTimeOfPackages = new ArrayList<>();
 
     @OneToMany(mappedBy = "productPackageProgram", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
     private List<ObjectPrice> objectPrices = new ArrayList<>();
 
     private String name;
 
     @OneToMany(mappedBy = "productPackageProgram", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
     private List<ProductPackageProgramConfig> productPackageProgramConfigs = new ArrayList<>();
 
     private Integer type;
@@ -59,5 +62,6 @@ public class ProductPackageProgram {
     private String code;
 
     @OneToMany(mappedBy = "productPackageProgram", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
     private List<ProgramPricePerDay> pricePerDays = new ArrayList<>();
 }

@@ -26,7 +26,7 @@ public class ProductPackageProgramConfig {
     @JoinColumn(name = "id_product_package_program", referencedColumnName = "id")
     private ProductPackageProgram productPackageProgram;
 
-    private String name;
+    private String name;  //ignoreWeekend: Trừ tất cả ngày cuối tuần ( T7&CN),          ignoreHolliday: Trừ tất cả ngày lễ,         ignoreTimeRange: Trừ khoảng thời gian tự chọn,          ignoreOption: Trừ ngày tự chọn
 
     private String date;
 

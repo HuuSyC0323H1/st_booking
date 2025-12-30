@@ -21,7 +21,6 @@ public class ProgramPricePerDay {
     @JoinColumn(name = "id_product_package_program")
     private ProductPackageProgram productPackageProgram;
 
-    // --- 2. Khung giờ nào? (Thay vì Long dayTimeId) ---
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "id_day_time", nullable = false)
     private DayTimeOfPackage dayTimeOfPackage;

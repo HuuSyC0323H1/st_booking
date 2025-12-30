@@ -28,18 +28,23 @@ public class ProductPackage {
     private Product product;
 
     @OneToMany( mappedBy = "productPackage", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true )
+    @Builder.Default
     private List<ProductPackageUpPoint> upPoints = new ArrayList<>();
 
     @OneToMany(mappedBy = "productPackage", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
     private List<ProductGroupPackageSchedule> groupPackageSchedules = new ArrayList<>();
 
     @OneToMany(mappedBy = "productPackage", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
     private List<ProductPackageObject> productPackageObjects = new ArrayList<>();
 
     @OneToMany(mappedBy = "productPackage", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
     private List<ProductPackageSurcharge> packageSurcharges = new ArrayList<>();
 
     @OneToMany(mappedBy = "productPackage", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
     private List<ProductPackageProgram> packagePrograms = new ArrayList<>();
 
     @Column(length = 20, nullable = false, unique = true)
