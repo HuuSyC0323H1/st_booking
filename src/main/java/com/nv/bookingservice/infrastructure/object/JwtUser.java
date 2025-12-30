@@ -12,6 +12,7 @@ public class JwtUser {
     private String email;
     private String mobile;
     private String uuid;
+    private Integer typeRole;
 
     public JwtUser(long id, String role) {
         this.id = id;
@@ -25,11 +26,12 @@ public class JwtUser {
         this.mobile = mobile;
     }
 
-    public JwtUser(String username, String email, String uuid, List<String> permissions) {
+    public JwtUser(String username, String email, String uuid, List<String> permissions, Integer typeRole) {
         this.uuid = uuid;
         this.username = username;
         this.email = email;
         this.role = permissions;
+        this.typeRole = typeRole;
     }
 }
 

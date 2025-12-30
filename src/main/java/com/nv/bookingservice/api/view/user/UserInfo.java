@@ -28,6 +28,8 @@ public class UserInfo {
 
     private List<String> permissions;
 
+    private Integer typeRole;
+
     private String device;
 
     private Integer role;

@@ -1146,8 +1146,9 @@ public class ProductServiceImpl implements ProductService {
             String type,
             Pageable pageable) {
         String uuidAccount = SecurityUtils.getUuidKeycloak();
-        if (uuidAccount == null || uuidAccount.isBlank()) {
-            return Page.empty(pageable);
+        Integer typeRole = SecurityUtils.getTypeRole();
+        if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
+            uuidAccount = null;
         }
         keyword = (keyword == null || keyword.trim().isEmpty()) ? null : keyword;
         code = (code == null || code.trim().isEmpty()) ? null : code;
