@@ -28,11 +28,7 @@ public class ProductPackageProgramForm {
     private List<ProgramDayConfig> ignoreDate;
 
     @Valid
-    @NotEmpty(message = Message.NOT_EMPTY)
-    private List<DayTimeOfPackageForm> dayTimeOfPackageForms;
-
-    @NotEmpty(message = Message.NOT_EMPTY)
-    private List<CustomerPriceForm> customerPriceForms;
+    private List<DaytimePrice> daytimePrices;
 
     @Data
     public static class ProgramDayConfig {
@@ -48,5 +44,15 @@ public class ProductPackageProgramForm {
 
         private List<String> dates;
 
+    }
+
+    @Data
+    public static class DaytimePrice{
+        @Valid
+        @NotEmpty(message = Message.NOT_EMPTY)
+        private List<DayTimeOfPackageForm> dayTimeOfPackageForms;
+
+        @NotEmpty(message = Message.NOT_EMPTY)
+        private List<CustomerPriceForm> customerPriceForms;
     }
 }

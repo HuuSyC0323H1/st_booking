@@ -57,4 +57,7 @@ public class ProductPackageProgram {
 
     @Column(name = "code", nullable = false)
     private String code;
+
+    @OneToMany(mappedBy = "productPackageProgram", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<ProgramPricePerDay> pricePerDays = new ArrayList<>();
 }

@@ -50,10 +50,12 @@ public class ProgramServiceImpl implements ProgramService {
     private ObjectPriceRepository objectPriceRepository;
     @Resource
     private ProductPackageProgramConfigRepository productPackageProgramConfigRepository;
+
     @Override
     public Boolean createProgram(ProgramFormCreate request) {
         LocalDateTime now = LocalDateTime.now();
-        Product product = productRepository.findById(request.getProductId()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
+        Product product = productRepository.findById(request.getProductId())
+                .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
         product.setStartDate(request.getStartDate());
         product.setEndDate(request.getEndDate());
         product.setStartHour(String.join(",", request.getHours()));
@@ -62,76 +64,121 @@ public class ProgramServiceImpl implements ProgramService {
         List<ProgramForm> programForms = request.getProgramForms();
         List<Long> packageIds = programForms.stream().map(ProgramForm::getPackageId).toList();
         List<ProductPackage> productPackages = productPackageRepository.findAllById(packageIds);
-        if (productPackages.size() != programForms.size()) {
+        if (productPackages.size() != programForms.size()) { // Logic check size cũ của bạn
             throw new NVException(ErrorCode.PACKAGE_NOT_FOUND);
         }
-        Map<Long, ProductPackage> packageMap = productPackages.stream().collect(Collectors.toMap(ProductPackage::getId, pp -> pp));
+        Map<Long, ProductPackage> packageMap = productPackages.stream()
+                .collect(Collectors.toMap(ProductPackage::getId, pp -> pp));
+
         List<ProductPackage> packages = new ArrayList<>();
+
         for (ProgramForm programForm : programForms) {
             ProductPackage productPackage = packageMap.get(programForm.getPackageId());
-            if (productPackage == null) {
-                continue;
-            }
+            if (productPackage == null) continue;
+
             try {
-                List<ProductPackageProgram> productPackagePrograms = programForm.getProductPackageProgramForms().stream().map(tPp -> {
-                    ProductPackageProgram productPackageProgram = modelMapper.map(tPp, ProductPackageProgram.class);
-                    productPackageProgram.setProductPackage(productPackage);
-                    productPackageProgram.setCreatedBy(request.getCreatedBy());
-                    productPackageProgram.setCreatedAt(now);
-                    productPackageProgram.setStatus(request.getStatus());
+                ProductPackageProgramForm programFormC = programForm.getProductPackageProgramForms();
 
-                    if (tPp.getDayTimeOfPackageForms().size() > 1) {
-                        validateNoOverlappingDates(tPp.getDayTimeOfPackageForms());
+                ProductPackageProgram productPackageProgram = modelMapper.map(programFormC, ProductPackageProgram.class);
+                productPackageProgram.setProductPackage(productPackage);
+                productPackageProgram.setCreatedBy(request.getCreatedBy());
+                productPackageProgram.setCreatedAt(now);
+                productPackageProgram.setStatus(request.getStatus());
+                productPackageProgram.setCode(genCode());
+
+                List<DayTimeOfPackage> totalDayTimes = new ArrayList<>();
+                List<ObjectPrice> totalPrices = new ArrayList<>();
+                List<ProgramPricePerDay> totalMappings = new ArrayList<>();
+
+                // List tạm để validate trùng giờ giữa các nhóm
+                List<DayTimeOfPackageForm> allTimeForms = new ArrayList<>();
+
+                if (programFormC.getDaytimePrices() != null) {
+                    for (ProductPackageProgramForm.DaytimePrice group : programFormC.getDaytimePrices()) {
+
+                        // A. Xử lý DayTime trong nhóm này
+                        List<DayTimeOfPackage> groupDayTimes = new ArrayList<>();
+                        if (group.getDayTimeOfPackageForms() != null) {
+                            allTimeForms.addAll(group.getDayTimeOfPackageForms()); // Gom lại để validate sau
+
+                            groupDayTimes = group.getDayTimeOfPackageForms().stream().map(dTpf -> {
+                                DayTimeOfPackage dayTime = modelMapper.map(dTpf, DayTimeOfPackage.class);
+                                // Logic cũ
+                                dayTime.setProductPackageProgram(productPackageProgram);
+                                dayTime.setStartDate(dTpf.getStartDate());
+                                dayTime.setEndDate(dTpf.getEndDate());
+                                dayTime.setHour(String.join(",", dTpf.getHours()));
+                                dayTime.setCreatedBy(request.getCreatedBy());
+                                dayTime.setCreatedAt(now);
+                                return dayTime;
+                            }).collect(Collectors.toList());
+
+                            totalDayTimes.addAll(groupDayTimes);
+                        }
+
+                        List<ObjectPrice> groupPrices = new ArrayList<>();
+                        if (group.getCustomerPriceForms() != null) {
+                            groupPrices = group.getCustomerPriceForms().stream().map(cp -> {
+                                ObjectPrice price = modelMapper.map(cp, ObjectPrice.class);
+                                // Logic cũ
+                                price.setProductPackageProgram(productPackageProgram);
+                                price.setCreatedBy(request.getCreatedBy());
+                                price.setCreatedAt(now);
+                                return price;
+                            }).collect(Collectors.toList());
+
+                            totalPrices.addAll(groupPrices);
+                        }
+
+                        for (DayTimeOfPackage dt : groupDayTimes) {
+                            for (ObjectPrice op : groupPrices) {
+                                ProgramPricePerDay mapping = new ProgramPricePerDay();
+                                mapping.setProductPackageProgram(productPackageProgram);
+                                mapping.setDayTimeOfPackage(dt);
+                                mapping.setObjectPrice(op);
+
+                                totalMappings.add(mapping);
+                            }
+                        }
                     }
+                }
 
-                    List<DayTimeOfPackage> dayTimeOfPackages = tPp.getDayTimeOfPackageForms().stream().map(dTpf -> {
-                        DayTimeOfPackage dayTimeOfPackage = modelMapper.map(dTpf, DayTimeOfPackage.class);
-                        dayTimeOfPackage.setProductPackageProgram(productPackageProgram);
-                        dayTimeOfPackage.setStartDate(dTpf.getStartDate());
-                        dayTimeOfPackage.setEndDate(dTpf.getEndDate());
-                        dayTimeOfPackage.setHour(String.join(",", dTpf.getHours()));
-                        dayTimeOfPackage.setCreatedBy(request.getCreatedBy());
-                        dayTimeOfPackage.setCreatedAt(now);
-                        return dayTimeOfPackage;
-                    }).collect(Collectors.toList());
+                if (allTimeForms.size() > 1) {
+                    validateNoOverlappingDates(allTimeForms);
+                }
 
-                    List<ObjectPrice> customerPrices = tPp.getCustomerPriceForms().stream().map(cp -> {
-                        ObjectPrice objectPrice = modelMapper.map(cp, ObjectPrice.class);
-                        objectPrice.setProductPackageProgram(productPackageProgram);
-                        objectPrice.setCreatedBy(request.getCreatedBy());
-                        objectPrice.setCreatedAt(now);
-                        return objectPrice;
-                    }).collect(Collectors.toList());
+                productPackageProgram.setDayTimeOfPackages(totalDayTimes);
+                productPackageProgram.setObjectPrices(totalPrices);
+                productPackageProgram.setPricePerDays(totalMappings);
 
-                    List<ProductPackageProgramConfig> productPackageProgramConfigs = tPp.getIgnoreDate().stream().map(programDayConfig -> {
-                        ProductPackageProgramConfig config = new ProductPackageProgramConfig();
-                        modelMapper.map(programDayConfig, config);
-                        if(programDayConfig.getName().equals("ignoreTimeRange")){
-                            String dateJoin = String.join(",", programDayConfig.getStartDate(), programDayConfig.getEndDate());
-                            config.setDate(dateJoin);
-                        }
-                        if(programDayConfig.getDates()!= null&&!programDayConfig.getDates().isEmpty()){
-                            config.setDate(String.join(",",programDayConfig.getDates()));
-                        }
-                        config.setProductPackageProgram(productPackageProgram);
-                        config.setCreatedAt(now);
-                        return config;
-                    }).collect(Collectors.toList());
-                    productPackageProgram.setProductPackageProgramConfigs(productPackageProgramConfigs);
-                    productPackageProgram.setDayTimeOfPackages(dayTimeOfPackages);
-                    productPackageProgram.setObjectPrices(customerPrices);
-                    productPackageProgram.setCode(genCode());
-                    return productPackageProgram;
+                List<ProductPackageProgramConfig> productPackageProgramConfigs = programFormC.getIgnoreDate().stream().map(programDayConfig -> {
+                    ProductPackageProgramConfig config = new ProductPackageProgramConfig();
+                    modelMapper.map(programDayConfig, config);
+                    if (programDayConfig.getName().equals("ignoreTimeRange")) {
+                        String dateJoin = String.join(",", programDayConfig.getStartDate(), programDayConfig.getEndDate());
+                        config.setDate(dateJoin);
+                    }
+                    if (programDayConfig.getDates() != null && !programDayConfig.getDates().isEmpty()) {
+                        config.setDate(String.join(",", programDayConfig.getDates()));
+                    }
+                    config.setProductPackageProgram(productPackageProgram);
+                    config.setCreatedAt(now);
+                    return config;
                 }).collect(Collectors.toList());
+                productPackageProgram.setProductPackageProgramConfigs(productPackageProgramConfigs);
+
+
                 if (productPackage.getPackagePrograms() == null) {
                     productPackage.setPackagePrograms(new ArrayList<>());
                 }
-                productPackage.getPackagePrograms().addAll(productPackagePrograms);
+                productPackage.getPackagePrograms().add(productPackageProgram);
                 packages.add(productPackage);
+
             } catch (Exception e) {
                 log.error(e.getMessage());
             }
         }
+
         if (packages.isEmpty()) {
             return false;
         }
@@ -193,7 +240,7 @@ public class ProgramServiceImpl implements ProgramService {
         LocalDateTime start = null;
         LocalDateTime end = null;
         List<UsersInfoView> userData = new ArrayList<>();
-        if(startDate!= null && endDate!= null){
+        if (startDate != null && endDate != null) {
             start = startDate.atStartOfDay();
             end = endDate.atStartOfDay();
         }
@@ -201,25 +248,33 @@ public class ProgramServiceImpl implements ProgramService {
         List<String> userIds = programList.stream()
                 .map(ProductPackageProgram::getCreatedBy)
                 .collect(Collectors.toList());
-        if(!userIds.isEmpty()){
+        if (!userIds.isEmpty()) {
             userData = userProxy.getUsers(userIds);
-
         }
+        Map<String, List<String>> codeToPackageNames = programList.stream()
+                .filter(p -> p.getCode() != null)
+                .collect(Collectors.groupingBy(
+                        ProductPackageProgram::getCode,
+                        Collectors.mapping(
+                                p -> p.getProductPackage().getName(),
+                                Collectors.collectingAndThen(Collectors.toSet(), ArrayList::new)
+                        )
+                ));
         Map<String, String> mapName = userData.stream().collect(Collectors.toMap(UsersInfoView::getUuid, UsersInfoView::getName));
         List<SaleOpenViewList> view = programList.stream().map(data -> {
             SaleOpenViewList item = modelMapper.map(data, SaleOpenViewList.class);
+            List<String> packageNames = codeToPackageNames.getOrDefault(data.getCode(), new ArrayList<>());
             item.setName(data.getProductPackage().getProduct().getName());
             item.setCreatedBy(mapName.get(data.getCreatedBy()));
             item.setStartDate(data.getProductPackage().getProduct().getStartDate());
             item.setEndDate(data.getProductPackage().getProduct().getEndDate());
-            String packageName = data.getProductPackage().getName();
             DoubleSummaryStatistics prices = data.getObjectPrices().stream().map(ObjectPrice::getPrice).mapToDouble(BigDecimal::doubleValue)
                     .summaryStatistics();
             item.setMinPrice((long) prices.getMin());
             item.setMaxPrice((long) prices.getMax());
             String type = data.getProductPackage().getProduct().getProductType().getName();
             item.setServiceType(type);
-            item.setPackageAppliedName(packageName);
+            item.setPackageAppliedName(packageNames);
             return item;
         }).toList();
 
@@ -249,6 +304,7 @@ public class ProgramServiceImpl implements ProgramService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Boolean updateProgram(ProgramFormCreate request) {
+        // 1. Update Product Info
         Product detailProduct = productRepository.findById(request.getProductId())
                 .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
 
@@ -262,29 +318,24 @@ public class ProgramServiceImpl implements ProgramService {
         }
         productRepository.save(detailProduct);
 
-        List<Long> productProgramIds = request.getProgramForms().stream()
-                .flatMap(map -> map.getProductPackageProgramForms().stream().map(ProductPackageProgramForm::getId))
-                .collect(Collectors.toList());
+        List<Long> productProgramIds = request.getProgramForms().stream().map(data -> data.getProductPackageProgramForms().getId()).toList();
 
         List<ProductPackageProgram> listProgram = productPackageProgramRepository.findAllById(productProgramIds);
 
-        Map<Long, ProductPackageProgramForm> mapProgram = request.getProgramForms().stream()
-                .flatMap(map -> map.getProductPackageProgramForms().stream())
-                .collect(Collectors.toMap(ProductPackageProgramForm::getId, o -> o));
+        Map<Long, ProgramForm> mapProgram = request.getProgramForms().stream().collect(Collectors.toMap(ProgramForm::getPackageId, o -> o));
 
         listProgram.forEach(data -> {
-            ProductPackageProgramForm itemProgram = mapProgram.get(data.getId());
+            ProgramForm itemProgram = mapProgram.get(data.getProductPackageId());
             if (itemProgram != null) {
-                data.setName(itemProgram.getName());
+                data.setName(itemProgram.getProductPackageProgramForms().getName());
                 data.setUpdatedAt(newUpdateTime);
-                data.setType(itemProgram.getType());
+                data.setType(itemProgram.getProductPackageProgramForms().getType());
             }
         });
 
-        // 3. Collect IDs for Child Entities
         List<Long> allDayTimeIds = new ArrayList<>();
         List<Long> allPriceIds = new ArrayList<>();
-        List<Long> allIgnoreDateIds = new ArrayList<>(); // ID cho Config
+        List<Long> allIgnoreDateIds = new ArrayList<>();
 
         Map<Long, DayTimeOfPackageForm> mapDayTimeUpdate = new HashMap<>();
         Map<Long, CustomerPriceForm> mapPriceUpdate = new HashMap<>();
@@ -292,48 +343,49 @@ public class ProgramServiceImpl implements ProgramService {
 
         if (request.getProgramForms() != null) {
             request.getProgramForms().forEach(data -> {
-                if (data.getProductPackageProgramForms() != null) {
-                    data.getProductPackageProgramForms().forEach(pppf -> {
-                        // Collect DayTime
-                        if (pppf.getDayTimeOfPackageForms() != null) {
-                            pppf.getDayTimeOfPackageForms().forEach(dt -> {
-                                if (dt.getId() != null) { // Chỉ lấy những cái có ID (để update)
-                                    allDayTimeIds.add(dt.getId());
-                                    mapDayTimeUpdate.put(dt.getId(), dt);
-                                }
-                            });
-                        }
-                        // Collect Price
-                        if (pppf.getCustomerPriceForms() != null) {
-                            pppf.getCustomerPriceForms().forEach(cp -> {
-                                if (cp.getId() != null) {
-                                    allPriceIds.add(cp.getId());
-                                    mapPriceUpdate.put(cp.getId(), cp);
-                                }
-                            });
-                        }
-                        // Collect IgnoreDate (Config)
-                        if (pppf.getIgnoreDate() != null) {
-                            pppf.getIgnoreDate().forEach(ig -> {
-                                if (ig.getId() != null) {
-                                    allIgnoreDateIds.add(ig.getId());
-                                    mapIgnoreDate.put(ig.getId(), ig);
-                                }
-                            });
-                        }
-                    });
+                ProductPackageProgramForm programForm = data.getProductPackageProgramForms();
+                if (programForm != null) {
+
+                    if (programForm.getDaytimePrices() != null) {
+                        programForm.getDaytimePrices().forEach(group -> {
+
+                            if (group.getDayTimeOfPackageForms() != null) {
+                                group.getDayTimeOfPackageForms().forEach(dt -> {
+                                    if (dt.getId() != null) {
+                                        allDayTimeIds.add(dt.getId());
+                                        mapDayTimeUpdate.put(dt.getId(), dt);
+                                    }
+                                });
+                            }
+                            if (group.getCustomerPriceForms() != null) {
+                                group.getCustomerPriceForms().forEach(cp -> {
+                                    if (cp.getId() != null) {
+                                        allPriceIds.add(cp.getId());
+                                        mapPriceUpdate.put(cp.getId(), cp);
+                                    }
+                                });
+                            }
+                        });
+                    }
+
+                    if (programForm.getIgnoreDate() != null) {
+                        programForm.getIgnoreDate().forEach(ig -> {
+                            if (ig.getId() != null) {
+                                allIgnoreDateIds.add(ig.getId());
+                                mapIgnoreDate.put(ig.getId(), ig);
+                            }
+                        });
+                    }
                 }
             });
         }
 
-        // 4. Update DayTimeOfPackage
         if (!allDayTimeIds.isEmpty()) {
             List<DayTimeOfPackage> dayTimeList = dayTimeOfPackageRepository.findAllById(allDayTimeIds);
             dayTimeList.forEach(item -> {
                 DayTimeOfPackageForm form = mapDayTimeUpdate.get(item.getId());
                 if (form != null) {
                     modelMapper.map(form, item);
-                    // QUAN TRỌNG: ModelMapper có thể không tự join List<String> thành String được
                     if (form.getHours() != null && !form.getHours().isEmpty()) {
                         item.setHour(String.join(",", form.getHours()));
                     }
@@ -343,7 +395,6 @@ public class ProgramServiceImpl implements ProgramService {
             dayTimeOfPackageRepository.saveAll(dayTimeList);
         }
 
-        // 5. Update ObjectPrice
         if (!allPriceIds.isEmpty()) {
             List<ObjectPrice> priceList = objectPriceRepository.findAllById(allPriceIds);
             priceList.forEach(item -> {
@@ -356,9 +407,7 @@ public class ProgramServiceImpl implements ProgramService {
             objectPriceRepository.saveAll(priceList);
         }
 
-        // 6. Update ProductPackageProgramConfig (Ignore Date) - PHẦN MỚI THÊM
         if (!allIgnoreDateIds.isEmpty()) {
-            // Giả sử repository của bạn tên là productPackageProgramConfigRepository
             List<ProductPackageProgramConfig> configList = productPackageProgramConfigRepository.findAllById(allIgnoreDateIds);
 
             configList.forEach(item -> {
@@ -366,7 +415,6 @@ public class ProgramServiceImpl implements ProgramService {
                 if (form != null) {
                     modelMapper.map(form, item);
 
-                    // Xử lý logic gộp ngày nếu là ignoreTimeRange (giống hệt logic Create)
                     if ("ignoreTimeRange".equals(form.getName())) {
                         String dateJoin = String.join(",", form.getStartDate(), form.getEndDate());
                         item.setDate(dateJoin);
@@ -378,22 +426,58 @@ public class ProgramServiceImpl implements ProgramService {
             productPackageProgramConfigRepository.saveAll(configList);
         }
 
-        // 7. Save Parent Entities
         productPackageProgramRepository.saveAll(listProgram);
 
         return true;
     }
 
     @Override
+    @Transactional
     public Boolean cloneProgram(Long id) {
-        ProductPackageProgram detailProduct = productPackageProgramRepository.findById(id).orElseThrow(() -> new NVException(ErrorCode.PROGRAM_NOT_FOUND));
-        ProductPackageProgram cloneProductProgram = new ProductPackageProgram();
-        LocalDateTime createDate = LocalDateTime.now();
-        modelMapper.map(detailProduct, cloneProductProgram);
-        cloneProductProgram.setId(null);
-        cloneProductProgram.setCreatedAt(createDate);
-        cloneProductProgram.setStatus(0);
-        productPackageProgramRepository.save(cloneProductProgram);
+        ProductPackageProgram source = productPackageProgramRepository.findById(id)
+                .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
+
+        LocalDateTime now = LocalDateTime.now();
+
+        ProductPackageProgram clone = ProductPackageProgram.builder()
+                .productPackage(source.getProductPackage())
+                .name(source.getName())
+                .type(source.getType())
+                .status(0)
+                .createdAt(now)
+                .createdBy(source.getCreatedBy())
+                .build();
+
+        source.getDayTimeOfPackages().forEach(item -> {
+            DayTimeOfPackage copy = new DayTimeOfPackage();
+            copy.setStartDate(item.getStartDate());
+            copy.setEndDate(item.getEndDate());
+            copy.setProductPackageProgram(clone);
+            copy.setCreatedAt(now);
+            copy.setCreatedBy(source.getCreatedBy());
+            clone.getDayTimeOfPackages().add(copy);
+        });
+
+        source.getObjectPrices().forEach(item -> {
+            ObjectPrice copy = new ObjectPrice();
+            copy.setObjectId(item.getObjectId());
+            copy.setPrice(item.getPrice());
+            copy.setProductPackageProgram(clone);
+            copy.setCreatedAt(now);
+            copy.setCreatedBy(source.getCreatedBy());
+            clone.getObjectPrices().add(copy);
+        });
+
+        source.getProductPackageProgramConfigs().forEach(item -> {
+            ProductPackageProgramConfig copy = new ProductPackageProgramConfig();
+            copy.setDate(item.getDate());
+            copy.setName(item.getName());
+            copy.setProductPackageProgram(clone);
+            copy.setCreatedAt(now);
+            clone.getProductPackageProgramConfigs().add(copy);
+        });
+
+        productPackageProgramRepository.save(clone);
         return true;
     }
 
@@ -411,7 +495,7 @@ public class ProgramServiceImpl implements ProgramService {
     }
 
     @Override
-    public void deleteProgram(Long id){
+    public void deleteProgram(Long id) {
         ProductPackageProgram getDetail = productPackageProgramRepository.findById(id).orElseThrow(() -> new NVException(ErrorCode.PROGRAM_NOT_FOUND));
 
 

@@ -2,6 +2,7 @@ package com.nv.bookingservice.service.product.impl;
 import com.google.gson.Gson;
 import com.nv.bookingservice.api.forms.product.*;
 import com.nv.bookingservice.api.view.product.*;
+import com.nv.bookingservice.api.view.productPackage.PackageInfoInDetailProduct;
 import com.nv.bookingservice.api.view.user.UserInfo;
 import com.nv.bookingservice.api.view.user.UserMerchantInfoRes;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
@@ -45,6 +46,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -124,6 +126,9 @@ public class ProductServiceImpl implements ProductService {
     private ContentElkRepository contentElkRepository;
     @Resource
     private ContentElkRepositoryCustom elkContentRepo;
+    @Resource
+    private ProductPackageProgramRepository productPackageProgramRepository;
+
     private final Random random = new Random();
 
     @Override
@@ -1663,5 +1668,120 @@ public class ProductServiceImpl implements ProductService {
 
     public String getDetailLink(Long productId, String langCode, String productType) {
         return applicationConfig.getAppUrl() + "/api/v1/booking/product?id=" + productId + "&langCode=" + langCode + "&productType=" + productType;
+    }
+
+    @Override
+    public PackageInfoInDetailProduct getPackageInfo(Long id, LocalDate date, HttpServletRequest header) {
+        Product product = productRepository.findById(id).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
+        List<ProductPackage> packages = product.getProductPackages();
+        if (packages == null || packages.isEmpty()) {
+            return PackageInfoInDetailProduct.builder().times(new ArrayList<>()).packageTime(new ArrayList<>()).build();
+        }
+        PackageInfoInDetailProduct packageInfoInDetailProduct = new PackageInfoInDetailProduct();
+
+        BigDecimal discount = null;
+        // nếu có voucher hoặc chương trình khuyến mãi thì set lại discount
+        // TODO
+
+        List<DayTimeOfPackage> dayTimeOfPackages =
+                productPackageProgramRepository.findProgramByProductAndDate(id, date);
+
+        Set<Long> programIds = dayTimeOfPackages.stream()
+                .map(DayTimeOfPackage::getProductPackageProgramId)
+                .collect(Collectors.toSet());
+
+        Map<Long, ProductPackageProgram> programMap =
+                productPackageProgramRepository.findAllByIdInDayTimeOfPackage(programIds)
+                        .stream()
+                        .collect(Collectors.toMap(ProductPackageProgram::getId, p -> p));
+
+        Map<String, PackageInfoInDetailProduct.PackageTime> packageTimeMap = new HashMap<>();
+
+        dayTimeOfPackages.forEach(dtop -> {
+            ProductPackageProgram program = programMap.get(dtop.getProductPackageProgramId());
+            if (program == null) return;
+
+            String[] hourArr = dtop.getHour().split(",");
+
+            for (String hour : hourArr) {
+                hour = hour.trim();
+
+                PackageInfoInDetailProduct.PackageTime packageTime =
+                        packageTimeMap.computeIfAbsent(hour, h -> {
+                            PackageInfoInDetailProduct.PackageTime pt = new PackageInfoInDetailProduct.PackageTime();
+                            pt.setTime(h);
+                            pt.setPackageDtoList(new ArrayList<>());
+
+
+                            return pt;
+                        });
+
+                PackageInfoInDetailProduct.ProductPackageDto dto = new PackageInfoInDetailProduct.ProductPackageDto();
+                dto.setPackageId(program.getProductPackage().getId());
+                dto.setPackageName(program.getProductPackage().getName());
+                dto.setDiscount(null);
+
+                List<PackageInfoInDetailProduct.PackageSurchargeDto> groupPackageSurcharges = program.getProductPackage().getPackageSurcharges()
+                        .stream()
+                        .map(ps -> modelMapper.map(ps, PackageInfoInDetailProduct.PackageSurchargeDto.class)).toList();
+
+                Map<String, List<PackageInfoInDetailProduct.PackageSurchargeDto>> mapPackageSurcharge = groupPackageSurcharges.stream().collect(Collectors.groupingBy(PackageInfoInDetailProduct.PackageSurchargeDto::getName));
+                List<PackageInfoInDetailProduct.GroupPackageSurchargeDto> groupPackageSurchargeDtos =
+                        mapPackageSurcharge.entrySet().stream()
+                                .map(e -> new PackageInfoInDetailProduct.GroupPackageSurchargeDto(e.getKey(), e.getValue()))
+                                .toList();
+
+                Map<Long, ProductPackageObject> objectMap = program.getProductPackage().getProductPackageObjects()
+                        .stream()
+                        .filter(ppo -> ppo.getObjectEntity() != null)
+                        .collect(Collectors.toMap(
+                                ppo -> ppo.getObjectEntity().getId(),
+                                Function.identity()
+                        ));
+                List<PackageInfoInDetailProduct.ObjectPricesView> objectPricesViews = program.getObjectPrices().stream().map(op -> {
+                    BigDecimal price;
+                    ProductPackageObject basePrice = objectMap.getOrDefault(op.getObjectId(), null);
+                    BigDecimal opPrice = op.getPrice();
+
+                    boolean isMinus = op.getPricingMethod() == 0;
+                    boolean isFixed = op.getUnit() == 0;
+                    if (basePrice != null) {
+                        if (isFixed) {
+                            price = isMinus
+                                    ? basePrice.getListPrice().subtract(opPrice)
+                                    : basePrice.getListPrice().add(opPrice);
+                        } else {
+                            price = isMinus
+                                    ? basePrice.getListPrice().divide(opPrice, 2, RoundingMode.HALF_UP)
+                                    : basePrice.getListPrice().multiply(opPrice);
+                        }
+                    } else {
+                        price = opPrice;
+                    }
+                    price = op.getPlatformFee() != null ? price.add(op.getPlatformFee()) : price;
+                    return PackageInfoInDetailProduct.ObjectPricesView.builder().id(op.getId())
+                            .price(price)
+                            .objectEntity(op.getObjectEntity())
+                            .build();
+                }).toList();
+
+                dto.setGroupPackageSurcharges(groupPackageSurchargeDtos);
+                dto.setObjectPricesView(objectPricesViews);
+                packageTime.getPackageDtoList().add(dto);
+            }
+        });
+
+        List<PackageInfoInDetailProduct.PackageTime> packageTimeList =
+                packageTimeMap.values().stream()
+                        .sorted(Comparator.comparing(PackageInfoInDetailProduct.PackageTime::getTime))
+                        .toList();
+
+        packageInfoInDetailProduct.setPackageTime(packageTimeList);
+        packageInfoInDetailProduct.setTimes(
+                packageTimeList.stream()
+                        .map(PackageInfoInDetailProduct.PackageTime::getTime)
+                        .toList()
+        );
+        return packageInfoInDetailProduct;
     }
 }
