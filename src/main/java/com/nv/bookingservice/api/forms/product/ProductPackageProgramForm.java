@@ -39,7 +39,7 @@ public class ProductPackageProgramForm {
 
         private String endDate;
 
-        private List<String> date;
+        private List<String> dates;
 
     }
 }

@@ -107,19 +107,23 @@ public class ProgramServiceImpl implements ProgramService {
                     List<ProductPackageProgramConfig> productPackageProgramConfigs = tPp.getIgnoreDate().stream().map(programDayConfig -> {
                         ProductPackageProgramConfig config = new ProductPackageProgramConfig();
                         modelMapper.map(programDayConfig, config);
-                        if(programDayConfig.getName().equals("ignoreTimeRange")){
+                        if (programDayConfig.getName().equals("ignoreTimeRange")) {
                             String dateJoin = String.join(",", programDayConfig.getStartDate(), programDayConfig.getEndDate());
                             config.setDate(dateJoin);
                         }
                         config.setConfigName(tPp.getName());
-                        config.setDate(String.join(",",programDayConfig.getDate()));
+                        if (programDayConfig.getDates() != null && !programDayConfig.getDates().isEmpty()) {
+                            config.setDate(String.join(",", programDayConfig.getDates()));
+                        }
                         config.setProductPackageProgram(productPackageProgram);
                         config.setCreatedAt(now);
+                        config.setType(tPp.getType());
                         return config;
                     }).collect(Collectors.toList());
                     productPackageProgram.setProductPackageProgramConfigs(productPackageProgramConfigs);
                     productPackageProgram.setDayTimeOfPackages(dayTimeOfPackages);
                     productPackageProgram.setObjectPrices(customerPrices);
+                    productPackageProgram.setCode(genCode());
                     return productPackageProgram;
                 }).collect(Collectors.toList());
                 if (productPackage.getPackagePrograms() == null) {
@@ -286,7 +290,6 @@ public class ProgramServiceImpl implements ProgramService {
             ProductPackageProgramForm itemProgram = mapProgram.get(data.getId());
             if (itemProgram != null) {
                 data.setUpdatedAt(newUpdateTime);
-                data.setType(itemProgram.getType());
                 // Lưu ý: Nếu có update status hay các field khác thì thêm vào đây
             }
         });
@@ -404,7 +407,6 @@ public class ProgramServiceImpl implements ProgramService {
 
         ProductPackageProgram clone = ProductPackageProgram.builder()
                 .productPackage(source.getProductPackage())
-                .type(source.getType())
                 .status(0)
                 .createdAt(now)
                 .createdBy(source.getCreatedBy())

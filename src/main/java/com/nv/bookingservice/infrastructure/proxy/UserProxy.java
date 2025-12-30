@@ -139,7 +139,7 @@ public class UserProxy implements UserRepository {
         } catch (Exception e) {
             throw new NVException(e.getMessage());
         }
-        return null;
+        return Collections.emptyList();
     }
 
     @Override

@@ -39,8 +39,6 @@ public class ProductPackageProgram {
     @Builder.Default
     private List<ProductPackageProgramConfig> productPackageProgramConfigs = new ArrayList<>();
 
-    private Integer type;
-
     @Column(name = "status", nullable = false)
     private Integer status;          // 0: lưu nháp, 1: chờ duyệt, 2: đang chạy, 3: tạm dừng, 4: từ chối, 5: kết thúc
 
