@@ -1,5 +1,6 @@
 package com.nv.bookingservice.api.view.product;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.Data;
 
 import java.math.BigDecimal;
@@ -10,6 +11,7 @@ public class PackageUpPointView {
 
     private Long id;
 
+    @JsonFormat(pattern = "HH:mm")
     private LocalTime checkInTime;
 
     private String address;

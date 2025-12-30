@@ -150,10 +150,10 @@ public class MailServiceImpl implements MailService {
                     .replace("${merchant}", merchantName)
                     .replace("${product}", product.getName())
                     .replace("${linkUrl}", "https://www.huusy.com");
-            if (program.getName() != null) {
+            if (program.getCode() != null) {
                 contentHtml = contentHtml
-                        .replace("${programName}", program.getName())
-                        .replace("${programCode}", product.getName());
+                        .replace("${programCode}", program.getCode())
+                        .replace("${programName}", product.getName());
             } else {
                 contentHtml = contentHtml
                         .replace("${programName}", "")

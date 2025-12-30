@@ -19,6 +19,8 @@ public class ProductPackageProgramConfig {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    private String configName;
+
     @Column(name = "id_product_package_program", insertable = false, updatable = false)
     private Long productPackageProgramId;
 

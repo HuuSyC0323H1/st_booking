@@ -35,8 +35,6 @@ public class ProductPackageProgram {
     @Builder.Default
     private List<ObjectPrice> objectPrices = new ArrayList<>();
 
-    private String name;
-
     @OneToMany(mappedBy = "productPackageProgram", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private List<ProductPackageProgramConfig> productPackageProgramConfigs = new ArrayList<>();
