@@ -1,5 +1,4 @@
 package com.nv.bookingservice.service.product.impl;
-
 import com.google.gson.Gson;
 import com.nv.bookingservice.api.forms.product.*;
 import com.nv.bookingservice.api.view.product.*;
@@ -142,7 +141,11 @@ public class ProductServiceImpl implements ProductService {
                 productTicketAndSpa = true;
                 if (request.getProductLocations().size() > 1) throw new NVException(ErrorCode.ONLY_ONE_POINT_ASSIGNED);
             } else productTicketAndSpa = false;
-
+            validateText(request.getName(), ErrorCode.PRODUCT_NAME_REQUIRED);
+            validateNumber(request.getTimeNight(), ErrorCode.NOT_EMPTY);
+            validateNumber(request.getTimeDay(), ErrorCode.NOT_EMPTY);
+            validateText(request.getShortDescription(), ErrorCode.SHORT_DESCRIPTION_REQUIRED);
+            validateText(request.getDescription(), ErrorCode.DESCRIPTION_REQUIRED);
             validate(request.getThumbnail(), ErrorCode.NOT_EMPTY);
             validate(request.getProductLocations(), ErrorCode.PRODUCT_LOCATION_NOT_EMPTY);
             validate(request.getProductImagesDescription(), ErrorCode.PRODUCT_IMAGE_NOT_EMPTY);
@@ -329,9 +332,19 @@ public class ProductServiceImpl implements ProductService {
         return product;
     }
 
-    private <T> void validate(List<T> t, ErrorCode errors) {
-        if (CollectionUtils.isEmpty(t)) {
-            throw new NVException(errors);
+        private <T> void validate(List<T> t, ErrorCode errors) {
+            if (CollectionUtils.isEmpty(t)) {
+                throw new NVException(errors);
+            }
+        }
+    private void validateText(String value, ErrorCode error) {
+        if (value == null || value.trim().isEmpty()) {
+            throw new NVException(error);
+        }
+    }
+    private void validateNumber(Integer value, ErrorCode error) {
+        if (value == null) {
+            throw new NVException(error);
         }
     }
 
@@ -517,11 +530,49 @@ public class ProductServiceImpl implements ProductService {
         pushProductElk(2, id);
         return toProductView(product);
     }
+    private String normalizeServiceImage(String url) {
+        if (url == null) {
+            return null;
+        }
+        url = url.trim();
+        if (url.isEmpty()) {
+            return null;
+        }
+        if (url.startsWith(applicationConfig.getBucketService())) {
+            return url.substring(applicationConfig.getBucketService().length() + 1);
+        }
+        if (url.startsWith(applicationConfig.getBucketTmp())) {
+            return url.substring(applicationConfig.getBucketTmp().length() + 1);
+        }
+        return url;
+    }
+    private void transferTmpFiles(List<String> urls) {
+        if (CollectionUtils.isEmpty(urls)) return;
+
+        urls.stream()
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .filter(url -> url.startsWith(applicationConfig.getBucketTmp()))
+                .forEach(url ->
+                        sendFileTransferProducer.sendToQueue(
+                                url.substring(applicationConfig.getBucketTmp().length() + 1),
+                                url.substring(applicationConfig.getBucketTmp().length() + 1),
+                                applicationConfig.getBucketTmp(),
+                                applicationConfig.getBucketService()
+                        )
+                );
+    }
+
 
     private void updateBasicInfo(Product product, UpdateProductForm request, LocalDateTime now) {
-
         if (request.getName() != null)
             product.setName(request.getName());
+
+        if (request.getTimeDay() !=null)
+            product.setTimeDay(request.getTimeDay());
+
+        if (request.getTimeNight() !=null)
+            product.setTimeNight(request.getTimeNight());
 
         if (request.getShortDescription() != null)
             product.setShortDescription(request.getShortDescription());
@@ -529,8 +580,17 @@ public class ProductServiceImpl implements ProductService {
         if (request.getDescription() != null)
             product.setDescription(request.getDescription());
 
-        if (request.getThumbnail() != null)
-            product.setThumbnail(String.join(",", request.getThumbnail()));
+        if (request.getThumbnail() != null) {
+            List<String> urls = new ArrayList<>();
+            transferTmpFiles(request.getThumbnail());
+            for (String url : request.getThumbnail()) {
+                String normalized = normalizeServiceImage(url);
+                if (normalized != null) {
+                    urls.add(normalized);
+                }
+            }
+            product.setThumbnail(String.join(",", urls));
+        }
 
         if (request.getStatus() != null)
             product.setStatus(request.getStatus());
@@ -576,11 +636,11 @@ public class ProductServiceImpl implements ProductService {
         if (request.getProductImagesDescription() == null) return;
 
         for (ProductImagesDescriptionForm f : request.getProductImagesDescription()) {
-
+            transferTmpFiles(List.of(f.getUrl()));
             if (f.getId() == null) {
                 ProductImagesDescription img = new ProductImagesDescription();
                 img.setProductId(productId);
-                img.setUrl(f.getUrl());
+                img.setUrl(normalizeServiceImage(f.getUrl()));
                 img.setDescription(f.getDescription());
                 img.setCreatedAt(now);
                 img.setCreatedBy(request.getCreatedBy());
@@ -592,7 +652,7 @@ public class ProductServiceImpl implements ProductService {
                     .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_IMAGE_NOT_FOUND));
 
             if (f.getUrl() != null)
-                img.setUrl(f.getUrl());
+                img.setUrl(normalizeServiceImage(f.getUrl()));
 
             if (f.getDescription() != null)
                 img.setDescription(f.getDescription());
@@ -696,7 +756,14 @@ public class ProductServiceImpl implements ProductService {
             }
 
             modelMapper.map(infoForm, info);
-            info.setUrlImages(String.join(",", infoForm.getUrlImages()));
+            if (!CollectionUtils.isEmpty(infoForm.getUrlImages())) {
+                transferTmpFiles(infoForm.getUrlImages());
+                List<String> urls = new ArrayList<>();
+                for (String url : infoForm.getUrlImages()) {
+                    urls.add(normalizeServiceImage(url));
+                }
+                info.setUrlImages(String.join(",", urls));
+            }
             info.setProductGroupPackageSchedule(group);
 
             productPackageInfoScheduleRepository.save(info);
