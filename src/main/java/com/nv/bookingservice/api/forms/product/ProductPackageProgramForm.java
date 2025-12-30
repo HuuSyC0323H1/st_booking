@@ -56,14 +56,4 @@ public class ProductPackageProgramForm {
         @NotEmpty(message = Message.NOT_EMPTY)
         private List<CustomerPriceForm> customerPriceForms;
     }
-
-    @Data
-    public static class DaytimePrice{
-        @Valid
-        @NotEmpty(message = Message.NOT_EMPTY)
-        private List<DayTimeOfPackageForm> dayTimeOfPackageForms;
-
-        @NotEmpty(message = Message.NOT_EMPTY)
-        private List<CustomerPriceForm> customerPriceForms;
-    }
 }
