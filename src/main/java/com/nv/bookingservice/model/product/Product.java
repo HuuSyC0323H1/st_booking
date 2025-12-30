@@ -32,14 +32,17 @@ public class Product {
 
     @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true)
     @JsonIgnore
+    @Builder.Default
     private List<ProductPackage> productPackages = new ArrayList<>();
 
     @OneToMany(mappedBy = "product", fetch = FetchType.LAZY)
     @JsonIgnore
+    @Builder.Default
     private List<ProductLocation> locations = new ArrayList<>();
 
     @OneToMany(mappedBy = "product", fetch = FetchType.LAZY)
     @JsonIgnore
+    @Builder.Default
     private List<ProductPolicies> productPolicies = new ArrayList<>();
 
     @Column(length = 100, nullable = false)

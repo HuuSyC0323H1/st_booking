@@ -90,7 +90,6 @@ public class ProgramServiceImpl implements ProgramService {
                 List<ObjectPrice> totalPrices = new ArrayList<>();
                 List<ProgramPricePerDay> totalMappings = new ArrayList<>();
 
-                // List tạm để validate trùng giờ giữa các nhóm
                 List<DayTimeOfPackageForm> allTimeForms = new ArrayList<>();
 
                 if (programFormC.getDaytimePrices() != null) {
