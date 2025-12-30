@@ -24,5 +24,5 @@
 
         @NotNull(message = Message.NOT_NULL)
         @Valid
-        private ProductPackageProgramForm productPackageProgramForms;
+        private List<ProductPackageProgramForm> productPackageProgramForms;
     }
