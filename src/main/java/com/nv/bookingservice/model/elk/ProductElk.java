@@ -30,6 +30,8 @@ public class ProductElk {
 
     private Integer status;                                     // Trạng thái của dịch vụ
 
+    private Boolean isHide;                                     //Bật tắt dịch vụ
+
     @Field(type = FieldType.Text, name = "short_description")
     @JsonProperty("short_description")
     private String shortDescription;                            // Mã tả ngắn của dịch vụ

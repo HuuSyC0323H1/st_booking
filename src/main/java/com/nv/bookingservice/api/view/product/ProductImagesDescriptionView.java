@@ -9,6 +9,7 @@ import lombok.*;
 @AllArgsConstructor
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class ProductImagesDescriptionView {
+    private Long id;
     private String url;
     private String description;
 }

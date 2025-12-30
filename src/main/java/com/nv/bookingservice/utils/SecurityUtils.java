@@ -2,12 +2,15 @@ package com.nv.bookingservice.utils;
 
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import com.nv.bookingservice.infrastructure.exception.NVException;
+import com.nv.bookingservice.infrastructure.object.JwtUser;
 import jakarta.servlet.http.HttpServletRequest;
 import org.apache.commons.codec.binary.Base64;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.io.IOUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import javax.crypto.Cipher;
 import javax.crypto.Mac;
@@ -213,6 +216,18 @@ public class SecurityUtils {
         } else {
             throw new NVException(ErrorCode.SC_UNAUTHORIZED);
         }
+    }
+
+    public static String getUuidKeycloak() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated()) {
+            return null;
+        }
+        Object principal = auth.getPrincipal();
+        if (principal instanceof JwtUser jwtUser) {
+            return jwtUser.getUuid();
+        }
+        return null;
     }
 }
 
