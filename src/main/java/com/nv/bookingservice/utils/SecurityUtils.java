@@ -23,6 +23,7 @@ import java.security.spec.EncodedKeySpec;
 import java.security.spec.InvalidKeySpecException;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.X509EncodedKeySpec;
+import java.util.List;
 import java.util.regex.Pattern;
 import java.util.zip.CRC32;
 
@@ -227,6 +228,19 @@ public class SecurityUtils {
         if (principal instanceof JwtUser jwtUser) {
             return jwtUser.getUuid();
         }
+        return null;
+    }
+    public static Integer getTypeRole() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated()) {
+            return null;
+        }
+
+        Object principal = auth.getPrincipal();
+        if (principal instanceof JwtUser jwtUser) {
+            return jwtUser.getTypeRole();
+        }
+
         return null;
     }
 }

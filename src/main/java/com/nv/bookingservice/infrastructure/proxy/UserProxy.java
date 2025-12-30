@@ -97,7 +97,7 @@ public class UserProxy implements UserRepository {
                             HttpMethod.GET,
                             request,
                             ResponseObject.class,
-                            uuid   // 👈 path variable
+                            uuid
                     );
 
             if (response.getStatusCode() == HttpStatus.OK
