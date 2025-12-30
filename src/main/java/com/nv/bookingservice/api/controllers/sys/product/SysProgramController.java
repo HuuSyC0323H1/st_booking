@@ -68,7 +68,7 @@ public class SysProgramController {
         return new ResponseObject(programService.getProgramOptionDetail(productId, packageIds));
     }
 
-    @PostMapping("/delete/{id}")
+    @PutMapping("/delete/{id}")
     public ResponseObject deleteProgram(@PathVariable Long id) {
         programService.deleteProgram(id);
         return new ResponseObject(true);
