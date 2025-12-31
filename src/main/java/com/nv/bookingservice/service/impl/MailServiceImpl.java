@@ -148,16 +148,17 @@ public class MailServiceImpl implements MailService {
                     .replace("${linkLogo}", applicationConfig.getCdnUrl() + "/" + mailTemplate.getLogo())
                     .replace("${title}", mailTemplate.getTitle())
                     .replace("${merchant}", merchantName)
-                    .replace("${product}", product.getName())
-                    .replace("${linkUrl}", "https://www.huusy.com");
+                    .replace("${product}", product.getName());
             if (program.getCode() != null) {
                 contentHtml = contentHtml
                         .replace("${programCode}", program.getCode())
-                        .replace("${programName}", product.getName());
+                        .replace("${programName}", product.getName())
+                        .replace("${linkUrl}", "https://ecommerce-platform-dev.sentrip.vn/programs/edit/"+program.getId());
             } else {
                 contentHtml = contentHtml
                         .replace("${programName}", "")
-                        .replace("${programCode}", "");
+                        .replace("${programCode}", "")
+                        .replace("${linkUrl}", "https://ecommerce-platform-dev.sentrip.vn/services/detail/"+product.getId());
             }
             if (Objects.equals(typeMail, MailType.APPROVE_SERVICE.getCode()) || Objects.equals(typeMail, MailType.APPROVE_PROGRAM.getCode())) {
                 contentHtml = contentHtml
@@ -176,7 +177,6 @@ public class MailServiceImpl implements MailService {
             } else {
                 contentHtml = contentHtml.replace("${reason}", "");
             }
-
 
             data.put("contentHtml", contentHtml);
             data.put("sender", mailTemplate.getSender());
