@@ -37,4 +37,12 @@ public class RegionCustomRepositoryImpl implements RegionCustomRepository {
         }
         return mongoTemplate.find(query, Region.class);
     }
+
+    @Override
+    public List<Region> getAllRegionCustom(String langCode) {
+        Criteria langCodeCriteria = Criteria.where("lang_code").is(langCode);
+        Criteria deletedAtCriteria = new Criteria().orOperator(Criteria.where(FIELD_DELETED).exists(false), Criteria.where(FIELD_DELETED).isNull());
+        Query query =  new Query(new Criteria().andOperator(langCodeCriteria, deletedAtCriteria));
+        return mongoTemplate.find(query, Region.class);
+    }
 }
