@@ -40,7 +40,7 @@ public class ProductPackageProgram {
     private List<ProductPackageProgramConfig> productPackageProgramConfigs = new ArrayList<>();
 
     @Column(name = "status", nullable = false)
-    private Integer status;          // 0: lưu nháp, 1: chờ duyệt, 2: đang chạy, 3: tạm dừng, 4: từ chối, 5: kết thúc
+    private Integer status;          // 0: lưu nháp, 1: chờ duyệt, 2: đang chạy, 3: tạm dừng, 4: từ chối, 5: kết thúc, 6: xóa
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
