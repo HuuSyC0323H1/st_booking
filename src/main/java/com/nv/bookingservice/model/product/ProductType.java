@@ -25,6 +25,8 @@ public class ProductType {
     @Column(length = 20)
     private String code;
 
+    private String icon;
+
     @Column(name = "product_type_logic_id")
     private Long productTypeLogicId;
 

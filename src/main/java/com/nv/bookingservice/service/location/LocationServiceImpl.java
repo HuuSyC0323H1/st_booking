@@ -103,8 +103,8 @@ public class LocationServiceImpl implements LocationService {
                     Map<String, Object> map = new HashMap<>();
                     map.put("id", region.getId());
                     map.put("address", region.getName());
-                    map.put("isSmall", false);
-                    map.put("background", applicationConfig.getCdnUrl() + applicationConfig.getBucketCms() + "/" + region.getLogo());
+                    map.put("isSmall", true);
+                    map.put("background", applicationConfig.getCdnUrl() + "/" + applicationConfig.getBucketCms() + "/" + region.getLogo());
                     return map;
                 }
         ).toList();

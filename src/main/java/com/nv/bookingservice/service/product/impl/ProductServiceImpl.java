@@ -16,6 +16,7 @@ import com.nv.bookingservice.infrastructure.rabbitmq.message.SentripNotifiMessag
 import com.nv.bookingservice.infrastructure.rabbitmq.message.UpdateRateMessage;
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.NotificationProducer;
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.SendFileTransferProducer;
+import com.nv.bookingservice.infrastructure.rabbitmq.producer.UpdateRateProducer;
 import com.nv.bookingservice.infrastructure.security.JwtTokenUtil;
 import com.nv.bookingservice.model.MailTemplate;
 import com.nv.bookingservice.model.document.Content;
@@ -105,6 +106,8 @@ public class ProductServiceImpl implements ProductService {
     private UserProxy userProxy;
     @Resource
     private NotificationProducer notificationProducer;
+    @Resource
+    private UpdateRateProducer updateRateProducer;
     @Resource
     private SendFileTransferProducer sendFileTransferProducer;
     @Resource
@@ -426,7 +429,7 @@ public class ProductServiceImpl implements ProductService {
                     // Cập nhật trạng thái product trên elk
                     case 3 -> updateStatusProductElk(productId);
                     // Cập nhật ẩn hiện product trên elk
-                    case 4 ->updateHideProductElk(productId);
+                    case 4 -> updateHideProductElk(productId);
                     default -> log.info("");
                 }
             } catch (Exception e) {
@@ -542,6 +545,7 @@ public class ProductServiceImpl implements ProductService {
             log.warn("Product with id {} not found form update status", productId);
         }
     }
+
     private void updateHideProductElk(Long productId) {
         Product product = productRepository.findById(productId).orElse(null);
         if (product == null) {
@@ -1502,6 +1506,7 @@ public class ProductServiceImpl implements ProductService {
     public void updateInfoProduct(UpdateRateMessage message) {
         try {
             productRepository.findById(Long.valueOf(message.getContentId())).ifPresentOrElse(product -> {
+                    if (!List.of("TICKET", "SPA").contains(product.getProductType().getCode())) {
                         Long commentCount = product.getCommentCount();
                         if (message.getType() > 0) {
                             product.setCommentCount(commentCount != null ? commentCount + 1 : 1);
@@ -1520,9 +1525,12 @@ public class ProductServiceImpl implements ProductService {
                         BigDecimal rate = BigDecimal.valueOf(countPoint / product.getCommentCount());
                         product.setRate(rate);
                         productRepository.save(product);
-                    },
-                    () -> log.warn("Update info product error: {} - {} with comment: {} - {} - {}", message.getContentId(), message.getContentType(),
-                            message.getCommentId(), message.getType(), message.getPostRate()));
+                    } else {
+                        updateRateProducer.sendToQueue(message);
+                    }
+                },
+                () -> log.warn("Update info product error: {} - {} with comment: {} - {} - {}", message.getContentId(), message.getContentType(),
+                        message.getCommentId(), message.getType(), message.getPostRate()));
         } catch (Exception e) {
             log.warn(e.getMessage());
         }

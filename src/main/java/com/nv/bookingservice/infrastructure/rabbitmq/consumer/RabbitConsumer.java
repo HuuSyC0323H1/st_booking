@@ -21,7 +21,7 @@ public class RabbitConsumer {
     @RabbitListener(queues = "${update.rate.service.queue}")
     public void message(UpdateRateMessage message) {
         log.info(message.toString());
-        if (message.getContentType().equals("service")) {
+        if (message.getContentType().equals("services")) {
             productService.updateInfoProduct(message);
         }
     }
