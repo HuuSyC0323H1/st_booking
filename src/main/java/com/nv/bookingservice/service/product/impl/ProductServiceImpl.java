@@ -1553,7 +1553,7 @@ public class ProductServiceImpl implements ProductService {
                 ProductType productType = mapProductType.getOrDefault(pe.getProductTypeId(), null);
                 ProductTypeView productTypeView = modelMapper.map(productType, ProductTypeView.class);
                 productInspirationPlaces.setProductType(productTypeView);
-                productInspirationPlaces.setImage(applicationConfig.getCdnUrl() + "/" + pe.getImage());
+                productInspirationPlaces.setImage(applicationConfig.getCdnUrl() + "/" +applicationConfig.getBucketService()+"/"+pe.getImage());
                 pe.getLocations().stream().filter(lo -> StringUtils.isNotBlank(lo.getAddress())).findFirst()
                         .ifPresent(location -> {
                             productInspirationPlaces.setLocationId(location.getId());

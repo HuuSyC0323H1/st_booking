@@ -1,19 +1,17 @@
 package com.nv.bookingservice.model.product;
 
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import lombok.*;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
 @Entity
-@Data
+@ToString(exclude = "productPackageProgram")
 public class ProductPackageProgramConfig {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
