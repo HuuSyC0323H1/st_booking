@@ -258,18 +258,22 @@ public class ProgramServiceImpl implements ProgramService {
         try {
             ProductPackageProgram detailProgram = productPackageProgramRepository.findById(id).orElseThrow(() -> new NVException(ErrorCode.PROGRAM_NOT_FOUND));
             Long getDetailProduct = detailProgram.getProductPackage().getProduct().getId();
+
             Product detailProduct = productRepository.findById(getDetailProduct).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
             ProgramFormCreate view = modelMapper.map(detailProduct, ProgramFormCreate.class);
+
             List<String> timeHourProduct = Arrays.stream(detailProduct.getStartHour().split(",")).map(String::trim).collect(Collectors.toList());
             view.setProductId(detailProduct.getId());
             view.setHours(timeHourProduct);
             view.setStartDate(detailProduct.getStartDate());
             view.setEndDate(detailProduct.getEndDate());
+
+
             List<ProgramForm> formPackage = detailProduct.getProductPackages().stream().map(data -> {
                 ProgramForm formItem = new ProgramForm();
                 formItem.setPackageId(data.getId());
                 List<ProductPackageProgramForm> programForms = new ArrayList<>();
-                data.getPackagePrograms().forEach(formProgram -> {
+                data.getPackagePrograms().stream().filter(pp -> Objects.equals(pp.getId(), id)).forEach(formProgram -> {
                     Map<String, List<ProductPackageProgramConfig>> formconfig = formProgram.getProductPackageProgramConfigs().stream().collect(Collectors.groupingBy(ProductPackageProgramConfig::getConfigName));
 
                     for (Map.Entry<String, List<ProductPackageProgramConfig>> entry : formconfig.entrySet()) {
@@ -408,6 +412,7 @@ public class ProgramServiceImpl implements ProgramService {
                                         if (dt.getHours() != null && !dt.getHours().isEmpty()) {
                                             newEntity.setHour(String.join(",", dt.getHours()));
                                         }
+                                        newEntity.setCreatedBy(request.getCreatedBy());
                                         newDayTimeList.add(newEntity);
                                     }
                                 });
