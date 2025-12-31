@@ -139,10 +139,10 @@ AND (:uuidAccount IS NULL OR p.createdBy= :uuidAccount)
     );
 
     @Query("""
-    SELECT MIN(op.price)
-    FROM ObjectPrice op
-    JOIN op.objectEntity oe
-    WHERE LOWER(oe.code) = 'adult'
+    SELECT MIN(ppo.listPrice)
+    FROM ProductPackageObject ppo
+    JOIN ppo.objectEntity oe
+    WHERE oe.code = 'ADULT'
 """)
     BigDecimal findMinAdultPrice();
 

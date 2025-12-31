@@ -485,15 +485,6 @@ public class ProductServiceImpl implements ProductService {
         }
     }
 
-    //    private void findLocationOfProduct(Product product, ProductElk productElk) {
-//        List<Locations> locations = product.getLocations().stream().map(pl -> {
-//            Locations location = modelMapper.map(pl, Locations.class);
-//            Content content = contentRepository.findContentById(pl.getIdLocation());
-//            location.setAddress(content.getMetaData().getAddress());
-//            return location;
-//        }).toList();
-//        productElk.setLocations(locations);
-//    }
     private void findLocationOfProduct(Product product, ProductElk productElk) {
         List<ProductLocation> productLocations =
                 productLocationRepository.findByProduct_Id(product.getId());
@@ -1552,7 +1543,7 @@ public class ProductServiceImpl implements ProductService {
         List<ProductInspirationPlaces> view = new ArrayList<>();
         if (!productElks.isEmpty()) {
             List<Long> productTypeId = productElks.stream().map(ProductElk::getProductTypeId).toList();
-
+            BigDecimal minAdultPrice = productRepository.findMinAdultPrice();
             List<ProductType> productTypes = productTypeRepository.findAllById(productTypeId);
             Map<Long, ProductType> mapProductType = productTypes.stream().collect(Collectors.toMap(ProductType::getId, u -> u));
             view = productElks.stream().map(pe -> {
@@ -1562,6 +1553,7 @@ public class ProductServiceImpl implements ProductService {
                 ProductTypeView productTypeView = modelMapper.map(productType, ProductTypeView.class);
                 productInspirationPlaces.setProductType(productTypeView);
                 productInspirationPlaces.setImage(applicationConfig.getCdnUrl() + "/" +applicationConfig.getBucketService()+"/"+pe.getImage());
+                productInspirationPlaces.setListPrice(minAdultPrice);
                 pe.getLocations().stream().filter(lo -> StringUtils.isNotBlank(lo.getAddress())).findFirst()
                         .ifPresent(location -> {
                             productInspirationPlaces.setLocationId(location.getId());
