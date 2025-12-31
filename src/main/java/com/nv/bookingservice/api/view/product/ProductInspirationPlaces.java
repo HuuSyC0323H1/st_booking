@@ -11,6 +11,7 @@ public class ProductInspirationPlaces {
     private String image;
     private String address;
     private Float rate;
+    private Boolean isHide;
     private Long commentCount;
     private Long listPrice;
     private String locationId;

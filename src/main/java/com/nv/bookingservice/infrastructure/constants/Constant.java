@@ -50,6 +50,7 @@ public class Constant {
         String REJECT_SERVICE = "REJECT_SERVICE";
         String SERVICE_SUCCESS_MERCHANT="SERVICE_SUCCESS_MERCHANT";
         String FIELD_STATUS = "status";
+        String FIELD_IS_HIDE="isHide";
         String FIELD_LOCATIONS = "locations";
         String FIELD_LANG_CODE = "lang_code";
         String FIELD_LOCATIONS_ID = "locations.id";

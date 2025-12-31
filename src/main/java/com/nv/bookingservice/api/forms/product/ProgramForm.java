@@ -1,6 +1,7 @@
     package com.nv.bookingservice.api.forms.product;
 
     import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+    import com.fasterxml.jackson.annotation.JsonInclude;
     import com.nv.bookingservice.infrastructure.constants.Message;
     import jakarta.validation.Valid;
     import jakarta.validation.constraints.NotEmpty;
@@ -17,12 +18,11 @@
     @NoArgsConstructor
     @AllArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonInclude(JsonInclude.Include.ALWAYS)
     public class ProgramForm {
 
-        @NotNull
         private Long packageId;
 
-        @NotNull(message = Message.NOT_NULL)
         @Valid
         private List<ProductPackageProgramForm> productPackageProgramForms;
     }
