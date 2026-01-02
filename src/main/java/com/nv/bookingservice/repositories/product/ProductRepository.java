@@ -160,7 +160,7 @@ AND (:uuidAccount IS NULL OR p.createdBy= :uuidAccount)
 
     @Query("""
     SELECT DISTINCT p FROM Product p JOIN ProductPackage pk ON pk.productId = p.id
-         JOIN ProductPackageProgram ppp ON ppp.productPackageId = pk.id
+         JOIN ProductPackageProgram ppp ON ppp.productId = p.id
     WHERE p.status = 2 ORDER BY RAND(:randomSeed)
     """)
     Page<Product> findRandomProductActive(

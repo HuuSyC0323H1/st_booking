@@ -35,8 +35,8 @@ public interface ObjectPriceRepository extends JpaRepository<ObjectPrice, Long> 
     @Query("""
     SELECT COUNT(op)
     FROM ObjectPrice op
-    JOIN op.productPackageProgram ppp
-    JOIN ppp.productPackage pp
+    JOIN op.productPackageProgramStage ppps
+    JOIN ppps.productPackage pp
     JOIN pp.product p
     WHERE p.id = :productId
       AND op.platformFee IS NULL

@@ -2,6 +2,7 @@ package com.nv.bookingservice.repositories.product;
 
 import com.nv.bookingservice.model.product.DayTimeOfPackage;
 import com.nv.bookingservice.model.product.ProductPackageProgram;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -19,63 +20,47 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
     @Query("""
                 SELECT ppp
                 FROM ProductPackageProgram ppp
-                JOIN ProductPackage pp ON ppp.productPackageId = pp.id
-                JOIN Product p ON pp.productId = p.id
+                JOIN Product p ON ppp.productId = p.id
                 WHERE
                     (
-                        :name IS NULL 
-                        OR :name = '' 
+                        :name IS NULL
+                        OR :name = ''
                         OR LOWER(p.name) LIKE LOWER(CONCAT('%', :name, '%'))
                     )
                     AND (
-                        :code IS NULL 
-                        OR :code = '' 
+                        :code IS NULL
+                        OR :code = ''
                         OR LOWER(ppp.code) LIKE LOWER(CONCAT('%', :code, '%'))
                     )
                     AND (
-                        :serviceType IS NULL 
+                        :serviceType IS NULL
                         OR p.productTypeId = :serviceType
                     )
                     AND (
-                        :uuidAccount IS NULL 
-                        OR p.createdBy = :uuidAccount
+                        :status IS NULL
+                        OR ppp.status = :status
                     )
                     AND (
-                        :status IS NULL 
-                        OR p.status = :status
-                    )
-                    AND (
-                        :supplier IS NULL 
-                        OR :supplier = '' 
-                        OR ppp.createdBy = :supplier
+                        :uuidAccount IS NULL
+                        OR :uuidAccount = ''
+                        OR ppp.createdBy = :uuidAccount
                     )
                     AND (
                         (:start IS NULL AND :end IS NULL)
                         OR (ppp.createdAt >= :start AND ppp.createdAt < :end)
                     )
-                                ORDER BY ppp.createdAt DESC 
+                                ORDER BY ppp.createdAt DESC
             """)
-    List<ProductPackageProgram> searchProgram(
+    Page<ProductPackageProgram> searchProgram(
             String name,
             String code,
             Integer serviceType,
             LocalDateTime start,
             LocalDateTime end,
             Integer status,
-            String supplier,
             String uuidAccount,
             Pageable pageable
     );
-
-
-    @Query("""
-                SELECT DISTINCT p.createdBy
-                FROM ProductPackageProgram ppp
-                JOIN ProductPackage pp ON ppp.productPackageId = pp.id
-                JOIN Product p ON pp.productId = p.id
-            """)
-    List<String> findUserIdsByProgramCriteria();
-
 
     @Query("""
             SELECT ppp.code FROM  ProductPackageProgram ppp WHERE ppp.code LIKE :prefix% ORDER BY ppp.code DESC LIMIT 1
@@ -85,10 +70,10 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
     @Query(value = """
                 SELECT DISTINCT dtop.*
                 FROM product_package_program ppp
-                JOIN product_package pp ON pp.id = ppp.id_product_package
-                JOIN day_time_of_package dtop ON dtop.id_product_package_program = ppp.id
+                Join product_package_program_stages ppps on ppps.id_product_package_program = ppp.id
+                JOIN day_time_of_package dtop ON dtop.id_product_package_program_stage = ppps.id
                 WHERE ppp.status = 2
-                  AND pp.id_product = :productId
+                  AND ppp.id_product = :productId
                   AND :date BETWEEN dtop.start_date AND dtop.end_date
             """, nativeQuery = true)
     List<DayTimeOfPackage> findProgramByProductAndDate(

@@ -11,23 +11,21 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @Builder
 @Entity
-@ToString(exclude = "productPackageProgram")
 public class ProductPackageProgramConfig {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    private String configName;
-
-    @Column(name = "type")
-    private Integer type;
-
-    @Column(name = "id_product_package_program", insertable = false, updatable = false)
-    private Long productPackageProgramId;
+    @Column(name = "id_product_package_program_stage", insertable = false, updatable = false)
+    private Long productPackageProgramStageId;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "id_product_package_program", referencedColumnName = "id")
-    private ProductPackageProgram productPackageProgram;
+    @JoinColumn(name = "id_product_package_program_stage", referencedColumnName = "id")
+    private ProductPackageProgramStages productPackageProgramStage;
+
+    private String configName;
+
+    private Integer type;
 
     private String name;  //ignoreWeekend: Trừ tất cả ngày cuối tuần ( T7&CN),          ignoreHolliday: Trừ tất cả ngày lễ,         ignoreTimeRange: Trừ khoảng thời gian tự chọn,          ignoreOption: Trừ ngày tự chọn
 

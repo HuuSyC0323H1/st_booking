@@ -5,7 +5,6 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.nv.bookingservice.infrastructure.constants.Message;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -24,6 +23,10 @@ import java.util.List;
 public class ProgramFormCreate {
 
     private Long productId;
+
+    private Long programId;
+
+    private String code;
 
     private Integer status;
 
