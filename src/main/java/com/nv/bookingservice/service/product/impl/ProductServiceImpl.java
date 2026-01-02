@@ -4,7 +4,6 @@ import com.google.gson.Gson;
 import com.nv.bookingservice.api.forms.product.*;
 import com.nv.bookingservice.api.view.product.*;
 import com.nv.bookingservice.api.view.productPackage.PackageInfoInDetailProduct;
-import com.nv.bookingservice.api.view.user.UserInfo;
 import com.nv.bookingservice.api.view.user.UserMerchantInfoRes;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.config.EntityPageIntoDtoPage;
@@ -48,7 +47,6 @@ import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.modelmapper.ModelMapper;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.*;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
@@ -142,14 +140,14 @@ public class ProductServiceImpl implements ProductService {
     private NotificationService notificationService;
     @Resource
     private ProductPackageProgramStagesRepository productPackageProgramStagesRepository;
+    @Resource
+    private ProvinceRepository provinceRepository;
+    @Resource
+    private WardRepository wardRepository;
+    @Resource
+    private DayTimeOfPackageRepository dayTimeOfPackageRepository;
 
     private final Random random = new Random();
-    @Autowired
-    private ProvinceRepository provinceRepository;
-    @Autowired
-    private WardRepository wardRepository;
-    @Autowired
-    private DayTimeOfPackageRepository dayTimeOfPackageRepository;
 
     @Override
     @Transactional
@@ -158,10 +156,9 @@ public class ProductServiceImpl implements ProductService {
         LocalDateTime now = LocalDateTime.now();
         List<String> urlFile = new ArrayList<>();
         Boolean productTicketAndSpa = false;
-        ProductType productType = null;
+        ProductType productType = productTypeRepository.findById(request.getProductTypeId())
+                .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND));
         if (request.getStatus() != 0) {
-            productType = productTypeRepository.findById(request.getProductTypeId())
-                    .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND));
             if (List.of("TICKET", "SPA").contains(productType.getCode())) {
                 productTicketAndSpa = true;
                 if (request.getProductLocations().size() > 1) throw new NVException(ErrorCode.ONLY_ONE_POINT_ASSIGNED);
@@ -1280,7 +1277,7 @@ public class ProductServiceImpl implements ProductService {
                                         .flatMap(pkg -> pkg.getProductPackageObjects().stream())
                                         .toList()
                         ));
-        return entityPageIntoDtoPage.mapFilterEntityPageIntoDtoPages(productPage, null,
+        return entityPageIntoDtoPage.mapFilterEntityPageIntoDtoPages(productPage,
                 product -> mapProductCardViewFormProduct(langCode, product, map, minPrice, maxPrice, null, null),
                 buildProductCardComparator(filterSort), pageable);
     }
@@ -1345,6 +1342,11 @@ public class ProductServiceImpl implements ProductService {
                 detailProductViewApp.setDistanceToCenter(contentElk.getMetaData().getDistanceToCenter());
             }
             detailProductViewApp.setDistanceText("Cách Trung Tâm tp");
+            detailProductViewApp.setUrlImage(contentElk.getThumbnails()
+                    .stream()
+                    .map(st -> getLinkFullCdn(applicationConfig.getBucketCms(), st))
+                    .toList()
+            );
         } else {
             List<ProductPackageUpPointView> upPointViews = product.getProductPackages()
                     .stream()
@@ -1375,9 +1377,20 @@ public class ProductServiceImpl implements ProductService {
                     }).toList();
 
             detailProductViewApp.setProductSchedules(scheduleViews);
+            detailProductViewApp.setUrlImage(Arrays.stream(product.getThumbnail().split(","))
+                    .map(st -> getLinkFullCdn(applicationConfig.getBucketService(), st))
+                    .toList()
+            );
         }
         List<ProductImagesDescription> imagesDescriptions = productImagesDescriptionRepository.findAByProductId(id);
-        List<ProductImagesView> imagesViews = imagesDescriptions.stream().map(cp -> modelMapper.map(cp, ProductImagesView.class)).toList();
+        List<ProductImagesView> imagesViews = imagesDescriptions.
+                stream()
+                .map(cp -> {
+                    ProductImagesView productImagesView = modelMapper.map(cp, ProductImagesView.class);
+                    productImagesView.setUrl(getLinkFullCdn(applicationConfig.getBucketService(), cp.getUrl()));
+                    return productImagesView;
+                })
+                .toList();
 
         BigDecimal minAdultPrice = product.getProductPackages().stream()
                 .flatMap(pkg -> pkg.getProductPackageObjects().stream())
@@ -1520,7 +1533,7 @@ public class ProductServiceImpl implements ProductService {
         return Map.of(
                 "id", product.getId(),
                 "isHide", product.getIsHide(),
-                "statusText", product.getIsHide() ? "On" : "Off"
+                "statusText", Boolean.TRUE.equals(product.getIsHide()) ? "On" : "Off"
         );
     }
 
@@ -1638,7 +1651,7 @@ public class ProductServiceImpl implements ProductService {
                                         .toList()
                         ));
 
-        return entityPageIntoDtoPage.mapFilterEntityPageIntoDtoPages(productPage, null,
+        return entityPageIntoDtoPage.mapFilterEntityPageIntoDtoPages(productPage,
                 product -> mapProductCardViewFormProduct(langCode, product, map, null, null, latitude, longitude),
                 buildProductCardComparator(null), pageable);
     }

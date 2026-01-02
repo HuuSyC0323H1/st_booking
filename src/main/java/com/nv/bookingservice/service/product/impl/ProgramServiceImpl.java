@@ -466,7 +466,7 @@ public class ProgramServiceImpl implements ProgramService {
                                         ObjectPrice newEntity = modelMapper.map(cp, ObjectPrice.class);
                                         newEntity.setProductPackageProgramStage(programStages);
                                         newEntity.setCreatedAt(newUpdateTime);
-                                        newEntity.setUpdatedAt(newUpdateTime);
+                                        newEntity.setCreatedBy(request.getCreatedBy());
                                         newPriceList.add(newEntity);
                                     }
                                 });
