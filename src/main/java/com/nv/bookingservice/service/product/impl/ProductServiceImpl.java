@@ -34,6 +34,7 @@ import com.nv.bookingservice.repositories.nosql.RegionCustomRepository;
 import com.nv.bookingservice.repositories.product.*;
 import com.nv.bookingservice.service.BookingCommandService;
 import com.nv.bookingservice.service.MailService;
+import com.nv.bookingservice.service.NotificationService;
 import com.nv.bookingservice.service.product.ProductService;
 import com.nv.bookingservice.utils.SecurityUtils;
 import com.nv.bookingservice.utils.Utils;
@@ -132,6 +133,10 @@ public class ProductServiceImpl implements ProductService {
     private ContentElkRepositoryCustom elkContentRepo;
     @Resource
     private ProductPackageProgramRepository productPackageProgramRepository;
+    @Resource
+    private NotificationService notificationService;
+    @Resource
+    private ProductPackageProgramStagesRepository productPackageProgramStagesRepository;
 
     private final Random random = new Random();
 
@@ -335,7 +340,7 @@ public class ProductServiceImpl implements ProductService {
         // Move files from tmp folder -> service
         urlFile.forEach(url -> sendFileTransferProducer.sendToQueue(url, url, applicationConfig.getBucketTmp(), applicationConfig.getBucketService()));
         //Gửi thông báo và mail đến admin
-        sendNotificationAndMail(product, httpServletRequest);
+        notificationService.sendNotificationAndMail(product, null, httpServletRequest, MailType.APPROVE_SERVICE.getCode());
 
         pushProductElk(1, productId);
         return product;
@@ -377,42 +382,6 @@ public class ProductServiceImpl implements ProductService {
 
             if (CollectionUtils.isEmpty(pkg.getPackageSurcharges())) {
                 throw new NVException(ErrorCode.PACKAGE_SURCHARGE_NOT_EMPTY);
-            }
-        }
-    }
-
-    private void sendNotificationAndMail(Product product, HttpServletRequest httpServletRequest) {
-        if (product.getStatus() == 1) {
-            String token = SecurityUtils.getTokenFormHttpServletRequest(httpServletRequest);
-            String accountUuid = product.getCreatedBy();
-            if (io.micrometer.common.util.StringUtils.isBlank(accountUuid)) return;
-            UserMerchantInfoRes merchant = userProxy.getUserByUuid(accountUuid);
-            if (merchant.getMerchant() == null) throw new NVException(ErrorCode.SC_UNAUTHORIZED);
-            Map<String, Object> data = new HashMap<>();
-            data.put("code", Constant.KeyAvailable.APPROVE_SERVICE);
-            List<UserInfo> userInfos = userProxy.getUserAdmin(token);
-            List<Map<String, Object>> accounts = new ArrayList<>();
-            for (UserInfo userInfo : userInfos) {
-                if (userInfo != null && StringUtils.isNotBlank(userInfo.getEmail()) &&
-                        (Constant.Account.ADMIN_INTERNAL_USER_SYSTEM.equals(userInfo.getRole()) || Constant.Account.ADMIN_INTERNAL_TOUR.equals(userInfo.getRole()))
-                        && merchant.getMerchant() != null && StringUtils.isNotBlank(merchant.getMerchant().getNameBusiness())
-                ) {
-                    MailTemplate mailTemplate = mailTemplateRepository.findByCode(MailType.APPROVE_SERVICE.getCode());
-                    mailService.sendMail(mailTemplate, MailType.APPROVE_SERVICE.getCode(), userInfo.getEmail(), product, new ApproveForm(), new ProductPackageProgram(), merchant.getMerchant().getNameBusiness());
-                    Map<String, Object> account = new HashMap<>();
-                    account.put("uuid", userInfo.getUuid());
-                    accounts.add(account);
-                }
-            }
-            data.put("serviceId", product.getId());
-            data.put("serviceName", product.getName());
-            data.put("accounts", accounts);
-            data.put("langCode", "vi");
-            if (!accounts.isEmpty()) {
-                SentripNotifiMessage sentripNotifiMessage = new SentripNotifiMessage();
-                sentripNotifiMessage.setData(data);
-                sentripNotifiMessage.setNotificationType("SERVICE");
-                notificationProducer.sendToQueue(sentripNotifiMessage);
             }
         }
     }
@@ -950,9 +919,6 @@ public class ProductServiceImpl implements ProductService {
                 )
                 .name(product.getName())
                 .code(product.getCode())
-                .startDate(product.getStartDate())
-                .endDate(product.getEndDate())
-                .startHour(product.getStartHour())
                 .status(product.getStatus())
                 .timeDay(product.getTimeDay())
                 .timeNight(product.getTimeNight())
@@ -1358,39 +1324,39 @@ public class ProductServiceImpl implements ProductService {
             historyUserProductRepository.save(history);
         }
         DetailProductViewApp detailProductViewApp = modelMapper.map(product, DetailProductViewApp.class);
-        if (List.of("TICKET", "SPA").contains(product.getProductType().getCode())) {
-            ContentElk contentElk = contentElkRepository.findById(product.getLocations().getFirst().getIdLocation()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_LOCATION_NOT_FOUND));
-            detailProductViewApp.setDescription(contentElk.getDescription());
-            detailProductViewApp.setShortDescription(contentElk.getShortDescription());
-            if (contentElk.getMetaData() != null) {
-                detailProductViewApp.setAddress(contentElk.getMetaData().getAddress());
-                detailProductViewApp.setDistanceToCenter(contentElk.getMetaData().getDistanceToCenter());
-            }
-            detailProductViewApp.setDistanceText("Cách Trung Tâm tp");
-        }
-        List<ProductImagesDescription> imagesDescriptions = productImagesDescriptionRepository.findAByProductId(id);
-        List<ProductImagesView> imagesViews = imagesDescriptions.stream().map(cp -> modelMapper.map(cp, ProductImagesView.class)).toList();
-
-        BigDecimal minAdultPrice = product.getProductPackages().stream()
-                .flatMap(pkg -> pkg.getPackagePrograms().stream())
-                .flatMap(program -> program.getObjectPrices().stream())
-                .filter(op -> Constant.ObjectEntity.ObjectCode.ADULT.equals(op.getObjectEntity().getCode()))
-                .map(ObjectPrice::getPrice)
-                .min(BigDecimal::compareTo)
-                .orElse(null);
-
-        List<Long> productTypePolicy = detailProductViewApp.getProductPolicies().stream().map(ProductPoliciesView::getProductTypePolicyId).toList();
-        List<ProductTypePolicy> productTypePolicyList = productTypePolicyRepository.findAllById(productTypePolicy);
-        Map<Long, ProductTypePolicy> mapProductTypePolicy = productTypePolicyList.stream().collect(
-                Collectors.toMap(ProductTypePolicy::getId, u -> u, (a, b) -> a));
-        for (ProductPoliciesView productPoliciesView : detailProductViewApp.getProductPolicies()) {
-            ProductTypePolicy policy = mapProductTypePolicy.get(productPoliciesView.getProductTypePolicyId());
-            productPoliciesView.setName(policy != null ? policy.getName() : "Chính sách áp dụng");
-        }
-
-        detailProductViewApp.setProductImages(imagesViews);
-        detailProductViewApp.setListPrice(minAdultPrice);
-        detailProductViewApp.setBookedCount(80000);
+//        if (List.of("TICKET", "SPA").contains(product.getProductType().getCode())) {
+//            ContentElk contentElk = contentElkRepository.findById(product.getLocations().getFirst().getIdLocation()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_LOCATION_NOT_FOUND));
+//            detailProductViewApp.setDescription(contentElk.getDescription());
+//            detailProductViewApp.setShortDescription(contentElk.getShortDescription());
+//            if (contentElk.getMetaData() != null) {
+//                detailProductViewApp.setAddress(contentElk.getMetaData().getAddress());
+//                detailProductViewApp.setDistanceToCenter(contentElk.getMetaData().getDistanceToCenter());
+//            }
+//            detailProductViewApp.setDistanceText("Cách Trung Tâm tp");
+//        }
+//        List<ProductImagesDescription> imagesDescriptions = productImagesDescriptionRepository.findAByProductId(id);
+//        List<ProductImagesView> imagesViews = imagesDescriptions.stream().map(cp -> modelMapper.map(cp, ProductImagesView.class)).toList();
+//
+//        BigDecimal minAdultPrice = product.getProductPackages().stream()
+//                .flatMap(pkg -> pkg.getPackagePrograms().stream())
+//                .flatMap(program -> program.getObjectPrices().stream())
+//                .filter(op -> Constant.ObjectEntity.ObjectCode.ADULT.equals(op.getObjectEntity().getCode()))
+//                .map(ObjectPrice::getPrice)
+//                .min(BigDecimal::compareTo)
+//                .orElse(null);
+//
+//        List<Long> productTypePolicy = detailProductViewApp.getProductPolicies().stream().map(ProductPoliciesView::getProductTypePolicyId).toList();
+//        List<ProductTypePolicy> productTypePolicyList = productTypePolicyRepository.findAllById(productTypePolicy);
+//        Map<Long, ProductTypePolicy> mapProductTypePolicy = productTypePolicyList.stream().collect(
+//                Collectors.toMap(ProductTypePolicy::getId, u -> u, (a, b) -> a));
+//        for (ProductPoliciesView productPoliciesView : detailProductViewApp.getProductPolicies()) {
+//            ProductTypePolicy policy = mapProductTypePolicy.get(productPoliciesView.getProductTypePolicyId());
+//            productPoliciesView.setName(policy != null ? policy.getName() : "Chính sách áp dụng");
+//        }
+//
+//        detailProductViewApp.setProductImages(imagesViews);
+//        detailProductViewApp.setListPrice(minAdultPrice);
+//        detailProductViewApp.setBookedCount(80000);
         return detailProductViewApp;
     }
 
@@ -1744,20 +1710,20 @@ public class ProductServiceImpl implements ProductService {
         List<DayTimeOfPackage> dayTimeOfPackages =
                 productPackageProgramRepository.findProgramByProductAndDate(id, date);
 
-        Set<Long> programIds = dayTimeOfPackages.stream()
-                .map(DayTimeOfPackage::getProductPackageProgramId)
+        Set<Long> programStageIds = dayTimeOfPackages.stream()
+                .map(DayTimeOfPackage::getProductPackageProgramStageId)
                 .collect(Collectors.toSet());
 
-        Map<Long, ProductPackageProgram> programMap =
-                productPackageProgramRepository.findAllByIdInDayTimeOfPackage(programIds)
+        Map<Long, ProductPackageProgramStages> programStagesMap =
+                productPackageProgramStagesRepository.findAllByIdIn(programStageIds)
                         .stream()
-                        .collect(Collectors.toMap(ProductPackageProgram::getId, p -> p));
+                        .collect(Collectors.toMap(ProductPackageProgramStages::getId, p -> p));
 
         Map<String, PackageInfoInDetailProduct.PackageTime> packageTimeMap = new HashMap<>();
 
         dayTimeOfPackages.forEach(dtop -> {
-            ProductPackageProgram program = programMap.get(dtop.getProductPackageProgramId());
-            if (program == null) return;
+            ProductPackageProgramStages programStages = programStagesMap.get(dtop.getProductPackageProgramStageId());
+            if (programStages == null) return;
 
             String[] hourArr = dtop.getHour().split(",");
 
@@ -1775,11 +1741,11 @@ public class ProductServiceImpl implements ProductService {
                         });
 
                 PackageInfoInDetailProduct.ProductPackageDto dto = new PackageInfoInDetailProduct.ProductPackageDto();
-                dto.setPackageId(program.getProductPackage().getId());
-                dto.setPackageName(program.getProductPackage().getName());
+                dto.setPackageId(programStages.getProductPackage().getId());
+                dto.setPackageName(programStages.getProductPackage().getName());
                 dto.setDiscount(null);
 
-                List<PackageInfoInDetailProduct.PackageSurchargeDto> groupPackageSurcharges = program.getProductPackage().getPackageSurcharges()
+                List<PackageInfoInDetailProduct.PackageSurchargeDto> groupPackageSurcharges = programStages.getProductPackage().getPackageSurcharges()
                         .stream()
                         .map(ps -> modelMapper.map(ps, PackageInfoInDetailProduct.PackageSurchargeDto.class)).toList();
 
@@ -1789,14 +1755,14 @@ public class ProductServiceImpl implements ProductService {
                                 .map(e -> new PackageInfoInDetailProduct.GroupPackageSurchargeDto(e.getKey(), e.getValue()))
                                 .toList();
 
-                Map<Long, ProductPackageObject> objectMap = program.getProductPackage().getProductPackageObjects()
+                Map<Long, ProductPackageObject> objectMap = programStages.getProductPackage().getProductPackageObjects()
                         .stream()
                         .filter(ppo -> ppo.getObjectEntity() != null)
                         .collect(Collectors.toMap(
                                 ppo -> ppo.getObjectEntity().getId(),
                                 Function.identity()
                         ));
-                List<PackageInfoInDetailProduct.ObjectPricesView> objectPricesViews = program.getObjectPrices().stream().map(op -> {
+                List<PackageInfoInDetailProduct.ObjectPricesView> objectPricesViews = programStages.getObjectPrices().stream().map(op -> {
                     BigDecimal price;
                     ProductPackageObject basePrice = objectMap.getOrDefault(op.getObjectId(), null);
                     BigDecimal opPrice = op.getPrice();

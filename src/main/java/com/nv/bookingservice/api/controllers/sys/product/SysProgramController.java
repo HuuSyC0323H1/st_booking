@@ -5,6 +5,7 @@ import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.service.product.ProgramService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Pageable;
@@ -24,20 +25,21 @@ public class SysProgramController {
     private ProgramService programService;
 
     @PostMapping("/create")
-    public ResponseObject createProgram(@RequestBody @Valid ProgramFormCreate request) {
-        return new ResponseObject(programService.createProgram(request));
+    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).CREATE_PRO)")
+    public ResponseObject createProgram(@RequestBody @Valid ProgramFormCreate programFormCreate, HttpServletRequest request) {
+        return new ResponseObject(programService.createProgram(programFormCreate, request));
     }
 
     @GetMapping("/list")
+    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE_PRO)")
     public ResponseObject getSaleOpeningList(@RequestParam(value = "name", required = false) String name,
                                              @RequestParam(value = "code", required = false) String code,
                                              @RequestParam(value = "type", required = false) Integer serviceType,
                                              @RequestParam(value = "startDate", required = false) LocalDate startDate,
                                              @RequestParam(value = "endDate", required = false) LocalDate endDate,
                                              @RequestParam(value = "status", required = false) Integer status,
-                                             @RequestParam(value = "supplier", required = false) String supplier,
                                              Pageable pageable) {
-        return new ResponseObject(programService.getSaleOpenService(name, code, serviceType, startDate,endDate , status, supplier, pageable));
+        return new ResponseObject(programService.getSaleOpenService(name, code, serviceType, startDate,endDate , status, pageable));
     }
 
     @GetMapping("/detail")
@@ -52,12 +54,13 @@ public class SysProgramController {
     }
 
     @PostMapping("/update")
+    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).EDIT_PRO)")
     public ResponseObject updateProgram(@RequestBody @Valid ProgramFormCreate request) {
         return new ResponseObject(programService.updateProgram(request));
     }
 
     @PostMapping("/clone/{id}")
-
+    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).CREATE_PRO)")
     public ResponseObject updateProgram(@PathVariable Long id) {
         return new ResponseObject(programService.cloneProgram(id));
     }
@@ -69,6 +72,7 @@ public class SysProgramController {
     }
 
     @PostMapping("/delete/{id}")
+    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).DELETE_PRO)")
     public ResponseObject deleteProgram(@PathVariable Long id) {
         programService.deleteProgram(id);
         return new ResponseObject(true);

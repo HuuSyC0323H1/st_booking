@@ -11,7 +11,6 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @Builder
 @Entity
-@ToString(exclude = {"productPackageProgram"})
 @Table(name = "day_time_of_package")
 public class DayTimeOfPackage {
 
@@ -19,12 +18,12 @@ public class DayTimeOfPackage {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "id_product_package_program", insertable = false, updatable = false)
-    private Long productPackageProgramId;
+    @Column(name = "id_product_package_program_stage", insertable = false, updatable = false)
+    private Long productPackageProgramStageId;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "id_product_package_program", referencedColumnName = "id")
-    private ProductPackageProgram productPackageProgram;
+    @JoinColumn(name = "id_product_package_program_stage", referencedColumnName = "id")
+    private ProductPackageProgramStages productPackageProgramStage;
 
     @Column(name = "start_date", nullable = false)
     private LocalDate startDate;

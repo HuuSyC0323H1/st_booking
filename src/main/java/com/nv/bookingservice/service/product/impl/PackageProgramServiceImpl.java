@@ -54,13 +54,17 @@ public class PackageProgramServiceImpl implements PackageProgramService {
         ProductPackageProgram program =
                 productPackageProgramRepository.findById(request.getId())
                         .orElseThrow(() -> new NVException(ErrorCode.PROGRAM_NOT_FOUND));
+        Product product = productRepository.findById(program.getProductId())
+                .orElseThrow(
+                        () -> new NVException(ErrorCode.PRODUCT_NOT_FOUND)
+                );
+
         ProgramStatus newStatus = ProgramStatus.fromValue(request.getStatus());
         if (newStatus != ProgramStatus.RUNNING
                 && newStatus != ProgramStatus.REJECTED
                 && newStatus != ProgramStatus.PENDING) {
             throw new NVException(ErrorCode.INVALID_STATUS);
         }
-        Product product = program.getProductPackage().getProduct();
         if (newStatus == ProgramStatus.RUNNING) {
             verifyopenSale(product.getId().intValue());
         }

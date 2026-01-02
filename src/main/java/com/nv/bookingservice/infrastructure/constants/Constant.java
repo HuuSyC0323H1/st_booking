@@ -47,6 +47,7 @@ public class Constant {
 
     public interface KeyAvailable {
         String APPROVE_SERVICE = "APPROVE_SERVICE";
+        String APPROVE_PROGRAM = "APPROVE_PROGRAM";
         String REJECT_SERVICE = "REJECT_SERVICE";
         String SERVICE_SUCCESS_MERCHANT="SERVICE_SUCCESS_MERCHANT";
         String FIELD_STATUS = "status";

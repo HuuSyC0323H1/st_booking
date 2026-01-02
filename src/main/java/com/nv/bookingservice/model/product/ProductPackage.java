@@ -3,7 +3,6 @@ package com.nv.bookingservice.model.product;
 import jakarta.persistence.*;
 import lombok.*;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -13,7 +12,7 @@ import java.util.List;
 @AllArgsConstructor
 @Builder
 @Entity
-@ToString(exclude = {"upPoints", "groupPackageSchedules", "productPackageObjects", "packageSurcharges", "packagePrograms"})
+@ToString(exclude = {"upPoints", "groupPackageSchedules", "productPackageObjects", "packageSurcharges"})
 @Table(name = "product_package")
 public class ProductPackage {
     @Id
@@ -42,10 +41,6 @@ public class ProductPackage {
     @OneToMany(mappedBy = "productPackage", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private List<ProductPackageSurcharge> packageSurcharges = new ArrayList<>();
-
-    @OneToMany(mappedBy = "productPackage", cascade = CascadeType.ALL, orphanRemoval = true)
-    @Builder.Default
-    private List<ProductPackageProgram> packagePrograms = new ArrayList<>();
 
     @Column(length = 20, nullable = false, unique = true)
     private String code;
