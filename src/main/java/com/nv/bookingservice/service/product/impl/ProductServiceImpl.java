@@ -1267,7 +1267,13 @@ public class ProductServiceImpl implements ProductService {
             historySearch.setCreated(LocalDate.now());
             historyUserProductRepository.save(historySearch);
         }
-        Page<Product> productPage = findPageProductBy(isFavorite, keyword, productType, rate, locationName, pageable);
+
+        List<String> productTypes = null;
+        if (StringUtils.isNotBlank(productType)) {
+            productTypes = Arrays.asList(productType.split(","));
+        }
+
+        Page<Product> productPage = findPageProductBy(isFavorite, keyword, productTypes, rate, locationName, pageable);
 
         Map<Long, List<ProductPackageObject>> map =
                 productPage.stream()
@@ -1277,12 +1283,12 @@ public class ProductServiceImpl implements ProductService {
                                         .flatMap(pkg -> pkg.getProductPackageObjects().stream())
                                         .toList()
                         ));
-        return entityPageIntoDtoPage.mapFilterEntityPageIntoDtoPages(productPage,
+        return entityPageIntoDtoPage.mapFilterEntityPageIntoDtoPages(productPage, null,
                 product -> mapProductCardViewFormProduct(langCode, product, map, minPrice, maxPrice, null, null),
                 buildProductCardComparator(filterSort), pageable);
     }
 
-    private Page<Product> findPageProductBy(Boolean isFavorite, String keyword, String productType, Double rate, String locationName, Pageable pageable) {
+    private Page<Product> findPageProductBy(Boolean isFavorite, String keyword, List<String> productTypes, Double rate, String locationName, Pageable pageable) {
         Page<Product> productPage;
         if (Boolean.FALSE.equals(isFavorite)) {
             List<String> idLocationList = new ArrayList<>();
@@ -1294,10 +1300,6 @@ public class ProductServiceImpl implements ProductService {
                 List<String> locationNames = Arrays.asList(locationName.split(","));
                 List<ContentElk> contentElkList = elkContentRepo.getListContentByListLocationInAddress(locationNames);
                 idLocationList.addAll(contentElkList.stream().map(ContentElk::getId).toList());
-            }
-            List<String> productTypes = null;
-            if (StringUtils.isNotBlank(productType)) {
-                productTypes = Arrays.asList(productType.split(","));
             }
             productPage = productRepository.searchByNameOrLocation(keyword, productTypes, idLocationList.isEmpty() ? null : idLocationList, rate, pageable);
 
@@ -1314,15 +1316,16 @@ public class ProductServiceImpl implements ProductService {
         }
         return switch (filterSort) {
             case 2 -> Comparator.comparing(ProductCardView::getListPrice, Comparator.nullsLast(BigDecimal::compareTo));
-            case 3 ->
-                    Comparator.comparing(ProductCardView::getRate, Comparator.nullsLast(BigDecimal::compareTo).reversed());
-            default -> null;
+            case 3 -> Comparator.comparing(ProductCardView::getRate, Comparator.nullsLast(BigDecimal::compareTo).reversed());
+            default -> Comparator.comparing(ProductCardView::getIsTrend, Comparator.nullsLast(Boolean::compareTo).reversed());
         };
     }
 
     @Override
     public DetailProductViewApp getDetailProduct(Long id, String langCode, HttpServletRequest header) {
         Product product = productRepository.findById(id).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
+        Boolean checkProductActiveSale = productPackageProgramRepository.existsProductPackageProgramsByProductIdAndStatus(id, 2);
+        if (Boolean.FALSE.equals(checkProductActiveSale)) throw new NVException(ErrorCode.PRODUCT_NOT_ACTIVE_SALE);
         String requestTokenHeader = header.getHeader("NVTRAVEL-TOKEN");
         if (!StringUtils.isBlank(requestTokenHeader)) {
             JwtUser jwtUser = jwtTokenUtil.getJwUserFromToken(requestTokenHeader);
@@ -1652,7 +1655,7 @@ public class ProductServiceImpl implements ProductService {
                                         .toList()
                         ));
 
-        return entityPageIntoDtoPage.mapFilterEntityPageIntoDtoPages(productPage,
+        return entityPageIntoDtoPage.mapFilterEntityPageIntoDtoPages(productPage, null,
                 product -> mapProductCardViewFormProduct(langCode, product, map, null, null, latitude, longitude),
                 buildProductCardComparator(null), pageable);
     }
@@ -1886,5 +1889,25 @@ public class ProductServiceImpl implements ProductService {
                         .toList()
         );
         return packageInfoInDetailProduct;
+    }
+
+    @Override
+    public Page<ProductCardView> getPageAttractionsTop(Long id, String locationName, String langCode, Pageable pageable, HttpServletRequest header) {
+        List<String> productTypes = new ArrayList<>();
+        productTypes.addAll(codeProductType().getOrDefault(2, List.of()));
+        productTypes.addAll(codeProductType().getOrDefault(3, List.of()));
+        Page<Product> productPage = findPageProductBy(false, locationName, productTypes, null, locationName, pageable);
+
+        Map<Long, List<ProductPackageObject>> map =
+                productPage.stream()
+                        .collect(Collectors.toMap(
+                                Product::getId,
+                                product -> product.getProductPackages().stream()
+                                        .flatMap(pkg -> pkg.getProductPackageObjects().stream())
+                                        .toList()
+                        ));
+        return entityPageIntoDtoPage.mapFilterEntityPageIntoDtoPages(productPage, p -> !p.getId().equals(id),
+                product -> mapProductCardViewFormProduct(langCode, product, map, null, null, null, null),
+                buildProductCardComparator(0), pageable);
     }
 }

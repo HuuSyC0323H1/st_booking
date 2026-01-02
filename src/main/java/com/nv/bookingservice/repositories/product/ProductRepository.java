@@ -11,7 +11,6 @@ import org.springframework.stereotype.Repository;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
 
 @Repository
 @SuppressWarnings({"java:S107"})
@@ -37,11 +36,11 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
         )
         AND (
             :productTypes IS NULL
-            OR pt.code IN :productTypes
+            OR (p.code IS NOT NULL AND p.code >= :productTypes)
         )
         AND (
             :rate IS NULL
-            OR p.rate = :rate
+            OR (p.rate IS NOT NULL AND p.rate >= :rate)
         )
         AND ppp.status = 2 AND p.isHide = false
     """, countQuery = """
@@ -53,6 +52,10 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
         WHERE p.status = 2
           AND p.isHide = false
           AND ppp.status = 2
+          AND ( :keyword IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%')) OR LOWER(pl.nameLocation) LIKE LOWER(CONCAT('%', :keyword, '%')) )
+          AND ( :locationIds IS NULL OR pl.idLocation IN :locationIds )
+          AND ( :productTypes IS NULL OR (p.code IS NOT NULL AND p.code >= :productTypes) )
+          AND ( :rate IS NULL OR (p.rate IS NOT NULL AND p.rate >= :rate) )
     """)
     Page<Product> searchByNameOrLocation(
             @Param("keyword") String keyword,
@@ -65,59 +68,12 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     @Query("""
         SELECT p
         FROM Product p
-        LEFT JOIN p.locations l
-        WHERE p.status = 2 AND p.isHide = false
+        JOIN ProductPackageProgram ppp ON ppp.productId = p.id
+        WHERE p.status = 2 AND p.isHide = false AND ppp.status = 2
         ORDER BY function('RAND')
     """)
     Page<Product> searchRandom(Pageable pageable);
 
-    @Query("""
-                SELECT p
-                FROM Product p
-                WHERE
-                         (
-                             :name IS NULL
-                             OR :name = ''
-                             OR LOWER(p.name) LIKE LOWER(CONCAT('%', :name, '%'))
-                         )
-                         AND (
-                             :code IS NULL
-                             OR :code = ''
-                             OR LOWER(p.code) LIKE LOWER(CONCAT('%', :code, '%'))
-                         )
-                         AND (
-                             :serviceType IS NULL
-                             OR p.productTypeId = :serviceType
-                         )
-                         AND (
-                             :start IS NULL
-                             OR (p.createdAt >= :start AND p.createdAt < :end)
-                         )
-                         AND (
-                             :status IS NULL
-                             OR p.status = :status
-                         )
-                         AND (
-                             :supplier IS NULL
-                             OR :supplier = ''
-                             OR p.createdBy = :supplier
-                         )
-                         AND (
-                             :start IS NULL OR :end IS NULL
-                             OR p.createdAt BETWEEN :start AND :end
-                         )
-                            ORDER BY p.createdAt DESC 
-            """)
-    List<Product> searchProduct(
-            String name,
-            String code,
-            Integer serviceType,
-            LocalDateTime start,
-            LocalDateTime end,
-            Integer status,
-            String supplier,
-            Pageable pageable
-    );
     @Query("""
 SELECT DISTINCT p
 FROM Product p

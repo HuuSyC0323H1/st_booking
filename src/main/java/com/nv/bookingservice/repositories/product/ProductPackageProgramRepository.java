@@ -85,4 +85,6 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
             SELECT DISTINCT ppp FROM ProductPackageProgram ppp WHERE ppp.id IN :productPackageProgramIds
             """)
     List<ProductPackageProgram> findAllByIdInDayTimeOfPackage(Set<Long> productPackageProgramIds);
+
+    Boolean existsProductPackageProgramsByProductIdAndStatus(Long productId, Integer status);
 }

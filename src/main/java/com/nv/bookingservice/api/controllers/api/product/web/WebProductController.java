@@ -12,7 +12,10 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.format.annotation.DateTimeFormat;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
 
@@ -96,5 +99,19 @@ public class WebProductController {
                                          @Parameter(description = "Ngày tìm kiếm gói dịch vụ", example = "23-12-2025") @RequestParam("date") @DateTimeFormat(pattern = "dd-MM-yyyy") LocalDate date,
                                          HttpServletRequest header){
         return new ResponseObject(productService.getPackageInfo(id, date, header));
+    }
+
+    @GetMapping("/attractions-top")
+    @Operation(
+            summary = "API danh sách gói dịch vụ theo ngày và giờ",
+            description = "API danh sách gói dịch vụ theo ngày và giờ"
+    )
+    public ResponseObject getPageAttractionsTop(@Parameter(description = "Id của dịch vụ đang xem", example = "1") @RequestParam(value = "id") Long id,
+                                                @Parameter(description = "Lọc dịch vụ địa điểm", example = "Hà Nội")
+                                                @RequestParam(value = "locationName", required = false) String locationName,
+                                                @RequestParam(value = "langCode", required = false, defaultValue = "vi") String langCode,
+                                                Pageable pageable,
+                                                HttpServletRequest header){
+        return new ResponseObject(productService.getPageAttractionsTop(id, locationName, langCode, pageable, header));
     }
 }
