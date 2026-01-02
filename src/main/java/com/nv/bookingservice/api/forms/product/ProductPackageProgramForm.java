@@ -1,6 +1,7 @@
 package com.nv.bookingservice.api.forms.product;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -13,6 +14,7 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 @JsonIgnoreProperties(ignoreUnknown = true)
+@JsonInclude(JsonInclude.Include.ALWAYS)
 public class ProductPackageProgramForm {
 
     private Long id;
@@ -28,6 +30,7 @@ public class ProductPackageProgramForm {
     private List<CustomerPriceForm> customerPriceForms;
 
     @Data
+    @JsonInclude(JsonInclude.Include.ALWAYS)
     public static class ProgramDayConfig {
         private Long id;
 

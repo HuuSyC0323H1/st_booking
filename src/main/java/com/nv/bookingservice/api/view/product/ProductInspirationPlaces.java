@@ -3,6 +3,8 @@ package com.nv.bookingservice.api.view.product;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Data;
 
+import java.math.BigDecimal;
+
 @Data
 @JsonInclude(JsonInclude.Include.ALWAYS)
 public class ProductInspirationPlaces {
@@ -11,8 +13,9 @@ public class ProductInspirationPlaces {
     private String image;
     private String address;
     private Float rate;
+    private Boolean isHide;
     private Long commentCount;
-    private Long listPrice;
+    private BigDecimal listPrice;
     private String locationId;
     private Integer discountPercent;
     private ProductTypeView productType;

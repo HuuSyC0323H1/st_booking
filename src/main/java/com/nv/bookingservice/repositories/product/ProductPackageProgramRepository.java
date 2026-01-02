@@ -37,6 +37,10 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
                         OR p.productTypeId = :serviceType
                     )
                     AND (
+                        :uuidAccount IS NULL 
+                        OR p.createdBy = :uuidAccount
+                    )
+                    AND (
                         :status IS NULL 
                         OR p.status = :status
                     )
@@ -59,6 +63,7 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
             LocalDateTime end,
             Integer status,
             String supplier,
+            String uuidAccount,
             Pageable pageable
     );
 

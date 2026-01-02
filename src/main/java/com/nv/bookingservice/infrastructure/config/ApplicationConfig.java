@@ -68,6 +68,12 @@ public class ApplicationConfig {
     @Value("${storage.transfer.routingkey}")
     private String storageTransferRoutingkey;
 
+    @Value("${update.rate.exchange}")
+    private String updateRateExchange;
+
+    @Value("${update.rate.routingkey}")
+    private String updateRateRoutingKey;
+
     @Value("${bucket.tmp}")
     private String bucketTmp;
 

@@ -1,10 +1,13 @@
 package com.nv.bookingservice.service.location;
 
 import com.nv.bookingservice.api.view.location.LocationListView;
+import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.model.Province;
 import com.nv.bookingservice.model.Ward;
+import com.nv.bookingservice.model.document.Region;
 import com.nv.bookingservice.repositories.ProvinceRepository;
 import com.nv.bookingservice.repositories.WardRepository;
+import com.nv.bookingservice.repositories.nosql.RegionCustomRepository;
 import com.nv.bookingservice.service.LocationService;
 import jakarta.annotation.Resource;
 import org.modelmapper.ModelMapper;
@@ -13,6 +16,7 @@ import org.springframework.stereotype.Service;
 
 import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -23,9 +27,12 @@ public class LocationServiceImpl implements LocationService {
 
     @Resource
     private ProvinceRepository provinceRepository;
-
     @Resource
     private WardRepository wardRepository;
+    @Resource
+    private RegionCustomRepository regionCustomRepository;
+    @Resource
+    private ApplicationConfig applicationConfig;
 
     @Resource
     private ModelMapper modelMapper;
@@ -86,5 +93,20 @@ public class LocationServiceImpl implements LocationService {
                     return normalizedAddress.contains(searchKey);
                 })
                 .collect(Collectors.toList());
+    }
+
+    @Override
+    public List<Map<String, Object>> getAllRegion(String langCode) {
+        List<Region> regionList = regionCustomRepository.getAllRegionCustom(langCode);
+        return regionList.stream().map(
+                region -> {
+                    Map<String, Object> map = new HashMap<>();
+                    map.put("id", region.getId());
+                    map.put("address", region.getName());
+                    map.put("isSmall", true);
+                    map.put("background", applicationConfig.getCdnUrl() + "/" + applicationConfig.getBucketCms() + "/" + region.getLogo());
+                    return map;
+                }
+        ).toList();
     }
 }

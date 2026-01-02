@@ -27,6 +27,8 @@ public class Region {
 
     public String name;
 
+    public String logo;
+
     @Field("name_ascii")
     public String nameAscii;
 

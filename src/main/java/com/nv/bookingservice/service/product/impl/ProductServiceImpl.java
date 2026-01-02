@@ -16,6 +16,7 @@ import com.nv.bookingservice.infrastructure.rabbitmq.message.SentripNotifiMessag
 import com.nv.bookingservice.infrastructure.rabbitmq.message.UpdateRateMessage;
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.NotificationProducer;
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.SendFileTransferProducer;
+import com.nv.bookingservice.infrastructure.rabbitmq.producer.UpdateRateProducer;
 import com.nv.bookingservice.infrastructure.security.JwtTokenUtil;
 import com.nv.bookingservice.model.MailTemplate;
 import com.nv.bookingservice.model.document.Content;
@@ -105,6 +106,8 @@ public class ProductServiceImpl implements ProductService {
     private UserProxy userProxy;
     @Resource
     private NotificationProducer notificationProducer;
+    @Resource
+    private UpdateRateProducer updateRateProducer;
     @Resource
     private SendFileTransferProducer sendFileTransferProducer;
     @Resource
@@ -426,7 +429,7 @@ public class ProductServiceImpl implements ProductService {
                     // Cập nhật trạng thái product trên elk
                     case 3 -> updateStatusProductElk(productId);
                     // Cập nhật ẩn hiện product trên elk
-                    case 4 ->updateHideProductElk(productId);
+                    case 4 -> updateHideProductElk(productId);
                     default -> log.info("");
                 }
             } catch (Exception e) {
@@ -482,15 +485,6 @@ public class ProductServiceImpl implements ProductService {
         }
     }
 
-    //    private void findLocationOfProduct(Product product, ProductElk productElk) {
-//        List<Locations> locations = product.getLocations().stream().map(pl -> {
-//            Locations location = modelMapper.map(pl, Locations.class);
-//            Content content = contentRepository.findContentById(pl.getIdLocation());
-//            location.setAddress(content.getMetaData().getAddress());
-//            return location;
-//        }).toList();
-//        productElk.setLocations(locations);
-//    }
     private void findLocationOfProduct(Product product, ProductElk productElk) {
         List<ProductLocation> productLocations =
                 productLocationRepository.findByProduct_Id(product.getId());
@@ -542,6 +536,7 @@ public class ProductServiceImpl implements ProductService {
             log.warn("Product with id {} not found form update status", productId);
         }
     }
+
     private void updateHideProductElk(Long productId) {
         Product product = productRepository.findById(productId).orElse(null);
         if (product == null) {
@@ -1502,6 +1497,7 @@ public class ProductServiceImpl implements ProductService {
     public void updateInfoProduct(UpdateRateMessage message) {
         try {
             productRepository.findById(Long.valueOf(message.getContentId())).ifPresentOrElse(product -> {
+                    if (!List.of("TICKET", "SPA").contains(product.getProductType().getCode())) {
                         Long commentCount = product.getCommentCount();
                         if (message.getType() > 0) {
                             product.setCommentCount(commentCount != null ? commentCount + 1 : 1);
@@ -1520,9 +1516,12 @@ public class ProductServiceImpl implements ProductService {
                         BigDecimal rate = BigDecimal.valueOf(countPoint / product.getCommentCount());
                         product.setRate(rate);
                         productRepository.save(product);
-                    },
-                    () -> log.warn("Update info product error: {} - {} with comment: {} - {} - {}", message.getContentId(), message.getContentType(),
-                            message.getCommentId(), message.getType(), message.getPostRate()));
+                    } else {
+                        updateRateProducer.sendToQueue(message);
+                    }
+                },
+                () -> log.warn("Update info product error: {} - {} with comment: {} - {} - {}", message.getContentId(), message.getContentType(),
+                        message.getCommentId(), message.getType(), message.getPostRate()));
         } catch (Exception e) {
             log.warn(e.getMessage());
         }
@@ -1544,7 +1543,7 @@ public class ProductServiceImpl implements ProductService {
         List<ProductInspirationPlaces> view = new ArrayList<>();
         if (!productElks.isEmpty()) {
             List<Long> productTypeId = productElks.stream().map(ProductElk::getProductTypeId).toList();
-
+            BigDecimal minAdultPrice = productRepository.findMinAdultPrice();
             List<ProductType> productTypes = productTypeRepository.findAllById(productTypeId);
             Map<Long, ProductType> mapProductType = productTypes.stream().collect(Collectors.toMap(ProductType::getId, u -> u));
             view = productElks.stream().map(pe -> {
@@ -1553,7 +1552,8 @@ public class ProductServiceImpl implements ProductService {
                 ProductType productType = mapProductType.getOrDefault(pe.getProductTypeId(), null);
                 ProductTypeView productTypeView = modelMapper.map(productType, ProductTypeView.class);
                 productInspirationPlaces.setProductType(productTypeView);
-                productInspirationPlaces.setImage(applicationConfig.getCdnUrl() + "/" + pe.getImage());
+                productInspirationPlaces.setImage(applicationConfig.getCdnUrl() + "/" +applicationConfig.getBucketService()+"/"+pe.getImage());
+                productInspirationPlaces.setListPrice(minAdultPrice);
                 pe.getLocations().stream().filter(lo -> StringUtils.isNotBlank(lo.getAddress())).findFirst()
                         .ifPresent(location -> {
                             productInspirationPlaces.setLocationId(location.getId());

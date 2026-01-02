@@ -2,6 +2,7 @@ package com.nv.bookingservice.api.forms.product;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.nv.bookingservice.infrastructure.constants.Message;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
@@ -19,12 +20,11 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 @JsonIgnoreProperties(ignoreUnknown = true)
+@JsonInclude(JsonInclude.Include.ALWAYS)
 public class ProgramFormCreate {
 
-    @NotNull(message = Message.NOT_NULL)
     private Long productId;
 
-    @NotNull(message = Message.NOT_NULL)
     private Integer status;
 
     @NotNull(message = Message.NOT_NULL)
@@ -35,13 +35,10 @@ public class ProgramFormCreate {
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "dd-MM-yyyy")
     private LocalDate endDate;
 
-    @NotEmpty(message = Message.NOT_EMPTY)
     private List<String> hours;
 
-    @NotEmpty(message = Message.NOT_EMPTY)
     @Valid
     private List<ProgramForm> programForms;
 
-    @NotNull(message = Message.NOT_NULL)
     private String createdBy;
 }

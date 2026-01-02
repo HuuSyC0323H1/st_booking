@@ -4,6 +4,7 @@ import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.service.LocationService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.data.domain.Pageable;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -33,5 +34,11 @@ public class LocationController {
     @GetMapping("/inspiration")
     public ResponseObject getInspireLocation(@RequestParam(value = "address", required = false) String address){
         return new ResponseObject(locationService.getInpirationLocation(address));
+    }
+
+    @GetMapping("/region")
+    public ResponseObject getAllRegion(@RequestParam(value = "name", required = false) String langCode){
+        if (StringUtils.isBlank(langCode)) langCode = "vi";
+        return new ResponseObject(locationService.getAllRegion(langCode));
     }
 }
