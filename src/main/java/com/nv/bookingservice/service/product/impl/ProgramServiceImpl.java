@@ -437,8 +437,11 @@ public class ProgramServiceImpl implements ProgramService {
                             programStages.setUpdatedBy(request.getCreatedBy());
                         } else {
                             programStages = new ProductPackageProgramStages();
+                            programStages.setProductPackageId(data.getPackageId());
+                            programStages.setProductPackageProgramId(program.getId());
                             programStages.setCreatedBy(request.getCreatedBy());
                             programStages.setCreatedAt(newUpdateTime);
+                            productPackageProgramStagesRepository.save(programStages);
                         }
 
                         if (form.getDayTimeOfPackageForms() != null) {

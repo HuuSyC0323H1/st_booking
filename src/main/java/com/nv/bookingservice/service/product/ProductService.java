@@ -65,4 +65,6 @@ public interface ProductService {
     List<Map<String, Object>> findPriceLocation(@NotEmpty List<String> contentIds);
 
     PackageInfoInDetailProduct getPackageInfo(Long id, LocalDate date, HttpServletRequest header);
+
+    Page<ProductCardView> getPageAttractionsTop(Long id, String locationName, String langCode, Pageable pageable, HttpServletRequest header);
 }

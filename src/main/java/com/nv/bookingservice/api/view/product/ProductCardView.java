@@ -36,4 +36,6 @@ public class ProductCardView {
     private String detailLink;
 
     private String address;
+
+    private Boolean isTrend;
 }
