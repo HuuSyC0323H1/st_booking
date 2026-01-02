@@ -1,5 +1,6 @@
 package com.nv.bookingservice.api.forms.product;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.AllArgsConstructor;
@@ -35,6 +36,13 @@ public class ProductPackageProgramForm {
         private Long id;
 
         private String name;
+
+        @JsonIgnore
+        private String configName;
+
+        @JsonIgnore
+        private Integer type;
+
 
         private Boolean isActive;
 
