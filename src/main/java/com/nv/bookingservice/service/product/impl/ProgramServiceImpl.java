@@ -478,12 +478,15 @@ public class ProgramServiceImpl implements ProgramService {
                                     if (ig.getId() != null) {
                                         // CASE UPDATE
                                         allIgnoreDateIdsToUpdate.add(ig.getId());
+                                        ig.setConfigName(form.getName());
+                                        ig.setType(form.getType());
                                         mapIgnoreDateUpdate.put(ig.getId(), ig);
                                     } else {
                                         // CASE CREATE (NEW)
                                         ProductPackageProgramConfig newEntity = modelMapper.map(ig, ProductPackageProgramConfig.class);
                                         newEntity.setProductPackageProgramStage(programStages); // Quan trọng: Set Parent
                                         newEntity.setCreatedAt(newUpdateTime);
+                                        newEntity.setName(form.getName());
                                         newEntity.setUpdatedAt(newUpdateTime);
 
                                         // Logic gộp date cho item mới
@@ -508,8 +511,12 @@ public class ProgramServiceImpl implements ProgramService {
         productPackageProgramStagesRepository.saveAll(listProgramStage);
 
         if (!allDayTimeIdsToUpdate.isEmpty()) {
-            List<DayTimeOfPackage> dayTimeList = dayTimeOfPackageRepository.findAllById(allDayTimeIdsToUpdate);
-            dayTimeList.forEach(item -> {
+            List<DayTimeOfPackage> dayTimeListSave = new ArrayList<>();
+            List<DayTimeOfPackage> dayTimeListDb = dayTimeOfPackageRepository.findDayTimeOfPackageByProductPackageProgramStageIdIn(productProgramStageIds)
+                    .stream()
+                    .filter(item -> !allDayTimeIdsToUpdate.contains(item.getId()))
+                    .collect(Collectors.toList());
+            dayTimeOfPackageRepository.findAllById(allDayTimeIdsToUpdate).forEach(item -> {
                 DayTimeOfPackageForm form = mapDayTimeUpdate.get(item.getId());
                 if (form != null) {
                     modelMapper.map(form, item);
@@ -517,24 +524,33 @@ public class ProgramServiceImpl implements ProgramService {
                         item.setHour(String.join(",", form.getHours()));
                     }
                     item.setUpdatedAt(newUpdateTime);
+                    dayTimeListSave.add(item);
                 }
             });
-            dayTimeOfPackageRepository.saveAll(dayTimeList);
+            dayTimeOfPackageRepository.saveAll(dayTimeListSave);
+            dayTimeOfPackageRepository.deleteAll(dayTimeListDb);
         }
         if (!newDayTimeList.isEmpty()) {
             dayTimeOfPackageRepository.saveAll(newDayTimeList);
         }
 
         if (!allPriceIdsToUpdate.isEmpty()) {
+            List<ObjectPrice> objectPriceSave = new ArrayList<>();
+            List<ObjectPrice> objectPriceDb = objectPriceRepository.findObjectPricesByProductPackageProgramStageIdIn(productProgramStageIds)
+                    .stream()
+                    .filter(item -> !allPriceIdsToUpdate.contains(item.getId()))
+                    .collect(Collectors.toList());
             List<ObjectPrice> priceList = objectPriceRepository.findAllById(allPriceIdsToUpdate);
             priceList.forEach(item -> {
                 CustomerPriceForm form = mapPriceUpdate.get(item.getId());
                 if (form != null) {
                     modelMapper.map(form, item);
                     item.setUpdatedAt(newUpdateTime);
+                    objectPriceSave.add(item);
                 }
             });
-            objectPriceRepository.saveAll(priceList);
+            objectPriceRepository.saveAll(objectPriceSave);
+            objectPriceRepository.deleteAll(objectPriceDb);
         }
         // Insert mới
         if (!newPriceList.isEmpty()) {

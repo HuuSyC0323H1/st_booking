@@ -8,6 +8,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 
 @Repository
@@ -35,4 +36,6 @@ public interface DayTimeOfPackageRepository extends JpaRepository<DayTimeOfPacka
             @Param("date") LocalDate date,
             Pageable pageable
     );
+
+    List<DayTimeOfPackage> findDayTimeOfPackageByProductPackageProgramStageIdIn(Collection<Long> productPackageProgramStageIds);
 }
