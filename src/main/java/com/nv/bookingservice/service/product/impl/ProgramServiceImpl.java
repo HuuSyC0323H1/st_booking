@@ -437,8 +437,8 @@ public class ProgramServiceImpl implements ProgramService {
                             programStages.setUpdatedBy(request.getCreatedBy());
                         } else {
                             programStages = new ProductPackageProgramStages();
-                            programStages.setProductPackageId(data.getPackageId());
-                            programStages.setProductPackageProgramId(program.getId());
+                            programStages.setProductPackage(productPackageRepository.findById(data.getPackageId()).get());
+                            programStages.setProductPackageProgram(program);
                             programStages.setCreatedBy(request.getCreatedBy());
                             programStages.setCreatedAt(newUpdateTime);
                             productPackageProgramStagesRepository.save(programStages);
@@ -490,11 +490,14 @@ public class ProgramServiceImpl implements ProgramService {
                                     mapIgnoreDateUpdate.put(ig.getId(), ig);
                                 } else {
                                     // CASE CREATE (NEW)
-                                    ProductPackageProgramConfig newEntity = modelMapper.map(ig, ProductPackageProgramConfig.class);
-                                    newEntity.setProductPackageProgramStage(programStages); // Quan trọng: Set Parent
-                                    newEntity.setCreatedAt(newUpdateTime);
-                                    newEntity.setName(form.getName());
-                                    newEntity.setUpdatedAt(newUpdateTime);
+                                    ProductPackageProgramConfig newEntity = ProductPackageProgramConfig.builder()
+                                            .productPackageProgramStage(programStages)
+                                            .createdAt(newUpdateTime)
+                                            .updatedAt(newUpdateTime)
+                                            .name(ig.getName())
+                                            .configName(form.getName())
+                                            .type(form.getType())
+                                            .build();
 
                                     // Logic gộp date cho item mới
                                     if ("ignoreTimeRange".equals(ig.getName()) && ig.getStartDate() != null && ig.getEndDate() != null) {
