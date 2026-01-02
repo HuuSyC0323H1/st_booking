@@ -22,8 +22,9 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     @Query("""
         SELECT DISTINCT p
         FROM Product p
-        LEFT JOIN p.locations pl
-        JOIN p.productType pt
+        LEFT JOIN ProductLocation pl on pl.productId = p.id
+        JOIN ProductType pt ON pt.id = p.productTypeId
+        JOIN ProductPackageProgram ppp on ppp.productId = pt.id
         WHERE p.status = 2
         AND (
             :keyword IS NULL
@@ -42,6 +43,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             :rate IS NULL
             OR p.rate = :rate
         )
+        AND ppp.status = 2 AND p.isHide = false
     """)
     Page<Product> searchByNameOrLocation(
             @Param("keyword") String keyword,
@@ -55,7 +57,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
         SELECT p
         FROM Product p
         LEFT JOIN p.locations l
-        WHERE p.status = 2
+        WHERE p.status = 2 AND p.isHide = false
         ORDER BY function('RAND')
     """)
     Page<Product> searchRandom(Pageable pageable);
