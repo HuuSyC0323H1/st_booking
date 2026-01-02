@@ -2,9 +2,11 @@ package com.nv.bookingservice.api.view.product;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.nv.bookingservice.model.product.ProductPackageUpPoint;
 import lombok.Data;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 
@@ -39,13 +41,17 @@ public class DetailProductViewApp {
 
     private Integer bookedCount;
 
+    private LocalDate dateSearch;
+
     private List<ProductImagesView> productImages;
 
     private List<ProductPoliciesView> productPolicies;
 
     private List<ProductPackageView> productPackages;
 
+    private List<ProductPackageUpPointView> productUpPoints;
 
+    private List<PackageScheduleView> productSchedules;
 
     public List<String> getUrlImage() {
         return Arrays.asList(thumbnail.split(","));
