@@ -433,74 +433,77 @@ public class ProgramServiceImpl implements ProgramService {
                         ProductPackageProgramStages programStages = programStagesMapEntityMap.get(form.getId());
 
                         if (programStages != null) {
-
                             programStages.setUpdatedAt(newUpdateTime);
                             programStages.setUpdatedBy(request.getCreatedBy());
+                        } else {
+                            programStages = new ProductPackageProgramStages();
+                            programStages.setCreatedBy(request.getCreatedBy());
+                            programStages.setCreatedAt(newUpdateTime);
+                        }
 
-                            if (form.getDayTimeOfPackageForms() != null) {
-                                form.getDayTimeOfPackageForms().forEach(dt -> {
-                                    if (dt.getId() != null) {
-                                        allDayTimeIdsToUpdate.add(dt.getId());
-                                        mapDayTimeUpdate.put(dt.getId(), dt);
-                                    } else {
-                                        DayTimeOfPackage newEntity = modelMapper.map(dt, DayTimeOfPackage.class);
-                                        newEntity.setProductPackageProgramStage(programStages);
-                                        newEntity.setCreatedAt(newUpdateTime);
-                                        newEntity.setUpdatedAt(newUpdateTime);
-                                        if (dt.getHours() != null && !dt.getHours().isEmpty()) {
-                                            newEntity.setHour(String.join(",", dt.getHours()));
-                                        }
-                                        newEntity.setCreatedBy(request.getCreatedBy());
-                                        newDayTimeList.add(newEntity);
+                        if (form.getDayTimeOfPackageForms() != null) {
+                            for (DayTimeOfPackageForm dt : form.getDayTimeOfPackageForms()) {
+                                if (dt.getId() != null) {
+                                    allDayTimeIdsToUpdate.add(dt.getId());
+                                    mapDayTimeUpdate.put(dt.getId(), dt);
+                                } else {
+                                    DayTimeOfPackage newEntity = modelMapper.map(dt, DayTimeOfPackage.class);
+                                    newEntity.setProductPackageProgramStage(programStages);
+                                    newEntity.setCreatedAt(newUpdateTime);
+                                    newEntity.setUpdatedAt(newUpdateTime);
+                                    if (dt.getHours() != null && !dt.getHours().isEmpty()) {
+                                        newEntity.setHour(String.join(",", dt.getHours()));
                                     }
-                                });
+                                    newEntity.setCreatedBy(request.getCreatedBy());
+                                    newDayTimeList.add(newEntity);
+                                }
                             }
+                        }
 
-                            if (form.getCustomerPriceForms() != null) {
-                                form.getCustomerPriceForms().forEach(cp -> {
-                                    if (cp.getId() != null) {
-                                        // CASE UPDATE
-                                        allPriceIdsToUpdate.add(cp.getId());
-                                        mapPriceUpdate.put(cp.getId(), cp);
-                                    } else {
-                                        ObjectPrice newEntity = modelMapper.map(cp, ObjectPrice.class);
-                                        newEntity.setProductPackageProgramStage(programStages);
-                                        newEntity.setCreatedAt(newUpdateTime);
-                                        newEntity.setCreatedBy(request.getCreatedBy());
-                                        newPriceList.add(newEntity);
-                                    }
-                                });
+                        if (form.getCustomerPriceForms() != null) {
+                            for (CustomerPriceForm cp : form.getCustomerPriceForms()) {
+                                if (cp.getId() != null) {
+                                    // CASE UPDATE
+                                    allPriceIdsToUpdate.add(cp.getId());
+                                    mapPriceUpdate.put(cp.getId(), cp);
+                                } else {
+                                    ObjectPrice newEntity = modelMapper.map(cp, ObjectPrice.class);
+                                    newEntity.setProductPackageProgramStage(programStages);
+                                    newEntity.setCreatedAt(newUpdateTime);
+                                    newEntity.setCreatedBy(request.getCreatedBy());
+                                    newPriceList.add(newEntity);
+                                }
                             }
+                        }
 
-                            // C. Xử lý IgnoreDate (Config)
-                            if (form.getIgnoreDate() != null) {
-                                form.getIgnoreDate().forEach(ig -> {
-                                    if (ig.getId() != null) {
-                                        // CASE UPDATE
-                                        allIgnoreDateIdsToUpdate.add(ig.getId());
-                                        ig.setConfigName(form.getName());
-                                        ig.setType(form.getType());
-                                        mapIgnoreDateUpdate.put(ig.getId(), ig);
-                                    } else {
-                                        // CASE CREATE (NEW)
-                                        ProductPackageProgramConfig newEntity = modelMapper.map(ig, ProductPackageProgramConfig.class);
-                                        newEntity.setProductPackageProgramStage(programStages); // Quan trọng: Set Parent
-                                        newEntity.setCreatedAt(newUpdateTime);
-                                        newEntity.setName(form.getName());
-                                        newEntity.setUpdatedAt(newUpdateTime);
+                        // C. Xử lý IgnoreDate (Config)
+                        if (form.getIgnoreDate() != null) {
+                            for (ProductPackageProgramForm.ProgramDayConfig ig : form.getIgnoreDate()) {
+                                if (ig.getId() != null) {
+                                    // CASE UPDATE
+                                    allIgnoreDateIdsToUpdate.add(ig.getId());
+                                    ig.setConfigName(form.getName());
+                                    ig.setType(form.getType());
+                                    mapIgnoreDateUpdate.put(ig.getId(), ig);
+                                } else {
+                                    // CASE CREATE (NEW)
+                                    ProductPackageProgramConfig newEntity = modelMapper.map(ig, ProductPackageProgramConfig.class);
+                                    newEntity.setProductPackageProgramStage(programStages); // Quan trọng: Set Parent
+                                    newEntity.setCreatedAt(newUpdateTime);
+                                    newEntity.setName(form.getName());
+                                    newEntity.setUpdatedAt(newUpdateTime);
 
-                                        // Logic gộp date cho item mới
-                                        if ("ignoreTimeRange".equals(ig.getName()) && ig.getStartDate() != null && ig.getEndDate() != null) {
-                                            String dateJoin = String.join(",", ig.getStartDate(), ig.getEndDate());
-                                            newEntity.setDate(dateJoin);
-                                        } else if ("ignoreOption".equals(ig.getName()) && ig.getDates() != null) {
-                                            // Nếu model mapper không tự map list string -> string
-                                            newEntity.setDate(String.join(",", ig.getDates()));
-                                        }
-
-                                        newConfigList.add(newEntity);
+                                    // Logic gộp date cho item mới
+                                    if ("ignoreTimeRange".equals(ig.getName()) && ig.getStartDate() != null && ig.getEndDate() != null) {
+                                        String dateJoin = String.join(",", ig.getStartDate(), ig.getEndDate());
+                                        newEntity.setDate(dateJoin);
+                                    } else if ("ignoreOption".equals(ig.getName()) && ig.getDates() != null) {
+                                        // Nếu model mapper không tự map list string -> string
+                                        newEntity.setDate(String.join(",", ig.getDates()));
                                     }
-                                });
+
+                                    newConfigList.add(newEntity);
+                                }
                             }
                         }
                     });

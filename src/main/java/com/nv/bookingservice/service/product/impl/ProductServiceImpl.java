@@ -1419,6 +1419,7 @@ public class ProductServiceImpl implements ProductService {
         detailProductViewApp.setProductImages(imagesViews);
         detailProductViewApp.setListPrice(minAdultPrice);
         detailProductViewApp.setBookedCount(80000);
+        detailProductViewApp.setEvaluateText(LanguageEvaluateEnum.getTextByScore(product.getRate(), langCode));
         return detailProductViewApp;
     }
 
