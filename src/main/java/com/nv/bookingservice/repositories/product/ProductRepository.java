@@ -19,12 +19,12 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     Boolean existsByCode(String code);
 
-    @Query("""
+    @Query(value = """
         SELECT DISTINCT p
         FROM Product p
-        LEFT JOIN ProductLocation pl on pl.productId = p.id
         JOIN ProductType pt ON pt.id = p.productTypeId
-        JOIN ProductPackageProgram ppp on ppp.productId = pt.id
+        JOIN ProductPackageProgram ppp on ppp.productId = p.id
+        LEFT JOIN ProductLocation pl on pl.productId = p.id
         WHERE p.status = 2
         AND (
             :keyword IS NULL
@@ -44,6 +44,15 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             OR p.rate = :rate
         )
         AND ppp.status = 2 AND p.isHide = false
+    """, countQuery = """
+        SELECT COUNT(DISTINCT p.id)
+        FROM Product p
+        JOIN ProductPackageProgram ppp ON ppp.productId = p.id
+        JOIN ProductType pt ON pt.id = p.productTypeId
+        LEFT JOIN ProductLocation pl ON pl.productId = p.id
+        WHERE p.status = 2
+          AND p.isHide = false
+          AND ppp.status = 2
     """)
     Page<Product> searchByNameOrLocation(
             @Param("keyword") String keyword,

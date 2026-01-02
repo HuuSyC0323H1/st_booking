@@ -1,8 +1,6 @@
 package com.nv.bookingservice.api.view.product;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.nv.bookingservice.model.product.ProductPackageUpPoint;
 import lombok.Data;
 
 import java.math.BigDecimal;
@@ -25,9 +23,6 @@ public class DetailProductViewApp {
     private String distanceText;
 
     private Integer distanceToCenter;
-
-    @JsonIgnore
-    private String thumbnail;
 
     private List<String> urlImage;
 
@@ -52,8 +47,4 @@ public class DetailProductViewApp {
     private List<ProductPackageUpPointView> productUpPoints;
 
     private List<PackageScheduleView> productSchedules;
-
-    public List<String> getUrlImage() {
-        return Arrays.asList(thumbnail.split(","));
-    }
 }
