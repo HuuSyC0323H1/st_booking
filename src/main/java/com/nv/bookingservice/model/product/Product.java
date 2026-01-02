@@ -109,4 +109,8 @@ public class Product {
 
     @Column(name = "updated_by", length = 50)
     private String updatedBy;
+
+    public BigDecimal getRate() {
+        return rate == null ? BigDecimal.TEN : rate;
+    }
 }
