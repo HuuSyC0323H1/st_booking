@@ -82,6 +82,7 @@ public class ProgramServiceImpl implements ProgramService {
         productPackageProgram.setStartDate(programFormCreate.getStartDate());
         productPackageProgram.setEndDate(programFormCreate.getEndDate());
         productPackageProgram.setStartHour(String.join(",", programFormCreate.getHours()));
+        productPackageProgram.setStatus(programFormCreate.getStatus());
 
         for (ProgramForm programForm : programForms) {
             ProductPackage productPackage = packageMap.get(programForm.getPackageId());
@@ -94,7 +95,6 @@ public class ProgramServiceImpl implements ProgramService {
                     productPackageProgramStage.setCreatedBy(programFormCreate.getCreatedBy());
                     productPackageProgramStage.setCreatedAt(now);
                     productPackageProgramStage.setProductPackage(productPackage);
-                    productPackageProgramStage.setStatus(programFormCreate.getStatus());
 
                     if (tPp.getDayTimeOfPackageForms().size() > 1) {
                         validateNoOverlappingDates(tPp.getDayTimeOfPackageForms());

@@ -45,9 +45,6 @@ public class ProductPackageProgramStages {
     @Builder.Default
     private List<ObjectPrice> objectPrices = new ArrayList<>();
 
-    @Column(name = "status", nullable = false)
-    private Integer status;          // 0: lưu nháp, 1: chờ duyệt, 2: đang chạy, 3: tạm dừng, 4: từ chối, 5: kết thúc
-
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 

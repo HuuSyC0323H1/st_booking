@@ -19,6 +19,8 @@ import com.nv.bookingservice.infrastructure.rabbitmq.producer.SendFileTransferPr
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.UpdateRateProducer;
 import com.nv.bookingservice.infrastructure.security.JwtTokenUtil;
 import com.nv.bookingservice.model.MailTemplate;
+import com.nv.bookingservice.model.Province;
+import com.nv.bookingservice.model.Ward;
 import com.nv.bookingservice.model.document.Content;
 import com.nv.bookingservice.model.document.Region;
 import com.nv.bookingservice.model.elk.ContentElk;
@@ -26,6 +28,8 @@ import com.nv.bookingservice.model.elk.Locations;
 import com.nv.bookingservice.model.elk.ProductElk;
 import com.nv.bookingservice.model.product.*;
 import com.nv.bookingservice.repositories.MailTemplateRepository;
+import com.nv.bookingservice.repositories.ProvinceRepository;
+import com.nv.bookingservice.repositories.WardRepository;
 import com.nv.bookingservice.repositories.elk.ContentElkRepository;
 import com.nv.bookingservice.repositories.elk.ProductServiceElkRepository;
 import com.nv.bookingservice.repositories.elk.custom.ContentElkRepositoryCustom;
@@ -44,6 +48,7 @@ import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.modelmapper.ModelMapper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.*;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
@@ -139,6 +144,12 @@ public class ProductServiceImpl implements ProductService {
     private ProductPackageProgramStagesRepository productPackageProgramStagesRepository;
 
     private final Random random = new Random();
+    @Autowired
+    private ProvinceRepository provinceRepository;
+    @Autowired
+    private WardRepository wardRepository;
+    @Autowired
+    private DayTimeOfPackageRepository dayTimeOfPackageRepository;
 
     @Override
     @Transactional
@@ -1324,40 +1335,94 @@ public class ProductServiceImpl implements ProductService {
             historyUserProductRepository.save(history);
         }
         DetailProductViewApp detailProductViewApp = modelMapper.map(product, DetailProductViewApp.class);
-//        if (List.of("TICKET", "SPA").contains(product.getProductType().getCode())) {
-//            ContentElk contentElk = contentElkRepository.findById(product.getLocations().getFirst().getIdLocation()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_LOCATION_NOT_FOUND));
-//            detailProductViewApp.setDescription(contentElk.getDescription());
-//            detailProductViewApp.setShortDescription(contentElk.getShortDescription());
-//            if (contentElk.getMetaData() != null) {
-//                detailProductViewApp.setAddress(contentElk.getMetaData().getAddress());
-//                detailProductViewApp.setDistanceToCenter(contentElk.getMetaData().getDistanceToCenter());
-//            }
-//            detailProductViewApp.setDistanceText("Cách Trung Tâm tp");
-//        }
-//        List<ProductImagesDescription> imagesDescriptions = productImagesDescriptionRepository.findAByProductId(id);
-//        List<ProductImagesView> imagesViews = imagesDescriptions.stream().map(cp -> modelMapper.map(cp, ProductImagesView.class)).toList();
-//
-//        BigDecimal minAdultPrice = product.getProductPackages().stream()
-//                .flatMap(pkg -> pkg.getPackagePrograms().stream())
-//                .flatMap(program -> program.getObjectPrices().stream())
-//                .filter(op -> Constant.ObjectEntity.ObjectCode.ADULT.equals(op.getObjectEntity().getCode()))
-//                .map(ObjectPrice::getPrice)
-//                .min(BigDecimal::compareTo)
-//                .orElse(null);
-//
-//        List<Long> productTypePolicy = detailProductViewApp.getProductPolicies().stream().map(ProductPoliciesView::getProductTypePolicyId).toList();
-//        List<ProductTypePolicy> productTypePolicyList = productTypePolicyRepository.findAllById(productTypePolicy);
-//        Map<Long, ProductTypePolicy> mapProductTypePolicy = productTypePolicyList.stream().collect(
-//                Collectors.toMap(ProductTypePolicy::getId, u -> u, (a, b) -> a));
-//        for (ProductPoliciesView productPoliciesView : detailProductViewApp.getProductPolicies()) {
-//            ProductTypePolicy policy = mapProductTypePolicy.get(productPoliciesView.getProductTypePolicyId());
-//            productPoliciesView.setName(policy != null ? policy.getName() : "Chính sách áp dụng");
-//        }
-//
-//        detailProductViewApp.setProductImages(imagesViews);
-//        detailProductViewApp.setListPrice(minAdultPrice);
-//        detailProductViewApp.setBookedCount(80000);
+
+        if (List.of("TICKET", "SPA").contains(product.getProductType().getCode())) {
+            ContentElk contentElk = contentElkRepository.findById(product.getLocations().getFirst().getIdLocation()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_LOCATION_NOT_FOUND));
+            detailProductViewApp.setDescription(contentElk.getDescription());
+            detailProductViewApp.setShortDescription(contentElk.getShortDescription());
+            if (contentElk.getMetaData() != null) {
+                detailProductViewApp.setAddress(contentElk.getMetaData().getAddress());
+                detailProductViewApp.setDistanceToCenter(contentElk.getMetaData().getDistanceToCenter());
+            }
+            detailProductViewApp.setDistanceText("Cách Trung Tâm tp");
+        } else {
+            List<ProductPackageUpPointView> upPointViews = product.getProductPackages()
+                    .stream()
+                    .flatMap(productPackage -> productPackage.getUpPoints()
+                            .stream())
+                    .map(upPoint -> {
+                        ProductPackageUpPointView productPackageUpPointView = modelMapper.map(upPoint, ProductPackageUpPointView.class);
+                        Province province = provinceRepository.findById(upPoint.getCity().longValue()).orElse(null);
+                        Ward ward = wardRepository.findById(upPoint.getWard().longValue()).orElse(null);
+                        productPackageUpPointView.setCity(province);
+                        productPackageUpPointView.setWard(ward);
+                        return productPackageUpPointView;
+            }).toList();
+            detailProductViewApp.setProductUpPoints(upPointViews);
+
+            List<PackageScheduleView> scheduleViews = product.getProductPackages()
+                    .stream()
+                    .flatMap(productPackage -> productPackage.getGroupPackageSchedules()
+                            .stream())
+                    .map(schedule -> {
+                        PackageScheduleView scheduleView = modelMapper.map(schedule, PackageScheduleView.class);
+                        List<PackageInfoScheduleView> packageInfoScheduleForms = schedule.getInfoSchedules()
+                                .stream()
+                                .map(info -> modelMapper.map(info, PackageInfoScheduleView.class))
+                                .toList();
+                        scheduleView.setPackageInfoScheduleForms(packageInfoScheduleForms);
+                        return scheduleView;
+                    }).toList();
+
+            detailProductViewApp.setProductSchedules(scheduleViews);
+        }
+        List<ProductImagesDescription> imagesDescriptions = productImagesDescriptionRepository.findAByProductId(id);
+        List<ProductImagesView> imagesViews = imagesDescriptions.stream().map(cp -> modelMapper.map(cp, ProductImagesView.class)).toList();
+
+        BigDecimal minAdultPrice = product.getProductPackages().stream()
+                .flatMap(pkg -> pkg.getProductPackageObjects().stream())
+                .filter(op -> Constant.ObjectEntity.ObjectCode.ADULT.equals(op.getObjectEntity().getCode()))
+                .map(ProductPackageObject::getListPrice)
+                .min(BigDecimal::compareTo)
+                .orElse(null);
+
+        List<Long> productTypePolicy = detailProductViewApp.getProductPolicies().stream().map(ProductPoliciesView::getProductTypePolicyId).toList();
+        List<ProductTypePolicy> productTypePolicyList = productTypePolicyRepository.findAllById(productTypePolicy);
+        Map<Long, ProductTypePolicy> mapProductTypePolicy = productTypePolicyList.stream().collect(
+                Collectors.toMap(ProductTypePolicy::getId, u -> u, (a, b) -> a));
+        for (ProductPoliciesView productPoliciesView : detailProductViewApp.getProductPolicies()) {
+            ProductTypePolicy policy = mapProductTypePolicy.get(productPoliciesView.getProductTypePolicyId());
+            productPoliciesView.setName(policy != null ? policy.getName() : "Chính sách áp dụng");
+        }
+        LocalDate now = LocalDate.now();
+        DayTimeOfPackage nearest =
+                dayTimeOfPackageRepository
+                        .findNearestDayTime(id, now, PageRequest.of(0, 1))
+                        .stream()
+                        .findFirst()
+                        .orElse(null);
+
+        detailProductViewApp.setDateSearch(resolveNearestDate(nearest, now));
+        detailProductViewApp.setProductImages(imagesViews);
+        detailProductViewApp.setListPrice(minAdultPrice);
+        detailProductViewApp.setBookedCount(80000);
         return detailProductViewApp;
+    }
+
+    private LocalDate resolveNearestDate(DayTimeOfPackage d, LocalDate now) {
+        if (d == null) {
+            return null;
+        }
+
+        if (!now.isBefore(d.getStartDate()) && !now.isAfter(d.getEndDate())) {
+            return now;
+        }
+
+        if (now.isBefore(d.getStartDate())) {
+            return d.getStartDate();
+        }
+
+        return null;
     }
 
     @Override
