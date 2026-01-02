@@ -207,69 +207,75 @@ public class ProgramServiceImpl implements ProgramService {
 
     @Override
     public Page<SaleOpenViewList> getSaleOpenService(String name, String code, Integer serviceType, LocalDate startDate, LocalDate endDate, Integer status, Pageable pageable) {
-        LocalDateTime start = null;
-        LocalDateTime end = null;
-        List<UsersInfoView> userData = new ArrayList<>();
+        try {
+            LocalDateTime start = null;
+            LocalDateTime end = null;
+            List<UsersInfoView> userData = new ArrayList<>();
 
-        String uuidAccount = SecurityUtils.getUuidKeycloak();
-        Integer typeRole = SecurityUtils.getTypeRole();
-        if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
-            uuidAccount = null;
+            String uuidAccount = SecurityUtils.getUuidKeycloak();
+            Integer typeRole = SecurityUtils.getTypeRole();
+            if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
+                uuidAccount = null;
+            }
+            if (startDate != null && endDate != null) {
+                start = startDate.atStartOfDay();
+                end = endDate.atStartOfDay();
+            }
+            Page<ProductPackageProgram> programList = productPackageProgramRepository.searchProgram(name, code, serviceType, start, end, status, uuidAccount, pageable);
+            List<String> userIds = programList.stream()
+                    .map(ProductPackageProgram::getCreatedBy)
+                    .toList();
+            if (!userIds.isEmpty()) {
+                userData = userProxy.getUsers(userIds);
+            }
+
+            Map<String, List<ProductPackage>> codeToPackageNames =
+                    programList.stream()
+                            .collect(Collectors.toMap(
+                                    ProductPackageProgram::getProductPackageId,
+                                    p -> productPackageRepository.findAllById(
+                                            Arrays.stream(p.getProductPackageId().split(","))
+                                                    .map(Long::valueOf)
+                                                    .toList()
+                                    ),
+                                    (existing, replacement) -> existing
+                            ));
+            List<Long> productIds = programList.stream().map(ProductPackageProgram::getProductId).collect(Collectors.toList());
+            List<Product> productList = productRepository.findAllById(productIds);
+            Map<Long, Product> productMap = productList.stream().collect(Collectors.toMap(Product::getId, p -> p));
+
+            Map<String, String> mapName = userData.stream().collect(Collectors.toMap(UsersInfoView::getUuid, UsersInfoView::getName));
+            List<SaleOpenViewList> view = programList.stream().map(data -> {
+                SaleOpenViewList item = modelMapper.map(data, SaleOpenViewList.class);
+                List<String> packageNames = codeToPackageNames.getOrDefault(data.getProductPackageId(), new ArrayList<>()).stream().map(ProductPackage::getName).collect(Collectors.toList());
+                Product product = productMap.get(data.getProductId());
+                item.setName(product.getName());
+                item.setCreatedBy(mapName.get(data.getCreatedBy()));
+                item.setStartDate(data.getStartDate());
+                item.setEndDate(data.getEndDate());
+
+                List<ObjectPrice> objectPrices = data.getProductPackageProgramStageList()
+                        .stream()
+                        .flatMap(ppp -> ppp.getObjectPrices().stream()).toList();
+
+                DoubleSummaryStatistics prices = objectPrices.stream()
+                        .map(ObjectPrice::getPrice)
+                        .mapToDouble(BigDecimal::doubleValue)
+                        .summaryStatistics();
+
+                item.setMinPrice((long) prices.getMin());
+                item.setMaxPrice((long) prices.getMax());
+                String type = product.getProductType().getName();
+                item.setServiceType(type);
+                item.setPackageAppliedName(packageNames);
+                return item;
+            }).toList();
+
+            return new PageImpl<>(view, pageable, programList.getTotalElements());
+        } catch (Exception e) {
+            log.error(e.getMessage());
+            throw new NVException(ErrorCode.LIST_PROGRAM_ERROR);
         }
-        if (startDate != null && endDate != null) {
-            start = startDate.atStartOfDay();
-            end = endDate.atStartOfDay();
-        }
-        Page<ProductPackageProgram> programList = productPackageProgramRepository.searchProgram(name, code, serviceType, start, end, status, uuidAccount, pageable);
-        List<String> userIds = programList.stream()
-                .map(ProductPackageProgram::getCreatedBy)
-                .toList();
-        if (!userIds.isEmpty()) {
-            userData = userProxy.getUsers(userIds);
-        }
-
-        Map<String, List<ProductPackage>> codeToPackageNames =
-                programList.stream()
-                        .collect(Collectors.toMap(
-                                ProductPackageProgram::getProductPackageId,
-                                p -> productPackageRepository.findAllById(
-                                        Arrays.stream(p.getProductPackageId().split(","))
-                                                .map(Long::valueOf)
-                                                .toList()
-                                )
-                        ));
-        List<Long> productIds = programList.stream().map(ProductPackageProgram::getProductId).collect(Collectors.toList());
-        List<Product> productList = productRepository.findAllById(productIds);
-        Map<Long, Product> productMap = productList.stream().collect(Collectors.toMap(Product::getId, p -> p));
-
-        Map<String, String> mapName = userData.stream().collect(Collectors.toMap(UsersInfoView::getUuid, UsersInfoView::getName));
-        List<SaleOpenViewList> view = programList.stream().map(data -> {
-            SaleOpenViewList item = modelMapper.map(data, SaleOpenViewList.class);
-            List<String> packageNames = codeToPackageNames.getOrDefault(data.getProductPackageId(), new ArrayList<>()).stream().map(ProductPackage::getName).collect(Collectors.toList());
-            Product product = productMap.get(data.getProductId());
-            item.setName(product.getName());
-            item.setCreatedBy(mapName.get(data.getCreatedBy()));
-            item.setStartDate(data.getStartDate());
-            item.setEndDate(data.getEndDate());
-
-            List<ObjectPrice> objectPrices = data.getProductPackageProgramStageList()
-                    .stream()
-                    .flatMap(ppp -> ppp.getObjectPrices().stream()).toList();
-
-            DoubleSummaryStatistics prices = objectPrices.stream()
-                    .map(ObjectPrice::getPrice)
-                    .mapToDouble(BigDecimal::doubleValue)
-                    .summaryStatistics();
-
-            item.setMinPrice((long) prices.getMin());
-            item.setMaxPrice((long) prices.getMax());
-            String type = product.getProductType().getName();
-            item.setServiceType(type);
-            item.setPackageAppliedName(packageNames);
-            return item;
-        }).toList();
-
-        return new PageImpl<>(view, pageable, programList.getTotalElements());
     }
 
     @Override
