@@ -8,18 +8,17 @@ import org.springframework.stereotype.Component;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Function;
-import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 @Component
 public class EntityPageIntoDtoPage {
 
-    public <D, T> Page<D> mapFilterEntityPageIntoDtoPages(Page<T> entities, Predicate<T> filter, Function<T, D> converter, Comparator<D> comparator, Pageable pageable) {
+    public <D, T> Page<D> mapFilterEntityPageIntoDtoPages(Page<T> entities, Function<T, D> converter, Comparator<D> comparator, Pageable pageable) {
         Stream<D> stream = entities.getContent().stream()
-                .filter(filter != null ? filter : t -> true)
-                .map(converter);
+                .map(converter).filter(Objects::nonNull);
 
         if (comparator != null) {
             stream = stream.sorted(comparator);
