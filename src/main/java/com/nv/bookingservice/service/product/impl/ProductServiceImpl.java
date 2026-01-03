@@ -347,8 +347,8 @@ public class ProductServiceImpl implements ProductService {
         productPackageRepository.saveAll(productPackageList);
         // Move files from tmp folder -> service
         urlFile.forEach(url -> sendFileTransferProducer.sendToQueue(url, url, applicationConfig.getBucketTmp(), applicationConfig.getBucketService()));
-        //Gửi thông báo và mail đến admin
-        notificationService.sendNotificationAndMail(product, null, httpServletRequest, MailType.APPROVE_SERVICE.getCode());
+        //Gửi thông báo đến admin
+        notificationService.sendNotification(product, null, httpServletRequest, MailType.APPROVE_SERVICE.getCode());
 
         pushProductElk(1, productId);
         return product;
@@ -881,7 +881,7 @@ public class ProductServiceImpl implements ProductService {
 
         // Lấy những phụ phí đã có
         Set<Long> updateIds = children.stream().map(PackageSurchargeForm.SurchargeChild::getId).filter(Objects::nonNull).collect(Collectors.toSet());
-        Map<Long, ProductPackageSurcharge> existingMap = updateIds.isEmpty() ? Collections.emptyMap() : productPackageSurchargeRepository.findAllById(updateIds)
+        Map<Long, ProductPackageSurcharge> existingMap = productPackageSurchargeRepository.findAllById(updateIds)
                 .stream().collect(Collectors.toMap(ProductPackageSurcharge::getId, Function.identity()));
 
         List<ProductPackageSurcharge> toSave = new ArrayList<>();

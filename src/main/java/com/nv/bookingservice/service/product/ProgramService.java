@@ -21,7 +21,7 @@ public interface ProgramService {
 
     Page<ProgramListItemSelect> getProgramListSelect(Long id, Pageable pageable);
 
-    Boolean updateProgram(@Valid ProgramFormCreate request);
+    Boolean updateProgram(@Valid ProgramFormCreate programFormCreate, HttpServletRequest request);
 
     Boolean cloneProgram(Long id);
 
