@@ -1,7 +1,6 @@
 package com.nv.bookingservice.api.controllers.sys.product.approve;
 
 import com.nv.bookingservice.api.forms.product.ApproveForm;
-import com.nv.bookingservice.api.forms.product.ProductPackageProgramForm;
 import com.nv.bookingservice.api.forms.product.ProgramAdminApproveForm;
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.service.product.PackageProgramService;
@@ -11,8 +10,6 @@ import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 /**
  * @author Synh

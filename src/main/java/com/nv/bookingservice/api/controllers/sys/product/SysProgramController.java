@@ -55,8 +55,8 @@ public class SysProgramController {
 
     @PostMapping("/update")
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).EDIT_PRO)")
-    public ResponseObject updateProgram(@RequestBody @Valid ProgramFormCreate request) {
-        return new ResponseObject(programService.updateProgram(request));
+    public ResponseObject updateProgram(@RequestBody @Valid ProgramFormCreate programFormCreate, HttpServletRequest request) {
+        return new ResponseObject(programService.updateProgram(programFormCreate, request));
     }
 
     @PostMapping("/clone/{id}")
