@@ -65,6 +65,8 @@ public class Constant {
         String DISTANCE_TEXT = "Cách trung tâm thành phố";
         String DISTANCE_TEXT_EN = "Distance from city center";
         String DISTANCE_TEXT_ZH = "距离市中心";
+        String IGNORE_OPTION = "ignoreOption";
+        String IGNORE_TIME_RANGE = "ignoreTimeRange";
     }
 
     public interface ActionCode {
