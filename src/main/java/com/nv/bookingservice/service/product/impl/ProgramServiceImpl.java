@@ -18,6 +18,7 @@ import com.nv.bookingservice.utils.SecurityUtils;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.Page;
@@ -31,7 +32,10 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.function.Function;
 import java.util.stream.Collectors;
+
+import static com.nv.bookingservice.infrastructure.constants.Constant.KeyAvailable;
 
 @Slf4j
 @Service
@@ -122,12 +126,12 @@ public class ProgramServiceImpl implements ProgramService {
                     List<ProductPackageProgramConfig> productPackageProgramConfigs = tPp.getIgnoreDate().stream().map(programDayConfig -> {
                         ProductPackageProgramConfig config = new ProductPackageProgramConfig();
                         modelMapper.map(programDayConfig, config);
-                        if (StringUtils.isNotBlank(programDayConfig.getStartDate()) && StringUtils.isNotBlank(programDayConfig.getEndDate()) && programDayConfig.getName().equals("ignoreTimeRange")) {
+                        if (StringUtils.isNotBlank(programDayConfig.getStartDate()) && StringUtils.isNotBlank(programDayConfig.getEndDate()) && programDayConfig.getName().equals(KeyAvailable.IGNORE_TIME_RANGE)) {
                             String dateJoin = String.join(",", programDayConfig.getStartDate(), programDayConfig.getEndDate());
                             config.setDate(dateJoin);
                         }
                         config.setConfigName(tPp.getName());
-                        if (programDayConfig.getDates() != null && !programDayConfig.getDates().isEmpty()) {
+                        if (StringUtils.isNotBlank(programDayConfig.getName())) {
                             config.setDate(String.join(",", programDayConfig.getDates()));
                         }
                         config.setCreatedAt(now);
@@ -323,11 +327,11 @@ public class ProgramServiceImpl implements ProgramService {
                                                         .flatMap(List::stream)
                                                         .map(cfg -> {
                                                              ProductPackageProgramForm.ProgramDayConfig dayConfig = modelMapper.map(cfg, ProductPackageProgramForm.ProgramDayConfig.class);
-                                                            if ("ignoreTimeRange".equals(cfg.getName()) && cfg.getDate() != null && !cfg.getDate().isEmpty()) {
+                                                            if (KeyAvailable.IGNORE_TIME_RANGE.equals(cfg.getName()) && cfg.getDate() != null && !cfg.getDate().isEmpty()) {
                                                                 String[] parts = cfg.getDate().split(",");
                                                                 if (parts.length > 0) dayConfig.setStartDate(parts[0].trim());
                                                                 if (parts.length > 1) dayConfig.setEndDate(parts[1].trim());
-                                                            } else if ("ignoreOption".equals(cfg.getName()) && cfg.getDate() != null && !cfg.getDate().isEmpty()) {
+                                                            } else if (KeyAvailable.IGNORE_OPTION.equals(cfg.getName()) && cfg.getDate() != null && !cfg.getDate().isEmpty()) {
                                                                 dayConfig.setDates(Arrays.stream(cfg.getDate().split(","))
                                                                         .map(String::trim)
                                                                         .collect(Collectors.toList()));
@@ -387,216 +391,244 @@ public class ProgramServiceImpl implements ProgramService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Boolean updateProgram(ProgramFormCreate programFormCreate, HttpServletRequest request) {
-        Product product = productRepository.findById(programFormCreate.getProductId())
+    public Boolean updateProgram(ProgramFormCreate form, HttpServletRequest request) {
+        Product product = productRepository.findById(form.getProductId())
                 .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
 
-        ProductPackageProgram program = productPackageProgramRepository.findById(programFormCreate.getProgramId()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_PACKAGE_PROGRAM_NOT_FOUND));
-        LocalDateTime newUpdateTime = LocalDateTime.now();
-        program.setStartDate(programFormCreate.getStartDate());
-        program.setEndDate(programFormCreate.getEndDate());
-        program.setUpdatedAt(newUpdateTime);
+        ProductPackageProgram program = productPackageProgramRepository.findById(form.getProgramId())
+                .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_PACKAGE_PROGRAM_NOT_FOUND));
+
+        LocalDateTime now = LocalDateTime.now();
+        updateProgramInfo(program, form, now);
+
+        List<Long> stageIds = form.getProgramForms().stream()
+                .flatMap(p -> p.getProductPackageProgramForms().stream())
+                .map(ProductPackageProgramForm::getId)
+                .filter(Objects::nonNull)
+                .toList();
+
+        Map<Long, ProductPackageProgramStages> stageMap =
+                loadStages(stageIds);
+
+        processProgramForms(form, program, stageMap, now, stageIds);
+
+        notificationService.sendNotification(product, program, request, MailType.APPROVE_PROGRAM.getCode());
+        return true;
+    }
+
+    private void updateProgramInfo(ProductPackageProgram program, ProgramFormCreate form, LocalDateTime now) {
+        program.setStartDate(form.getStartDate());
+        program.setEndDate(form.getEndDate());
+        program.setUpdatedAt(now);
         program.setStatus(1);
 
-        if (programFormCreate.getHours() != null && !programFormCreate.getHours().isEmpty()) {
-            program.setStartHour(String.join(",", programFormCreate.getHours()));
+        if (ObjectUtils.isNotEmpty(form.getHours())) {
+            program.setStartHour(String.join(",", form.getHours()));
         }
-        productPackageProgramRepository.save(program);
+    }
 
-        try {
-            List<Long> productProgramStageIds = programFormCreate.getProgramForms().stream()
-                    .flatMap(map -> map.getProductPackageProgramForms().stream().map(ProductPackageProgramForm::getId))
-                    .filter(Objects::nonNull)
+    private Map<Long, ProductPackageProgramStages> loadStages(List<Long> stageIds) {
+        return productPackageProgramStagesRepository.findAllById(stageIds)
+                .stream()
+                .collect(Collectors.toMap(
+                        ProductPackageProgramStages::getId,
+                        Function.identity()
+                ));
+    }
+
+    private void processProgramForms(ProgramFormCreate form, ProductPackageProgram program, Map<Long, ProductPackageProgramStages> stageMap,
+                                     LocalDateTime now, List<Long> stageIds) {
+        List<Long> allDayTimeIdsToUpdate = new ArrayList<>();
+        Map<Long, DayTimeOfPackageForm> mapDayTimeUpdate = new HashMap<>();
+
+        List<Long> allPriceIdsToUpdate = new ArrayList<>();
+        Map<Long, CustomerPriceForm> mapPriceUpdate = new HashMap<>();
+
+        List<Long> allIgnoreDateIdsToUpdate = new ArrayList<>();
+        Map<Long, ProductPackageProgramForm.ProgramDayConfig> mapIgnoreDateUpdate = new HashMap<>();
+
+        List<DayTimeOfPackage> newDayTimes = new ArrayList<>();
+        List<ObjectPrice> newPrices = new ArrayList<>();
+        List<ProductPackageProgramConfig> newConfigs = new ArrayList<>();
+
+        for (var data : form.getProgramForms()) {
+            for (var f : data.getProductPackageProgramForms()) {
+
+                ProductPackageProgramStages stage =
+                        getOrCreateStage(f, program, stageMap, data.getPackageId(), now, form.getCreatedBy());
+
+                handleDayTime(f, stage, newDayTimes, now, form.getCreatedBy(), allDayTimeIdsToUpdate, mapDayTimeUpdate);
+                handlePrice(f, stage, newPrices, now, form.getCreatedBy(), allPriceIdsToUpdate, mapPriceUpdate);
+                handleIgnoreDate(f, stage, newConfigs, now, allIgnoreDateIdsToUpdate, mapIgnoreDateUpdate);
+            }
+        }
+
+        handlerDayTimeOld(stageIds, newDayTimes, allDayTimeIdsToUpdate, mapDayTimeUpdate, now, form.getCreatedBy());
+        handlerObjectPriceOld(stageIds, newPrices, allPriceIdsToUpdate, mapPriceUpdate, now, form.getCreatedBy());
+        handlerIgnoreDateOld(allIgnoreDateIdsToUpdate, mapIgnoreDateUpdate, now);
+
+        dayTimeOfPackageRepository.saveAll(newDayTimes);
+        objectPriceRepository.saveAll(newPrices);
+        productPackageProgramConfigRepository.saveAll(newConfigs);
+    }
+
+    private ProductPackageProgramStages getOrCreateStage(ProductPackageProgramForm form, ProductPackageProgram program,
+                                                         Map<Long, ProductPackageProgramStages> stageMap, Long packageId,
+                                                         LocalDateTime now, String createdBy) {
+        ProductPackageProgramStages programStages = stageMap.get(form.getId());
+        if (programStages != null) {
+            programStages.setUpdatedAt(now);
+            programStages.setUpdatedBy(createdBy);
+        } else {
+            ProductPackage productPackage = productPackageRepository.findById(packageId)
+                    .orElseThrow(
+                            () -> new NVException(ErrorCode.PRODUCT_PACKAGE_NOT_FOUND)
+                    );
+            programStages = new ProductPackageProgramStages();
+            programStages.setProductPackage(productPackage);
+            programStages.setProductPackageProgram(program);
+            programStages.setCreatedBy(createdBy);
+            programStages.setCreatedAt(now);
+            productPackageProgramStagesRepository.save(programStages);
+        }
+        return programStages;
+    }
+
+    private void handleDayTime(ProductPackageProgramForm form, ProductPackageProgramStages stage, List<DayTimeOfPackage> newList,
+                               LocalDateTime now, String createdBy, List<Long> allDayTimeIdsToUpdate, Map<Long, DayTimeOfPackageForm> mapDayTimeUpdate) {
+
+        if (ObjectUtils.isEmpty(form.getDayTimeOfPackageForms())) return;
+
+        for (var dt : form.getDayTimeOfPackageForms()) {
+            if (dt.getId() == null) {
+                DayTimeOfPackage entity = modelMapper.map(dt, DayTimeOfPackage.class);
+                entity.setProductPackageProgramStage(stage);
+                entity.setCreatedAt(now);
+                entity.setUpdatedAt(now);
+                entity.setCreatedBy(createdBy);
+                entity.setHour(String.join(",", dt.getHours()));
+                newList.add(entity);
+            } else {
+                allDayTimeIdsToUpdate.add(dt.getId());
+                mapDayTimeUpdate.put(dt.getId(), dt);
+            }
+        }
+    }
+
+    private void handlePrice(ProductPackageProgramForm form, ProductPackageProgramStages stage, List<ObjectPrice> newList,
+                               LocalDateTime now, String createdBy, List<Long> allPriceIdsToUpdate, Map<Long, CustomerPriceForm> mapPriceUpdate) {
+
+        if (ObjectUtils.isEmpty(form.getCustomerPriceForms())) return;
+
+        for (var cp : form.getCustomerPriceForms()) {
+            if (cp.getId() == null) {
+                ObjectPrice newEntity = modelMapper.map(cp, ObjectPrice.class);
+                newEntity.setProductPackageProgramStage(stage);
+                newEntity.setCreatedAt(now);
+                newEntity.setCreatedBy(createdBy);
+                newList.add(newEntity);
+            } else {
+                allPriceIdsToUpdate.add(cp.getId());
+                mapPriceUpdate.put(cp.getId(), cp);
+            }
+        }
+    }
+
+    private void handleIgnoreDate(ProductPackageProgramForm form, ProductPackageProgramStages stage, List<ProductPackageProgramConfig> newList,
+                             LocalDateTime now, List<Long> allIgnoreDateIdsToUpdate, Map<Long, ProductPackageProgramForm.ProgramDayConfig> mapIgnoreDateUpdate) {
+
+        if (ObjectUtils.isEmpty(form.getIgnoreDate())) return;
+
+        for (var ig : form.getIgnoreDate()) {
+            if (ig.getId() == null) {
+                ProductPackageProgramConfig newEntity = ProductPackageProgramConfig.builder()
+                        .productPackageProgramStage(stage)
+                        .createdAt(now)
+                        .updatedAt(now)
+                        .name(ig.getName())
+                        .configName(form.getName())
+                        .type(form.getType())
+                        .build();
+
+                // Logic gộp date cho item mới
+                if (KeyAvailable.IGNORE_TIME_RANGE.equals(ig.getName()) && ig.getStartDate() != null && ig.getEndDate() != null) {
+                    String dateJoin = String.join(",", ig.getStartDate(), ig.getEndDate());
+                    newEntity.setDate(dateJoin);
+                } else if (KeyAvailable.IGNORE_OPTION.equals(ig.getName()) && ig.getDates() != null) {
+                    // Nếu model mapper không tự map list string -> string
+                    newEntity.setDate(String.join(",", ig.getDates()));
+                }
+                newList.add(newEntity);
+            } else {
+                allIgnoreDateIdsToUpdate.add(ig.getId());
+                ig.setConfigName(form.getName());
+                ig.setType(form.getType());
+                ig.setIsActive(ig.getIsActive());
+                mapIgnoreDateUpdate.put(ig.getId(), ig);
+            }
+        }
+    }
+
+    private void handlerDayTimeOld(List<Long> stageIds, List<DayTimeOfPackage> newDayTimes, List<Long> allDayTimeIdsToUpdate, Map<Long, DayTimeOfPackageForm> mapDayTimeUpdate, LocalDateTime now, String createdBy) {
+        if (!allDayTimeIdsToUpdate.isEmpty()) {
+            List<DayTimeOfPackage> dayTimeListDb = dayTimeOfPackageRepository.findDayTimeOfPackageByProductPackageProgramStageIdIn(stageIds)
+                    .stream()
+                    .filter(item -> !allDayTimeIdsToUpdate.contains(item.getId()))
                     .collect(Collectors.toList());
-
-            List<ProductPackageProgramStages> listProgramStage = productPackageProgramStagesRepository.findAllById(productProgramStageIds);
-
-            Map<Long, ProductPackageProgramStages> programStagesMapEntityMap = listProgramStage.stream()
-                    .collect(Collectors.toMap(ProductPackageProgramStages::getId, o -> o));
-
-            List<Long> allDayTimeIdsToUpdate = new ArrayList<>();
-            Map<Long, DayTimeOfPackageForm> mapDayTimeUpdate = new HashMap<>();
-
-            List<Long> allPriceIdsToUpdate = new ArrayList<>();
-            Map<Long, CustomerPriceForm> mapPriceUpdate = new HashMap<>();
-
-            List<Long> allIgnoreDateIdsToUpdate = new ArrayList<>();
-            Map<Long, ProductPackageProgramForm.ProgramDayConfig> mapIgnoreDateUpdate = new HashMap<>();
-
-            List<DayTimeOfPackage> newDayTimeList = new ArrayList<>();
-            List<ObjectPrice> newPriceList = new ArrayList<>();
-            List<ProductPackageProgramConfig> newConfigList = new ArrayList<>();
-
-            if (programFormCreate.getProgramForms() != null) {
-                programFormCreate.getProgramForms().forEach(data -> {
-                    if (data.getProductPackageProgramForms() != null) {
-                        data.getProductPackageProgramForms().forEach(form -> {
-
-                            ProductPackageProgramStages programStages = programStagesMapEntityMap.get(form.getId());
-
-                            if (programStages != null) {
-                                programStages.setUpdatedAt(newUpdateTime);
-                                programStages.setUpdatedBy(programFormCreate.getCreatedBy());
-                            } else {
-                                programStages = new ProductPackageProgramStages();
-                                programStages.setProductPackage(productPackageRepository.findById(data.getPackageId()).get());
-                                programStages.setProductPackageProgram(program);
-                                programStages.setCreatedBy(programFormCreate.getCreatedBy());
-                                programStages.setCreatedAt(newUpdateTime);
-                                productPackageProgramStagesRepository.save(programStages);
-                            }
-
-                            if (form.getDayTimeOfPackageForms() != null) {
-                                for (DayTimeOfPackageForm dt : form.getDayTimeOfPackageForms()) {
-                                    if (dt.getId() != null) {
-                                        allDayTimeIdsToUpdate.add(dt.getId());
-                                        mapDayTimeUpdate.put(dt.getId(), dt);
-                                    } else {
-                                        DayTimeOfPackage newEntity = modelMapper.map(dt, DayTimeOfPackage.class);
-                                        newEntity.setProductPackageProgramStage(programStages);
-                                        newEntity.setCreatedAt(newUpdateTime);
-                                        newEntity.setUpdatedAt(newUpdateTime);
-                                        if (dt.getHours() != null && !dt.getHours().isEmpty()) {
-                                            newEntity.setHour(String.join(",", dt.getHours()));
-                                        }
-                                        newEntity.setCreatedBy(programFormCreate.getCreatedBy());
-                                        newDayTimeList.add(newEntity);
-                                    }
-                                }
-                            }
-
-                            if (form.getCustomerPriceForms() != null) {
-                                for (CustomerPriceForm cp : form.getCustomerPriceForms()) {
-                                    if (cp.getId() != null) {
-                                        // CASE UPDATE
-                                        allPriceIdsToUpdate.add(cp.getId());
-                                        mapPriceUpdate.put(cp.getId(), cp);
-                                    } else {
-                                        ObjectPrice newEntity = modelMapper.map(cp, ObjectPrice.class);
-                                        newEntity.setProductPackageProgramStage(programStages);
-                                        newEntity.setCreatedAt(newUpdateTime);
-                                        newEntity.setCreatedBy(programFormCreate.getCreatedBy());
-                                        newPriceList.add(newEntity);
-                                    }
-                                }
-                            }
-
-                            // C. Xử lý IgnoreDate (Config)
-                            if (form.getIgnoreDate() != null) {
-                                for (ProductPackageProgramForm.ProgramDayConfig ig : form.getIgnoreDate()) {
-                                    if (ig.getId() != null) {
-                                        // CASE UPDATE
-                                        allIgnoreDateIdsToUpdate.add(ig.getId());
-                                        ig.setConfigName(form.getName());
-                                        ig.setType(form.getType());
-                                        mapIgnoreDateUpdate.put(ig.getId(), ig);
-                                    } else {
-                                        // CASE CREATE (NEW)
-                                        ProductPackageProgramConfig newEntity = ProductPackageProgramConfig.builder()
-                                                .productPackageProgramStage(programStages)
-                                                .createdAt(newUpdateTime)
-                                                .updatedAt(newUpdateTime)
-                                                .name(ig.getName())
-                                                .configName(form.getName())
-                                                .type(form.getType())
-                                                .build();
-
-                                        // Logic gộp date cho item mới
-                                        if ("ignoreTimeRange".equals(ig.getName()) && ig.getStartDate() != null && ig.getEndDate() != null) {
-                                            String dateJoin = String.join(",", ig.getStartDate(), ig.getEndDate());
-                                            newEntity.setDate(dateJoin);
-                                        } else if ("ignoreOption".equals(ig.getName()) && ig.getDates() != null) {
-                                            // Nếu model mapper không tự map list string -> string
-                                            newEntity.setDate(String.join(",", ig.getDates()));
-                                        }
-
-                                        newConfigList.add(newEntity);
-                                    }
-                                }
-                            }
-                        });
+            dayTimeOfPackageRepository.findAllById(allDayTimeIdsToUpdate).forEach(item -> {
+                DayTimeOfPackageForm dayTimeOfPackageForm = mapDayTimeUpdate.get(item.getId());
+                if (dayTimeOfPackageForm != null) {
+                    modelMapper.map(dayTimeOfPackageForm, item);
+                    if (dayTimeOfPackageForm.getHours() != null && !dayTimeOfPackageForm.getHours().isEmpty()) {
+                        item.setHour(String.join(",", dayTimeOfPackageForm.getHours()));
                     }
-                });
-            }
-
-            productPackageProgramStagesRepository.saveAll(listProgramStage);
-
-            if (!allDayTimeIdsToUpdate.isEmpty()) {
-                List<DayTimeOfPackage> dayTimeListSave = new ArrayList<>();
-                List<DayTimeOfPackage> dayTimeListDb = dayTimeOfPackageRepository.findDayTimeOfPackageByProductPackageProgramStageIdIn(productProgramStageIds)
-                        .stream()
-                        .filter(item -> !allDayTimeIdsToUpdate.contains(item.getId()))
-                        .collect(Collectors.toList());
-                dayTimeOfPackageRepository.findAllById(allDayTimeIdsToUpdate).forEach(item -> {
-                    DayTimeOfPackageForm form = mapDayTimeUpdate.get(item.getId());
-                    if (form != null) {
-                        modelMapper.map(form, item);
-                        if (form.getHours() != null && !form.getHours().isEmpty()) {
-                            item.setHour(String.join(",", form.getHours()));
-                        }
-                        item.setUpdatedAt(newUpdateTime);
-                        dayTimeListSave.add(item);
-                    }
-                });
-                dayTimeOfPackageRepository.saveAll(dayTimeListSave);
-                dayTimeOfPackageRepository.deleteAll(dayTimeListDb);
-            }
-            if (!newDayTimeList.isEmpty()) {
-                dayTimeOfPackageRepository.saveAll(newDayTimeList);
-            }
-
-            if (!allPriceIdsToUpdate.isEmpty()) {
-                List<ObjectPrice> objectPriceSave = new ArrayList<>();
-                List<ObjectPrice> objectPriceDb = objectPriceRepository.findObjectPricesByProductPackageProgramStageIdIn(productProgramStageIds)
-                        .stream()
-                        .filter(item -> !allPriceIdsToUpdate.contains(item.getId()))
-                        .collect(Collectors.toList());
-                List<ObjectPrice> priceList = objectPriceRepository.findAllById(allPriceIdsToUpdate);
-                priceList.forEach(item -> {
-                    CustomerPriceForm form = mapPriceUpdate.get(item.getId());
-                    if (form != null) {
-                        modelMapper.map(form, item);
-                        item.setUpdatedAt(newUpdateTime);
-                        objectPriceSave.add(item);
-                    }
-                });
-                objectPriceRepository.saveAll(objectPriceSave);
-                objectPriceRepository.deleteAll(objectPriceDb);
-            }
-            // Insert mới
-            if (!newPriceList.isEmpty()) {
-                objectPriceRepository.saveAll(newPriceList);
-            }
-
-            // --- IGNORE DATE (CONFIG) ---
-            // Update cũ
-            if (!allIgnoreDateIdsToUpdate.isEmpty()) {
-                List<ProductPackageProgramConfig> configList = productPackageProgramConfigRepository.findAllById(allIgnoreDateIdsToUpdate);
-                configList.forEach(item -> {
-                    ProductPackageProgramForm.ProgramDayConfig form = mapIgnoreDateUpdate.get(item.getId());
-                    if (form != null) {
-                        modelMapper.map(form, item);
-                        if ("ignoreTimeRange".equals(form.getName())) {
-                            String dateJoin = String.join(",", form.getStartDate(), form.getEndDate());
-                            item.setDate(dateJoin);
-                        }
-                        item.setUpdatedAt(newUpdateTime);
-                    }
-                });
-                productPackageProgramConfigRepository.saveAll(configList);
-            }
-            // Insert mới
-            if (!newConfigList.isEmpty()) {
-                productPackageProgramConfigRepository.saveAll(newConfigList);
-            }
-
-            // Gửi thông báo đến Admin phê duyệt lại chương trình sau khi merchant cập nhật
-            notificationService.sendNotification(product, program, request, MailType.APPROVE_PROGRAM.getCode());
-            return true;
-        } catch (Exception e) {
-            log.info(e.getMessage(), e);
-            throw new NVException(e.getMessage());
+                    item.setUpdatedAt(now);
+                    item.setUpdatedBy(createdBy);
+                    newDayTimes.add(item);
+                }
+            });
+            dayTimeOfPackageRepository.deleteAll(dayTimeListDb);
         }
+    }
+
+    private void handlerObjectPriceOld(List<Long> stageIds, List<ObjectPrice> newPrices, List<Long> allPriceIdsToUpdate, Map<Long, CustomerPriceForm> mapPriceUpdate, LocalDateTime now, String createdBy) {
+        if (!allPriceIdsToUpdate.isEmpty()) {
+            List<ObjectPrice> objectPriceDb = objectPriceRepository.findObjectPricesByProductPackageProgramStageIdIn(stageIds)
+                    .stream()
+                    .filter(item -> !allPriceIdsToUpdate.contains(item.getId()))
+                    .collect(Collectors.toList());
+            List<ObjectPrice> priceList = objectPriceRepository.findAllById(allPriceIdsToUpdate);
+            priceList.forEach(item -> {
+                CustomerPriceForm customerPriceForm = mapPriceUpdate.get(item.getId());
+                if (customerPriceForm != null) {
+                    modelMapper.map(customerPriceForm, item);
+                    item.setUpdatedAt(now);
+                    item.setUpdatedBy(createdBy);
+                    newPrices.add(item);
+                }
+            });
+            objectPriceRepository.deleteAll(objectPriceDb);
+        }
+    }
+
+    private void handlerIgnoreDateOld(List<Long> allIgnoreDateIdsToUpdate, Map<Long, ProductPackageProgramForm.ProgramDayConfig> mapIgnoreDateUpdate, LocalDateTime now) {
+        // --- IGNORE DATE OLD (CONFIG) ---
+        List<ProductPackageProgramConfig> configList = productPackageProgramConfigRepository.findAllById(allIgnoreDateIdsToUpdate);
+        configList.forEach(item -> {
+            ProductPackageProgramForm.ProgramDayConfig dayConfig = mapIgnoreDateUpdate.get(item.getId());
+            if (dayConfig == null) return;
+            modelMapper.map(dayConfig, item);
+            if (KeyAvailable.IGNORE_TIME_RANGE.equals(dayConfig.getName())) {
+                String dateJoin = StringUtils.isNotBlank(dayConfig.getStartDate()) && StringUtils.isNotBlank(dayConfig.getEndDate())
+                        ? String.join(",", dayConfig.getStartDate(), dayConfig.getEndDate()) : null;
+                item.setDate(dateJoin);
+            }
+            if (KeyAvailable.IGNORE_OPTION.equals(dayConfig.getName())) {
+                item.setDate(ObjectUtils.isNotEmpty(dayConfig.getDates()) ? String.join(",", dayConfig.getDates()) : null);
+            }
+            item.setUpdatedAt(now);
+        });
+        productPackageProgramConfigRepository.saveAll(configList);
     }
 
     @Override
