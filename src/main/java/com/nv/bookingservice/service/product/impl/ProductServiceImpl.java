@@ -51,6 +51,8 @@ import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.*;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.CollectionUtils;
 
 import java.math.BigDecimal;
@@ -436,7 +438,7 @@ public class ProductServiceImpl implements ProductService {
         findLocationOfProduct(product, elk);
         List<ProductPackage> packages =
                 productPackageRepository.findByProductIdFetchObjects(productId);
-        findMinPriceOfProdcutPackage(elk, packages);
+        findMinPriceOfProductPackage(elk, packages);
         productServiceElkRepository.save(elk);
     }
 
@@ -456,7 +458,9 @@ public class ProductServiceImpl implements ProductService {
                 productElk.setTimeDay(product.getTimeDay());
                 productElk.setTimeNight(product.getTimeNight());
                 findLocationOfProduct(product, productElk);
-                findMinPriceOfProdcutPackage(productElk, product.getProductPackages());
+                List<ProductPackage> packages =
+                        productPackageRepository.findByProductIdFetchObjects(productId);
+                findMinPriceOfProductPackage(productElk, packages);
                 productServiceElkRepository.save(productElk);
             } else {
                 createProductElk(productId);
@@ -488,7 +492,7 @@ public class ProductServiceImpl implements ProductService {
         productElk.setLocations(locations);
     }
 
-    private void findMinPriceOfProdcutPackage(ProductElk productElk, List<ProductPackage> productPackages) {
+    private void findMinPriceOfProductPackage(ProductElk productElk, List<ProductPackage> productPackages) {
         List<ProductPackageObject> productPackageObjects = productPackages.stream()
                 .flatMap(pkg -> pkg.getProductPackageObjects().stream())
                 .toList();
@@ -555,8 +559,14 @@ public class ProductServiceImpl implements ProductService {
         updateImages(id, request, now);
         updatePolicies(id, request, now);
         updatePackages(id, request, now);
-
-        pushProductElk(2, id);
+        TransactionSynchronizationManager.registerSynchronization(
+                new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        pushProductElk(2, id);
+                    }
+                }
+        );
         return toProductView(product);
     }
 
@@ -951,6 +961,39 @@ public class ProductServiceImpl implements ProductService {
                 .updatedAt(product.getUpdatedAt())
                 .updatedBy(product.getUpdatedBy())
                 .build();
+    }
+
+    @Override
+    @Transactional
+    public void hideAllProductByMerchant(String uuidAccount) {
+        int updated = productRepository.hideAllByCreatedBy(uuidAccount);
+        log.info("Hidden {} products in SQL for merchant {}", updated, uuidAccount);
+        syncHideProductElkByMerchant(uuidAccount);
+    }
+    @Override
+    public void syncHideProductElkByMerchant(String uuidAccount) {
+
+        List<Long> productIds =
+                productRepository.findAllProductIdsByCreatedBy(uuidAccount);
+
+        if (productIds.isEmpty()) {
+            log.info("No products found for merchant {}", uuidAccount);
+            return;
+        }
+        productIds.forEach(this::syncHideStatusToElk);
+    }
+    private void syncHideStatusToElk(Long productId) {
+
+        Product product = productRepository.findById(productId).orElse(null);
+        if (product == null) {
+            log.warn("Product with id {} not found for sync hide", productId);
+            return;
+        }
+        productServiceElkRepository.findById(productId)
+                .ifPresentOrElse(elk -> {
+                    elk.setIsHide(product.getIsHide());
+                    productServiceElkRepository.save(elk);
+                }, () -> log.warn("Product ELK with id {} not found", productId));
     }
 
     @Override

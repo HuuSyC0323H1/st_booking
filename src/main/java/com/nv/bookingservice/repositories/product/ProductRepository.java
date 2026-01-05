@@ -4,6 +4,7 @@ import com.nv.bookingservice.model.product.Product;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -112,6 +113,27 @@ AND (:uuidAccount IS NULL OR p.createdBy= :uuidAccount)
     WHERE oe.code = 'ADULT'
 """)
     BigDecimal findMinAdultPrice();
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(
+            value = """
+        UPDATE product
+        SET is_hide = 0
+        WHERE created_by = :uuidAccount
+    """,
+            nativeQuery = true
+    )
+    int hideAllByCreatedBy(@Param("uuidAccount") String uuidAccount);
+
+    @Query(
+            value = """
+            SELECT id
+            FROM product
+            WHERE created_by = :uuidAccount
+        """,
+            nativeQuery = true
+    )
+    List<Long> findAllProductIdsByCreatedBy(@Param("uuidAccount") String uuidAccount);
 
     @Query("""
     select p from Product p
