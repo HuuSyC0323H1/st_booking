@@ -430,6 +430,7 @@ public class ProductServiceImpl implements ProductService {
         elk.setIsHide(product.getIsHide());
         elk.setProductTypeId(product.getProductTypeId());
         elk.setImage(product.getThumbnail());
+        elk.setRun(0);
         elk.setTimeDay(product.getTimeDay());
         elk.setTimeNight(product.getTimeNight());
         findLocationOfProduct(product, elk);
