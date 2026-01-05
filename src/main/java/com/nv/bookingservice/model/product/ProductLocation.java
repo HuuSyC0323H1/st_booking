@@ -30,6 +30,9 @@ public class ProductLocation {
     @Column(name = "name_location", length = 200, nullable = false)
     private String nameLocation;
 
+    @Column(name = "is_place", length = 50, nullable = false)
+    private Boolean isPlace;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 

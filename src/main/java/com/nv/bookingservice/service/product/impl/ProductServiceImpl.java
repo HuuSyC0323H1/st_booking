@@ -656,6 +656,7 @@ public class ProductServiceImpl implements ProductService {
             if (f.getNameLocation() != null)
                 loc.setNameLocation(f.getNameLocation());
 
+            loc.setIsPlace(f.getIsPlace() != null ? f.getIsPlace() : false);
             loc.setUpdatedAt(now);
             loc.setUpdatedBy(request.getCreatedBy());
         }
@@ -1425,7 +1426,24 @@ public class ProductServiceImpl implements ProductService {
         detailProductViewApp.setProductImages(imagesViews);
         detailProductViewApp.setListPrice(minAdultPrice);
         detailProductViewApp.setBookedCount(80000);
-        detailProductViewApp.setEvaluateText(LanguageEvaluateEnum.getTextByScore(product.getRate(), langCode));
+        Map<String, Object> languageEvaluateEnum = LanguageEvaluateEnum.getLanguageEvaluate(product.getRate(), langCode);
+        detailProductViewApp.setEvaluateText(languageEvaluateEnum.getOrDefault("text", "").toString());
+        detailProductViewApp.setIcon(getLinkFullCdn(applicationConfig.getBucketCms(), languageEvaluateEnum.getOrDefault("icon", "").toString()));
+
+        List<String> idContent = detailProductViewApp.getLocations()
+                .stream()
+                .filter(l -> Boolean.FALSE.equals(l.getIsPlace()))
+                .map(ProductLocationView::getIdLocation)
+                .toList();
+        List<Content> contentList = contentRepository.findAllById(idContent);
+        Map<String, Content> contentMap = contentList.stream().collect(Collectors.toMap(Content::getId, c -> c));
+        detailProductViewApp.getLocations().forEach(l -> {
+            Content content = contentMap.get(l.getIdLocation());
+            if (content != null) {
+                Region region = regionCustomRepository.getRegionSingle(content.getRegion().getFirst(), langCode);
+                l.setRegionName(region.getName());
+            }
+        });
         return detailProductViewApp;
     }
 

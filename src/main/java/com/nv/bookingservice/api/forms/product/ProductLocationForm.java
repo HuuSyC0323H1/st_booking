@@ -18,4 +18,6 @@ public class ProductLocationForm {
     private String idLocation;
 
     private String nameLocation;
+
+    private Boolean isPlace;
 }
