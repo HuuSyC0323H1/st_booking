@@ -25,10 +25,10 @@ public class DayTimeOfPackage {
     @JoinColumn(name = "id_product_package_program_stage", referencedColumnName = "id")
     private ProductPackageProgramStages productPackageProgramStage;
 
-    @Column(name = "start_date", nullable = false)
+    @Column(name = "start_date")
     private LocalDate startDate;
 
-    @Column(name = "end_date", nullable = false)
+    @Column(name = "end_date")
     private LocalDate endDate;
 
     private String hour;
