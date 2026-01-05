@@ -564,6 +564,7 @@ public class ProductServiceImpl implements ProductService {
                     @Override
                     public void afterCommit() {
                         pushProductElk(2, id);
+                        pushProductElk(3, id);
                     }
                 }
         );

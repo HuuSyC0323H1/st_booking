@@ -71,7 +71,7 @@ public class SysProgramController {
         return new ResponseObject(programService.getProgramOptionDetail(productId, packageIds));
     }
 
-    @PostMapping("/delete/{id}")
+    @PutMapping("/delete/{id}")
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).DELETE_PRO)")
     public ResponseObject deleteProgram(@PathVariable Long id) {
         programService.deleteProgram(id);
