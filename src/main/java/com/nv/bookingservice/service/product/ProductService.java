@@ -1,6 +1,7 @@
 package com.nv.bookingservice.service.product;
 
 import com.nv.bookingservice.api.forms.product.ApproveForm;
+import com.nv.bookingservice.api.forms.product.MonthPriceForm;
 import com.nv.bookingservice.api.forms.product.ProductForm;
 import com.nv.bookingservice.api.forms.product.UpdateProductForm;
 import com.nv.bookingservice.api.view.product.*;
@@ -67,4 +68,6 @@ public interface ProductService {
     PackageInfoInDetailProduct getPackageInfo(Long id, LocalDate date, HttpServletRequest header);
 
     Page<ProductCardView> getPageAttractionsTop(Long id, String locationName, String langCode, Pageable pageable, HttpServletRequest header);
+
+    List<Map<String, Object>> getMonthPriceProduct(MonthPriceForm monthPriceForm, HttpServletRequest header);
 }

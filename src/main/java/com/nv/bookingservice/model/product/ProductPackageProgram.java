@@ -28,6 +28,10 @@ public class ProductPackageProgram {
     @Column(name = "id_product")
     private Long productId;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "id_product", referencedColumnName = "id", insertable = false, updatable = false)
+    private Product product;
+
     @OneToMany(mappedBy = "productPackageProgram", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private List<ProductPackageProgramStages> productPackageProgramStageList = new ArrayList<>();

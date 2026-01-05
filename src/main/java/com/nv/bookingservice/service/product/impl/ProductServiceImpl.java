@@ -33,6 +33,7 @@ import com.nv.bookingservice.repositories.elk.ContentElkRepository;
 import com.nv.bookingservice.repositories.elk.ProductServiceElkRepository;
 import com.nv.bookingservice.repositories.elk.custom.ContentElkRepositoryCustom;
 import com.nv.bookingservice.repositories.elk.custom.ProductServiceElkRepositoryCustom;
+import com.nv.bookingservice.repositories.impl.DayTimeOfPackageSpec;
 import com.nv.bookingservice.repositories.nosql.RegionCustomRepository;
 import com.nv.bookingservice.repositories.product.*;
 import com.nv.bookingservice.service.BookingCommandService;
@@ -48,6 +49,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.*;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
@@ -56,6 +58,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.chrono.ChronoLocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
@@ -1809,6 +1812,40 @@ public class ProductServiceImpl implements ProductService {
 
             String[] hourArr = dtop.getHour().split(",");
 
+            Map<Long, ProductPackageObject> objectMap = programStages.getProductPackage().getProductPackageObjects()
+                    .stream()
+                    .filter(ppo -> ppo.getObjectEntity() != null)
+                    .collect(Collectors.toMap(
+                            ppo -> ppo.getObjectEntity().getId(),
+                            Function.identity()
+                    ));
+            List<PackageInfoInDetailProduct.ObjectPricesView> objectPricesViews = programStages.getObjectPrices().stream().map(op -> {
+                BigDecimal price;
+                ProductPackageObject basePrice = objectMap.getOrDefault(op.getObjectId(), null);
+                BigDecimal opPrice = op.getPrice();
+
+                boolean isMinus = op.getPricingMethod() == 0;
+                boolean isFixed = op.getUnit() == 0;
+                if (basePrice != null) {
+                    if (isFixed) {
+                        price = isMinus
+                                ? basePrice.getListPrice().subtract(opPrice)
+                                : basePrice.getListPrice().add(opPrice);
+                    } else {
+                        price = isMinus
+                                ? basePrice.getListPrice().divide(opPrice, 2, RoundingMode.HALF_UP)
+                                : basePrice.getListPrice().multiply(opPrice);
+                    }
+                } else {
+                    price = opPrice;
+                }
+                price = op.getPlatformFee() != null ? price.add(op.getPlatformFee()) : price;
+                return PackageInfoInDetailProduct.ObjectPricesView.builder().id(op.getId())
+                        .price(price)
+                        .objectEntity(op.getObjectEntity())
+                        .build();
+            }).toList();
+
             for (String hour : hourArr) {
                 hour = hour.trim();
 
@@ -1836,40 +1873,6 @@ public class ProductServiceImpl implements ProductService {
                         mapPackageSurcharge.entrySet().stream()
                                 .map(e -> new PackageInfoInDetailProduct.GroupPackageSurchargeDto(e.getKey(), e.getValue()))
                                 .toList();
-
-                Map<Long, ProductPackageObject> objectMap = programStages.getProductPackage().getProductPackageObjects()
-                        .stream()
-                        .filter(ppo -> ppo.getObjectEntity() != null)
-                        .collect(Collectors.toMap(
-                                ppo -> ppo.getObjectEntity().getId(),
-                                Function.identity()
-                        ));
-                List<PackageInfoInDetailProduct.ObjectPricesView> objectPricesViews = programStages.getObjectPrices().stream().map(op -> {
-                    BigDecimal price;
-                    ProductPackageObject basePrice = objectMap.getOrDefault(op.getObjectId(), null);
-                    BigDecimal opPrice = op.getPrice();
-
-                    boolean isMinus = op.getPricingMethod() == 0;
-                    boolean isFixed = op.getUnit() == 0;
-                    if (basePrice != null) {
-                        if (isFixed) {
-                            price = isMinus
-                                    ? basePrice.getListPrice().subtract(opPrice)
-                                    : basePrice.getListPrice().add(opPrice);
-                        } else {
-                            price = isMinus
-                                    ? basePrice.getListPrice().divide(opPrice, 2, RoundingMode.HALF_UP)
-                                    : basePrice.getListPrice().multiply(opPrice);
-                        }
-                    } else {
-                        price = opPrice;
-                    }
-                    price = op.getPlatformFee() != null ? price.add(op.getPlatformFee()) : price;
-                    return PackageInfoInDetailProduct.ObjectPricesView.builder().id(op.getId())
-                            .price(price)
-                            .objectEntity(op.getObjectEntity())
-                            .build();
-                }).toList();
 
                 dto.setGroupPackageSurcharges(groupPackageSurchargeDtos);
                 dto.setObjectPricesView(objectPricesViews);
@@ -1909,5 +1912,95 @@ public class ProductServiceImpl implements ProductService {
         return entityPageIntoDtoPage.mapFilterEntityPageIntoDtoPages(productPage, p -> !p.getId().equals(id),
                 product -> mapProductCardViewFormProduct(langCode, product, map, null, null, null, null),
                 buildProductCardComparator(0), pageable);
+    }
+
+    @Override
+    public List<Map<String, Object>> getMonthPriceProduct(MonthPriceForm monthPriceForm, HttpServletRequest header) {
+        List<LocalDate> monthStarts = new ArrayList<>();
+        List<LocalDate> monthEnds = new ArrayList<>();
+        for (MonthPriceForm.DateForm my : monthPriceForm.getDates()) {
+            LocalDate start = LocalDate.of(my.getYear(), my.getMonth(), 1);
+            LocalDate end   = start.withDayOfMonth(start.lengthOfMonth());
+            monthStarts.add(start);
+            monthEnds.add(end);
+        }
+
+        Specification<DayTimeOfPackage> spec = DayTimeOfPackageSpec.byProductAndMonths(monthPriceForm.getProductId(), monthPriceForm.getDates());
+
+        List<DayTimeOfPackage> list = dayTimeOfPackageRepository.findAll(spec);
+
+        Set<Long> programStageIds = list.stream()
+                .map(DayTimeOfPackage::getProductPackageProgramStageId)
+                .collect(Collectors.toSet());
+
+        Map<Long, ProductPackageProgramStages> programStagesMap =
+                productPackageProgramStagesRepository.findAllByIdIn(programStageIds)
+                        .stream()
+                        .collect(Collectors.toMap(ProductPackageProgramStages::getId, p -> p));
+        List<Map<String, Object>> data = new ArrayList<>();
+
+        list.forEach(dtop -> {
+            Map<String, Object> dataMap = new HashMap<>();
+            dataMap.put("id", dtop.getId());
+            dataMap.put("dtop", dtop);
+            ProductPackageProgramStages programStages = programStagesMap.get(dtop.getProductPackageProgramStageId());
+            if (programStages == null) return;
+            Map<Long, ProductPackageObject> objectMap = programStages.getProductPackage().getProductPackageObjects()
+                    .stream()
+                    .filter(ppo -> ppo.getObjectEntity() != null && ppo.getObjectEntity().getCode().equals("ADULT"))
+                    .collect(Collectors.toMap(
+                            ppo -> ppo.getObjectEntity().getId(),
+                            Function.identity()
+                    ));
+
+            programStages.getObjectPrices().stream().filter(op -> op.getObjectEntity().getCode().equals("ADULT")).forEach(op -> {
+                ProductPackageObject basePrice = objectMap.getOrDefault(op.getObjectId(), null);
+                BigDecimal opPrice = op.getPrice();
+                BigDecimal price;
+                boolean isMinus = op.getPricingMethod() == 0;
+                boolean isFixed = op.getUnit() == 0;
+                if (basePrice != null) {
+                    if (isFixed) {
+                        price = isMinus
+                                ? basePrice.getListPrice().subtract(opPrice)
+                                : basePrice.getListPrice().add(opPrice);
+                    } else {
+                        price = isMinus
+                                ? basePrice.getListPrice().divide(opPrice, 2, RoundingMode.HALF_UP)
+                                : basePrice.getListPrice().multiply(opPrice);
+                    }
+                } else {
+                    price = opPrice;
+                }
+                price = op.getPlatformFee() != null ? price.add(op.getPlatformFee()) : price;
+                dataMap.put("programPackageId", programStages.getProductPackageId());
+                dataMap.put("price", price);
+            });
+            data.add(dataMap);
+        });
+
+        data.sort(
+                Comparator.comparing(
+                        m -> (BigDecimal) m.get("price"),
+                        Comparator.nullsLast(BigDecimal::compareTo)
+                )
+        );
+
+        Long programPackageIdHaveMinPrice = (Long) data.getFirst().get("programPackageId");
+        List<Map<String, Object>> dataFilter = data.stream().filter(st -> st.get("programPackageId") == programPackageIdHaveMinPrice).toList();
+        List<Map<String, Object>> days = new ArrayList<>();
+
+        dataFilter.forEach(df -> {
+            DayTimeOfPackage dayTimeOfPackage = (DayTimeOfPackage) df.get("dtop");
+            LocalDate cur = dayTimeOfPackage.getStartDate();
+                while (!cur.isAfter(dayTimeOfPackage.getEndDate())) {
+                    Map<String, Object> day = new HashMap<>();
+                    day.put("date", cur.toString());
+                    day.put("minPrice", df.get("price"));
+                    days.add(day);
+                    cur = cur.plusDays(1);
+                }
+        });
+        return days;
     }
 }
