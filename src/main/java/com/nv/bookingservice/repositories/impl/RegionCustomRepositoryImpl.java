@@ -3,6 +3,7 @@ package com.nv.bookingservice.repositories.impl;
 import com.nv.bookingservice.model.document.Region;
 import com.nv.bookingservice.repositories.nosql.RegionCustomRepository;
 import jakarta.annotation.Resource;
+import org.bson.types.ObjectId;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
@@ -44,5 +45,13 @@ public class RegionCustomRepositoryImpl implements RegionCustomRepository {
         Criteria deletedAtCriteria = new Criteria().orOperator(Criteria.where(FIELD_DELETED).exists(false), Criteria.where(FIELD_DELETED).isNull());
         Query query =  new Query(new Criteria().andOperator(langCodeCriteria, deletedAtCriteria));
         return mongoTemplate.find(query, Region.class);
+    }
+
+    @Override
+    public Region getRegionSingle(String id, String langCode) {
+        Criteria langCodeCriteria = Criteria.where("lang_code").is(langCode);
+        Criteria idCriteria = Criteria.where("_id").is(new ObjectId(id));
+        Query query =  new Query(new Criteria().andOperator(langCodeCriteria, idCriteria));
+        return mongoTemplate.findOne(query, Region.class);
     }
 }

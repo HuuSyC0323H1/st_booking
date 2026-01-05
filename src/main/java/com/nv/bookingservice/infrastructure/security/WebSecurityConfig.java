@@ -66,6 +66,7 @@ public class WebSecurityConfig {
             "/api/v1/booking/product/home/top10",
             "/api/v1/booking/product/detail/package-info",
             "/api/v1/booking/product/month-price",
+            "/api/v1/booking/product/attractions-top",
             "/api/v1/booking/product/home/inspiration",
             "/api/v1/booking/product/suggest",
             "/api/v1/booking/product/detail"

@@ -57,6 +57,8 @@ public class DetailProductViewApp {
 
     private String evaluateText;
 
+    private String icon;
+
     private List<ProductImagesView> productImages;
 
     private List<ProductPoliciesView> productPolicies;

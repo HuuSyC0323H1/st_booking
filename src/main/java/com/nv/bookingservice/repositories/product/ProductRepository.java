@@ -36,7 +36,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
         )
         AND (
             :productTypes IS NULL
-            OR (p.code IS NOT NULL AND p.code IN :productTypes)
+            OR (pt.code IS NOT NULL AND pt.code IN :productTypes)
         )
         AND (
             :rate IS NULL
@@ -54,7 +54,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
           AND ppp.status = 2
           AND ( :keyword IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%')) OR LOWER(pl.nameLocation) LIKE LOWER(CONCAT('%', :keyword, '%')) )
           AND ( :locationIds IS NULL OR pl.idLocation IN :locationIds )
-          AND ( :productTypes IS NULL OR (p.code IS NOT NULL AND p.code IN :productTypes) )
+          AND ( :productTypes IS NULL OR (pt.code IS NOT NULL AND pt.code IN :productTypes) )
           AND ( :rate IS NULL OR (p.rate IS NOT NULL AND p.rate >= :rate) )
     """)
     Page<Product> searchByNameOrLocation(

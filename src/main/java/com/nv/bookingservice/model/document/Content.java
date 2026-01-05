@@ -35,6 +35,9 @@ public class Content {
     @Field(name = "comment_data")
     private CommentData commentData;
 
+    @Field(name = "region")
+    private List<String> region;
+
     @Data
     public static class MetaData {
         private String address;

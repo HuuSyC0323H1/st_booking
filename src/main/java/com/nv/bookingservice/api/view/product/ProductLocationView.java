@@ -10,4 +10,8 @@ public class ProductLocationView {
     private String idLocation;
 
     private String nameLocation;
+
+    private Boolean isPlace;
+
+    private String regionName;
 }
