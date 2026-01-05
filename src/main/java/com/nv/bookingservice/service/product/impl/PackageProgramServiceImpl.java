@@ -3,7 +3,9 @@ package com.nv.bookingservice.service.product.impl;
 import com.nv.bookingservice.api.forms.product.ApproveForm;
 import com.nv.bookingservice.api.forms.product.ProgramAdminApproveForm;
 import com.nv.bookingservice.api.view.user.UserMerchantInfoRes;
-import com.nv.bookingservice.infrastructure.constants.*;
+import com.nv.bookingservice.infrastructure.constants.ErrorCode;
+import com.nv.bookingservice.infrastructure.constants.MailType;
+import com.nv.bookingservice.infrastructure.constants.ProgramStatus;
 import com.nv.bookingservice.infrastructure.exception.NVException;
 import com.nv.bookingservice.infrastructure.proxy.UserProxy;
 import com.nv.bookingservice.infrastructure.rabbitmq.message.SentripNotifiMessage;
@@ -62,6 +64,7 @@ public class PackageProgramServiceImpl implements PackageProgramService {
         ProgramStatus newStatus = ProgramStatus.fromValue(request.getStatus());
         if (newStatus != ProgramStatus.RUNNING
                 && newStatus != ProgramStatus.REJECTED
+                && newStatus != ProgramStatus.STOPPED
                 && newStatus != ProgramStatus.PENDING) {
             throw new NVException(ErrorCode.INVALID_STATUS);
         }
@@ -117,14 +120,7 @@ public class PackageProgramServiceImpl implements PackageProgramService {
     }
 
     private void sendNotificationSubmitForApproval(Product product, ProductPackageProgram program, ApproveForm request) {
-        String mailType;
-        if (Objects.equals(program.getStatus(), ProgramStatus.PENDING.getValue())) {
-            mailType = MailType.APPROVE_PROGRAM.getCode();
-        } else if (Objects.equals(program.getStatus(), ProgramStatus.RUNNING.getValue())) {
-            mailType = MailType.PROGRAM_SUCCESS_MERCHANT.getCode();
-        } else {
-            mailType = MailType.REJECT_PROGRAM_MERCHANT.getCode();
-        }
+        String mailType = getMailType(program);
         String accountUuid = product.getCreatedBy();
         if (io.micrometer.common.util.StringUtils.isBlank(accountUuid)) return;
         UserMerchantInfoRes merchant = userProxy.getUserByUuid(accountUuid);
@@ -132,15 +128,17 @@ public class PackageProgramServiceImpl implements PackageProgramService {
         MailTemplate mailTemplate = mailTemplateRepository.findByCode(
                 mailType
         );
-        mailService.sendMail(
-                mailTemplate,
-                mailType,
-                merchant.getEmail(),
-                product,
-                request,
-                program,
-                merchant.getMerchant().getNameBusiness()
-        );
+        if (mailType != null) {
+            mailService.sendMail(
+                    mailTemplate,
+                    mailType,
+                    merchant.getEmail(),
+                    product,
+                    request,
+                    program,
+                    merchant.getMerchant().getNameBusiness()
+            );
+        }
         Map<String, Object> data = new HashMap<>();
         data.put("code", mailType);
         data.put("serviceId", product.getId());
@@ -153,6 +151,20 @@ public class PackageProgramServiceImpl implements PackageProgramService {
         message.setNotificationType("SERVICE");
         message.setData(data);
         notificationProducer.sendToQueue(message);
+    }
+
+    private String getMailType(ProductPackageProgram program) {
+        String mailType;
+        if (Objects.equals(program.getStatus(), ProgramStatus.PENDING.getValue())) {
+            mailType = MailType.APPROVE_PROGRAM.getCode();
+        } else if (Objects.equals(program.getStatus(), ProgramStatus.RUNNING.getValue())) {
+            mailType = MailType.PROGRAM_SUCCESS_MERCHANT.getCode();
+        } else if (Objects.equals(program.getStatus(), ProgramStatus.STOPPED.getValue())) {
+            mailType = null;
+        } else {
+            mailType = MailType.REJECT_PROGRAM_MERCHANT.getCode();
+        }
+        return mailType;
     }
 
     @Override
