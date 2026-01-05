@@ -3,6 +3,7 @@ package com.nv.bookingservice.repositories.product;
 import com.nv.bookingservice.model.product.DayTimeOfPackage;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -12,7 +13,7 @@ import java.util.Collection;
 import java.util.List;
 
 @Repository
-public interface DayTimeOfPackageRepository extends JpaRepository<DayTimeOfPackage, Long> {
+public interface DayTimeOfPackageRepository extends JpaRepository<DayTimeOfPackage, Long>, JpaSpecificationExecutor<DayTimeOfPackage> {
 
     @Query("""
     SELECT d
@@ -22,7 +23,7 @@ public interface DayTimeOfPackageRepository extends JpaRepository<DayTimeOfPacka
         JOIN DayTimeOfPackage d ON d.productPackageProgramStageId = ppps.id
     WHERE p.id = :id
       AND p.status = 2
-      AND p.isHide = false
+      AND p.isHide = true
       AND ppp.status = 2
       AND d.endDate >= :date
     ORDER BY

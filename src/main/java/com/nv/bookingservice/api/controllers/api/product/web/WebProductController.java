@@ -1,5 +1,6 @@
 package com.nv.bookingservice.api.controllers.api.product.web;
 
+import com.nv.bookingservice.api.forms.product.MonthPriceForm;
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.service.product.ProductService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -12,10 +13,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.format.annotation.DateTimeFormat;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
 
@@ -113,5 +111,14 @@ public class WebProductController {
                                                 Pageable pageable,
                                                 HttpServletRequest header){
         return new ResponseObject(productService.getPageAttractionsTop(id, locationName, langCode, pageable, header));
+    }
+
+    @PostMapping("/month-price")
+    @Operation(
+            summary = "API giá vé gói dịch vụ theo tháng",
+            description = "API giá vé gói dịch vụ theo tháng"
+    )
+    public ResponseObject getMonthPriceProduct(@RequestBody MonthPriceForm monthPriceForm, HttpServletRequest header){
+        return new ResponseObject(productService.getMonthPriceProduct(monthPriceForm, header));
     }
 }
