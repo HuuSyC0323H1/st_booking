@@ -746,9 +746,21 @@ public class ProgramServiceImpl implements ProgramService {
 
     @Override
     public void deleteProgram(Long id) {
-        ProductPackageProgram getDetail = productPackageProgramRepository.findById(id).orElseThrow(() -> new NVException(ErrorCode.PROGRAM_NOT_FOUND));
+        try {
+            if (id != null) {
+                ProductPackageProgram getDetail = productPackageProgramRepository.findById(id).orElseThrow(() -> new NVException(ErrorCode.PROGRAM_NOT_FOUND));
+                if (getDetail.getStatus()!=6){
+                    getDetail.setStatus(6);
+                    getDetail.setUpdatedAt(LocalDateTime.now());
+                    productPackageProgramRepository.save(getDetail);
+                }
+            }
 
-
+        } catch (Exception e) {
+            log.error(e.getMessage(), e);
+            throw new NVException(ErrorCode.ERROR_DELETE_PROGRAM);
+        }
     }
+
 
 }

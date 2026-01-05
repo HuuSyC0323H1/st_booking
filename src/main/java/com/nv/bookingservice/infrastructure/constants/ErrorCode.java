@@ -93,5 +93,6 @@ public enum ErrorCode implements Serializable {
     SURCHARGE_NOT_FOUND,
     REASON_REQUIRED,
     LIST_PROGRAM_ERROR,
-    PACKAGE_HOUR_NOT_EMPTY
+    PACKAGE_HOUR_NOT_EMPTY,
+    ERROR_DELETE_PROGRAM
 }
