@@ -31,7 +31,7 @@ public class ObjectPrice {
     @JoinColumn(name = "id_object", referencedColumnName = "id", insertable = false, updatable = false)
     private ObjectEntity objectEntity;
 
-    @Column(precision = 15, scale = 2, nullable = false)
+    @Column(precision = 15, scale = 2)
     private BigDecimal price;
 
     @Column(name = "platform_fee", precision = 15, scale = 2)
@@ -43,7 +43,7 @@ public class ObjectPrice {
     @Column(nullable = false)
     private Integer unit;                              // 0: theo số tiền     1: theo phân trăm
 
-    @Column(name = "pricing_method", nullable = false)
+    @Column(name = "pricing_method")
     private Integer pricingMethod;                     // 0: giảm | chia     1: cộng | nhân
 
     @Column(name = "created_at", nullable = false)
