@@ -90,6 +90,7 @@ public class ProgramServiceImpl implements ProgramService {
         } else {
             productPackageProgram.setStatus(programFormCreate.getStatus());
         }
+
         productPackageProgram.setStartHour(String.join(",", programFormCreate.getHours()));
         if (programFormCreate.getProgramForms() != null) {
             List<ProductPackageProgramStages> allStages = new ArrayList<>();
@@ -98,10 +99,19 @@ public class ProgramServiceImpl implements ProgramService {
                 if (productPackage == null) {
                     continue;
                 }
+                List<DayTimeOfPackageForm> allDayTimesInPackage = new ArrayList<>();
+                if (programForm.getProductPackageProgramForms() != null) {
+                    for (ProductPackageProgramForm pPpF : programForm.getProductPackageProgramForms()) {
+                        if (pPpF.getDayTimeOfPackageForms() != null) {
+                            allDayTimesInPackage.addAll(pPpF.getDayTimeOfPackageForms());
+                        }
+                    }
+                }
                 try {
                     if (programForm.getProductPackageProgramForms() != null && !programForm.getProductPackageProgramForms().isEmpty()) {
                         List<ProductPackageProgramStages> productPackageProgramStageList = programForm.getProductPackageProgramForms().stream().map(tPp -> {
                             List<DayTimeOfPackage> dayTimeOfPackages = new ArrayList<>();
+
                             List<ObjectPrice> customerPrices = new ArrayList<>();
                             List<ProductPackageProgramConfig> productPackageProgramConfigs = new ArrayList<>();
                             ProductPackageProgramStages productPackageProgramStage = modelMapper.map(tPp, ProductPackageProgramStages.class);
@@ -109,13 +119,12 @@ public class ProgramServiceImpl implements ProgramService {
                             productPackageProgramStage.setCreatedAt(now);
                             productPackageProgramStage.setProductPackage(productPackage);
                             productPackageProgramStage.setProductPackageProgram(productPackageProgram);
-
-                            if (tPp.getDayTimeOfPackageForms().size() > 1) {
-                                validateNoOverlappingDates(tPp.getDayTimeOfPackageForms());
+                            if (allDayTimesInPackage.size() > 1) {
+                                validateNoOverlappingDates(allDayTimesInPackage);
                             }
                             if (tPp.getDayTimeOfPackageForms() != null) {
-                                boolean filterDayTime = tPp.getDayTimeOfPackageForms().stream().anyMatch(filter -> filter.getHours()!= null);
-                                if(!filterDayTime){
+                                boolean filterDayTime = tPp.getDayTimeOfPackageForms().stream().anyMatch(filter -> filter.getHours() != null);
+                                if (!filterDayTime) {
                                     throw new NVException(ErrorCode.PACKAGE_HOUR_NOT_EMPTY);
                                 }
                                 dayTimeOfPackages = tPp.getDayTimeOfPackageForms().stream().map(dTpf -> {
@@ -164,7 +173,7 @@ public class ProgramServiceImpl implements ProgramService {
                         }).collect(Collectors.toList());
                         allStages.addAll(productPackageProgramStageList);
                         productPackageProgram.setProductPackageProgramStageList(allStages);
-                    }else{
+                    } else {
                         ProductPackageProgramStages defaultStage = new ProductPackageProgramStages();
                         defaultStage.setProductPackage(productPackage);
                         defaultStage.setProductPackageProgram(productPackageProgram);
@@ -747,15 +756,10 @@ public class ProgramServiceImpl implements ProgramService {
     @Override
     public void deleteProgram(Long id) {
         try {
-            if (id != null) {
                 ProductPackageProgram getDetail = productPackageProgramRepository.findById(id).orElseThrow(() -> new NVException(ErrorCode.PROGRAM_NOT_FOUND));
-                if (getDetail.getStatus()!=6){
-                    getDetail.setStatus(6);
-                    getDetail.setUpdatedAt(LocalDateTime.now());
-                    productPackageProgramRepository.save(getDetail);
-                }
-            }
-
+                getDetail.setStatus(6);
+                getDetail.setUpdatedAt(LocalDateTime.now());
+                productPackageProgramRepository.save(getDetail);
         } catch (Exception e) {
             log.error(e.getMessage(), e);
             throw new NVException(ErrorCode.ERROR_DELETE_PROGRAM);
