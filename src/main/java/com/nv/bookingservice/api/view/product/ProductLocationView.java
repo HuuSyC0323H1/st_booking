@@ -1,8 +1,10 @@
 package com.nv.bookingservice.api.view.product;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Data;
 
 @Data
+@JsonInclude(JsonInclude.Include.ALWAYS)
 public class ProductLocationView {
 
     private Long id;
