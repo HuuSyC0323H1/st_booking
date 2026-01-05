@@ -76,4 +76,8 @@ public class ProductElk {
     @Field(type = FieldType.Integer, name = "discount_percent")
     @JsonProperty("discount_percent")
     private Integer discountPercent;
+
+    @Field(type = FieldType.Integer, name = "run")
+    @JsonProperty
+    private Integer run; // Trạng thái chạy dịch vụ: 0 - Chưa chạy, 1 - Đang chạy, 2 - Đã kết thúc
 }

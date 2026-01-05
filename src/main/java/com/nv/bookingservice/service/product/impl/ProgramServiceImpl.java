@@ -126,7 +126,7 @@ public class ProgramServiceImpl implements ProgramService {
                     List<ProductPackageProgramConfig> productPackageProgramConfigs = tPp.getIgnoreDate().stream().map(programDayConfig -> {
                         ProductPackageProgramConfig config = new ProductPackageProgramConfig();
                         modelMapper.map(programDayConfig, config);
-                        if (StringUtils.isNotBlank(programDayConfig.getStartDate()) && StringUtils.isNotBlank(programDayConfig.getEndDate()) && programDayConfig.getName().equals("ignoreTimeRange")) {
+                        if (StringUtils.isNotBlank(programDayConfig.getStartDate()) && StringUtils.isNotBlank(programDayConfig.getEndDate()) && programDayConfig.getName().equals(KeyAvailable.IGNORE_TIME_RANGE)) {
                             String dateJoin = String.join(",", programDayConfig.getStartDate(), programDayConfig.getEndDate());
                             config.setDate(dateJoin);
                         }
@@ -155,7 +155,6 @@ public class ProgramServiceImpl implements ProgramService {
             }
         }
 
-        notificationService.sendNotificationAndMail(product, productPackageProgram, request, MailType.APPROVE_PROGRAM.getCode());
         notificationService.sendNotification(product, productPackageProgram, request, MailType.APPROVE_PROGRAM.getCode());
         return true;
     }
