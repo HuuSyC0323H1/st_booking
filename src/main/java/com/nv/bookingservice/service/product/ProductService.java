@@ -25,6 +25,9 @@ public interface ProductService {
 
     DetailProductViewTool getDetailProductTool(Long id);
 
+    void hideAllProductByMerchant(String uuidAccount);
+
+    void syncHideProductElkByMerchant(String uuidAccount);
     ProductView updateProduct(Long id, UpdateProductForm request);
 
     Map<String, Object> toggleHide(Long productId);

@@ -71,6 +71,9 @@ public class ApplicationConfig {
     @Value("${update.rate.exchange}")
     private String updateRateExchange;
 
+    @Value("${booking.lock.merchant.queue}")
+    private String lockMerchantQueue;
+
     @Value("${update.rate.routingkey}")
     private String updateRateRoutingKey;
 
