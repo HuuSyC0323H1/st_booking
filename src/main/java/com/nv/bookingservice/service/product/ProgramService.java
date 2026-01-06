@@ -25,7 +25,7 @@ public interface ProgramService {
 
     Boolean cloneProgram(Long id);
 
-    ProductInfoViews getProgramOptionDetail(Long programId);
+    ProductInfoViews getProgramOptionDetail(Long productId);
 
     void deleteProgram(Long id);
 }

@@ -47,4 +47,12 @@ public interface ObjectPriceRepository extends JpaRepository<ObjectPrice, Long> 
     long countObjectPriceMissingPlatformFee(@Param("productId") Long productId);
 
     List<ObjectPrice> findObjectPricesByProductPackageProgramStageIdIn(List<Long> productPackageProgramStageIds);
+
+    @Query("""
+    select count (op)
+        from ObjectPrice op
+            where op.productPackageProgramStageId In :productPackageProgramStageIds
+              and op.platformFee is null
+    """)
+    Long countObjectPriceMissingPlatformFeeByProgramStageIds(@Param("productPackageProgramStageIds") List<Long> productPackageProgramStageIds);
 }

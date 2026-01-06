@@ -13,7 +13,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
-import java.util.List;
 
 @RestController
 @RequestMapping(value = "/sys/v1/booking/product/program")
@@ -39,7 +38,7 @@ public class SysProgramController {
                                              @RequestParam(value = "endDate", required = false) LocalDate endDate,
                                              @RequestParam(value = "status", required = false) Integer status,
                                              Pageable pageable) {
-        return new ResponseObject(programService.getSaleOpenService(name, code, serviceType, startDate,endDate , status, pageable));
+        return new ResponseObject(programService.getSaleOpenService(name, code, serviceType, startDate, endDate, status, pageable));
     }
 
     @GetMapping("/detail")
@@ -66,8 +65,8 @@ public class SysProgramController {
     }
 
     @GetMapping("/side-info")
-    public ResponseObject getProductProgramOption(@RequestParam(value = "programId") Long programId) {
-        return new ResponseObject(programService.getProgramOptionDetail(programId));
+    public ResponseObject getProductProgramOption(@RequestParam(value = "productId") Long productId) {
+        return new ResponseObject(programService.getProgramOptionDetail(productId));
     }
 
     @PutMapping("/delete/{id}")
