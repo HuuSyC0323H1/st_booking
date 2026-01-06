@@ -34,7 +34,7 @@ public class BookingScan {
     @Resource
     private MailService mailService;
 
-    @Scheduled(cron = "0 55 8,16 * * *")
+    @Scheduled(cron = "${cron.schedule}")
 //    @EventListener(ApplicationReadyEvent.class)
     public void bookingScan() {
         // quét toàn bộ dịch vụ và chương trình mở bán chưa được duyệt

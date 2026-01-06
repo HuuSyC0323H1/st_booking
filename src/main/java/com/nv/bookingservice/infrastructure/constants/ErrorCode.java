@@ -89,7 +89,6 @@ public enum ErrorCode implements Serializable {
     PROGRAM_NOT_FOUND,
     PRODUCT_TYPE_NOT_FOUND,
     ERR_REQUIRE_ADULT,
-    INVALID_STATUS,
     SURCHARGE_NOT_FOUND,
     REASON_REQUIRED,
     LIST_PROGRAM_ERROR,
