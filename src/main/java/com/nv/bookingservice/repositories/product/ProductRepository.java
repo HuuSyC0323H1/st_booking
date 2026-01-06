@@ -114,25 +114,20 @@ AND (:uuidAccount IS NULL OR p.createdBy= :uuidAccount)
 """)
     BigDecimal findMinAdultPrice();
 
-    @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query(
-            value = """
-        UPDATE product
-        SET is_hide = 0
-        WHERE created_by = :uuidAccount
-    """,
-            nativeQuery = true
-    )
-    int hideAllByCreatedBy(@Param("uuidAccount") String uuidAccount);
+    @Modifying
+    @Query("""
+UPDATE Product p
+SET p.isHide = :isHide
+WHERE p.createdBy = :uuidAccount
+""")
+    int hideAllByCreatedBy(@Param("uuidAccount") String uuidAccount,
+                           @Param("isHide") boolean isHide);
 
-    @Query(
-            value = """
-            SELECT id
-            FROM product
-            WHERE created_by = :uuidAccount
-        """,
-            nativeQuery = true
-    )
+    @Query("""
+    SELECT p.id
+    FROM Product p
+    WHERE p.createdBy = :uuidAccount
+""")
     List<Long> findAllProductIdsByCreatedBy(@Param("uuidAccount") String uuidAccount);
 
     @Query("""
@@ -162,4 +157,6 @@ AND (:uuidAccount IS NULL OR p.createdBy= :uuidAccount)
     WHERE p.status = 2 AND pl.idLocation IN :contentIds AND pt.code IN :productTypeCodes
     """)
     List<Product> findProductByLocations(List<String> contentIds, List<String> productTypeCodes);
+
+    Long countProductByStatus(Integer status);
 }

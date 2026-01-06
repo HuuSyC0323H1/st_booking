@@ -83,4 +83,24 @@ public class ContentElkRepositoryCustom {
         }
         return productElkList;
     }
+
+    public List<ContentElk> getListContentByIds(List<String> ids) {
+        Pageable pageable = PageRequest.of(0, ids.size());
+        BoolQuery.Builder boolQuery = new BoolQuery.Builder();
+        if (ids != null && !ids.isEmpty()) {
+            boolQuery.filter(f -> f.ids(t -> t.values(ids)));
+        }
+
+        boolQuery.filter(f -> f.term(t -> t
+                .field(Constant.KeyAvailable.FIELD_STATUS)
+                .value(2)
+        ));
+
+        boolQuery.filter(f -> f.term(t -> t
+                .field(Constant.KeyAvailable.FIELD_LANG_CODE)
+                .value("vi")
+        ));
+
+        return queryElkRandomWithQuery(boolQuery.build(), pageable);
+    }
 }

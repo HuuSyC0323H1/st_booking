@@ -11,6 +11,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -49,7 +50,7 @@ public class TicketBookingController {
             content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE)
     )
     @PostMapping("/create-booking")
-    public ResponseObject createBooking(@RequestBody CreateBookingForm form) {
+    public ResponseObject createBooking(@RequestBody @Valid CreateBookingForm form) {
         return new ResponseObject(ticketBookingService.createBooking(form, false));
     }
 
