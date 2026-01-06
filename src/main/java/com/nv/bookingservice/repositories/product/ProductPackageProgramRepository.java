@@ -87,4 +87,6 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
     List<ProductPackageProgram> findAllByIdInDayTimeOfPackage(Set<Long> productPackageProgramIds);
 
     Boolean existsProductPackageProgramsByProductIdAndStatus(Long productId, Integer status);
+
+    Long countProductPackageProgramByStatus(int i);
 }

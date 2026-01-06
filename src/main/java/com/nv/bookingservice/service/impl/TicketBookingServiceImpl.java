@@ -389,7 +389,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         createPaymentForm.setDiscount(0L);
         createPaymentForm.setMobile(form.getCustomer().getPhone());
         createPaymentForm.setFullname(form.getCustomer().getName());
-        createPaymentForm.setLangCode(form.getLang() == null ? "vi" : form.getLang());
+        createPaymentForm.setLangCode(form.getLangCode() == null ? "vi" : form.getLangCode());
         createPaymentForm.setOrderInfo(form.getBookingName());
         createPaymentForm.setOrderCode(orderCode);
         createPaymentForm.setChannel(form.getChannel());

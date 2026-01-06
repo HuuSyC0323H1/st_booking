@@ -157,4 +157,6 @@ WHERE p.createdBy = :uuidAccount
     WHERE p.status = 2 AND pl.idLocation IN :contentIds AND pt.code IN :productTypeCodes
     """)
     List<Product> findProductByLocations(List<String> contentIds, List<String> productTypeCodes);
+
+    Long countProductByStatus(Integer status);
 }

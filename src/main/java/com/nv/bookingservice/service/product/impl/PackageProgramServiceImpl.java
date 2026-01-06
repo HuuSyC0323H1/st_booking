@@ -3,6 +3,7 @@ package com.nv.bookingservice.service.product.impl;
 import com.nv.bookingservice.api.forms.product.ApproveForm;
 import com.nv.bookingservice.api.forms.product.ProgramAdminApproveForm;
 import com.nv.bookingservice.api.view.user.UserMerchantInfoRes;
+import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import com.nv.bookingservice.infrastructure.constants.MailType;
 import com.nv.bookingservice.infrastructure.constants.ProgramStatus;
@@ -40,15 +41,14 @@ public class PackageProgramServiceImpl implements PackageProgramService {
     private ObjectPriceRepository objectPriceRepository;
     @Resource
     private MailService mailService;
-
     @Resource
     private MailTemplateRepository mailTemplateRepository;
-
     @Resource
     private UserProxy userProxy;
-
     @Resource
     private NotificationProducer notificationProducer;
+    @Resource
+    private ApplicationConfig applicationConfig;
 
     @Override
     @Transactional
@@ -128,17 +128,17 @@ public class PackageProgramServiceImpl implements PackageProgramService {
         MailTemplate mailTemplate = mailTemplateRepository.findByCode(
                 mailType
         );
-        if (mailType != null) {
-            mailService.sendMail(
-                    mailTemplate,
-                    mailType,
-                    merchant.getEmail(),
-                    product,
-                    request,
-                    program,
-                    merchant.getMerchant().getNameBusiness()
-            );
-        }
+        mailService.sendMail(
+                mailTemplate,
+                mailType,
+                merchant.getEmail(),
+                product.getName(),
+                request,
+                program.getCode(),
+                merchant.getMerchant().getNameBusiness(),
+                null,
+                applicationConfig.getToolUrl() + "/programs/edit/" + program.getId()
+        );
         Map<String, Object> data = new HashMap<>();
         data.put("code", mailType);
         data.put("serviceId", product.getId());

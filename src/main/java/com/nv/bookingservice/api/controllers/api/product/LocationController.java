@@ -2,6 +2,7 @@ package com.nv.bookingservice.api.controllers.api.product;
 
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.service.LocationService;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import org.apache.commons.lang3.StringUtils;
@@ -19,12 +20,20 @@ public class LocationController {
     private LocationService locationService;
 
     @GetMapping("/provinces")
+    @Operation(
+            summary = "API danh sách tỉnh thành có filter theo name",
+            description = "API danh sách tỉnh thành có filter theo name"
+    )
     public ResponseObject getListProvinces(@RequestParam(value = "name", required = false) String name,
                                            Pageable pageable){
         return new ResponseObject(locationService.getProvinceList(name, pageable));
     }
 
     @GetMapping("/wards")
+    @Operation(
+            summary = "API danh sách xã phường theo tỉnh có filter theo name",
+            description = "API danh sách xã phường theo tỉnh có filter theo name"
+    )
     public ResponseObject getListWards(@RequestParam(value = "name", required = false) String name,
                                            @RequestParam(value = "provinceId") Integer provinceId,
                                            Pageable pageable){
@@ -32,6 +41,10 @@ public class LocationController {
     }
 
     @GetMapping("/inspiration")
+    @Operation(
+            summary = "",
+            description = ""
+    )
     public ResponseObject getInspireLocation(@RequestParam(value = "address", required = false) String address){
         return new ResponseObject(locationService.getInpirationLocation(address));
     }

@@ -583,7 +583,7 @@ public class ProgramServiceImpl implements ProgramService {
     }
 
     private void handleIgnoreDate(ProductPackageProgramForm form, ProductPackageProgramStages stage, List<ProductPackageProgramConfig> newList,
-                                  LocalDateTime now, List<Long> allIgnoreDateIdsToUpdate, Map<Long, ProductPackageProgramForm.ProgramDayConfig> mapIgnoreDateUpdate) {
+                             LocalDateTime now, List<Long> allIgnoreDateIdsToUpdate, Map<Long, ProductPackageProgramForm.ProgramDayConfig> mapIgnoreDateUpdate) {
 
         if (ObjectUtils.isEmpty(form.getIgnoreDate())) return;
 
@@ -765,6 +765,5 @@ public class ProgramServiceImpl implements ProgramService {
             throw new NVException(ErrorCode.ERROR_DELETE_PROGRAM);
         }
     }
-
 
 }

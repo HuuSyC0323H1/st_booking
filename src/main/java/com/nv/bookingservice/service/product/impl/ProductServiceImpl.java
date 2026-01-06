@@ -60,7 +60,6 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.time.chrono.ChronoLocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
@@ -164,7 +163,7 @@ public class ProductServiceImpl implements ProductService {
         ProductType productType = productTypeRepository.findById(request.getProductTypeId())
                 .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND));
         if (request.getStatus() != 0) {
-            if (List.of("TICKET", "SPA").contains(productType.getCode())) {
+            if (List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(productType.getCode())) {
                 productTicketAndSpa = true;
                 if (request.getProductLocations().size() > 1) throw new NVException(ErrorCode.ONLY_ONE_POINT_ASSIGNED);
             } else productTicketAndSpa = false;
@@ -380,22 +379,20 @@ public class ProductServiceImpl implements ProductService {
     void validateProductPackages(List<ProductPackageForm> packages, Boolean productTicketAndSpa) {
         for (ProductPackageForm pkg : packages) {
             if (Boolean.FALSE.equals(productTicketAndSpa)) {
-                if (CollectionUtils.isEmpty(pkg.getUpPoints())) {
-                    throw new NVException(ErrorCode.PRODUCT_UP_POINT_NOT_EMPTY);
+                validate(pkg.getUpPoints(), ErrorCode.PRODUCT_UP_POINT_NOT_EMPTY);
+                validate(pkg.getGroupPackageScheduleForms(), ErrorCode.GROUP_PACKAGE_SCHEDULE_NOT_EMPTY);
+
+                boolean checkFieldSchedule = pkg.getGroupPackageScheduleForms()
+                        .stream()
+                        .flatMap(g -> g.getPackageInfoScheduleForms().stream())
+                        .anyMatch(i -> StringUtils.isBlank(i.getAddress()) || i.getHours() == null);
+                if (Boolean.TRUE.equals(checkFieldSchedule)) {
+                    throw new NVException(ErrorCode.LACK_SCHEDULE_INFORMATION);
                 }
-
-                if (CollectionUtils.isEmpty(pkg.getGroupPackageScheduleForms())) {
-                    throw new NVException(ErrorCode.GROUP_PACKAGE_SCHEDULE_NOT_EMPTY);
-                }
             }
 
-            if (CollectionUtils.isEmpty(pkg.getPackageObjectForms())) {
-                throw new NVException(ErrorCode.PACKAGE_OBJECT_NOT_EMPTY);
-            }
-
-            if (CollectionUtils.isEmpty(pkg.getPackageSurcharges())) {
-                throw new NVException(ErrorCode.PACKAGE_SURCHARGE_NOT_EMPTY);
-            }
+            validate(pkg.getPackageObjectForms(), ErrorCode.PACKAGE_OBJECT_NOT_EMPTY);
+            validate(pkg.getPackageSurcharges(), ErrorCode.PACKAGE_SURCHARGE_NOT_EMPTY);
         }
     }
 
@@ -542,7 +539,7 @@ public class ProductServiceImpl implements ProductService {
                 .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
         if (request.getStatus() != 0) {
             boolean productTicketAndSpa;
-            if (List.of("TICKET", "SPA").contains(product.getProductType().getCode())) {
+            if (List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(product.getProductType().getCode())) {
                 productTicketAndSpa = true;
                 if (request.getProductLocations().size() > 1) throw new NVException(ErrorCode.ONLY_ONE_POINT_ASSIGNED);
             } else productTicketAndSpa = false;
@@ -668,7 +665,7 @@ public class ProductServiceImpl implements ProductService {
             if (f.getNameLocation() != null)
                 loc.setNameLocation(f.getNameLocation());
 
-            loc.setIsPlace(f.getIsPlace() != null ? f.getIsPlace() : false);
+            loc.setIsPlace(f.getIsPlace() != null && f.getIsPlace());
             loc.setUpdatedAt(now);
             loc.setUpdatedBy(request.getCreatedBy());
         }
@@ -1036,7 +1033,7 @@ public class ProductServiceImpl implements ProductService {
     private ProductImagesDescriptionView toImageView(ProductImagesDescription e) {
         return ProductImagesDescriptionView.builder()
                 .id(e.getId())
-                .url(applicationConfig.getBucketService() + "/" + e.getUrl())
+                .url(StringUtils.isNotBlank(e.getUrl()) ? applicationConfig.getBucketService() + "/" + e.getUrl() : null)
                 .description(e.getDescription())
                 .build();
     }
@@ -1109,7 +1106,7 @@ public class ProductServiceImpl implements ProductService {
                                         isv.setUrlImages(
                                                 Arrays.stream(info.getUrlImages().split(","))
                                                         .map(String::trim)
-                                                        .map(url -> applicationConfig.getBucketService() + "/" + url)
+                                                        .map(url -> StringUtils.isNotBlank(url) ? applicationConfig.getBucketService() + "/" + url : null)
                                                         .toList()
                                         );
                                     } else {
@@ -1243,7 +1240,7 @@ public class ProductServiceImpl implements ProductService {
     private String generateCode(LocalDateTime local, String codeTypeProduct, Boolean isPackage) {
         String code;
         switch (codeTypeProduct) {
-            case "TICKET" -> code = generateAutoCode(local, isPackage, "TI");
+            case Constant.ProductType.TICKET -> code = generateAutoCode(local, isPackage, "TI");
             case "DAY_TOUR" -> code = generateAutoCode(local, isPackage, "TO");
             case "MULTI_DAY_TOUR" -> code = generateAutoCode(local, isPackage, "MTO");
             case "DAY_CRUISE" -> code = generateAutoCode(local, isPackage, "CRL");
@@ -1267,7 +1264,7 @@ public class ProductServiceImpl implements ProductService {
     }
 
     private Map<Integer, List<String>> codeProductType() {
-        return Map.of(1, List.of("TICKET", "SPA"), 2, List.of("DAY_TOUR", "MULTI_DAY_TOUR"), 3, List.of("DAY_CRUISE", "OVERNIGHT_CRUISE"));
+        return Map.of(1, List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA), 2, List.of("DAY_TOUR", "MULTI_DAY_TOUR"), 3, List.of("DAY_CRUISE", "OVERNIGHT_CRUISE"));
     }
 
     private String generateAutoCode(LocalDateTime local, Boolean isPackage, String key) {
@@ -1377,7 +1374,7 @@ public class ProductServiceImpl implements ProductService {
         }
         DetailProductViewApp detailProductViewApp = modelMapper.map(product, DetailProductViewApp.class);
 
-        if (List.of("TICKET", "SPA").contains(product.getProductType().getCode())) {
+        if (List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(product.getProductType().getCode())) {
             ContentElk contentElk = contentElkRepository.findById(product.getLocations().getFirst().getIdLocation()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_LOCATION_NOT_FOUND));
             detailProductViewApp.setDescription(contentElk.getDescription());
             detailProductViewApp.setShortDescription(contentElk.getShortDescription());
@@ -1545,10 +1542,12 @@ public class ProductServiceImpl implements ProductService {
                 mailTemplate,
                 mailType,
                 merchant.getEmail(),
-                product,
+                product.getName(),
                 req,
-                new ProductPackageProgram(),
-                merchant.getMerchant().getNameBusiness()
+                "",
+                merchant.getMerchant().getNameBusiness(),
+                null,
+                applicationConfig.getToolUrl() + "/services/detail/" + product.getId()
         );
         Map<String, Object> data = new HashMap<>();
         data.put("code", mailType);
@@ -1603,7 +1602,7 @@ public class ProductServiceImpl implements ProductService {
     public void updateInfoProduct(UpdateRateMessage message) {
         try {
             productRepository.findById(Long.valueOf(message.getContentId())).ifPresentOrElse(product -> {
-                    if (!List.of("TICKET", "SPA").contains(product.getProductType().getCode())) {
+                    if (!List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(product.getProductType().getCode())) {
                         Long commentCount = product.getCommentCount();
                         if (message.getType() > 0) {
                             product.setCommentCount(commentCount != null ? commentCount + 1 : 1);
@@ -1975,7 +1974,7 @@ public class ProductServiceImpl implements ProductService {
         List<LocalDate> monthEnds = new ArrayList<>();
         for (MonthPriceForm.DateForm my : monthPriceForm.getDates()) {
             LocalDate start = LocalDate.of(my.getYear(), my.getMonth(), 1);
-            LocalDate end   = start.withDayOfMonth(start.lengthOfMonth());
+            LocalDate end = start.withDayOfMonth(start.lengthOfMonth());
             monthStarts.add(start);
             monthEnds.add(end);
         }
@@ -2028,21 +2027,21 @@ public class ProductServiceImpl implements ProductService {
                     price = opPrice;
                 }
                 price = op.getPlatformFee() != null ? price.add(op.getPlatformFee()) : price;
-                dataMap.put("programPackageId", programStages.getProductPackageId());
-                dataMap.put("price", price);
+                dataMap.put(Constant.KeyAvailable.PROGRAM_PACKAGE_ID, programStages.getProductPackageId());
+                dataMap.put(Constant.KeyAvailable.PRICE, price);
             });
             data.add(dataMap);
         });
 
         data.sort(
                 Comparator.comparing(
-                        m -> (BigDecimal) m.get("price"),
+                        m -> (BigDecimal) m.get(Constant.KeyAvailable.PRICE),
                         Comparator.nullsLast(BigDecimal::compareTo)
                 )
         );
 
-        Long programPackageIdHaveMinPrice = (Long) data.getFirst().get("programPackageId");
-        List<Map<String, Object>> dataFilter = data.stream().filter(st -> st.get("programPackageId") == programPackageIdHaveMinPrice).toList();
+        Long programPackageIdHaveMinPrice = (Long) data.getFirst().get(Constant.KeyAvailable.PROGRAM_PACKAGE_ID);
+        List<Map<String, Object>> dataFilter = data.stream().filter(st -> st.get(Constant.KeyAvailable.PROGRAM_PACKAGE_ID) == programPackageIdHaveMinPrice).toList();
         List<Map<String, Object>> days = new ArrayList<>();
 
         dataFilter.forEach(df -> {
@@ -2051,7 +2050,7 @@ public class ProductServiceImpl implements ProductService {
                 while (!cur.isAfter(dayTimeOfPackage.getEndDate())) {
                     Map<String, Object> day = new HashMap<>();
                     day.put("date", cur.toString());
-                    day.put("minPrice", df.get("price"));
+                    day.put("minPrice", df.get(Constant.KeyAvailable.PRICE));
                     days.add(day);
                     cur = cur.plusDays(1);
                 }
