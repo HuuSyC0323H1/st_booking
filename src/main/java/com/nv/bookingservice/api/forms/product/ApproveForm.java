@@ -8,7 +8,6 @@ import lombok.Data;
 public class ApproveForm {
     @NotNull(message = Message.NOT_NULL)
     private Long id;
-    @NotNull(message = Message.NOT_NULL)
     private Integer status;
     private String reason;
 }
