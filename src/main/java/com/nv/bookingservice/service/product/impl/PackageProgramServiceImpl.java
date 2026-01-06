@@ -53,6 +53,9 @@ public class PackageProgramServiceImpl implements PackageProgramService {
     @Override
     @Transactional
     public Boolean approveProgram(ApproveForm request) {
+        if(request.getStatus()== null){
+            throw new NVException(ErrorCode.STATUS_REQUIRED);
+        }
         ProductPackageProgram program =
                 productPackageProgramRepository.findById(request.getId())
                         .orElseThrow(() -> new NVException(ErrorCode.PROGRAM_NOT_FOUND));
@@ -185,19 +188,19 @@ public class PackageProgramServiceImpl implements PackageProgramService {
         ProductPackageProgram program =
                 productPackageProgramRepository.findById(request.getId())
                         .orElseThrow(() -> new NVException(ErrorCode.PROGRAM_NOT_FOUND));
-        ProgramStatus newStatus = ProgramStatus.fromValue(request.getStatus());
         Product product = productRepository.findById(program.getProductId())
                 .orElseThrow(
                         () -> new NVException(ErrorCode.PRODUCT_NOT_FOUND)
                 );
-        if (newStatus != ProgramStatus.RUNNING
-                && newStatus != ProgramStatus.STOPPED) {
-            throw new NVException(ErrorCode.INVALID_STATUS);
+        if(program.getStatus() == 4){
+            program.setStatus(2);
+        }else if(program.getStatus() == 2){
+            program.setStatus(4);
         }
-        if (newStatus == ProgramStatus.RUNNING) {
+        ProgramStatus statusName = ProgramStatus.fromValue(program.getStatus());
+        if (statusName == ProgramStatus.RUNNING) {
             verifyopenSale(product.getId().intValue());
         }
-        program.setStatus(newStatus.getValue());
         program.setUpdatedAt(LocalDateTime.now());
         productPackageProgramRepository.save(program);
         sendNotificationSubmitForApproval(product, program, request);

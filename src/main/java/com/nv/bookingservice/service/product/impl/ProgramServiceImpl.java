@@ -359,6 +359,7 @@ public class ProgramServiceImpl implements ProgramService {
             view.setEndDate(detailProgram.getEndDate());
             view.setProgramId(detailProgram.getId());
             view.setCode(detailProgram.getCode());
+            view.setStatus(detailProgram.getStatus());
             List<UsersInfoView> user = userProxy.getUsers(List.of(detailProgram.getCreatedBy()));
 
             Map<Long, List<ProductPackageProgramForm>> map = detailProgram.getProductPackageProgramStageList()
