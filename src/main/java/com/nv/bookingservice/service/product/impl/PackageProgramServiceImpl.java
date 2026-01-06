@@ -180,4 +180,28 @@ public class PackageProgramServiceImpl implements PackageProgramService {
         }
         return true;
     }
+
+    @Override
+    public Boolean stopProgram(ApproveForm request) {
+        ProductPackageProgram program =
+                productPackageProgramRepository.findById(request.getId())
+                        .orElseThrow(() -> new NVException(ErrorCode.PROGRAM_NOT_FOUND));
+        ProgramStatus newStatus = ProgramStatus.fromValue(request.getStatus());
+        Product product = productRepository.findById(program.getProductId())
+                .orElseThrow(
+                        () -> new NVException(ErrorCode.PRODUCT_NOT_FOUND)
+                );
+        if (newStatus != ProgramStatus.RUNNING
+                && newStatus != ProgramStatus.STOPPED) {
+            throw new NVException(ErrorCode.INVALID_STATUS);
+        }
+        if (newStatus == ProgramStatus.RUNNING) {
+            verifyopenSale(product.getId().intValue());
+        }
+        program.setStatus(newStatus.getValue());
+        program.setUpdatedAt(LocalDateTime.now());
+        productPackageProgramRepository.save(program);
+        sendNotificationSubmitForApproval(product, program, request);
+        return true;
+    }
 }

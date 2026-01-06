@@ -66,9 +66,8 @@ public class SysProgramController {
     }
 
     @GetMapping("/side-info")
-    public ResponseObject getProductProgramOption(@RequestParam(value = "productId") Long productId,
-                                                  @RequestParam(value = "packageIds") List<Long> packageIds) {
-        return new ResponseObject(programService.getProgramOptionDetail(productId, packageIds));
+    public ResponseObject getProductProgramOption(@RequestParam(value = "programId") Long programId) {
+        return new ResponseObject(programService.getProgramOptionDetail(programId));
     }
 
     @PutMapping("/delete/{id}")
