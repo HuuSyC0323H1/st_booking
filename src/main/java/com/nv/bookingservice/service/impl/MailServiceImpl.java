@@ -148,7 +148,7 @@ public class MailServiceImpl implements MailService {
                     .replace("${linkIcon}", applicationConfig.getCdnUrl() + "/" + mailTemplate.getIcon())
                     .replace("${linkLogo}", applicationConfig.getCdnUrl() + "/" + mailTemplate.getLogo())
                     .replace("${title}", mailTemplate.getTitle())
-                    .replace("${count}", count)
+                    .replace("${count}", count != null ? count : " ")
                     .replace("${merchant}", merchantName)
                     .replace("${product}", productName)
                     .replace("${programCode}", programCode)
