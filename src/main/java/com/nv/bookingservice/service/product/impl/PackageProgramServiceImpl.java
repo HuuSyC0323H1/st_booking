@@ -68,7 +68,7 @@ public class PackageProgramServiceImpl implements PackageProgramService {
         if (newStatus != ProgramStatus.RUNNING
                 && newStatus != ProgramStatus.REJECTED
                 && newStatus != ProgramStatus.PENDING) {
-            throw new NVException(ErrorCode.INVALID_STATUS);
+            throw new NVException(ErrorCode.STATUS_INVALID);
         }
         if (newStatus == ProgramStatus.RUNNING) {
             verifyopenSale(product.getId().intValue());

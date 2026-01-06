@@ -201,6 +201,7 @@ public class ProductServiceImpl implements ProductService {
                 .map(t -> {
                     ProductLocation pl = modelMapper.map(t, ProductLocation.class);
                     pl.setProductId(productId);
+                    pl.setIsPlace(t.getIsPlace() != null && t.getIsPlace());
                     pl.setCreatedAt(now);
                     pl.setCreatedBy(request.getCreatedBy());
                     return pl;
@@ -1476,6 +1477,10 @@ public class ProductServiceImpl implements ProductService {
             if (content != null) {
                 Region region = regionCustomRepository.getRegionSingle(content.getRegion().getFirst(), langCode);
                 l.setRegionName(region.getName());
+                Double latContent = content.getMetaData().getLoc().getCoordinates().getLast();
+                Double lonContent = content.getMetaData().getLoc().getCoordinates().getFirst();
+                l.setLatitude(latContent);
+                l.setLongitude(lonContent);
             }
         });
         return detailProductViewApp;
@@ -1508,7 +1513,7 @@ public class ProductServiceImpl implements ProductService {
         if (newStatus != ProductStatus.PENDING
                 && newStatus != ProductStatus.APPROVED
                 && newStatus != ProductStatus.REJECTED) {
-            throw new NVException(ErrorCode.INVALID_STATUS);
+            throw new NVException(ErrorCode.STATUS_INVALID);
         }
         if (newStatus == ProductStatus.REJECTED
                 && StringUtils.isBlank(request.getReason())) {
@@ -2041,7 +2046,8 @@ public class ProductServiceImpl implements ProductService {
         );
 
         Long programPackageIdHaveMinPrice = (Long) data.getFirst().get(Constant.KeyAvailable.PROGRAM_PACKAGE_ID);
-        List<Map<String, Object>> dataFilter = data.stream().filter(st -> st.get(Constant.KeyAvailable.PROGRAM_PACKAGE_ID) == programPackageIdHaveMinPrice).toList();
+        List<Map<String, Object>> dataFilter = data.stream().filter(Objects::nonNull)
+                .filter(st -> st.get(Constant.KeyAvailable.PROGRAM_PACKAGE_ID) == programPackageIdHaveMinPrice).toList();
         List<Map<String, Object>> days = new ArrayList<>();
 
         dataFilter.forEach(df -> {

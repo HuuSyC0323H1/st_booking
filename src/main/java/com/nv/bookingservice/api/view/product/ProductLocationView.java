@@ -16,4 +16,8 @@ public class ProductLocationView {
     private Boolean isPlace;
 
     private String regionName;
+
+    private Double latitude;
+
+    private Double longitude;
 }
