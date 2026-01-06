@@ -8,6 +8,7 @@ import java.util.List;
 public class ProductInfoViews {
     private Long productId;
     private String name;
+    private ProductTypeView productType;
     private String type;
     private String from;
     private String to;
@@ -18,4 +19,6 @@ public class ProductInfoViews {
         private Long id;
         private String name;
     }
+
+
 }
