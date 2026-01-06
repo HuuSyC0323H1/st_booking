@@ -121,7 +121,7 @@ public class PackageProgramServiceImpl implements PackageProgramService {
         return true;
     }
 
-    private void sendNotificationSubmitForApproval(Product product, ProductPackageProgram program, ApproveForm request) {
+    public void sendNotificationSubmitForApproval(Product product, ProductPackageProgram program, ApproveForm request) {
         String mailType = getMailType(program);
         String accountUuid = product.getCreatedBy();
         if (io.micrometer.common.util.StringUtils.isBlank(accountUuid)) return;

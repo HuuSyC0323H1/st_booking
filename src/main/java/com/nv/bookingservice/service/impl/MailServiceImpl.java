@@ -165,7 +165,7 @@ public class MailServiceImpl implements MailService {
                         .replace("${email}", mailTemplate.getMailSupport())
                         .replace("${url}", applicationConfig.getCdnUrl());
             }
-            if (req.getReason()!= null)
+            if (req != null && req.getReason()!= null)
             {
                 contentHtml = contentHtml.replace("${reason}", req.getReason());
             } else {
