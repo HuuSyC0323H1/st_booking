@@ -10,4 +10,6 @@ public interface PackageProgramService {
     Boolean openSale(ProgramAdminApproveForm request);
 
     Boolean verifyopenSale(Integer id);
+
+    Boolean stopProgram(@Valid ApproveForm request);
 }

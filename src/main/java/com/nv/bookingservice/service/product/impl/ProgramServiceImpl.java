@@ -10,7 +10,12 @@ import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import com.nv.bookingservice.infrastructure.constants.MailType;
 import com.nv.bookingservice.infrastructure.exception.NVException;
 import com.nv.bookingservice.infrastructure.proxy.UserProxy;
+import com.nv.bookingservice.model.Province;
+import com.nv.bookingservice.model.elk.ContentElk;
 import com.nv.bookingservice.model.product.*;
+import com.nv.bookingservice.repositories.ProvinceRepository;
+import com.nv.bookingservice.repositories.elk.ContentElkRepository;
+import com.nv.bookingservice.repositories.elk.custom.ContentElkRepositoryCustom;
 import com.nv.bookingservice.repositories.product.*;
 import com.nv.bookingservice.service.NotificationService;
 import com.nv.bookingservice.service.product.ProgramService;
@@ -21,6 +26,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.modelmapper.ModelMapper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -62,6 +68,16 @@ public class ProgramServiceImpl implements ProgramService {
     private ProductPackageProgramConfigRepository productPackageProgramConfigRepository;
     @Resource
     private ProductPackageProgramStagesRepository productPackageProgramStagesRepository;
+    @Resource
+    private ProductPackageUpPointRepository productPackageUpPointRepository;
+    @Resource
+    private ProvinceRepository provinceRepository;
+    @Resource
+    private ContentElkRepository contentElkRepository;
+    @Resource
+    private ProductLocationRepository productLocationRepository;
+    @Autowired
+    private ContentElkRepositoryCustom contentElkRepositoryCustom;
 
     @Override
     @Transactional
@@ -693,6 +709,7 @@ public class ProgramServiceImpl implements ProgramService {
                 .startDate(source.getStartDate())
                 .endDate(source.getEndDate())
                 .startHour(source.getStartHour())
+                .code(genCode())
                 .status(0)
                 .createdAt(now)
                 .createdBy(source.getCreatedBy())
@@ -712,6 +729,9 @@ public class ProgramServiceImpl implements ProgramService {
                 objectPrice.setProductPackageProgramStage(copy);
                 objectPrice.setCreatedAt(now);
                 objectPrice.setCreatedBy(source.getCreatedBy());
+                objectPrice.setPricingMethod(op.getPricingMethod());
+                objectPrice.setQuantity(op.getQuantity());
+                objectPrice.setUnit(op.getUnit());
                 copy.getObjectPrices().add(objectPrice);
             });
 
@@ -731,6 +751,7 @@ public class ProgramServiceImpl implements ProgramService {
                 dayTimeOfPackage.setHour(dayTimeOfPackage.getHour());
                 dayTimeOfPackage.setProductPackageProgramStage(copy);
                 dayTimeOfPackage.setCreatedAt(now);
+                dayTimeOfPackage.setCreatedBy(source.getCreatedBy());
                 copy.getDayTimeOfPackages().add(dayTimeOfPackage);
             });
             clone.getProductPackageProgramStageList().add(copy);
@@ -741,15 +762,30 @@ public class ProgramServiceImpl implements ProgramService {
     }
 
     @Override
-    public ProductInfoViews getProgramOptionDetail(Long productId, List<Long> packageIds) {
-        Product product = productRepository.findById(productId).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
-        List<String> listLocationName = product.getLocations().stream().map(ProductLocation::getNameLocation).toList();
+    public ProductInfoViews getProgramOptionDetail(Long programId) {
+        ProductPackageProgram program = productPackageProgramRepository.findById(programId).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
+        List<Long> packageIds = Arrays.stream(program.getProductPackageId().split(",")).map(Long::valueOf).toList();
+        List<ProductPackageUpPoint> upPoints = productPackageUpPointRepository.findByProductPackageIdIn(packageIds);
+        List<ProductLocation> locations = productLocationRepository.findByProduct_Id((program.getProductId()));
+        List<String> ContentElkIds = locations.stream().map(ProductLocation::getIdLocation).toList();
+        List<ContentElk> contentElks = contentElkRepositoryCustom.getListContentByIds(ContentElkIds);
+        List<String> listDestinationName =  contentElks.stream().map(ContentElk::getRegionName).toList();
+        List<Long> listCityIds =
+                upPoints.stream()
+                        .mapToLong(ProductPackageUpPoint::getCity)
+                        .boxed()
+                        .toList();
+        List<Province> provinces = provinceRepository.findAllById(listCityIds);
+        List<String> provinceNames = provinces.stream().map(Province::getName).toList();
         ProductInfoViews view = new ProductInfoViews();
-        modelMapper.map(product, view);
-        if (product.getProductTypeId() != null) {
-            view.setType(product.getProductType().getName());
+        modelMapper.map(program.getProduct(), view);
+        if (program.getProduct().getProductTypeId() != null) {
+            view.setType(program.getProduct().getProductType().getName());
         }
-        view.setTo(String.join(",", listLocationName));
+        view.setProgramId(programId);
+        view.setProductId(program.getProductId());
+        view.setFrom(String.join(",", provinceNames));
+        view.setTo(String.join(",", listDestinationName));
         return view;
     }
 
@@ -757,7 +793,7 @@ public class ProgramServiceImpl implements ProgramService {
     public void deleteProgram(Long id) {
         try {
                 ProductPackageProgram getDetail = productPackageProgramRepository.findById(id).orElseThrow(() -> new NVException(ErrorCode.PROGRAM_NOT_FOUND));
-                getDetail.setStatus(6);
+                getDetail.setStatus(5);
                 getDetail.setUpdatedAt(LocalDateTime.now());
                 productPackageProgramRepository.save(getDetail);
         } catch (Exception e) {
@@ -765,5 +801,6 @@ public class ProgramServiceImpl implements ProgramService {
             throw new NVException(ErrorCode.ERROR_DELETE_PROGRAM);
         }
     }
+
 
 }

@@ -6,7 +6,8 @@ import java.util.List;
 
 @Data
 public class ProductInfoViews {
-    private Long id;
+    private Long productId;
+    private Long programId;
     private String name;
     private String type;
     private String from;

@@ -64,7 +64,6 @@ public class PackageProgramServiceImpl implements PackageProgramService {
         ProgramStatus newStatus = ProgramStatus.fromValue(request.getStatus());
         if (newStatus != ProgramStatus.RUNNING
                 && newStatus != ProgramStatus.REJECTED
-                && newStatus != ProgramStatus.STOPPED
                 && newStatus != ProgramStatus.PENDING) {
             throw new NVException(ErrorCode.INVALID_STATUS);
         }
@@ -178,6 +177,30 @@ public class PackageProgramServiceImpl implements PackageProgramService {
         if (missingCount > 0) {
             throw new NVException(ErrorCode.PLATFORM_FEE_REQUIRED);
         }
+        return true;
+    }
+
+    @Override
+    public Boolean stopProgram(ApproveForm request) {
+        ProductPackageProgram program =
+                productPackageProgramRepository.findById(request.getId())
+                        .orElseThrow(() -> new NVException(ErrorCode.PROGRAM_NOT_FOUND));
+        ProgramStatus newStatus = ProgramStatus.fromValue(request.getStatus());
+        Product product = productRepository.findById(program.getProductId())
+                .orElseThrow(
+                        () -> new NVException(ErrorCode.PRODUCT_NOT_FOUND)
+                );
+        if (newStatus != ProgramStatus.RUNNING
+                && newStatus != ProgramStatus.STOPPED) {
+            throw new NVException(ErrorCode.INVALID_STATUS);
+        }
+        if (newStatus == ProgramStatus.RUNNING) {
+            verifyopenSale(product.getId().intValue());
+        }
+        program.setStatus(newStatus.getValue());
+        program.setUpdatedAt(LocalDateTime.now());
+        productPackageProgramRepository.save(program);
+        sendNotificationSubmitForApproval(product, program, request);
         return true;
     }
 }
