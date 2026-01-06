@@ -966,14 +966,15 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     @Transactional
-    public void hideAllProductByMerchant(String uuidAccount) {
-        int updated = productRepository.hideAllByCreatedBy(uuidAccount);
-        log.info("Hidden {} products in SQL for merchant {}", updated, uuidAccount);
-        syncHideProductElkByMerchant(uuidAccount);
+    public void hideAllProductByMerchant(String uuidAccount, Integer status) {
+        boolean isHide = (status == 1); // 1 = mở | 3 = khóa
+        log.info("[LOCK_MERCHANT] uuid={}, status={}, isHide={}", uuidAccount, status, isHide);
+        int updated = productRepository.hideAllByCreatedBy(uuidAccount, isHide);
+        log.info("[LOCK_MERCHANT_RESULT] uuid={}, updated={}", uuidAccount, updated);
+        syncHideProductElkByMerchant(uuidAccount, isHide);
     }
     @Override
-    public void syncHideProductElkByMerchant(String uuidAccount) {
-
+    public void syncHideProductElkByMerchant(String uuidAccount, boolean isHide) {
         List<Long> productIds =
                 productRepository.findAllProductIdsByCreatedBy(uuidAccount);
 
@@ -981,21 +982,13 @@ public class ProductServiceImpl implements ProductService {
             log.info("No products found for merchant {}", uuidAccount);
             return;
         }
-        productIds.forEach(this::syncHideStatusToElk);
+        List<ProductElk> elks = new ArrayList<>();
+        productServiceElkRepository.findAllById(productIds).forEach(elks::add);
+        elks.forEach(elk -> elk.setIsHide(isHide));
+        productServiceElkRepository.saveAll(elks);
+        log.info("Synced {} products to ELK (isHide={})", elks.size(), isHide);
     }
-    private void syncHideStatusToElk(Long productId) {
 
-        Product product = productRepository.findById(productId).orElse(null);
-        if (product == null) {
-            log.warn("Product with id {} not found for sync hide", productId);
-            return;
-        }
-        productServiceElkRepository.findById(productId)
-                .ifPresentOrElse(elk -> {
-                    elk.setIsHide(product.getIsHide());
-                    productServiceElkRepository.save(elk);
-                }, () -> log.warn("Product ELK with id {} not found", productId));
-    }
 
     @Override
     public DetailProductViewTool getDetailProductTool(Long id) {
@@ -1029,7 +1022,6 @@ public class ProductServiceImpl implements ProductService {
                         .map(this::toPackageView)
                         .toList();
         view.setPackages(packageViews);
-
         return view;
     }
 
