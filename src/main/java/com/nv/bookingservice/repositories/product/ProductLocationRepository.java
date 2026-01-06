@@ -10,4 +10,6 @@ import java.util.List;
 public interface ProductLocationRepository extends JpaRepository<ProductLocation, Long> {
     List<ProductLocation> findByProduct_Id(Long productId);
     void deleteByProductId(Long productId);
+
+    ProductLocation findByProductId(Long productId);
 }

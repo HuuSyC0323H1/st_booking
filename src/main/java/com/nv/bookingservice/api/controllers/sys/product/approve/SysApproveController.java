@@ -49,4 +49,11 @@ public class SysApproveController {
     public ResponseObject openSale(@RequestParam(value = "id") Integer id){
         return new ResponseObject(programService.verifyopenSale(id));
     }
+
+    @PostMapping("/stop-program")
+    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE_PRO) " +
+            "and hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).EDIT_PRO)")
+    public ResponseObject stopProgram(@RequestBody @Valid ApproveForm request) {
+        return new ResponseObject(programService.stopProgram(request));
+    }
 }
