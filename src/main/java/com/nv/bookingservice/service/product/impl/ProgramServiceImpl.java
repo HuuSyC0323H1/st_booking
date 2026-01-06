@@ -18,6 +18,7 @@ import com.nv.bookingservice.repositories.elk.ContentElkRepository;
 import com.nv.bookingservice.repositories.elk.custom.ContentElkRepositoryCustom;
 import com.nv.bookingservice.repositories.product.*;
 import com.nv.bookingservice.service.NotificationService;
+import com.nv.bookingservice.service.product.PackageProgramService;
 import com.nv.bookingservice.service.product.ProgramService;
 import com.nv.bookingservice.utils.SecurityUtils;
 import jakarta.annotation.Resource;
@@ -76,9 +77,12 @@ public class ProgramServiceImpl implements ProgramService {
     private ContentElkRepository contentElkRepository;
     @Resource
     private ProductLocationRepository productLocationRepository;
-    @Autowired
+    @Resource
     private ContentElkRepositoryCustom contentElkRepositoryCustom;
-
+    @Resource
+    private PackageProgramServiceImpl packageProgramServiceImpl;
+    @Resource
+    private PackageProgramService packageProgramService;
     @Override
     @Transactional
     public Boolean createProgram(ProgramFormCreate programFormCreate, HttpServletRequest request) {
@@ -477,6 +481,22 @@ public class ProgramServiceImpl implements ProgramService {
 
         processProgramForms(form, program, stageMap, now, stageIds);
 
+        //Nếu là admin nội bộ thì duyệt luôn
+        Integer typeRole = SecurityUtils.getTypeRole();
+        if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
+            program.setStatus(2);
+            program.setUpdatedAt(now);
+            productPackageProgramRepository.save(program);
+            List<Long> stageIdsFinal = program.getProductPackageProgramStageList()
+                    .stream()
+                    .map(ProductPackageProgramStages::getId)
+                    .toList();
+            Long objectPriceList = objectPriceRepository.countObjectPriceMissingPlatformFeeByProgramStageIds(stageIdsFinal);
+            if (objectPriceList > 0) {
+                throw new NVException(ErrorCode.PLATFORM_FEE_REQUIRED);
+            }
+            packageProgramServiceImpl.sendNotificationSubmitForApproval(product, program, null);
+        }
         notificationService.sendNotification(product, program, request, MailType.APPROVE_PROGRAM.getCode());
         return true;
     }
@@ -763,12 +783,11 @@ public class ProgramServiceImpl implements ProgramService {
     }
 
     @Override
-    public ProductInfoViews getProgramOptionDetail(Long programId) {
-        ProductPackageProgram program = productPackageProgramRepository.findById(programId).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
-        List<Long> packageIds = Arrays.stream(program.getProductPackageId().split(",")).map(Long::valueOf).toList();
-        List<ProductPackageUpPoint> upPoints = productPackageUpPointRepository.findByProductPackageIdIn(packageIds);
-        List<ProductLocation> locations = productLocationRepository.findByProduct_Id((program.getProductId()));
-        List<String> ContentElkIds = locations.stream().map(ProductLocation::getIdLocation).toList();
+    public ProductInfoViews getProgramOptionDetail(Long productId) {
+        Product product = productRepository.findById(productId).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
+        List<Long> productPackages = product.getProductPackages().stream().map(ProductPackage::getId).toList();
+        List<ProductPackageUpPoint> upPoints = productPackageUpPointRepository.findByProductPackageIdIn(productPackages);
+        List<String> ContentElkIds = product.getLocations().stream().map(ProductLocation::getIdLocation).toList();
         List<ContentElk> contentElks = contentElkRepositoryCustom.getListContentByIds(ContentElkIds);
         List<String> listDestinationName =  contentElks.stream().map(ContentElk::getRegionName).toList();
         List<Long> listCityIds =
@@ -779,12 +798,11 @@ public class ProgramServiceImpl implements ProgramService {
         List<Province> provinces = provinceRepository.findAllById(listCityIds);
         List<String> provinceNames = provinces.stream().map(Province::getName).toList();
         ProductInfoViews view = new ProductInfoViews();
-        modelMapper.map(program.getProduct(), view);
-        if (program.getProduct().getProductTypeId() != null) {
-            view.setType(program.getProduct().getProductType().getName());
+        modelMapper.map(product, view);
+        if (product.getProductType() != null) {
+            view.setType(product.getProductType().getName());
         }
-        view.setProgramId(programId);
-        view.setProductId(program.getProductId());
+        view.setProductId(productId);
         view.setFrom(String.join(",", provinceNames));
         view.setTo(String.join(",", listDestinationName));
         return view;
