@@ -38,7 +38,6 @@ public class UserServiceImpl implements UserService {
         try {
             ResponseObject userResponse = userRepository.findUser(token);
             UserInfo user = mapper.convertValue(userResponse.getData(), UserInfo.class);
-            log.info("UserInfo: {}", user);
             return new JwtUser(user.getUsername(), user.getEmail(), user.getUuid(), user.getPermissions(), user.getTypeRole());
         } catch (Exception e) {
             log.error(e.getMessage(), e);
