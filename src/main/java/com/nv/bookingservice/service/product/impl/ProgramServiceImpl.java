@@ -2,6 +2,7 @@ package com.nv.bookingservice.service.product.impl;
 
 import com.nv.bookingservice.api.forms.product.*;
 import com.nv.bookingservice.api.view.product.ProductInfoViews;
+import com.nv.bookingservice.api.view.product.ProductTypeView;
 import com.nv.bookingservice.api.view.product.ProgramListItemSelect;
 import com.nv.bookingservice.api.view.sale_services.SaleOpenViewList;
 import com.nv.bookingservice.api.view.user.UsersInfoView;
@@ -812,6 +813,7 @@ public class ProgramServiceImpl implements ProgramService {
                         .mapToLong(ProductPackageUpPoint::getCity)
                         .boxed()
                         .toList();
+        ProductTypeView viewType = modelMapper.map(product.getProductType(), ProductTypeView.class);
         List<Province> provinces = provinceRepository.findAllById(listCityIds);
         List<String> provinceNames = provinces.stream().map(Province::getName).toList();
         ProductInfoViews view = new ProductInfoViews();
@@ -822,6 +824,7 @@ public class ProgramServiceImpl implements ProgramService {
         view.setProductId(productId);
         view.setFrom(String.join(",", provinceNames));
         view.setTo(String.join(",", listDestinationName));
+        view.setProductType(viewType);
         return view;
     }
 
