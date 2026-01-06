@@ -80,8 +80,9 @@ public class ProgramServiceImpl implements ProgramService {
     @Resource
     private ContentElkRepositoryCustom contentElkRepositoryCustom;
     @Resource
-    private PackageProgramServiceImpl packageProgramService;
-
+    private PackageProgramServiceImpl packageProgramServiceImpl;
+    @Resource
+    private PackageProgramService packageProgramService;
     @Override
     @Transactional
     public Boolean createProgram(ProgramFormCreate programFormCreate, HttpServletRequest request) {
@@ -486,7 +487,15 @@ public class ProgramServiceImpl implements ProgramService {
             program.setStatus(2);
             program.setUpdatedAt(now);
             productPackageProgramRepository.save(program);
-            packageProgramService.sendNotificationSubmitForApproval(product, program, null);
+            List<Long> stageIdsFinal = program.getProductPackageProgramStageList()
+                    .stream()
+                    .map(ProductPackageProgramStages::getId)
+                    .toList();
+            Long objectPriceList = objectPriceRepository.countObjectPriceMissingPlatformFeeByProgramStageIds(stageIdsFinal);
+            if (objectPriceList > 0) {
+                throw new NVException(ErrorCode.PLATFORM_FEE_REQUIRED);
+            }
+            packageProgramServiceImpl.sendNotificationSubmitForApproval(product, program, null);
         }
         notificationService.sendNotification(product, program, request, MailType.APPROVE_PROGRAM.getCode());
         return true;
