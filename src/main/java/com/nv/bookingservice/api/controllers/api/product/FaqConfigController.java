@@ -2,6 +2,7 @@ package com.nv.bookingservice.api.controllers.api.product;
 
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.service.product.FaqConfigService;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
@@ -23,6 +24,10 @@ public class FaqConfigController {
     private FaqConfigService faqConfigService;
 
     @GetMapping("/faq-active")
+    @Operation(
+            summary = "API danh sách các câu hỏi - câu trả lời đã cấu hình",
+            description = "API danh sách các câu hỏi - câu trả lời đã cấu hình"
+    )
     public ResponseObject getFagActive(@RequestParam(value = "langCode", defaultValue = "vi") String langCode, HttpServletRequest header) {
         String langCodeVariable = "vi";
         if (Boolean.TRUE.equals(StringUtils.isBlank(langCode))) langCode = langCodeVariable;

@@ -37,6 +37,7 @@ import java.util.Objects;
 @Service
 @RequiredArgsConstructor
 @Slf4j
+@SuppressWarnings({"java:S107"})
 public class MailServiceImpl implements MailService {
     private final SendMailProducer sendMailProducer;
     private static final String ORDER_CODE_PARAM = "${orderCode}";
@@ -136,7 +137,7 @@ public class MailServiceImpl implements MailService {
     }
 
     @Override
-    public void sendMail(MailTemplate mailTemplate, String typeMail, String mailReceiver, Product product, ApproveForm req, ProductPackageProgram program, String merchantName) {
+    public void sendMail(MailTemplate mailTemplate, String typeMail, String mailReceiver, String productName, ApproveForm req, String programCode, String merchantName, String count, String url) {
         if (mailTemplate != null) {
             MailInfoMessage message = new MailInfoMessage();
             message.setType("SERVICE");
@@ -147,19 +148,12 @@ public class MailServiceImpl implements MailService {
                     .replace("${linkIcon}", applicationConfig.getCdnUrl() + "/" + mailTemplate.getIcon())
                     .replace("${linkLogo}", applicationConfig.getCdnUrl() + "/" + mailTemplate.getLogo())
                     .replace("${title}", mailTemplate.getTitle())
+                    .replace("${count}", count)
                     .replace("${merchant}", merchantName)
-                    .replace("${product}", product.getName());
-            if (program.getCode() != null) {
-                contentHtml = contentHtml
-                        .replace("${programCode}", program.getCode())
-                        .replace("${programName}", product.getName())
-                        .replace("${linkUrl}", "https://ecommerce-platform-dev.sentrip.vn/programs/edit/"+program.getId());
-            } else {
-                contentHtml = contentHtml
-                        .replace("${programName}", "")
-                        .replace("${programCode}", "")
-                        .replace("${linkUrl}", "https://ecommerce-platform-dev.sentrip.vn/services/detail/"+product.getId());
-            }
+                    .replace("${product}", productName)
+                    .replace("${programCode}", programCode)
+                    .replace("${programName}", productName)
+                    .replace("${linkUrl}", url);
             if (Objects.equals(typeMail, MailType.APPROVE_SERVICE.getCode()) || Objects.equals(typeMail, MailType.APPROVE_PROGRAM.getCode())) {
                 contentHtml = contentHtml
                         .replace("${hotline}", "")

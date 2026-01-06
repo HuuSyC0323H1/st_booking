@@ -38,6 +38,7 @@ public class UserProxy implements UserRepository {
     private static final String FIND_USER_VERIFY = "/sys/v1/user-system/account/detail/other-tool";
     private static final String FIND_USER_BY_LIST_UUID = "/sys/v1/user-system/account/admins";
     private static final String FIND_USER_BY_UUID = "/sys/v1/user-system/account/detail-merchant/{uuid}";
+    private static final String FIND_USER_ADMIN_TOOL = "/sys/v1/user-system/account/internal-admin-tool-tour";
 
 
     @Override
@@ -161,5 +162,36 @@ public class UserProxy implements UserRepository {
             log.error(e.getMessage());
         }
         return List.of();
+    }
+
+    public List<UserMerchantInfoRes> getUserAdmin() {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        HttpEntity<Void> request = new HttpEntity<>(headers);
+
+        try {
+            ResponseEntity<ResponseObject> response =
+                    restTemplate.exchange(
+                            applicationConfig.getInternalUrl() + FIND_USER_ADMIN_TOOL,
+                            HttpMethod.GET,
+                            request,
+                            ResponseObject.class
+                    );
+
+            if (response.getStatusCode() == HttpStatus.OK
+                    && response.getBody() != null
+                    && response.getBody().getData() != null) {
+
+                return mapper.convertValue(
+                        response.getBody().getData(),
+                        new TypeReference<>() {}
+                );
+            }
+        } catch (Exception e) {
+            log.error("Get merchant by uuid {} error: {}", e.getMessage());
+        }
+
+        throw new NVException(ErrorCode.USER_NOT_FOUND);
     }
 }

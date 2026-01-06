@@ -67,10 +67,17 @@ public class Constant {
         String DISTANCE_TEXT_ZH = "距离市中心";
         String IGNORE_OPTION = "ignoreOption";
         String IGNORE_TIME_RANGE = "ignoreTimeRange";
+        String PRICE = "price";
+        String PROGRAM_PACKAGE_ID = "programPackageId";
     }
 
     public interface ActionCode {
         String USER_GET = "USER_GET_PRODUCT_";
         String DEVICE_GET = "DEVICE_GET_PRODUCT_";
+    }
+
+    public interface ProductType {
+        String TICKET = "TICKET";
+        String SPA = "SPA";
     }
 }

@@ -32,6 +32,10 @@ public class WebProductController {
     private ProductService productService;
 
     @GetMapping("/search")
+    @Operation(
+            summary = "API danh sách các dịch vụ có tìm kiếm và filter theo value",
+            description = "API danh sách các dịch vụ có tìm kiếm và filter theo value"
+    )
     public ResponseObject pageProduct(@Parameter(description = "Nội dung tìm kiếm tên dịch vụ hoặc địa điểm của dịch vụ", example = "Du lịch Nha Trang")
                                           @RequestParam(value = "keyword", required = false) String keyword,
                                       @Parameter(description = "Loại dịch vụ", example = "TICKET,SPA")
@@ -58,7 +62,11 @@ public class WebProductController {
     }
 
     @GetMapping("/detail")
-    public ResponseObject pageProduct(@Parameter(description = "Id của dịch vụ", example = "1") @RequestParam(value = "id") Long id,
+    @Operation(
+            summary = "API thông tin chi tiết dịch vụ",
+            description = "API thông tin chi tiết dịch vụ"
+    )
+    public ResponseObject getDetailProduct(@Parameter(description = "Id của dịch vụ", example = "1") @RequestParam(value = "id") Long id,
                                       @RequestParam(value = "langCode", defaultValue = "vi") String langCode,
                                       HttpServletRequest header) {
         String langCodeVariable = "vi";
@@ -67,12 +75,20 @@ public class WebProductController {
     }
 
     @GetMapping("/home/inspiration")
+    @Operation(
+            summary = "API danh sách các dịch vụ tại các điểm theo địa điểm",
+            description = "API danh sách các dịch vụ tại các điểm theo địa điểm"
+    )
     public ResponseObject getInspirationPlaces(@RequestParam(value = "address", required = false) String address,
                                                Pageable pageable){
         return new ResponseObject(productService.getInspirationPlaces(address, pageable));
     }
 
     @GetMapping("/home/top10")
+    @Operation(
+            summary = "API danh sách top 10 trải nghiệm hot nhất",
+            description = "API danh sách top 10 trải nghiệm hot nhất"
+    )
     public ResponseObject getTopExperience(Pageable pageable) {
         return new ResponseObject(productService.getTopExperience(pageable));
     }
@@ -84,6 +100,10 @@ public class WebProductController {
     }
 
     @GetMapping("/home/get-view-history-search")
+    @Operation(
+            summary = "API danh sách gợi ý lịch sử tìm kiếm điểm đến",
+            description = "API danh sách gợi ý lịch sử tìm kiếm điểm đến"
+    )
     public ResponseObject getHistorySearch(HttpServletRequest header){
         return new ResponseObject(productService.getHistorySearch(header));
     }
