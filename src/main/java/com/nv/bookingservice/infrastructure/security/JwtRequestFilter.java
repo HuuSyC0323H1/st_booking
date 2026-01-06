@@ -47,7 +47,6 @@ public class JwtRequestFilter extends OncePerRequestFilter {
                 }
                 if (token != null) {
                     JwtUser userDetails = userService.verifyTokenUserInTool(token);
-                    log.info("Result: {}", userDetails);
                     if (userDetails != null && SecurityContextHolder.getContext().getAuthentication() == null) {
                         List<GrantedAuthority> authorities = userDetails.getRole().stream()
                                         .map(role -> (GrantedAuthority) new SimpleGrantedAuthority(role.toUpperCase()))
