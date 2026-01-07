@@ -43,6 +43,9 @@ public class ObjectPrice {
     @Column(nullable = false)
     private Integer unit;                              // 0: theo số tiền     1: theo phân trăm
 
+    @Column(name = "platform_unit", nullable = false)
+    private Integer platformUnit;
+
     @Column(name = "pricing_method")
     private Integer pricingMethod;                     // 0: giảm | chia     1: cộng | nhân
 

@@ -90,7 +90,6 @@ public class ProgramServiceImpl implements ProgramService {
         LocalDateTime now = LocalDateTime.now();
         Product product = productRepository.findById(programFormCreate.getProductId()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
         productRepository.save(product);
-
         List<ProgramForm> programForms = programFormCreate.getProgramForms();
         List<Long> packageIds = programForms.stream().map(ProgramForm::getPackageId).toList();
         List<ProductPackage> productPackages = productPackageRepository.findAllById(packageIds);
