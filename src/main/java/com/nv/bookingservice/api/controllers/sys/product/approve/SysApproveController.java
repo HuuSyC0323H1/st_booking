@@ -46,7 +46,7 @@ public class SysApproveController {
     }
 
     @PostMapping("/verify")
-    public ResponseObject openSale(@RequestParam(value = "id") Integer id){
+    public ResponseObject openSale(@RequestParam(value = "id") Long id){
         return new ResponseObject(programService.verifyopenSale(id));
     }
 

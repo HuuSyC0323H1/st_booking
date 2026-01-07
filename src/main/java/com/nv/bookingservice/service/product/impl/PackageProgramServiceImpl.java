@@ -14,7 +14,9 @@ import com.nv.bookingservice.infrastructure.rabbitmq.producer.NotificationProduc
 import com.nv.bookingservice.model.MailTemplate;
 import com.nv.bookingservice.model.product.Product;
 import com.nv.bookingservice.model.product.ProductPackageProgram;
+import com.nv.bookingservice.model.product.ProductPackageProgramStages;
 import com.nv.bookingservice.repositories.MailTemplateRepository;
+import com.nv.bookingservice.repositories.elk.ProductServiceElkRepository;
 import com.nv.bookingservice.repositories.product.ObjectPriceRepository;
 import com.nv.bookingservice.repositories.product.ProductPackageProgramRepository;
 import com.nv.bookingservice.repositories.product.ProductRepository;
@@ -31,12 +33,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
 @Service
 public class PackageProgramServiceImpl implements PackageProgramService {
     @Resource
     private ProductRepository productRepository;
     @Resource
     private ProductPackageProgramRepository productPackageProgramRepository;
+    @Resource
+    private ProductServiceElkRepository productServiceElkRepository;
     @Resource
     private ObjectPriceRepository objectPriceRepository;
     @Resource
@@ -74,7 +81,7 @@ public class PackageProgramServiceImpl implements PackageProgramService {
             throw new NVException(ErrorCode.STATUS_INVALID);
         }
         if (newStatus == ProgramStatus.RUNNING) {
-            verifyopenSale(product.getId().intValue());
+            verifyopenSale(request.getId());
         }
         if (newStatus == ProgramStatus.REJECTED && StringUtils.isBlank(request.getReason())) {
             throw new NVException(ErrorCode.REASON_REQUIRED);
@@ -82,10 +89,19 @@ public class PackageProgramServiceImpl implements PackageProgramService {
         program.setStatus(newStatus.getValue());
         program.setUpdatedAt(LocalDateTime.now());
         productPackageProgramRepository.save(program);
+        updateRunProductElk(product.getId());
         sendNotificationSubmitForApproval(product, program, request);
         return true;
     }
 
+    private void updateRunProductElk(Long productId) {
+        long runningCount = productPackageProgramRepository.countRunningProgramByProduct(productId);
+        int runStatus = runningCount > 0 ? 1 : 0;
+        productServiceElkRepository.findById(productId).ifPresentOrElse(elk -> {
+            elk.setRun(runStatus);
+            productServiceElkRepository.save(elk);
+        }, () -> log.warn("ProductElk not found with id {}", productId));
+    }
 
     @Override
     @Transactional
@@ -123,6 +139,7 @@ public class PackageProgramServiceImpl implements PackageProgramService {
         }
         return true;
     }
+
 
     public void sendNotificationSubmitForApproval(Product product, ProductPackageProgram program, ApproveForm request) {
         String mailType = getMailType(program);
@@ -173,14 +190,14 @@ public class PackageProgramServiceImpl implements PackageProgramService {
     }
 
     @Override
-    public Boolean verifyopenSale(Integer productId) {
-        Product product = productRepository.getDetail(productId);
-        if (product == null) {
-            throw new NVException(ErrorCode.PRODUCT_NOT_FOUND);
-        }
-        long missingCount = objectPriceRepository
-                .countObjectPriceMissingPlatformFee(product.getId());
-        if (missingCount > 0) {
+    public Boolean verifyopenSale(Long programId) {
+        ProductPackageProgram program = productPackageProgramRepository.findById(programId).orElseThrow(() -> new NVException(ErrorCode.PROGRAM_NOT_FOUND));
+        List<Long> stageIdsFinal = program.getProductPackageProgramStageList()
+                .stream()
+                .map(ProductPackageProgramStages::getId)
+                .toList();
+        Long objectPriceList = objectPriceRepository.countObjectPriceMissingPlatformFeeByProgramStageIds(stageIdsFinal);
+        if (objectPriceList > 0) {
             throw new NVException(ErrorCode.PLATFORM_FEE_REQUIRED);
         }
         return true;
@@ -202,7 +219,7 @@ public class PackageProgramServiceImpl implements PackageProgramService {
         }
         ProgramStatus statusName = ProgramStatus.fromValue(program.getStatus());
         if (statusName == ProgramStatus.RUNNING) {
-            verifyopenSale(product.getId().intValue());
+            verifyopenSale(product.getId());
         }
         program.setUpdatedAt(LocalDateTime.now());
         productPackageProgramRepository.save(program);

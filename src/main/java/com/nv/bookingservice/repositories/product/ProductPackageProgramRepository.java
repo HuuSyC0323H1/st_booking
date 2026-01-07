@@ -89,4 +89,13 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
     Boolean existsProductPackageProgramsByProductIdAndStatus(Long productId, Integer status);
 
     Long countProductPackageProgramByStatus(int i);
+
+    @Query("""
+    SELECT COUNT(p)
+    FROM ProductPackageProgram p
+    WHERE p.productId = :productId
+      AND p.status = 2
+""")
+    long countRunningProgramByProduct(@Param("productId") Long productId);
+
 }
