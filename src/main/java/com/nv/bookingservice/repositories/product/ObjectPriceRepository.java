@@ -17,7 +17,7 @@ public interface ObjectPriceRepository extends JpaRepository<ObjectPrice, Long> 
     @Query(value = """
         UPDATE object_price op
         JOIN product_package_program ppp 
-            ON op.id_product_package_program = ppp.id
+            ON id_product_package_program_stage = ppp.id
         JOIN product_package pp 
             ON ppp.id_product_package = pp.id
         JOIN product p 
@@ -35,16 +35,6 @@ public interface ObjectPriceRepository extends JpaRepository<ObjectPrice, Long> 
             @Param("updatedBy") String updatedBy
     );
 
-    @Query("""
-    SELECT COUNT(op)
-    FROM ObjectPrice op
-    JOIN op.productPackageProgramStage ppps
-    JOIN ppps.productPackage pp
-    JOIN pp.product p
-    WHERE p.id = :productId
-      AND op.platformFee IS NULL
-    """)
-    long countObjectPriceMissingPlatformFee(@Param("productId") Long productId);
 
     List<ObjectPrice> findObjectPricesByProductPackageProgramStageIdIn(List<Long> productPackageProgramStageIds);
 
