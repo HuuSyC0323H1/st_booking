@@ -24,6 +24,8 @@ public class CustomerPriceForm {
 
     private Integer unit;
 
+    private Integer platformUnit;
+
     private Integer pricingMethod;
 
     private BigDecimal platformFee;

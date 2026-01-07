@@ -69,6 +69,7 @@ public class Constant {
         String IGNORE_TIME_RANGE = "ignoreTimeRange";
         String PRICE = "price";
         String PROGRAM_PACKAGE_ID = "programPackageId";
+        String FIELD_RUN = "run";
     }
 
     public interface ActionCode {

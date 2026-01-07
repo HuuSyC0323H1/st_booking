@@ -63,7 +63,10 @@ public class PackageProgramServiceImpl implements PackageProgramService {
                 .orElseThrow(
                         () -> new NVException(ErrorCode.PRODUCT_NOT_FOUND)
                 );
+        if(product.getStatus() != 2){
+            throw new NVException(ErrorCode.PRODUCT_NOT_APPROVED);
 
+        }
         ProgramStatus newStatus = ProgramStatus.fromValue(request.getStatus());
         if (newStatus != ProgramStatus.RUNNING
                 && newStatus != ProgramStatus.REJECTED
