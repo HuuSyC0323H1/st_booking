@@ -413,7 +413,7 @@ public class ProgramServiceImpl implements ProgramService {
                                                                             .map(String::trim)
                                                                             .collect(Collectors.toList()));
                                                                 }
-                                                                if(cfg.getIsActive()==null) {
+                                                                if (cfg.getIsActive() == null) {
                                                                     dayConfig.setIsActive(false);
                                                                 }
                                                                 return dayConfig;
@@ -422,7 +422,7 @@ public class ProgramServiceImpl implements ProgramService {
                                         }
                                         List<DayTimeOfPackageForm> dayTimeOfPackageForms = pp.getDayTimeOfPackages().stream().map(dayTimeOfPackage -> {
                                             DayTimeOfPackageForm dayTimeOfPackageForm = modelMapper.map(dayTimeOfPackage, DayTimeOfPackageForm.class);
-                                            if(dayTimeOfPackage.getHour()!= null){
+                                            if (dayTimeOfPackage.getHour() != null) {
                                                 dayTimeOfPackageForm.setHours(Arrays.asList(dayTimeOfPackage.getHour().split(",")));
                                             }
                                             return dayTimeOfPackageForm;
@@ -456,7 +456,6 @@ public class ProgramServiceImpl implements ProgramService {
                     .toList();
             view.setProgramForms(programForms);
             view.setCreatedBy(user.getFirst().getName());
-
             return view;
         } catch (NVException e) {
             log.error(e.getMessage(), e);
@@ -707,6 +706,9 @@ public class ProgramServiceImpl implements ProgramService {
                     modelMapper.map(customerPriceForm, item);
                     item.setUpdatedAt(now);
                     item.setUpdatedBy(createdBy);
+                    if (customerPriceForm.getPlatformFee() != null) {
+                        item.setPlatformFee(customerPriceForm.getPlatformFee());
+                    }
                     newPrices.add(item);
                 }
             });
