@@ -165,6 +165,7 @@ public class ProgramServiceImpl implements ProgramService {
                                     objectPrice.setProductPackageProgramStage(productPackageProgramStage);
                                     objectPrice.setCreatedBy(programFormCreate.getCreatedBy());
                                     objectPrice.setCreatedAt(now);
+                                    objectPrice.setPlatformFee(cp.getPlatformFee());
                                     return objectPrice;
                                 }).collect(Collectors.toList());
                             }
