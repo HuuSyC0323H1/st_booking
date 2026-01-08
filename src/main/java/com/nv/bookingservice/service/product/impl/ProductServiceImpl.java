@@ -1002,6 +1002,7 @@ public class ProductServiceImpl implements ProductService {
         log.info("[LOCK_MERCHANT_RESULT] uuid={}, updated={}", uuidAccount, updated);
         syncHideProductElkByMerchant(uuidAccount, isHide);
     }
+
     @Override
     public void syncHideProductElkByMerchant(String uuidAccount, boolean isHide) {
         List<Long> productIds =
@@ -1732,7 +1733,7 @@ public class ProductServiceImpl implements ProductService {
                 ProductType productType = mapProductType.getOrDefault(pe.getProductTypeId(), null);
                 ProductTypeView productTypeView = modelMapper.map(productType, ProductTypeView.class);
                 productInspirationPlaces.setProductType(productTypeView);
-                productInspirationPlaces.setImage(applicationConfig.getCdnUrl() + "/" +applicationConfig.getBucketService()+"/"+pe.getImage());
+                productInspirationPlaces.setImage(applicationConfig.getCdnUrl() + "/" + applicationConfig.getBucketService() + "/" + pe.getImage());
                 productInspirationPlaces.setListPrice(minAdultPrice);
                 pe.getLocations().stream().filter(lo -> StringUtils.isNotBlank(lo.getAddress())).findFirst()
                         .ifPresent(location -> {
@@ -2123,13 +2124,13 @@ public class ProductServiceImpl implements ProductService {
         dataFilter.forEach(df -> {
             DayTimeOfPackage dayTimeOfPackage = (DayTimeOfPackage) df.get("dtop");
             LocalDate cur = dayTimeOfPackage.getStartDate();
-                while (!cur.isAfter(dayTimeOfPackage.getEndDate())) {
-                    Map<String, Object> day = new HashMap<>();
-                    day.put("date", cur.toString());
-                    day.put("minPrice", df.get(Constant.KeyAvailable.PRICE));
-                    days.add(day);
-                    cur = cur.plusDays(1);
-                }
+            while (!cur.isAfter(dayTimeOfPackage.getEndDate())) {
+                Map<String, Object> day = new HashMap<>();
+                day.put("date", cur.toString());
+                day.put("minPrice", df.get(Constant.KeyAvailable.PRICE));
+                days.add(day);
+                cur = cur.plusDays(1);
+            }
         });
         return days;
     }

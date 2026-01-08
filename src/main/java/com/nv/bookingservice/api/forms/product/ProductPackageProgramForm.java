@@ -22,6 +22,8 @@ public class ProductPackageProgramForm {
 
     private String name;
 
+    private Boolean isAdmin;
+
     private Integer type;
 
     private List<ProgramDayConfig> ignoreDate;
