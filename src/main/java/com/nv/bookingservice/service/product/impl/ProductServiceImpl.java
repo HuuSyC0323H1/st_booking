@@ -163,7 +163,7 @@ public class ProductServiceImpl implements ProductService {
         List<String> urlFile = new ArrayList<>();
 
         ValidationUtils.validateText(request.getStatus(), request.getName(), ErrorCode.PRODUCT_NAME_REQUIRED, ErrorCode.PRODUCT_NAME_INVALID_FORMAT, 255, true);
-        ValidationUtils.validateTime(request.getTimeNight(), request.getTimeDay(), request.getStatus());
+        ValidationUtils.validateTime( request.getTimeDay(),request.getTimeNight(), request.getStatus());
         ValidationUtils.validateText(request.getStatus(), request.getShortDescription(), ErrorCode.SHORT_DESCRIPTION_REQUIRED, null, 500, false);
         ValidationUtils.validate(request.getStatus(), request.getThumbnail(), ErrorCode.NOT_EMPTY, 1, ErrorCode.ONLY_ONE_FILE_IMAGE);
         ValidationUtils.validate(request.getStatus(), request.getProductImagesDescription(), ErrorCode.PRODUCT_IMAGE_NOT_EMPTY, 20, ErrorCode.MAX_FILE_IMAGE_20);
@@ -262,6 +262,7 @@ public class ProductServiceImpl implements ProductService {
             ProductPackage productPackage = modelMapper.map(packageForm, ProductPackage.class);
             productPackage.setCode(request.getStatus() != 0 ? generateCode(now, validateDto.getProductType().getCode(), true) : null);
             productPackage.setProductId(productId);
+            productPackage.setIsHide(true);
             productPackage.setCreatedAt(now);
             productPackage.setCreatedBy(request.getCreatedBy());
 
@@ -419,7 +420,6 @@ public class ProductServiceImpl implements ProductService {
             }
 
             ValidationUtils.validate(status, pkg.getPackageObjectForms(), ErrorCode.PACKAGE_OBJECT_NOT_EMPTY, null, null);
-            ValidationUtils.validate(status, pkg.getPackageSurcharges(), ErrorCode.PACKAGE_SURCHARGE_NOT_EMPTY, null, null);
         }
     }
 
