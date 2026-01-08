@@ -20,6 +20,7 @@ public interface WardRepository extends JpaRepository<Ward, Long> {
                  OR LOWER(w.name) LIKE LOWER(CONCAT('%', :name, '%'))
              )
                  AND w.provinceId=:provinceId
+                 ORDER BY w.name ASC
     """)
     List<Ward> getListWards(String name,Integer provinceId, Pageable pageable);
 
