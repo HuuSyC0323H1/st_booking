@@ -101,6 +101,23 @@ public class SysProductController {
         return new ResponseObject(productService.toggleHide(id));
     }
 
+    @PostMapping("/toggle-hide-package/{id}")
+    @PreAuthorize(
+            "hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE) " +
+                    "and hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).EDIT)"
+    )
+    public ResponseObject toggleHideProductPackage(@PathVariable Long id) {
+        return new ResponseObject(productService.toggleHidePackage(id));
+    }
+
+    @GetMapping("/listProductPackage")
+    public ResponseObject getListPackage(@RequestParam("productId") Long productId) {
+        return new ResponseObject(
+                productService.getListPackageByProduct(productId)
+        );
+    }
+
+
     @PostMapping("/delete/{id}")
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE) " +
             "and hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).DELETE)")

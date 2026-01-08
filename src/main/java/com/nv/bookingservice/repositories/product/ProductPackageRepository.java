@@ -9,6 +9,12 @@ import java.util.List;
 @Repository
 public interface ProductPackageRepository extends JpaRepository<ProductPackage, Long> {
     List<ProductPackage> findByProduct_Id(Long productId);
+    @Query("""
+        select p
+        from ProductPackage p
+        where p.product.id = :productId
+    """)
+    List<ProductPackage> findAllByProductId(@Param("productId") Long productId);
     Boolean existsByCode(String code);
     void deleteByProductId(Long productId);
     List<ProductPackage> findByProductId(Long productId);
