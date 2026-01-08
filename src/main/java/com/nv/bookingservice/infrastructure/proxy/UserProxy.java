@@ -77,9 +77,8 @@ public class UserProxy implements UserRepository {
             ResponseEntity<ResponseObject> responseEntity = restTemplate.exchange(applicationConfig.getInternalUrl() + FIND_USER_VERIFY, HttpMethod.GET, new HttpEntity<>(headers), ResponseObject.class);
             if (responseEntity.getStatusCode() == HttpStatus.OK) {
                 return responseEntity.getBody();
-            } else {
-                throw new NVException(ErrorCode.SC_UNAUTHORIZED);
             }
+            return null;
         } catch (Exception e) {
             throw new NVException(e.getMessage());
         }
