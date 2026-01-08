@@ -38,7 +38,7 @@ public class UserServiceImpl implements UserService {
         try {
             ResponseObject userResponse = userRepository.findUser(token);
             if (userResponse != null) {
-                if (userResponse.getErrorCode().equals(ErrorCode.LOCK_ACCOUNT_MERCHANT.toString())) {
+                if (userResponse.getErrorCode() != null && userResponse.getErrorCode().equals(ErrorCode.LOCK_ACCOUNT_MERCHANT.toString())) {
                     throw new NVException(ErrorCode.LOCK_ACCOUNT_MERCHANT);
                 }
                 UserInfo user = mapper.convertValue(userResponse.getData(), UserInfo.class);
