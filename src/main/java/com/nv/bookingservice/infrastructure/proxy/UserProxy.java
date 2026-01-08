@@ -101,6 +101,7 @@ public class UserProxy implements UserRepository {
                     value = ex.getStatusCode().value();
                 } else if (code.equals(ErrorCode.LOCK_ACCOUNT_MERCHANT.toString())) {
                     value = 403;
+                    response.setStatus(HttpServletResponse.SC_FORBIDDEN);
                 }
             } else {
                 code = ErrorCode.TOKEN_INVALID.toString();
