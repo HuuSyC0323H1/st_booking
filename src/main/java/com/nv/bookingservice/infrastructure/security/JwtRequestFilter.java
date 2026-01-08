@@ -46,7 +46,7 @@ public class JwtRequestFilter extends OncePerRequestFilter {
                     token = tokenHeader.substring(7);
                 }
                 if (token != null) {
-                    JwtUser userDetails = userService.verifyTokenUserInTool(token);
+                    JwtUser userDetails = userService.verifyTokenUserInTool(token, response);
                     if (userDetails != null && SecurityContextHolder.getContext().getAuthentication() == null) {
                         List<GrantedAuthority> authorities = userDetails.getRole().stream()
                                         .map(role -> (GrantedAuthority) new SimpleGrantedAuthority(role.toUpperCase()))
@@ -57,8 +57,8 @@ public class JwtRequestFilter extends OncePerRequestFilter {
                                 .setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                         SecurityContextHolder.getContext().setAuthentication(usernamePasswordAuthenticationToken);
                     } else {
-                        log.info(HttpServletResponse.SC_UNAUTHORIZED + "UN AUTHORIZED");
-                        SecurityContextHolder.clearContext();
+                        log.info(HttpServletResponse.SC_UNAUTHORIZED + " UN AUTHORIZED");
+                        return;
                     }
                 }
             }
