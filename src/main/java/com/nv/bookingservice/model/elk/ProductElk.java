@@ -79,5 +79,5 @@ public class ProductElk {
 
     @Field(type = FieldType.Integer, name = "run")
     @JsonProperty
-    private Integer run; // Trạng thái chạy dịch vụ: 0 - Chưa chạy, 1 - Đang chạy, 2 - Đã kết thúc
+    private Integer run; // Trạng thái chạy dịch vụ: 0 - Chưa chạy, 1 - Đang chạy, 2 - Đã kết thúc   Rule: để 1 dịch vụ là đang chạy thì ít nhất 1 chương trình mở bán phải ở trạng thái đang chạy
 }

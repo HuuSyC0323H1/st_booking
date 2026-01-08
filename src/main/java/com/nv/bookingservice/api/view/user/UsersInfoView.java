@@ -6,4 +6,5 @@ import lombok.Data;
 public class UsersInfoView {
     private String uuid;
     private String name;
+    private Integer typeRole;
 }

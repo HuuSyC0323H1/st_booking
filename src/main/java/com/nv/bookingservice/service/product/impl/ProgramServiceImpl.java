@@ -351,7 +351,6 @@ public class ProgramServiceImpl implements ProgramService {
 
             Product detailProduct = productRepository.findById(detailProgram.getProductId()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
             ProgramFormCreate view = modelMapper.map(detailProduct, ProgramFormCreate.class);
-
             List<String> timeHourProduct = Arrays.stream(detailProgram.getStartHour().split(",")).map(String::trim).collect(Collectors.toList());
             view.setProductId(detailProduct.getId());
             view.setHours(timeHourProduct);
@@ -360,8 +359,28 @@ public class ProgramServiceImpl implements ProgramService {
             view.setProgramId(detailProgram.getId());
             view.setCode(detailProgram.getCode());
             view.setStatus(detailProgram.getStatus());
-            List<UsersInfoView> user = userProxy.getUsers(List.of(detailProgram.getCreatedBy()));
+            Set<String> allUserIds = detailProgram.getProductPackageProgramStageList().stream()
+                    .flatMap(pp -> pp.getObjectPrices().stream())
+                    .map(ObjectPrice::getCreatedBy)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toSet());
 
+            Map<String, UsersInfoView> userMap;
+            if (!allUserIds.isEmpty()) {
+                List<UsersInfoView> users = userProxy.getUsers(new ArrayList<>(allUserIds));
+                if (users != null) {
+                    userMap = users.stream()
+                            .collect(Collectors.toMap(
+                                    UsersInfoView::getUuid,
+                                    Function.identity(),
+                                    (existing, replacement) -> existing
+                            ));
+                } else {
+                    userMap = new HashMap<>();
+                }
+            } else {
+                userMap = new HashMap<>();
+            }
             Map<Long, List<ProductPackageProgramForm>> map = detailProgram.getProductPackageProgramStageList()
                     .stream()
                     .collect(Collectors.groupingBy(
@@ -369,7 +388,18 @@ public class ProgramServiceImpl implements ProgramService {
                             Collectors.mapping(
                                     pp -> {
                                         ProductPackageProgramForm form = new ProductPackageProgramForm();
+                                        String createdBy = pp.getObjectPrices().stream()
+                                                .map(ObjectPrice::getCreatedBy)
+                                                .filter(Objects::nonNull)
+                                                .findFirst()
+                                                .orElse(null);
 
+                                        if (createdBy != null && userMap.containsKey(createdBy)) {
+                                            UsersInfoView user = userMap.get(createdBy);
+                                            form.setIsAdmin(Constant.Account.ADMIN_INTERNAL_TOUR.equals(user.getTypeRole()));
+                                        } else {
+                                            form.setIsAdmin(false);
+                                        }
                                         Map<Long, List<ProductPackageProgramConfig>> configMap = pp.getProductPackageProgramConfigs()
                                                 .stream()
                                                 .collect(Collectors.groupingBy(ProductPackageProgramConfig::getProductPackageProgramStageId));
@@ -426,7 +456,6 @@ public class ProgramServiceImpl implements ProgramService {
                                                 .map(objectPrice ->
                                                         modelMapper.map(objectPrice, CustomerPriceForm.class))
                                                 .toList();
-
                                         form.setId(pp.getId());
                                         form.setName(name);
                                         form.setType(type);
@@ -448,7 +477,7 @@ public class ProgramServiceImpl implements ProgramService {
                     })
                     .toList();
             view.setProgramForms(programForms);
-            view.setCreatedBy(user.getFirst().getName());
+            view.setCreatedBy(detailProgram.getCreatedBy());
             return view;
         } catch (NVException e) {
             log.error(e.getMessage(), e);
