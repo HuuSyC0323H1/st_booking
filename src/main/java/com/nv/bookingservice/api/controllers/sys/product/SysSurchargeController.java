@@ -1,11 +1,11 @@
 package com.nv.bookingservice.api.controllers.sys.product;
 
+import com.nv.bookingservice.api.forms.product.SurchargeCreateForm;
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.service.product.SurchargeService;
 import jakarta.annotation.Resource;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import jakarta.validation.Valid;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/sys/v1/booking/product/surcharge")
@@ -16,5 +16,9 @@ public class SysSurchargeController {
     @GetMapping
     public ResponseObject getListSurcharge(){
         return new ResponseObject(surchargeService.getList());
+    }
+    @PostMapping("/create")
+    public ResponseObject createSurcharge(@Valid @RequestBody SurchargeCreateForm form) {
+        return new ResponseObject(surchargeService.create(form));
     }
 }

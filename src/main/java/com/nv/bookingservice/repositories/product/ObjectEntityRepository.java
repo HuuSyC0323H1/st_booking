@@ -1,6 +1,7 @@
 package com.nv.bookingservice.repositories.product;
 
 import com.nv.bookingservice.model.product.ObjectEntity;
+import io.lettuce.core.dynamic.annotation.Param;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
@@ -16,4 +17,16 @@ public interface ObjectEntityRepository extends JpaRepository<ObjectEntity, Long
     """)
     List<ObjectEntity> getObjectByIds(List<Long> ids);
 
+    @Query("""
+        SELECT o
+        FROM ObjectEntity o
+        WHERE o.code = :code
+          OR o.createdBy = :createdBy
+    """)
+    List<ObjectEntity> findByCodeAndCreatedBy(
+            @Param("code") String code,
+            @Param("createdBy") String createdBy
+    );
+
+    boolean existsByNameAndDescriptionAndCreatedBy(String name, String description, String createdBy);
 }
