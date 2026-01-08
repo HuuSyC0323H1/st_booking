@@ -15,13 +15,12 @@ import com.nv.bookingservice.model.Province;
 import com.nv.bookingservice.model.elk.ContentElk;
 import com.nv.bookingservice.model.product.*;
 import com.nv.bookingservice.repositories.ProvinceRepository;
-import com.nv.bookingservice.repositories.elk.ContentElkRepository;
 import com.nv.bookingservice.repositories.elk.custom.ContentElkRepositoryCustom;
 import com.nv.bookingservice.repositories.product.*;
 import com.nv.bookingservice.service.NotificationService;
-import com.nv.bookingservice.service.product.PackageProgramService;
 import com.nv.bookingservice.service.product.ProgramService;
 import com.nv.bookingservice.utils.SecurityUtils;
+import com.nv.bookingservice.utils.ValidationUtils;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
@@ -74,15 +73,9 @@ public class ProgramServiceImpl implements ProgramService {
     @Resource
     private ProvinceRepository provinceRepository;
     @Resource
-    private ContentElkRepository contentElkRepository;
-    @Resource
-    private ProductLocationRepository productLocationRepository;
-    @Resource
     private ContentElkRepositoryCustom contentElkRepositoryCustom;
     @Resource
     private PackageProgramServiceImpl packageProgramServiceImpl;
-    @Resource
-    private PackageProgramService packageProgramService;
 
     @Override
     @Transactional
@@ -131,6 +124,8 @@ public class ProgramServiceImpl implements ProgramService {
                     if (programForm.getProductPackageProgramForms() != null && !programForm.getProductPackageProgramForms().isEmpty()) {
                         List<ProductPackageProgramStages> productPackageProgramStageList = programForm.getProductPackageProgramForms().stream().map(tPp -> {
                             List<DayTimeOfPackage> dayTimeOfPackages = new ArrayList<>();
+
+                            ValidationUtils.validateText(productPackageProgram.getStatus(), tPp.getName(), ErrorCode.TITLE_REQUIRED, ErrorCode.TITLE_INVALID_FORMAT, 200, false);
 
                             List<ObjectPrice> customerPrices = new ArrayList<>();
                             List<ProductPackageProgramConfig> productPackageProgramConfigs = new ArrayList<>();
@@ -378,7 +373,7 @@ public class ProgramServiceImpl implements ProgramService {
                                         Map<Long, List<ProductPackageProgramConfig>> configMap = pp.getProductPackageProgramConfigs()
                                                 .stream()
                                                 .collect(Collectors.groupingBy(ProductPackageProgramConfig::getProductPackageProgramStageId));
-                                        String name = Optional.ofNullable(pp.getProductPackageProgramConfigs())
+                                        String name = Optional.of(pp.getProductPackageProgramConfigs())
                                                 .orElse(Collections.emptyList())
                                                 .stream()
                                                 .filter(Objects::nonNull)
@@ -386,7 +381,7 @@ public class ProgramServiceImpl implements ProgramService {
                                                 .filter(n -> n != null && !n.trim().isEmpty())
                                                 .findFirst()
                                                 .orElse(null);
-                                        Integer type = Optional.ofNullable(pp.getProductPackageProgramConfigs())
+                                        Integer type = Optional.of(pp.getProductPackageProgramConfigs())
                                                 .orElse(Collections.emptyList())
                                                 .stream()
                                                 .filter(Objects::nonNull)
@@ -394,32 +389,30 @@ public class ProgramServiceImpl implements ProgramService {
                                                 .filter(Objects::nonNull)
                                                 .findFirst()
                                                 .orElse(null);
-                                        List<ProductPackageProgramForm.ProgramDayConfig> configs = new ArrayList<>();
-                                        if (configMap != null) {
-                                            configs =
-                                                    configMap.values()
-                                                            .stream()
-                                                            .flatMap(List::stream)
-                                                            .map(cfg -> {
-                                                                ProductPackageProgramForm.ProgramDayConfig dayConfig = modelMapper.map(cfg, ProductPackageProgramForm.ProgramDayConfig.class);
-                                                                if (KeyAvailable.IGNORE_TIME_RANGE.equals(cfg.getName()) && cfg.getDate() != null && !cfg.getDate().isEmpty()) {
-                                                                    String[] parts = cfg.getDate().split(",");
-                                                                    if (parts.length > 0)
-                                                                        dayConfig.setStartDate(parts[0].trim());
-                                                                    if (parts.length > 1)
-                                                                        dayConfig.setEndDate(parts[1].trim());
-                                                                } else if (KeyAvailable.IGNORE_OPTION.equals(cfg.getName()) && cfg.getDate() != null && !cfg.getDate().isEmpty()) {
-                                                                    dayConfig.setDates(Arrays.stream(cfg.getDate().split(","))
-                                                                            .map(String::trim)
-                                                                            .collect(Collectors.toList()));
-                                                                }
-                                                                if (cfg.getIsActive() == null) {
-                                                                    dayConfig.setIsActive(false);
-                                                                }
-                                                                return dayConfig;
-                                                            })
-                                                            .toList();
-                                        }
+                                        List<ProductPackageProgramForm.ProgramDayConfig> configs;
+                                        configs =
+                                                configMap.values()
+                                                        .stream()
+                                                        .flatMap(List::stream)
+                                                        .map(cfg -> {
+                                                            ProductPackageProgramForm.ProgramDayConfig dayConfig = modelMapper.map(cfg, ProductPackageProgramForm.ProgramDayConfig.class);
+                                                            if (KeyAvailable.IGNORE_TIME_RANGE.equals(cfg.getName()) && cfg.getDate() != null && !cfg.getDate().isEmpty()) {
+                                                                String[] parts = cfg.getDate().split(",");
+                                                                if (parts.length > 0)
+                                                                    dayConfig.setStartDate(parts[0].trim());
+                                                                if (parts.length > 1)
+                                                                    dayConfig.setEndDate(parts[1].trim());
+                                                            } else if (KeyAvailable.IGNORE_OPTION.equals(cfg.getName()) && cfg.getDate() != null && !cfg.getDate().isEmpty()) {
+                                                                dayConfig.setDates(Arrays.stream(cfg.getDate().split(","))
+                                                                        .map(String::trim)
+                                                                        .collect(Collectors.toList()));
+                                                            }
+                                                            if (cfg.getIsActive() == null) {
+                                                                dayConfig.setIsActive(false);
+                                                            }
+                                                            return dayConfig;
+                                                        })
+                                                        .toList();
                                         List<DayTimeOfPackageForm> dayTimeOfPackageForms = pp.getDayTimeOfPackages().stream().map(dayTimeOfPackage -> {
                                             DayTimeOfPackageForm dayTimeOfPackageForm = modelMapper.map(dayTimeOfPackage, DayTimeOfPackageForm.class);
                                             if (dayTimeOfPackage.getHour() != null) {
@@ -807,8 +800,8 @@ public class ProgramServiceImpl implements ProgramService {
         Product product = productRepository.findById(productId).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
         List<Long> productPackages = product.getProductPackages().stream().map(ProductPackage::getId).toList();
         List<ProductPackageUpPoint> upPoints = productPackageUpPointRepository.findByProductPackageIdIn(productPackages);
-        List<String> ContentElkIds = product.getLocations().stream().map(ProductLocation::getIdLocation).toList();
-        List<ContentElk> contentElks = contentElkRepositoryCustom.getListContentByIds(ContentElkIds);
+        List<String> contentElkIds = product.getLocations().stream().map(ProductLocation::getIdLocation).toList();
+        List<ContentElk> contentElks = contentElkRepositoryCustom.getListContentByIds(contentElkIds);
         List<String> listDestinationName = contentElks.stream().map(ContentElk::getRegionName).toList();
         List<Long> listCityIds =
                 upPoints.stream()

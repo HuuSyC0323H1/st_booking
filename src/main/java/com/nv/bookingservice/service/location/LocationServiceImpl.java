@@ -5,11 +5,16 @@ import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.model.Province;
 import com.nv.bookingservice.model.Ward;
 import com.nv.bookingservice.model.document.Region;
+import com.nv.bookingservice.model.elk.ProvinceElk;
+import com.nv.bookingservice.model.elk.WardElk;
 import com.nv.bookingservice.repositories.ProvinceRepository;
 import com.nv.bookingservice.repositories.WardRepository;
+import com.nv.bookingservice.repositories.elk.ProvinceElkRepository;
+import com.nv.bookingservice.repositories.elk.WardElkRepository;
 import com.nv.bookingservice.repositories.nosql.RegionCustomRepository;
 import com.nv.bookingservice.service.LocationService;
 import jakarta.annotation.Resource;
+import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -23,6 +28,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Service
+@Slf4j
 public class LocationServiceImpl implements LocationService {
 
     @Resource
@@ -33,9 +39,12 @@ public class LocationServiceImpl implements LocationService {
     private RegionCustomRepository regionCustomRepository;
     @Resource
     private ApplicationConfig applicationConfig;
-
     @Resource
     private ModelMapper modelMapper;
+    @Resource
+    private ProvinceElkRepository provinceElkRepository;
+    @Resource
+    private WardElkRepository wardElkRepository;
 
     @Override
     public List<LocationListView> getProvinceList(String name, Pageable pageable) {
@@ -108,5 +117,37 @@ public class LocationServiceImpl implements LocationService {
                     return map;
                 }
         ).toList();
+    }
+
+    public Boolean syncLocationSql() {
+        try {
+            log.info("starting scan");
+            List<Province> provinceList = provinceRepository.findAll();
+            List<Ward> wardList = wardRepository.findAll();
+
+            List<ProvinceElk> provinceElks = provinceList.stream()
+                    .map(p -> modelMapper.map(p, ProvinceElk.class))
+                    .toList();
+            provinceElkRepository.saveAll(provinceElks);
+            log.info("done scan provinceElks");
+            List<WardElk> batch = new ArrayList<>(100);
+
+            int count = 0;
+            for (Ward w : wardList) {
+                batch.add(modelMapper.map(w, WardElk.class));
+
+                if (batch.size() == 100) {
+                    wardElkRepository.saveAll(batch);
+                    batch.clear();
+                    count += count;
+                    log.info("done scan 100 ward lần {}", count);
+                }
+            }
+            log.info("done");
+            return true;
+        } catch (Exception e) {
+            log.error(e.getMessage());
+            return false;
+        }
     }
 }
