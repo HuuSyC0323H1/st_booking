@@ -18,6 +18,7 @@ public interface ProvinceRepository extends JpaRepository<Province, Long> {
                  :name IS NULL
                  OR LOWER(p.name) LIKE LOWER(CONCAT('%', :name, '%'))
              )
+                 ORDER BY p.name ASC
     """)
     List<Province> getListProvinces(String name, Pageable pageable);
 }
