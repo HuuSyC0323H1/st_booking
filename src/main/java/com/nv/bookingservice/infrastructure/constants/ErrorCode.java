@@ -110,5 +110,5 @@ public enum ErrorCode implements Serializable {
     STATUS_REQUIRED,
     SIZE_SCHEDULE_ALLOWABLE_LIMIT,
     TITLE_REQUIRED,
-    TITLE_INVALID_FORMAT
+    TITLE_INVALID_FORMAT,
 }
