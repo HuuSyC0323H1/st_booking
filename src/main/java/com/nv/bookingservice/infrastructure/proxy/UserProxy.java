@@ -94,9 +94,13 @@ public class UserProxy implements UserRepository {
             ResponseObject error = mapper.readValue(ex.getResponseBodyAsString(), ResponseObject.class);
             String message = "";
             String code = error.getErrorCode();
+            int value = 401;
             if (code != null) {
                 if (code.matches(".*[a-z].*")) {
                     code = ErrorCode.TOKEN_INVALID.toString();
+                    value = ex.getStatusCode().value();
+                } else if (code.equals(ErrorCode.LOCK_ACCOUNT_MERCHANT.toString())) {
+                    value = 403;
                 }
             } else {
                 code = ErrorCode.TOKEN_INVALID.toString();
@@ -106,11 +110,11 @@ public class UserProxy implements UserRepository {
             response.setContentType("application/json;charset=UTF-8");
             response.getWriter().write("""
             {
-              "code": 401,
+              "code": "%s",
               "errorCode": "%s",
               "message": "%s",
             }
-            """.formatted(code, message));
+            """.formatted(value, code, message));
             return null;
         }
     }
