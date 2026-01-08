@@ -2,7 +2,9 @@ package com.nv.bookingservice.repositories;
 
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.api.view.user.UserInfo;
+import jakarta.servlet.http.HttpServletResponse;
 
+import java.io.IOException;
 import java.util.List;
 
 /**
@@ -17,5 +19,5 @@ public interface UserRepository {
 
     List<UserInfo> getUserAdmin(String token);
 
-    ResponseObject findUser(String token);
+    ResponseObject findUser(String token, HttpServletResponse response) throws IOException;
 }

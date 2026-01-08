@@ -1,6 +1,8 @@
 package com.nv.bookingservice.infrastructure.proxy;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nv.bookingservice.api.forms.RequestForm;
 import com.nv.bookingservice.api.view.ResponseObject;
@@ -11,13 +13,19 @@ import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import com.nv.bookingservice.infrastructure.exception.NVException;
 import com.nv.bookingservice.repositories.UserRepository;
+import com.nv.bookingservice.service.MessageTemplateService;
 import jakarta.annotation.Resource;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.*;
 import org.springframework.stereotype.Repository;
+import org.springframework.web.ErrorResponse;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
+import java.io.IOException;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -32,6 +40,9 @@ public class UserProxy implements UserRepository {
 
     @Resource
     private RestTemplate restTemplate;
+
+    @Resource
+    private MessageTemplateService messageTemplateService;
 
     ObjectMapper mapper = new ObjectMapper();
 
@@ -68,7 +79,7 @@ public class UserProxy implements UserRepository {
     }
 
     @Override
-    public ResponseObject findUser(String token) {
+    public ResponseObject findUser(String token, HttpServletResponse response) throws IOException {
         HttpHeaders headers = new HttpHeaders();
         headers.add("Content-Type", "application/json");
         headers.add("tool", applicationConfig.getToolConfig());
@@ -79,8 +90,28 @@ public class UserProxy implements UserRepository {
                 return responseEntity.getBody();
             }
             return null;
-        } catch (Exception e) {
-            throw new NVException(e.getMessage());
+        } catch (HttpClientErrorException | HttpServerErrorException ex) {
+            ResponseObject error = mapper.readValue(ex.getResponseBodyAsString(), ResponseObject.class);
+            String message = "";
+            String code = error.getErrorCode();
+            if (code != null) {
+                if (code.matches(".*[a-z].*")) {
+                    code = ErrorCode.TOKEN_INVALID.toString();
+                }
+            } else {
+                code = ErrorCode.TOKEN_INVALID.toString();
+            }
+            message = messageTemplateService.getMessageTemplate(code, "vi");
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            response.setContentType("application/json;charset=UTF-8");
+            response.getWriter().write("""
+            {
+              "code": 401,
+              "errorCode": "%s",
+              "message": "%s",
+            }
+            """.formatted(code, message));
+            return null;
         }
     }
     public UserMerchantInfoRes getUserByUuid(String uuid) {
