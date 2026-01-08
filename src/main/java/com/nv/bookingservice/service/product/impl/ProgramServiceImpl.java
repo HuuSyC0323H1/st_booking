@@ -103,7 +103,8 @@ public class ProgramServiceImpl implements ProgramService {
         } else {
             productPackageProgram.setStatus(programFormCreate.getStatus());
         }
-
+        Integer typeRole = SecurityUtils.getTypeRole();
+        Integer isEditValue = Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole) ? 1 : 0;
         productPackageProgram.setStartHour(String.join(",", programFormCreate.getHours()));
         if (programFormCreate.getProgramForms() != null) {
             List<ProductPackageProgramStages> allStages = new ArrayList<>();
@@ -160,6 +161,7 @@ public class ProgramServiceImpl implements ProgramService {
                                     objectPrice.setCreatedBy(programFormCreate.getCreatedBy());
                                     objectPrice.setCreatedAt(now);
                                     objectPrice.setPlatformFee(cp.getPlatformFee());
+                                    objectPrice.setIsEdit(isEditValue);
                                     return objectPrice;
                                 }).collect(Collectors.toList());
                             }
@@ -200,6 +202,7 @@ public class ProgramServiceImpl implements ProgramService {
                         defaultStage.setProductPackageProgramConfigs(new ArrayList<>());
                         allStages.add(defaultStage);
                     }
+
                 } catch (Exception e) {
                     log.error(e.getMessage());
                     throw e;
@@ -207,6 +210,20 @@ public class ProgramServiceImpl implements ProgramService {
             }
             productPackageProgram.setProductPackageProgramStageList(allStages);
             productPackageProgramRepository.save(productPackageProgram);
+            if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
+                productPackageProgram.setStatus(2);
+                productPackageProgram.setUpdatedAt(now);
+                productPackageProgramRepository.save(productPackageProgram);
+                List<Long> stageIdsFinal = productPackageProgram.getProductPackageProgramStageList()
+                        .stream()
+                        .map(ProductPackageProgramStages::getId)
+                        .toList();
+                Long objectPriceList = objectPriceRepository.countObjectPriceMissingPlatformFeeByProgramStageIds(stageIdsFinal);
+                if (objectPriceList > 0) {
+                    throw new NVException(ErrorCode.PLATFORM_FEE_REQUIRED);
+                }
+                packageProgramServiceImpl.sendNotificationSubmitForApproval(product, productPackageProgram, null);
+            }
             if (programFormCreate.getStatus() != 0) {
                 notificationService.sendNotification(product, productPackageProgram, request, MailType.APPROVE_PROGRAM.getCode());
             }
@@ -364,7 +381,6 @@ public class ProgramServiceImpl implements ProgramService {
                     .map(ObjectPrice::getCreatedBy)
                     .filter(Objects::nonNull)
                     .collect(Collectors.toSet());
-
             Map<String, UsersInfoView> userMap;
             if (!allUserIds.isEmpty()) {
                 List<UsersInfoView> users = userProxy.getUsers(new ArrayList<>(allUserIds));
@@ -393,13 +409,17 @@ public class ProgramServiceImpl implements ProgramService {
                                                 .filter(Objects::nonNull)
                                                 .findFirst()
                                                 .orElse(null);
-
                                         if (createdBy != null && userMap.containsKey(createdBy)) {
                                             UsersInfoView user = userMap.get(createdBy);
                                             form.setIsAdmin(Constant.Account.ADMIN_INTERNAL_TOUR.equals(user.getTypeRole()));
                                         } else {
                                             form.setIsAdmin(false);
                                         }
+                                        Integer getIsEdit = pp.getObjectPrices().stream()
+                                                .map(ObjectPrice::getIsEdit)
+                                                .filter(Objects::nonNull)
+                                                .findFirst()
+                                                .orElse(null);
                                         Map<Long, List<ProductPackageProgramConfig>> configMap = pp.getProductPackageProgramConfigs()
                                                 .stream()
                                                 .collect(Collectors.groupingBy(ProductPackageProgramConfig::getProductPackageProgramStageId));
@@ -462,6 +482,7 @@ public class ProgramServiceImpl implements ProgramService {
                                         form.setIgnoreDate(configs);
                                         form.setDayTimeOfPackageForms(dayTimeOfPackageForms);
                                         form.setCustomerPriceForms(customerPriceForms);
+                                        form.setIsEdit(getIsEdit);
                                         return form;
                                     },
                                     Collectors.toList()
@@ -495,6 +516,7 @@ public class ProgramServiceImpl implements ProgramService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Boolean updateProgram(ProgramFormCreate form, HttpServletRequest request) {
+        Integer typeRole = SecurityUtils.getTypeRole();
         Product product = productRepository.findById(form.getProductId())
                 .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
 
@@ -513,10 +535,9 @@ public class ProgramServiceImpl implements ProgramService {
         Map<Long, ProductPackageProgramStages> stageMap =
                 loadStages(stageIds);
 
-        processProgramForms(form, program, stageMap, now, stageIds);
+        processProgramForms(form, program, stageMap, now, stageIds, typeRole);
 
         //Nếu là admin nội bộ thì duyệt luôn
-        Integer typeRole = SecurityUtils.getTypeRole();
         if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
             program.setStatus(2);
             program.setUpdatedAt(now);
@@ -529,9 +550,10 @@ public class ProgramServiceImpl implements ProgramService {
             if (objectPriceList > 0) {
                 throw new NVException(ErrorCode.PLATFORM_FEE_REQUIRED);
             }
-            packageProgramServiceImpl.sendNotificationSubmitForApproval(product, program, null);
         }
-        notificationService.sendNotification(product, program, request, MailType.APPROVE_PROGRAM.getCode());
+        if (Constant.Account.ADMIN_MERCHANT.equals(typeRole)) {
+//            notificationService.sendNotification(product, program, request, MailType.APPROVE_PROGRAM.getCode());
+        }
         return true;
     }
 
@@ -561,7 +583,7 @@ public class ProgramServiceImpl implements ProgramService {
     }
 
     private void processProgramForms(ProgramFormCreate form, ProductPackageProgram program, Map<Long, ProductPackageProgramStages> stageMap,
-                                     LocalDateTime now, List<Long> stageIds) {
+                                     LocalDateTime now, List<Long> stageIds,Integer typeRole) {
         List<Long> allDayTimeIdsToUpdate = new ArrayList<>();
         Map<Long, DayTimeOfPackageForm> mapDayTimeUpdate = new HashMap<>();
 
@@ -582,7 +604,7 @@ public class ProgramServiceImpl implements ProgramService {
                         getOrCreateStage(f, program, stageMap, data.getPackageId(), now, form.getCreatedBy());
 
                 handleDayTime(f, stage, newDayTimes, now, form.getCreatedBy(), allDayTimeIdsToUpdate, mapDayTimeUpdate);
-                handlePrice(f, stage, newPrices, now, form.getCreatedBy(), allPriceIdsToUpdate, mapPriceUpdate);
+                handlePrice(f, stage, newPrices, now, form.getCreatedBy(), allPriceIdsToUpdate, mapPriceUpdate, typeRole);
                 handleIgnoreDate(f, stage, newConfigs, now, allIgnoreDateIdsToUpdate, mapIgnoreDateUpdate);
             }
         }
@@ -640,13 +662,14 @@ public class ProgramServiceImpl implements ProgramService {
     }
 
     private void handlePrice(ProductPackageProgramForm form, ProductPackageProgramStages stage, List<ObjectPrice> newList,
-                             LocalDateTime now, String createdBy, List<Long> allPriceIdsToUpdate, Map<Long, CustomerPriceForm> mapPriceUpdate) {
+                             LocalDateTime now, String createdBy, List<Long> allPriceIdsToUpdate, Map<Long, CustomerPriceForm> mapPriceUpdate, Integer typeRole) {
 
         if (ObjectUtils.isEmpty(form.getCustomerPriceForms())) return;
-
+        Integer isEditValue = Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole) ? 1 : 0;
         for (var cp : form.getCustomerPriceForms()) {
             if (cp.getId() == null) {
                 ObjectPrice newEntity = modelMapper.map(cp, ObjectPrice.class);
+                newEntity.setIsEdit(isEditValue);
                 newEntity.setProductPackageProgramStage(stage);
                 newEntity.setCreatedAt(now);
                 newEntity.setCreatedBy(createdBy);
