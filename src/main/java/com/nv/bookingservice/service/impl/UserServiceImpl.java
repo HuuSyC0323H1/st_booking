@@ -37,8 +37,13 @@ public class UserServiceImpl implements UserService {
         ObjectMapper mapper = new ObjectMapper();
         try {
             ResponseObject userResponse = userRepository.findUser(token);
-            UserInfo user = mapper.convertValue(userResponse.getData(), UserInfo.class);
-            return new JwtUser(user.getUsername(), user.getEmail(), user.getUuid(), user.getPermissions(), user.getTypeRole());
+            if (userResponse != null) {
+                if (userResponse.getErrorCode().equals(ErrorCode.LOCK_ACCOUNT_MERCHANT.toString())) {
+                    throw new NVException(ErrorCode.LOCK_ACCOUNT_MERCHANT);
+                }
+                UserInfo user = mapper.convertValue(userResponse.getData(), UserInfo.class);
+                return new JwtUser(user.getUsername(), user.getEmail(), user.getUuid(), user.getPermissions(), user.getTypeRole());
+            } else throw new NVException(ErrorCode.TOKEN_INVALID);
         } catch (Exception e) {
             log.error(e.getMessage(), e);
             throw new NVException(ErrorCode.TOKEN_INVALID);

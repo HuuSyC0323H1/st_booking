@@ -3,7 +3,6 @@ package com.nv.bookingservice.api.controllers.api.product;
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.service.product.FaqConfigService;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;

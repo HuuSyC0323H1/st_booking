@@ -16,4 +16,6 @@ public interface LocationService {
     List<Map<String, Object>> getInpirationLocation(String keyword);
 
     List<Map<String, Object>> getAllRegion(String langCode);
+
+    Boolean syncLocationSql();
 }

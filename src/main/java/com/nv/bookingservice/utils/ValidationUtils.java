@@ -1,10 +1,17 @@
 package com.nv.bookingservice.utils;
 
-import jakarta.validation.ConstraintValidatorContext;
+import com.nv.bookingservice.infrastructure.constants.ErrorCode;
+import com.nv.bookingservice.infrastructure.exception.NVException;
+import org.apache.commons.lang3.StringUtils;
 
 import java.util.List;
+import java.util.regex.Pattern;
 
 public class ValidationUtils {
+
+    private ValidationUtils() {}
+
+    private static final Pattern pattern = Pattern.compile("^[\\p{L}0-9 ]+$");
 
     public static boolean isBlank(String s) {
         return s == null || s.trim().isEmpty();
@@ -14,9 +21,59 @@ public class ValidationUtils {
         return l == null || l.isEmpty();
     }
 
-    public static void addError(ConstraintValidatorContext c, String field, String msg) {
-        c.buildConstraintViolationWithTemplate(msg)
-                .addPropertyNode(field)
-                .addConstraintViolation();
+    public static void validateText(Integer status, String value, ErrorCode error, ErrorCode errorFormat, Integer size, Boolean isName) {
+        if (status != null && status > 0 && StringUtils.isEmpty(value)) {
+            throw new NVException(error);
+        }
+        if (Boolean.TRUE.equals(isName)) validateFormatText(value, errorFormat);
+        if (size != null && value.trim().length() > size) {
+            throw new NVException(ErrorCode.LENGTH_TOO_LONG);
+        }
+    }
+
+    public static void validateFormatText(String value, ErrorCode errorCode) {
+        if (StringUtils.isNotBlank(value)) {
+            String trimmed = value.trim();
+
+            if (!pattern.matcher(trimmed).matches()) {
+                throw new NVException(errorCode);
+            }
+        }
+    }
+
+    public static void validateTime(Integer day, Integer night, Integer status) {
+        if (status != null && status > 0) {
+            validateNumber(day, ErrorCode.NOT_EMPTY);
+            validateNumber(night, ErrorCode.NOT_EMPTY);
+        }
+
+        if (day != null && day < 1) {
+            throw new NVException(ErrorCode.DAY_MIN_ONE);
+        }
+
+        if (night != null) {
+            if (night < 0) {
+                throw new NVException(ErrorCode.NIGHT_GTE_ONE);
+            }
+            if (day != null && night > day) {
+                throw new NVException(ErrorCode.NIGHT_DAY);
+            }
+        }
+    }
+
+    public static void validateNumber(Integer value, ErrorCode error) {
+        if (value == null) {
+            throw new NVException(error);
+        }
+    }
+
+    public static <T> void validate(Integer status, List<T> t, ErrorCode errors, Integer size, ErrorCode errorCodeSize) {
+        if (status != null && status > 0 && (t == null || t.isEmpty())) {
+            throw new NVException(errors);
+        }
+
+        if (t != null && size != null && t.size() > size) {
+            throw new NVException(errorCodeSize);
+        }
     }
 }
