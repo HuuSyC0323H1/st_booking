@@ -22,6 +22,8 @@ public class ProductPackageProgramForm {
 
     private String name;
 
+    private Integer isEdit;
+
     private Boolean isAdmin;
 
     private Integer type;
