@@ -31,6 +31,11 @@ public interface ProductService {
     ProductView updateProduct(Long id, UpdateProductForm request);
 
     Map<String, Object> toggleHide(Long productId);
+
+    Map<String, Object> toggleHidePackage(Long packageId);
+
+    List<ListPackageView> getListPackageByProduct(Long productId);
+
     Page<ProductListViewTool> searchProductTool(
             String keyword,
             String dateStart,

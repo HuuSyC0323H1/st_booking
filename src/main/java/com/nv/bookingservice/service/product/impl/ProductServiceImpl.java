@@ -1636,6 +1636,34 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
+    @Transactional
+    public Map<String, Object> toggleHidePackage(Long packageId) {
+        ProductPackage productPackage = productPackageRepository.findById(packageId)
+                .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_PACKAGE_NOT_FOUND));
+        productPackage.setIsHide(!Boolean.TRUE.equals(productPackage.getIsHide()));
+        productPackage.setUpdatedAt(LocalDateTime.now());
+        productPackageRepository.save(productPackage);
+        return Map.of(
+                "id", productPackage.getId(),
+                "isHide",productPackage.getIsHide(),
+                "statusText", Boolean.TRUE.equals(productPackage.getIsHide()) ? "On" : "Off"
+        );
+    }
+
+    @Override
+    public List<ListPackageView> getListPackageByProduct(Long productId) {
+        List<ProductPackage> packages = productPackageRepository.findAllByProductId(productId);
+        return packages.stream()
+                .map(p -> {
+                    ListPackageView view = new ListPackageView();
+                    view.setName(p.getName());
+                    view.setIsHide(p.getIsHide());
+                    return view;
+                })
+                .toList();
+    }
+
+    @Override
     public void updateInfoProduct(UpdateRateMessage message) {
         try {
             productRepository.findById(Long.valueOf(message.getContentId())).ifPresentOrElse(product -> {
