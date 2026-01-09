@@ -40,6 +40,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static com.nv.bookingservice.infrastructure.constants.Constant.KeyAvailable;
 
@@ -260,12 +261,24 @@ public class ProgramServiceImpl implements ProgramService {
     private void validateNoOverlappingDates(List<DayTimeOfPackageForm> list, LocalDate startDate,LocalDate endDate) {
         list.sort(Comparator.comparing(DayTimeOfPackageForm::getStartDate));
 
-        for (int i = 0; i < list.size() - 1; i++) {
+        for (int i = 0; i < list.size(); i++) {
             DayTimeOfPackageForm current = list.get(i);
-            DayTimeOfPackageForm next = list.get(i + 1);
+            LocalDate currentStart = current.getStartDate();
+            LocalDate currentEnd = normalizeEndDate(current);
+            //check ngày băắt đầu lớn hơn ngày kết thúc
+            if(currentStart.isAfter(currentEnd)){
+                throw new NVException(ErrorCode.START_DATE_AFTER_END_DATE);
+            }
+            //check ngày bắt đầu và kết thúc trong khoảng ngày của chương trình
+            if(currentStart.isBefore(startDate) || currentEnd.isAfter(endDate)){
+                throw new NVException(ErrorCode.PACKAGE_DATE_OUT_OF_RANGE);
+            }
 
-            if (isOverlap(current, next)) {
-                throw new NVException(ErrorCode.PACKAGE_DATE_OVERLAP);
+            if(i < list.size() -1){
+                DayTimeOfPackageForm next = list.get(i + 1);
+                if (isOverlap(current, next)) {
+                    throw new NVException(ErrorCode.PACKAGE_DATE_OVERLAP);
+                }
             }
         }
     }
@@ -600,6 +613,25 @@ public class ProgramServiceImpl implements ProgramService {
 
     private void processProgramForms(ProgramFormCreate form, ProductPackageProgram program, Map<Long, ProductPackageProgramStages> stageMap,
                                      LocalDateTime now, List<Long> stageIds,Integer typeRole) {
+        List<Long> formStageIds = form.getProgramForms().stream()
+                .filter(Objects::nonNull)
+                .flatMap(pf -> pf.getProductPackageProgramForms() != null ? pf.getProductPackageProgramForms().stream() : Stream.empty())
+                .map(ProductPackageProgramForm::getId)
+                .filter(Objects::nonNull)
+                .toList();
+        List<Long> idToDelete = program.getProductPackageProgramStageList().stream().map(ProductPackageProgramStages::getId).toList();
+        List<Long> stagesToDelete = idToDelete.stream()
+                .filter(dbId -> !formStageIds.contains(dbId))
+                .toList();
+
+        if (!stagesToDelete.isEmpty()) {
+            dayTimeOfPackageRepository.deleteByProductPackageProgramStage_IdIn(stagesToDelete);
+            objectPriceRepository.deleteByProductPackageProgramStage_IdIn(stagesToDelete);
+            productPackageProgramConfigRepository.deleteByProductPackageProgramStageIdIn(stagesToDelete);
+            productPackageProgramStagesRepository.deleteByProductPackageProgramStageIdIn(stagesToDelete);
+
+            stagesToDelete.forEach(stageMap::remove);
+        }
         List<Long> allDayTimeIdsToUpdate = new ArrayList<>();
         Map<Long, DayTimeOfPackageForm> mapDayTimeUpdate = new HashMap<>();
 
@@ -721,6 +753,7 @@ public class ProgramServiceImpl implements ProgramService {
                     // Nếu model mapper không tự map list string -> string
                     newEntity.setDate(String.join(",", ig.getDates()));
                 }
+                newEntity.setIsActive(ig.getIsActive());
                 newList.add(newEntity);
             } else {
                 allIgnoreDateIdsToUpdate.add(ig.getId());
