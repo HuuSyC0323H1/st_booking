@@ -45,9 +45,8 @@ public class SysProductController {
     }
     @PostMapping("/update/{id}")
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).EDIT)")
-    public ResponseObject updateProduct(@PathVariable Long id, @RequestBody @Valid UpdateProductForm request
-    ) {
-        return new ResponseObject(productService.updateProduct(id, request));
+    public ResponseObject updateProduct(@PathVariable Long id, @RequestBody @Valid UpdateProductForm request, HttpServletRequest httpServletRequest) {
+        return new ResponseObject(productService.updateProduct(id, request, httpServletRequest));
     }
     @GetMapping("/detail/{id}")
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE)")

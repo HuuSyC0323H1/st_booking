@@ -345,9 +345,14 @@ public class ProductServiceImpl implements ProductService {
         productPackageRepository.saveAll(productPackageList);
         // Move files from tmp folder -> service
         urlFile.forEach(url -> sendFileTransferProducer.sendToQueue(url, url, applicationConfig.getBucketTmp(), applicationConfig.getBucketService()));
-        //Gửi thông báo đến admin
-        notificationService.sendNotification(product, null, httpServletRequest, MailType.APPROVE_SERVICE.getCode());
-
+        //Gửi thông báo đến admin, nếu là admin thì duyệt luôn
+        Integer typeRole = SecurityUtils.getTypeRole();
+        if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
+            product.setStatus(ProductStatus.APPROVED.getStatus());
+        }
+        else {
+            notificationService.sendNotification(product, null, httpServletRequest, MailType.APPROVE_SERVICE.getCode());
+        }
         pushProductElk(1, productId);
         return product;
     }
@@ -566,7 +571,7 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     @Transactional
-    public ProductView updateProduct(Long id, UpdateProductForm request) {
+    public ProductView updateProduct(Long id, UpdateProductForm request, HttpServletRequest httpServletRequest) {
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
         if (request.getStatus() != 0) {
@@ -588,6 +593,13 @@ public class ProductServiceImpl implements ProductService {
         updateImages(id, request, now);
         updatePolicies(id, request, now);
         updatePackages(id, request, now);
+        Integer typeRole = SecurityUtils.getTypeRole();
+        if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
+            product.setStatus(ProductStatus.APPROVED.getStatus());
+        }
+        else {
+            notificationService.sendNotification(product, null,httpServletRequest, MailType.APPROVE_SERVICE.getCode());
+        }
         TransactionSynchronizationManager.registerSynchronization(
                 new TransactionSynchronization() {
                     @Override
