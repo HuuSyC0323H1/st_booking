@@ -17,6 +17,8 @@ import java.util.List;
 @JsonInclude(JsonInclude.Include.ALWAYS)
 public class PackageSurchargeView {
 
+    private Long id;
+
     @JsonIgnore
     private Surcharge surcharge;
 

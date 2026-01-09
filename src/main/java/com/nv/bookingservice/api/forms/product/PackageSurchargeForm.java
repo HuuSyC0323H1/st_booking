@@ -15,6 +15,7 @@ import java.util.List;
 @AllArgsConstructor
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class PackageSurchargeForm {
+    private Long id;
     private String name;
 
     @Builder.Default
