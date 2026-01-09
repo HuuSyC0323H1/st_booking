@@ -108,11 +108,15 @@ AND (:uuidAccount IS NULL OR p.createdBy= :uuidAccount)
 
     @Query("""
     SELECT MIN(ppo.listPrice)
-    FROM ProductPackageObject ppo
+    FROM Product p
+    JOIN p.productPackages pp
+    JOIN pp.productPackageObjects ppo
     JOIN ppo.objectEntity oe
-    WHERE oe.code = 'ADULT'
+    WHERE p.id = :productId
+      AND oe.code = 'ADULT'
 """)
-    BigDecimal findMinAdultPrice();
+    BigDecimal findMinAdultPriceByProductId(@Param("productId") Long productId);
+
 
     @Modifying
     @Query("""
