@@ -1116,8 +1116,14 @@ public class ProductServiceImpl implements ProductService {
             Map<String, List<ProductPackageSurcharge>> listMap = p.getPackageSurcharges().stream().collect(Collectors.groupingBy(ProductPackageSurcharge::getName));
             List<PackageSurchargeView> surchargeViewsList = new ArrayList<>();
             for (Map.Entry<String, List<ProductPackageSurcharge>> entry : listMap.entrySet()) {
+                List<ProductPackageSurcharge> surcharges = entry.getValue();
                 PackageSurchargeView packageSurchargeView = new PackageSurchargeView();
-
+                packageSurchargeView.setId(
+                        surcharges.stream()
+                                .map(ProductPackageSurcharge::getId)
+                                .findFirst()
+                                .orElse(null)
+                );
                 packageSurchargeView.setName(entry.getKey());
                 List<PackageSurchargeView.SurchargeChildView> listChild = entry.getValue().stream().map(t -> {
                     PackageSurchargeView.SurchargeChildView surchargeChildViews = modelMapper.map(t, PackageSurchargeView.SurchargeChildView.class);
