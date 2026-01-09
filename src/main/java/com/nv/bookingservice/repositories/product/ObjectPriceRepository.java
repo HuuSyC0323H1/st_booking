@@ -2,6 +2,7 @@ package com.nv.bookingservice.repositories.product;
 
 import com.nv.bookingservice.model.product.ObjectPrice;
 import io.lettuce.core.dynamic.annotation.Param;
+import jakarta.transaction.Transactional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -45,4 +46,9 @@ public interface ObjectPriceRepository extends JpaRepository<ObjectPrice, Long> 
               and op.platformFee is null
     """)
     Long countObjectPriceMissingPlatformFeeByProgramStageIds(@Param("productPackageProgramStageIds") List<Long> productPackageProgramStageIds);
+
+    @Transactional
+    @Modifying
+    @Query("DELETE FROM ObjectPrice e WHERE e.productPackageProgramStage.id IN :stagesToDelete")
+    void deleteByProductPackageProgramStage_IdIn(List<Long> stagesToDelete);
 }
