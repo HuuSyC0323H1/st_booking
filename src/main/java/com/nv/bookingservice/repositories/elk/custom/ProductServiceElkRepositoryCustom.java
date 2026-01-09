@@ -31,6 +31,8 @@ public class ProductServiceElkRepositoryCustom {
                 ))
         ));
         boolQuery.must(m -> m.term(t -> t.field(Constant.KeyAvailable.FIELD_STATUS).value(2)));
+        boolQuery.must(m -> m.term(t -> t.field(Constant.KeyAvailable.FIELD_IS_HIDE).value(true)));
+        boolQuery.must(m->m.term(t -> t.field(Constant.KeyAvailable.FIELD_RUN).value(1)));
         return queryElkRandomWithQuery(boolQuery.build(), pageable);
     }
 

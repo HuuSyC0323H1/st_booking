@@ -137,7 +137,8 @@ public class ProgramServiceImpl implements ProgramService {
                             productPackageProgramStage.setProductPackage(productPackage);
                             productPackageProgramStage.setProductPackageProgram(productPackageProgram);
                             if (allDayTimesInPackage.size() > 1) {
-                                validateNoOverlappingDates(allDayTimesInPackage);
+                                validateNoOverlappingDates(allDayTimesInPackage, programFormCreate.getStartDate(), programFormCreate.getEndDate());
+
                             }
                             if (tPp.getDayTimeOfPackageForms() != null) {
                                 boolean filterDayTime = tPp.getDayTimeOfPackageForms().stream().anyMatch(filter -> filter.getHours() != null);
@@ -223,7 +224,6 @@ public class ProgramServiceImpl implements ProgramService {
                 if (objectPriceList > 0) {
                     throw new NVException(ErrorCode.PLATFORM_FEE_REQUIRED);
                 }
-                packageProgramServiceImpl.sendNotificationSubmitForApproval(product, productPackageProgram, null);
             }
             if (programFormCreate.getStatus() != 0) {
                 notificationService.sendNotification(product, productPackageProgram, request, MailType.APPROVE_PROGRAM.getCode());
@@ -257,7 +257,7 @@ public class ProgramServiceImpl implements ProgramService {
         return prefix + "_" + String.format("%04d", nextSequence);
     }
 
-    private void validateNoOverlappingDates(List<DayTimeOfPackageForm> list) {
+    private void validateNoOverlappingDates(List<DayTimeOfPackageForm> list, LocalDate startDate,LocalDate endDate) {
         list.sort(Comparator.comparing(DayTimeOfPackageForm::getStartDate));
 
         for (int i = 0; i < list.size() - 1; i++) {
@@ -322,6 +322,7 @@ public class ProgramServiceImpl implements ProgramService {
             List<Long> productIds = programList.stream().map(ProductPackageProgram::getProductId).collect(Collectors.toList());
             List<Product> productList = productRepository.findAllById(productIds);
             Map<Long, Product> productMap = productList.stream().collect(Collectors.toMap(Product::getId, p -> p));
+
             Map<String, String> mapName = userData.stream().collect(Collectors.toMap(UsersInfoView::getUuid, UsersInfoView::getName));
             List<SaleOpenViewList> view = programList.stream().map(data -> {
                 List<ProductPackageObject> objectList = productPackageObjectRepository.findByProductPackageId(Arrays.stream(data.getProductPackageId().split(","))
@@ -341,9 +342,7 @@ public class ProgramServiceImpl implements ProgramService {
                         .flatMap(ppp -> ppp.getObjectPrices().stream())
                         .mapToDouble(op -> {
                             BigDecimal additionalPrice = op.getPrice() != null ? op.getPrice() : BigDecimal.ZERO;
-
                             BigDecimal basePrice = mapPrice.getOrDefault(op.getObjectId(), BigDecimal.ZERO);
-
                             return additionalPrice.add(basePrice).doubleValue();
                         })
                         .summaryStatistics();
@@ -352,8 +351,18 @@ public class ProgramServiceImpl implements ProgramService {
                     item.setMinPrice((long) stats.getMin());
                     item.setMaxPrice((long) stats.getMax());
                 } else {
-                    item.setMinPrice(0L);
-                    item.setMaxPrice(0L);
+                    DoubleSummaryStatistics baseStats = mapPrice.values().stream()
+                            .filter(Objects::nonNull) // Lọc null để tránh lỗi
+                            .mapToDouble(BigDecimal::doubleValue)
+                            .summaryStatistics();
+
+                    if (baseStats.getCount() > 0) {
+                        item.setMinPrice((long) baseStats.getMin());
+                        item.setMaxPrice((long) baseStats.getMax());
+                    } else {
+                        item.setMinPrice(0L);
+                        item.setMaxPrice(0L);
+                    }
                 }
                 String type = product.getProductType().getName();
                 item.setServiceType(type);
