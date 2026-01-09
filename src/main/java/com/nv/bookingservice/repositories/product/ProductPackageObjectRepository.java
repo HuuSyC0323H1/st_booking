@@ -22,4 +22,6 @@ public interface ProductPackageObjectRepository extends JpaRepository<ProductPac
             where ppo.productPackageId in :productPackageId
             """)
     List<ProductPackageObject> findByProductPackageId(List<Long> productPackageId);
+
+    List<ProductPackageObject> findByProductPackageId(Long productPackageId);
 }
