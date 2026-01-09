@@ -1668,6 +1668,7 @@ public class ProductServiceImpl implements ProductService {
         return packages.stream()
                 .map(p -> {
                     ListPackageView view = new ListPackageView();
+                    view.setId(p.getId());
                     view.setName(p.getName());
                     view.setIsHide(p.getIsHide());
                     return view;
