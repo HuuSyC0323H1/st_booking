@@ -76,7 +76,8 @@ public class ProgramServiceImpl implements ProgramService {
     private ContentElkRepositoryCustom contentElkRepositoryCustom;
     @Resource
     private PackageProgramServiceImpl packageProgramServiceImpl;
-
+    @Resource
+    private ProductPackageObjectRepository productPackageObjectRepository;
     @Override
     @Transactional
     public Boolean createProgram(ProgramFormCreate programFormCreate, HttpServletRequest request) {
@@ -321,9 +322,12 @@ public class ProgramServiceImpl implements ProgramService {
             List<Long> productIds = programList.stream().map(ProductPackageProgram::getProductId).collect(Collectors.toList());
             List<Product> productList = productRepository.findAllById(productIds);
             Map<Long, Product> productMap = productList.stream().collect(Collectors.toMap(Product::getId, p -> p));
-
             Map<String, String> mapName = userData.stream().collect(Collectors.toMap(UsersInfoView::getUuid, UsersInfoView::getName));
             List<SaleOpenViewList> view = programList.stream().map(data -> {
+                List<ProductPackageObject> objectList = productPackageObjectRepository.findByProductPackageId(Arrays.stream(data.getProductPackageId().split(","))
+                        .map(Long::valueOf)
+                        .toList());
+                Map<Long,BigDecimal> mapPrice=  objectList.stream().collect(Collectors.toMap(ProductPackageObject::getObjectId,ProductPackageObject::getListPrice));
                 SaleOpenViewList item = modelMapper.map(data, SaleOpenViewList.class);
                 List<String> packageNames = codeToPackageNames.getOrDefault(data.getProductPackageId(), new ArrayList<>()).stream().map(ProductPackage::getName).collect(Collectors.toList());
                 Product product = productMap.get(data.getProductId());
@@ -332,21 +336,24 @@ public class ProgramServiceImpl implements ProgramService {
                 item.setStartDate(data.getStartDate());
                 item.setEndDate(data.getEndDate());
 
-                List<ObjectPrice> objectPrices = data.getProductPackageProgramStageList()
+                DoubleSummaryStatistics stats = data.getProductPackageProgramStageList()
                         .stream()
-                        .flatMap(ppp -> ppp.getObjectPrices().stream()).toList();
+                        .flatMap(ppp -> ppp.getObjectPrices().stream())
+                        .mapToDouble(op -> {
+                            BigDecimal additionalPrice = op.getPrice() != null ? op.getPrice() : BigDecimal.ZERO;
 
-                DoubleSummaryStatistics prices = objectPrices.stream()
-                        .map(ObjectPrice::getPrice)
-                        .mapToDouble(BigDecimal::doubleValue)
+                            BigDecimal basePrice = mapPrice.getOrDefault(op.getObjectId(), BigDecimal.ZERO);
+
+                            return additionalPrice.add(basePrice).doubleValue();
+                        })
                         .summaryStatistics();
-                if (prices.getCount() > 0) {
-                    item.setMinPrice((long) prices.getMin());
-                    item.setMaxPrice((long) prices.getMax());
+
+                if (stats.getCount() > 0) {
+                    item.setMinPrice((long) stats.getMin());
+                    item.setMaxPrice((long) stats.getMax());
                 } else {
                     item.setMinPrice(0L);
                     item.setMaxPrice(0L);
-
                 }
                 String type = product.getProductType().getName();
                 item.setServiceType(type);
