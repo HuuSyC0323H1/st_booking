@@ -10,6 +10,6 @@ import lombok.Data;
 @SuppressWarnings("java:S1068")
 @Data
 public class DeleteCartTicketItemForm {
-    private Long itemId;
+    private String itemId;
     private String serviceGroupId;
 }

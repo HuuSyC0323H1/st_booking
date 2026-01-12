@@ -21,9 +21,9 @@ public interface CartService {
 
     CartView updateCart(UpdateCartForm updateCartForm);
 
-    CartView deleteCart(List<Long> itemIdList);
+    CartView deleteCart(List<String> itemIdList);
 
-    CartDetailItemView getDetailItem(Long itemId, String langCode);
+    CartDetailItemView getDetailItem(String itemId, String langCode);
 
     CartView deleteTicketItem(List<DeleteCartTicketItemForm> list);
 

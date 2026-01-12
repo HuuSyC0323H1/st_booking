@@ -141,4 +141,13 @@ public class WebProductController {
     public ResponseObject getMonthPriceProduct(@RequestBody MonthPriceForm monthPriceForm, HttpServletRequest header){
         return new ResponseObject(productService.getMonthPriceProduct(monthPriceForm, header));
     }
+
+    @GetMapping("/favorites-list")
+    @Operation(
+            summary = "API danh sách dịch vụ được yêu thích theo user",
+            description = "API danh sách dịch vụ được yêu thích theo user"
+    )
+    public ResponseObject getFavoritesList(Pageable pageable, HttpServletRequest request){
+        return new ResponseObject(productService.getFavoritesList(pageable, request));
+    }
 }

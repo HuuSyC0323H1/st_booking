@@ -9,6 +9,7 @@ import com.nv.bookingservice.api.view.ticket.CreateBookingView;
 import com.nv.bookingservice.api.view.ticket.TicketBookingDetailView;
 import com.nv.bookingservice.api.view.ticket.TicketView;
 import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
+import com.nv.bookingservice.infrastructure.constants.Constant;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import com.nv.bookingservice.infrastructure.constants.PaymentStatus;
 import com.nv.bookingservice.infrastructure.exception.NVException;
@@ -35,10 +36,13 @@ import com.nv.bookingservice.service.*;
 import com.nv.bookingservice.service.ezcloud.TicketItemValidatorService;
 import com.nv.bookingservice.utils.PriceUtils;
 import com.nv.bookingservice.utils.StringUtilCustom;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.bson.types.ObjectId;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -83,9 +87,11 @@ public class TicketBookingServiceImpl implements TicketBookingService {
 
     private static final String TICKET = "TICKET";
     private static final String TICKET_LIST = "tickets";
+    private static final String ORDERS = "orders";
     private static final String SITE_ID = "siteId";
     private static final String CHECK_IN_DATE = "checkInDate";
     private static final String TICKET_SITE = "TICKET_SITE";
+    private final ModelMapper modelMapper;
 
     @Value("${ezcloud.markup.price.percent}")
     private String ezMarkupPricePercent;
@@ -100,72 +106,24 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     }
 
     @Override
-    public CreateBookingView createBooking(CreateBookingForm form, Boolean isFromCart) {
-        ticketItemValidatorService.validateTicketRequest(form.getSiteId(),
-                form.getCheckInDate(), form.getTickets(), form.getTotalAmount(), form.getPaymentAmount());
+    @Transactional
+    public CreateBookingView createBooking(CreateBookingForm form, Boolean isFromCart, HttpServletRequest servletRequest) {
         CreateBookingView createBookingView = new CreateBookingView();
         JwtUser user = jwtUserService.getUser();
         String orderCode = generateOrderCode();
+        if (!form.getType().equals(Constant.ProductType.TICKET)) {
+            return createBookProduct(form, isFromCart, orderCode, servletRequest);
+        }
+        ticketItemValidatorService.validateTicketRequest(form.getSiteId(),
+                form.getCheckInDate(), form.getTickets(), form.getTotalAmount(), form.getPaymentAmount());
 
         CreateBookingRequest request = mapper.map(form, CreateBookingRequest.class);
         request.setPaymentMethod("TRANSFER");
         request.setPaymentGatewayCode(null);
 
-        BookingOrder bookingOrder = new BookingOrder();
-        bookingOrder.setUserId(user.getId());
-        bookingOrder.setOrderCode(orderCode);
-        bookingOrder.setPartnerCode("EZCLOUD");
-        bookingOrder.setOrderStatus(BookingOrderStatus.AWAIT_PAYMENT.getValue());
-        bookingOrder.setOrderType(TICKET);
-        bookingOrder.setTotalPrice(request.getTotalAmount());
-        bookingOrder.setChannel(form.getChannel());
-        bookingOrder.setPaymentAmount(request.getPaymentAmount());
-        bookingOrder.setPaymentMethod(form.getPaymentMethod());
-        bookingOrder.setPaymentGateway(form.getPaymentGatewayCode());
-        bookingOrder.setGroup(form.getGroup());
+        BookingOrder bookingOrder = createBookingOrder(user.getId(), orderCode, "EZCLOUD", form);
 
-        Map<String, Object> moreInfo = new HashMap<>();
-        moreInfo.put(SITE_ID, request.getSiteId());
-        moreInfo.put("currency", request.getCurrency());
-        moreInfo.put("bookingName", request.getBookingName());
-        moreInfo.put("note", request.getNote());
-        moreInfo.put(CUSTOMER_KEY, request.getCustomer());
-        moreInfo.put(TICKET_LIST, request.getTickets());
-        moreInfo.put("issuedTicket", Boolean.FALSE);
-        moreInfo.put("requestInvoice", request.getRequestInvoice());
-
-        int totalTicketQuantity = request.getTickets().stream()
-                .mapToInt(t -> t.getQuantity() != null ? t.getQuantity() : 0)
-                .sum();
-        moreInfo.put("ticketQuantity", totalTicketQuantity);
-
-        if (Boolean.TRUE.equals(request.getRequestInvoice())) {
-            moreInfo.put("invoice", request.getInvoice());
-        }
-        moreInfo.put("coupons", request.getCoupons());
-
-        PartnerMapping mapping = partnerMappingRepository
-                .findByPartnerEntityIdAndLocalEntityType(request.getSiteId().longValue(), TICKET_SITE);
-
-        Long localEntityId = Optional.ofNullable(mapping)
-                .map(PartnerMapping::getLocalEntityId)
-                .orElse(null);
-
-        if (localEntityId != null) {
-            TicketSite ticketSite = ticketSiteRepository.findById(localEntityId).orElse(null);
-            if (ticketSite != null) {
-                bookingOrder.setOrderName("Vé khu vui chơi " + ticketSite.getName());
-                moreInfo.put("siteName", ticketSite.getName());
-                moreInfo.put(CHECK_IN_DATE, request.getCheckInDate());
-                moreInfo.put("address", ticketSite.getAddress() + ", " + ticketSite.getDistrict()
-                        + ", " + ticketSite.getCity() + ", " + ticketSite.getCountry());
-                moreInfo.put("image", ticketSite.getAvatar() != null ?
-                        ticketSite.getAvatar() : ticketSite.getThumbList().getFirst());
-                long bookingCount = ObjectUtils.defaultIfNull(ticketSite.getBookingCount(), 0L);
-                ticketSite.setBookingCount(bookingCount + 1);
-                ticketSiteRepository.save(ticketSite);
-            }
-        }
+        Map<String, Object> moreInfo = createInfoTicket(form, bookingOrder);
 
         bookingOrder.setMoreInfo(moreInfo);
 
@@ -211,6 +169,116 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         //Send Mail
         mailService.sendMailOrderTicketCreated(buildEmailContent(bookingOrder, form.getTickets()));
         return createBookingView;
+    }
+
+    private CreateBookingView createBookProduct(CreateBookingForm form, Boolean isFromCart, String orderCode, HttpServletRequest request) {
+        if (Boolean.FALSE.equals(form.getIsConfirm())) {
+            throw new NVException(ErrorCode.IS_CONFIRM_REQUIRED);
+        }
+        String langCode = request.getHeader("langCode");
+        CreateBookingView createBookingView = new CreateBookingView();
+        JwtUser user = jwtUserService.getUser();
+
+        BookingOrder bookingOrder = createBookingOrder(user.getId(), orderCode, "NAMVIET", form);
+
+        bookingOrderRepository.save(bookingOrder);
+
+        //gửi mail tới user
+//        mailService.sendMailOrderTicketCreated(buildEmailContent(bookingOrder, form.getTickets()));
+
+        if (Boolean.FALSE.equals(isFromCart)) {
+//            createBookingView.setPaymentData(createPaymentInfo(form, orderCode, user.getId(),
+//                    user.getUsername()));
+            createBookingView.setPaymentData("#ABCXYZ1234");
+        }
+        createBookingView.setOrderCode(orderCode);
+        return createBookingView;
+    }
+
+    private Map<String, Object> createInfoTicket(CreateBookingForm request, BookingOrder bookingOrder) {
+        Map<String, Object> moreInfo = new HashMap<>();
+        moreInfo.put(SITE_ID, request.getSiteId());
+        moreInfo.put("currency", request.getCurrency());
+        moreInfo.put("bookingName", request.getBookingName());
+        moreInfo.put("note", request.getNote());
+        moreInfo.put(CUSTOMER_KEY, request.getCustomer());
+        moreInfo.put(TICKET_LIST, request.getTickets());
+        moreInfo.put("issuedTicket", Boolean.FALSE);
+        moreInfo.put("requestInvoice", request.getRequestInvoice());
+
+        int totalTicketQuantity = request.getTickets().stream()
+                .mapToInt(t -> t.getQuantity() != null ? t.getQuantity() : 0)
+                .sum();
+        moreInfo.put("ticketQuantity", totalTicketQuantity);
+
+        if (Boolean.TRUE.equals(request.getRequestInvoice())) {
+            moreInfo.put("invoice", request.getInvoice());
+        }
+        moreInfo.put("coupons", request.getCoupons());
+
+        PartnerMapping mapping = partnerMappingRepository
+                .findByPartnerEntityIdAndLocalEntityType(request.getSiteId().longValue(), TICKET_SITE);
+
+        Long localEntityId = Optional.ofNullable(mapping)
+                .map(PartnerMapping::getLocalEntityId)
+                .orElse(null);
+
+        if (localEntityId != null) {
+            TicketSite ticketSite = ticketSiteRepository.findById(localEntityId).orElse(null);
+            if (ticketSite != null) {
+                bookingOrder.setOrderName("Vé khu vui chơi " + ticketSite.getName());
+                moreInfo.put("siteName", ticketSite.getName());
+                moreInfo.put(CHECK_IN_DATE, request.getCheckInDate());
+                moreInfo.put("address", ticketSite.getAddress() + ", " + ticketSite.getDistrict()
+                        + ", " + ticketSite.getCity() + ", " + ticketSite.getCountry());
+                moreInfo.put("image", ticketSite.getAvatar() != null ?
+                        ticketSite.getAvatar() : ticketSite.getThumbList().getFirst());
+                long bookingCount = ObjectUtils.defaultIfNull(ticketSite.getBookingCount(), 0L);
+                ticketSite.setBookingCount(bookingCount + 1);
+                ticketSiteRepository.save(ticketSite);
+            }
+        }
+        return moreInfo;
+    }
+
+    private Map<String, Object> createInfoTicketProduct(CreateBookingForm request) {
+        Map<String, Object> moreInfo = new HashMap<>();
+        moreInfo.put(CUSTOMER_KEY, request.getCustomer());
+        moreInfo.put(ORDERS, request.getOrders());
+        moreInfo.put("issuedTicket", Boolean.FALSE);
+        moreInfo.put("requestInvoice", request.getRequestInvoice());
+
+        int totalTicketQuantity = request.getOrders().stream().flatMap(order -> order.getTickets().stream())
+                .mapToInt(t -> t.getQuantity() != null ? t.getQuantity() : 0)
+                .sum();
+        moreInfo.put("ticketQuantity", totalTicketQuantity);
+
+        if (Boolean.TRUE.equals(request.getRequestInvoice())) {
+            moreInfo.put("invoice", request.getInvoice());
+        }
+        moreInfo.put("coupons", request.getCoupons());
+
+        return moreInfo;
+    }
+
+    private BookingOrder createBookingOrder(Long userId, String orderCode, String partnerCode, CreateBookingForm form) {
+        BookingOrder bookingOrder = new BookingOrder();
+        bookingOrder.setUserId(userId);
+        bookingOrder.setOrderCode(orderCode);
+        bookingOrder.setPartnerCode(partnerCode);
+        bookingOrder.setOrderStatus(BookingOrderStatus.AWAIT_PAYMENT.getValue());
+        bookingOrder.setOrderType(form.getType());
+        bookingOrder.setTotalPrice(form.getTotalAmount());
+        bookingOrder.setChannel(form.getChannel());
+        bookingOrder.setPaymentAmount(form.getPaymentAmount());
+        bookingOrder.setPaymentMethod(form.getPaymentMethod());
+        bookingOrder.setPaymentGateway(form.getPaymentGatewayCode());
+        bookingOrder.setGroup(form.getGroup());
+
+        Map<String, Object> moreInfo = createInfoTicketProduct(form);
+        bookingOrder.setMoreInfo(moreInfo);
+
+        return bookingOrder;
     }
 
     @Override
@@ -337,6 +405,10 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         JwtUser user = jwtUserService.getUser();
         Cart cart = cartRepository.findByUserId(user.getId());
 
+        if (!request.getType().equals(Constant.ProductType.TICKET)) {
+            return createCart(cart, request);
+        }
+
         if (cart == null) {
             Cart.Item newItem = createNewItem(request);
 
@@ -374,6 +446,65 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         return cartService.addCart(Collections.singletonList(existedItem));
     }
 
+    private CartView createCart(Cart cart, AddTicketCartForm request) {
+        if (cart == null) {
+            Cart.Item newItem = createNewItemProduct(request);
+
+            newItem.setUpdatedAt(LocalDateTime.now());
+
+            return cartService.addCart(Collections.singletonList(newItem));
+        }
+
+        Cart.Item existedItem = cart.getItems().stream()
+                .filter(i -> {
+                    CreateBookingForm.Order order =
+                            (CreateBookingForm.Order) i.getMoreInfo().get(ORDERS);
+
+                    if (order == null) return false;
+
+                    var req = request.getOrders().getFirst();
+
+                    return Objects.equals(order.getProductId(), req.getProductId())
+                            && Objects.equals(order.getPackageId(), req.getPackageId())
+                            && Objects.equals(order.getCheckInDate(), req.getCheckInDate());
+                })
+                .findFirst()
+                .orElse(null);
+
+        if (existedItem == null) {
+            Cart.Item newItem = createNewItemProduct(request);
+
+            newItem.setUpdatedAt(LocalDateTime.now());
+
+            return cartService.addCart(Collections.singletonList(newItem));
+        }
+        CreateBookingForm.Order rawList =
+                (CreateBookingForm.Order) existedItem.getMoreInfo().get(ORDERS);
+
+        List<CreateBookingForm.Order> existedList = new ArrayList<>(Collections.singleton(rawList));
+
+        for (CreateBookingForm.Order newTicket : request.getOrders()) {
+            CreateBookingForm.Order matched = existedList.stream()
+                    .filter(t -> Objects.equals(t.getProductId(), newTicket.getProductId())
+                            && Objects.equals(t.getPackageId(), newTicket.getPackageId())
+                            && Objects.equals(t.getCheckInDate(), newTicket.getCheckInDate()))
+                    .findFirst()
+                    .orElse(null);
+
+            if (matched != null) {
+                matched = modelMapper.map(newTicket, CreateBookingForm.Order.class);
+                existedList = new ArrayList<>(Collections.singleton(matched));
+            } else {
+                existedList.add(newTicket);
+            }
+        }
+        existedItem.getMoreInfo().put(ORDERS, existedList.getFirst());
+
+        existedItem.setUpdatedAt(LocalDateTime.now());
+
+        return cartService.addCart(Collections.singletonList(existedItem));
+    }
+
     private String createPaymentInfo(CreateBookingForm form, String orderCode, Long userId,
                                      String username) {
         CreatePaymentForm createPaymentForm = new CreatePaymentForm();
@@ -383,7 +514,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
             createPaymentForm.setPaymentGWCode("VNPV2");
         }
         createPaymentForm.setPaymentMethodCode(form.getPaymentMethod());
-        createPaymentForm.setOrderType(TICKET);
+        createPaymentForm.setOrderType(form.getType());
         createPaymentForm.setEmail(form.getCustomer().getEmail());
         createPaymentForm.setAmount(form.getPaymentAmount().longValue());
         createPaymentForm.setDiscount(0L);
@@ -425,7 +556,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
 
     private Cart.Item createNewItem(AddTicketCartForm request) {
         Cart.Item item = new Cart.Item();
-        item.setItemId(generateItemId(request.getSiteId(), request.getCheckInDate()));
+        item.setItemId(new ObjectId(String.valueOf(generateItemId(request.getSiteId(), request.getCheckInDate()))).toHexString());
         item.setType(TICKET);
         item.setQuantity(1);
 
@@ -448,6 +579,34 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         }
 
         item.setMoreInfo(more);
+
+        item.setPrice(request.getTotalAmount());
+        return item;
+    }
+
+    private Cart.Item createNewItemProduct(AddTicketCartForm request) {
+
+        if (request.getOrders().isEmpty()) {
+            throw new NVException(ErrorCode.CART_EMPTY_NOT_ALLOWED);
+        }
+
+        if (request.getOrders().size() > 1) {
+            throw new NVException(ErrorCode.CAN_ONLY_ONE_ITEM_ALLOWED);
+        }
+
+        Cart.Item item = new Cart.Item();
+        item.setItemId(new ObjectId().toHexString());
+        item.setType(request.getType());
+        item.setQuantity(1);
+
+        Map<String, Object> more = new HashMap<>();
+        more.put(CHECK_IN_DATE, request.getOrders().getFirst().getCheckInDate());
+        more.put(ORDERS, request.getOrders().getFirst());
+
+        item.setMoreInfo(more);
+
+        List<Cart.Coupon> coupons = request.getCoupons().stream().map(coupon -> modelMapper.map(coupon, Cart.Coupon.class)).toList();
+        item.setCoupons(coupons);
 
         item.setPrice(request.getTotalAmount());
         return item;

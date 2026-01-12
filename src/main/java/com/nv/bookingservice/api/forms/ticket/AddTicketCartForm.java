@@ -1,6 +1,8 @@
 package com.nv.bookingservice.api.forms.ticket;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.nv.bookingservice.infrastructure.constants.Message;
+import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
 
 import java.util.List;
@@ -14,6 +16,8 @@ import java.util.List;
 @Data
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class AddTicketCartForm {
+    @NotBlank(message = Message.NOT_EMPTY)
+    private String type;
     private Integer siteId;
     private String siteName;
     private String checkInDate;
@@ -21,4 +25,6 @@ public class AddTicketCartForm {
     private String currency;
     private Double totalAmount;
     private List<CreateBookingForm.Ticket> tickets;
+    private List<CreateBookingForm.Order> orders;
+    private List<CreateBookingForm.Coupon> coupons;
 }

@@ -16,7 +16,7 @@ import java.util.Map;
 public class UpdateCartForm {
     private String type;
 
-    private Long itemId;
+    private String itemId;
 
     private String title;
 

@@ -19,6 +19,7 @@ import com.nv.bookingservice.service.CartService;
 import com.nv.bookingservice.service.CheckoutService;
 import com.nv.bookingservice.service.JwtUserService;
 import com.nv.bookingservice.service.TicketBookingService;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
@@ -50,7 +51,7 @@ public class CheckoutServiceImpl implements CheckoutService {
     private final CartService cartService;
 
     @Override
-    public PaymentCartView checkoutCart(CheckoutCartForm form) {
+    public PaymentCartView checkoutCart(CheckoutCartForm form, HttpServletRequest request) {
         JwtUser user = jwtUserService.getUser();
         PaymentCartView paymentCartView = new PaymentCartView();
         PaymentLog paymentLog = new PaymentLog();
@@ -99,7 +100,7 @@ public class CheckoutServiceImpl implements CheckoutService {
                 bookingForm.setPaymentGatewayCode(form.getPaymentGatewayCode());
                 bookingForm.setPaymentMethod(form.getPaymentMethod());
                 bookingForm.setGroup(group);
-                CreateBookingView createBookingView = ticketBookingService.createBooking(bookingForm, true);
+                CreateBookingView createBookingView = ticketBookingService.createBooking(bookingForm, true, request);
                 orderCodes.add(createBookingView.getOrderCode());
                 totalAmount += item.getPrice();
                 for (CreateBookingForm.Ticket ticket : tickets) {

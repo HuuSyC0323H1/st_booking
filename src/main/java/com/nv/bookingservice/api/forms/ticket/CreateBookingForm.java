@@ -1,8 +1,12 @@
 package com.nv.bookingservice.api.forms.ticket;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.nv.bookingservice.api.view.product.PackageSurchargeView;
+import com.nv.bookingservice.api.view.product.ProductTypeView;
 import com.nv.bookingservice.infrastructure.constants.Message;
+import com.nv.bookingservice.infrastructure.validate.CustomerRequired;
 import com.nv.bookingservice.infrastructure.validate.InvoiceRequired;
+import com.nv.bookingservice.infrastructure.validate.OrderRequired;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -21,58 +25,72 @@ import java.util.List;
 @Setter
 @JsonIgnoreProperties(ignoreUnknown = true)
 @InvoiceRequired
+@OrderRequired
+@CustomerRequired
 public class CreateBookingForm {
     private Integer siteId;
-    private Integer productId;
     @NotBlank(message = Message.NOT_EMPTY)
     private String type;              //  TICKET: đặt vé ezCloud theo siteId       PRODUCT:  đặt vé dịch vụ theo productId
-    @NotBlank(message = Message.NOT_EMPTY)
-    private String checkInDate;
-    @NotBlank(message = Message.NOT_EMPTY)
+    private String checkInDate;       // ngày sử dụng dịch vụ
     private String langCode;
     private String currency;
-    @NotBlank(message = Message.NOT_EMPTY)
     private String bookingName;
     private String note;
 
     @Valid
-    private Customer customer;
+    private Customer customer;                   // Thông tin người đặt dịch vụ
     private List<Ticket> tickets;
-    @NotNull(message = Message.NOT_NULL)
-    private Boolean requestInvoice;
-    private Invoice invoice;
+    private List<Order> orders;
+    @NotNull(message = Message.REQUEST_INVOICE)
+    private Boolean requestInvoice;              // false: Mặc đinh xuất hóa đơn về người đặt vé  |  true: Yêu cầu xuất hóa đơn về công ty
+    private Invoice invoice;                     // Thông tin công ty để xuất hóa đơn
     private List<Coupon> coupons;
-    @NotNull(message = Message.NOT_NULL)
+    @NotNull(message = Message.TOTAL_AMOUNT)
     private Double totalAmount;
-    @NotNull(message = Message.NOT_NULL)
+    @NotNull(message = Message.PAYMENT_AMOUNT)
     private Double paymentAmount;
-    @NotBlank(message = Message.NOT_EMPTY)
+    @NotBlank(message = Message.PAYMENT_METHOD)
     private String paymentMethod;
-    @NotBlank(message = Message.NOT_EMPTY)
+    @NotBlank(message = Message.PAYMENT_GATEWAY_CODE)
     private String paymentGatewayCode;
-    @NotBlank(message = Message.NOT_EMPTY)
     private String paymentReturnUrl;
-    @NotBlank(message = Message.NOT_EMPTY)
+    @NotBlank(message = Message.CHANNEL)
     private String channel;                // WEB || APP
     private String group;
+    private Boolean isConfirm;
 
     @Getter
     @Setter
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class Customer {
         private String name;
-        @NotBlank(message = Message.NOT_EMPTY)
         private String firstName;
-        @NotBlank(message = Message.NOT_EMPTY)
         private String lastName;
-        @NotBlank(message = Message.NOT_EMPTY)
         private String phone;
-        @NotBlank(message = Message.NOT_EMPTY)
         private String email;
-        private String note;
         private String dateOfBirth;
         private String country;
         private String idCardNumber;
+    }
+
+    @Getter
+    @Setter
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Order {
+        private Long productId;                 // Đinh danh dịch vụ
+        private String productName;            // Tên dịch vụ
+        private String thumbnail;               // Ảnh thambnail dịch vụ
+        private ProductTypeView productType;    // loại dịch vụ
+        private String checkInDate;             // ngày sử dụng dịch vụ
+        private String hour;                    // giờ sử dụng dịch vụ
+        private Integer timeDay;
+        private Integer timeNight;
+        private List<Location> locations;
+        private Long packageId;                 // Đinh danh gói dịch vụ
+        private String packageName;             // Tên gói dịch vụ
+        private List<PackageSurchargeView.SurchargeChildView> surcharges;     // Thông tin phụ phí dịch vụ
+        private List<Ticket> tickets;
+        private String note;
     }
 
     @Getter
@@ -84,11 +102,17 @@ public class CreateBookingForm {
         private String serviceRateId;
         private String title;
         private Integer quantity;
+        private Long idClassify;
         private String classify;
         private Double price;
         private Integer supplierId;
+        private String note;
+        private String firstName;
+        private String lastName;
+        private String dateOfBirth;
     }
 
+    // Thông tin xuất hóa đơn
     @Getter
     @Setter
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -99,7 +123,6 @@ public class CreateBookingForm {
         private String companyName;
         @NotBlank(message = Message.NOT_EMPTY)
         private String taxCode;
-
         private String buyerName;
         @NotBlank(message = Message.NOT_EMPTY)
         private String email;
@@ -113,5 +136,13 @@ public class CreateBookingForm {
     public static class Coupon {
         private String giftCode;
         private Double discountAmount;
+    }
+
+    @Getter
+    @Setter
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Location {
+        private String id;                   // id địa điểm lớn | nhỏ được gắn vào dịch vụ
+        private String name;                 // tên địa điểm lớn | nhỏ được gắn vào dịch vụ
     }
 }

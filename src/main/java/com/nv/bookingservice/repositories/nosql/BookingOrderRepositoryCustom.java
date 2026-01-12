@@ -30,15 +30,17 @@ import java.util.List;
 @Slf4j
 public class BookingOrderRepositoryCustom {
     private final MongoTemplate mongoTemplate;
-    private static final String ORDER_STATUS_FIELD = "orderStatus";
+    private static final String ORDER_STATUS_FIELD = "order_status";
 
     public Page<BookingOrder> searchOrders(Long userId, String orderName, List<String> orderStatus, String orderType, Pageable pageable) {
         List<Criteria> criteriaList = new ArrayList<>();
 
-        criteriaList.add(Criteria.where("userId").is(userId));
+        criteriaList.add(Criteria.where("user_id").is(userId));
 
         if (orderName != null && !orderName.isBlank()) {
-            criteriaList.add(Criteria.where("orderName").regex(orderName, "i"));
+            Criteria criteria = new Criteria().orOperator(Criteria.where("order_name").regex(orderName, "i"),
+                    Criteria.where("more_info.orders.productName").regex(orderName, "i"));
+            criteriaList.add(criteria);
         }
 
         if (orderStatus != null && !orderStatus.isEmpty()) {
@@ -46,7 +48,7 @@ public class BookingOrderRepositoryCustom {
         }
 
         if (orderType != null && !orderType.isBlank()) {
-            criteriaList.add(Criteria.where("orderType").is(orderType));
+            criteriaList.add(Criteria.where("order_type").is(orderType));
         }
 
         Criteria criteria = new Criteria();

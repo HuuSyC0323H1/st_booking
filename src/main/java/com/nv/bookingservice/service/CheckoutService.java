@@ -3,6 +3,7 @@ package com.nv.bookingservice.service;
 
 import com.nv.bookingservice.api.forms.CheckoutCartForm;
 import com.nv.bookingservice.api.view.PaymentCartView;
+import jakarta.servlet.http.HttpServletRequest;
 
 /**
  * @author Tieppv
@@ -10,5 +11,5 @@ import com.nv.bookingservice.api.view.PaymentCartView;
  * Description:
  */
 public interface CheckoutService {
-    PaymentCartView checkoutCart(CheckoutCartForm form);
+    PaymentCartView checkoutCart(CheckoutCartForm form, HttpServletRequest request);
 }

@@ -79,4 +79,6 @@ public interface ProductService {
     Page<ProductCardView> getPageAttractionsTop(Long id, String locationName, String langCode, Pageable pageable, HttpServletRequest header);
 
     List<Map<String, Object>> getMonthPriceProduct(MonthPriceForm monthPriceForm, HttpServletRequest header);
+
+    List<ProductInspirationPlaces> getFavoritesList(Pageable pageable, HttpServletRequest request);
 }
