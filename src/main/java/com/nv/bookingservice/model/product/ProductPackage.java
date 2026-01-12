@@ -57,8 +57,8 @@ public class ProductPackage {
     @Column(name = "regulations_customer", length = 255, nullable = false)
     private String regulationsCustomer;
 
-    @Column(name = "is_hide", nullable = false)             //bật tắt gói dịch vụ
-    private Boolean isHide;
+    @Column(name = "is_show", nullable = false)             //bật tắt gói dịch vụ
+    private Boolean isShow;
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;

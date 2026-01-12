@@ -31,7 +31,7 @@ public class ProductServiceElkRepositoryCustom {
                 ))
         ));
         boolQuery.must(m -> m.term(t -> t.field(Constant.KeyAvailable.FIELD_STATUS).value(2)));
-        boolQuery.must(m -> m.term(t -> t.field(Constant.KeyAvailable.FIELD_IS_HIDE).value(true)));
+        boolQuery.must(m -> m.term(t -> t.field(Constant.KeyAvailable.FIELD_IS_SHOW).value(true)));
         boolQuery.must(m->m.term(t -> t.field(Constant.KeyAvailable.FIELD_RUN).value(1)));
         return queryElkRandomWithQuery(boolQuery.build(), pageable);
     }
@@ -39,7 +39,7 @@ public class ProductServiceElkRepositoryCustom {
     public List<ProductElk> getListProduct(Pageable pageable) {
         BoolQuery.Builder boolQuery = new BoolQuery.Builder();
         boolQuery.must(m -> m.term(t -> t.field(Constant.KeyAvailable.FIELD_STATUS).value(2)));
-        boolQuery.must(m -> m.term(t -> t.field(Constant.KeyAvailable.FIELD_IS_HIDE).value(true)));
+        boolQuery.must(m -> m.term(t -> t.field(Constant.KeyAvailable.FIELD_IS_SHOW).value(true)));
         boolQuery.must(m->m.term(t -> t.field(Constant.KeyAvailable.FIELD_RUN).value(1)));
         return queryElkRandomWithQuery(boolQuery.build(), pageable);
     }

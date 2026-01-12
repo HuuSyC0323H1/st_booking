@@ -43,7 +43,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             :rate IS NULL
             OR (p.rate IS NOT NULL AND p.rate >= :rate)
         )
-        AND ppp.status = 2 AND p.isHide = true
+        AND ppp.status = 2 AND p.isShow = true
     """, countQuery = """
         SELECT COUNT(DISTINCT p.id)
         FROM Product p
@@ -51,7 +51,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
         JOIN ProductType pt ON pt.id = p.productTypeId
         LEFT JOIN ProductLocation pl ON pl.productId = p.id
         WHERE p.status = 2
-          AND p.isHide = true
+          AND p.isShow = true
           AND ppp.status = 2
           AND ( :keyword IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%')) OR LOWER(pl.nameLocation) LIKE LOWER(CONCAT('%', :keyword, '%')) )
           AND ( :locationIds IS NULL OR pl.idLocation IN :locationIds )
@@ -70,7 +70,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
         SELECT p
         FROM Product p
         JOIN ProductPackageProgram ppp ON ppp.productId = p.id
-        WHERE p.status = 2 AND p.isHide = true AND ppp.status = 2
+        WHERE p.status = 2 AND p.isShow = true AND ppp.status = 2
         ORDER BY function('RAND')
     """)
     Page<Product> searchRandom(Pageable pageable);
@@ -121,11 +121,11 @@ AND (:uuidAccount IS NULL OR p.createdBy= :uuidAccount)
     @Modifying
     @Query("""
 UPDATE Product p
-SET p.isHide = :isHide
+SET p.isShow = :isShow
 WHERE p.createdBy = :uuidAccount
 """)
     int hideAllByCreatedBy(@Param("uuidAccount") String uuidAccount,
-                           @Param("isHide") boolean isHide);
+                           @Param("isShow") boolean isShow);
 
     @Query("""
     SELECT p.id

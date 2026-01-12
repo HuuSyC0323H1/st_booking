@@ -25,7 +25,7 @@ public interface DayTimeOfPackageRepository extends JpaRepository<DayTimeOfPacka
         JOIN DayTimeOfPackage d ON d.productPackageProgramStageId = ppps.id
     WHERE p.id = :id
       AND p.status = 2
-      AND p.isHide = true
+      AND p.isShow = true
       AND ppp.status = 2
       AND d.endDate >= :date
     ORDER BY
