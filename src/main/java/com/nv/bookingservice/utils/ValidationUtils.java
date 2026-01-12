@@ -66,6 +66,12 @@ public class ValidationUtils {
             throw new NVException(error);
         }
     }
+    public static void validateStatus(Integer status, ErrorCode errorCode) {
+        if (status == null) {
+            throw new NVException(errorCode);
+        }
+    }
+
 
     public static <T> void validate(Integer status, List<T> t, ErrorCode errors, Integer size, ErrorCode errorCodeSize) {
         if (status != null && status > 0 && (t == null || t.isEmpty())) {
