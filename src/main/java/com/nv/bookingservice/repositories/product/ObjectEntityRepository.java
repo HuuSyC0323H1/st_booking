@@ -28,5 +28,7 @@ public interface ObjectEntityRepository extends JpaRepository<ObjectEntity, Long
             @Param("createdBy") String createdBy
     );
 
-    boolean existsByNameAndDescriptionAndCreatedBy(String name, String description, String createdBy);
+    boolean existsByNameIgnoreCase(String name);
+
+    boolean existsByNameIgnoreCaseAndCreatedBy(String name, String createdBy);
 }

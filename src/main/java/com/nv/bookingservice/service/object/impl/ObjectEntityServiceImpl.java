@@ -1,6 +1,7 @@
 package com.nv.bookingservice.service.object.impl;
 
 import com.nv.bookingservice.api.forms.product.ObjectEntityForm;
+import com.nv.bookingservice.infrastructure.constants.Constant;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import com.nv.bookingservice.infrastructure.exception.NVException;
 import com.nv.bookingservice.model.product.ObjectEntity;
@@ -21,6 +22,10 @@ public class ObjectEntityServiceImpl implements ObjectEntityService {
 
     @Override
     public List<ObjectEntity> findAllObjectEntities() {
+        Integer typeRole = SecurityUtils.getTypeRole();
+        if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
+            return objectEntityRepository.findAll();
+        }
         String uuid = SecurityUtils.getUuidKeycloak();
         return objectEntityRepository.findByCodeAndCreatedBy("ADULT", uuid);
     }
@@ -28,17 +33,26 @@ public class ObjectEntityServiceImpl implements ObjectEntityService {
     @Override
     public ObjectEntity create(ObjectEntityForm form) {
         String uuidAccount = SecurityUtils.getUuidKeycloak();
-        boolean existed = objectEntityRepository.existsByNameAndDescriptionAndCreatedBy(form.getName(), form.getDescription(), uuidAccount);
-        if (existed) {
-            throw new NVException(ErrorCode.OBJECT_NAME_DESCRIPTION_EXISTED);
+        Integer typeRole = SecurityUtils.getTypeRole();
+        String name = form.getName().trim();
+        if ("người lớn".equalsIgnoreCase(name)||Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
+            if (objectEntityRepository.existsByNameIgnoreCase(name)) {
+                throw new NVException(ErrorCode.OBJECT_NAME_EXISTED);
+            }
+        } else {
+            if (objectEntityRepository.existsByNameIgnoreCaseAndCreatedBy(name, uuidAccount)) {
+                throw new NVException(ErrorCode.OBJECT_NAME_EXISTED);
+            }
         }
         ObjectEntity objectEntity = ObjectEntity.builder()
-                .name(form.getName())
+                .name(name)
                 .code(form.getCode())
                 .description(form.getDescription())
                 .createdAt(LocalDateTime.now())
                 .createdBy(uuidAccount)
                 .build();
+
         return objectEntityRepository.save(objectEntity);
     }
+
 }

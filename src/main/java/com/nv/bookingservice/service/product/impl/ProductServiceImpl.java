@@ -169,6 +169,7 @@ public class ProductServiceImpl implements ProductService {
         ValidationUtils.validate(request.getStatus(), request.getProductImagesDescription(), ErrorCode.PRODUCT_IMAGE_NOT_EMPTY, 20, ErrorCode.MAX_FILE_IMAGE_20);
         ValidationUtils.validate(request.getStatus(), request.getProductPolicies(), ErrorCode.PRODUCT_POLICY_NOT_EMPTY, null, null);
         ValidationUtils.validate(request.getStatus(), request.getPackages(), ErrorCode.PRODUCT_PACKAGE_NOT_EMPTY, null, null);
+        ValidationUtils.validateStatus(request.getStatus(), ErrorCode.PRODUCT_STATUS_REQUIRED);
         ValidateDto validateDto = validateNew(request);
 
         Product product = modelMapper.map(request, Product.class);

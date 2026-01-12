@@ -1,6 +1,7 @@
 package com.nv.bookingservice.service.product.impl;
 
 import com.nv.bookingservice.api.forms.product.SurchargeCreateForm;
+import com.nv.bookingservice.infrastructure.constants.Constant;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import com.nv.bookingservice.infrastructure.exception.NVException;
 import com.nv.bookingservice.model.product.Surcharge;
@@ -19,30 +20,38 @@ import java.util.List;
 public class SurchargeServiceImpl implements SurchargeService {
     @Resource
     SurchargeRepository surchargeRepository;
-
     @Override
-    public List<Surcharge> getList(){
-        try {
-            String uuidAccount = SecurityUtils.getUuidKeycloak();
-            return surchargeRepository.findByCreatedBy(uuidAccount);
-        }catch (NVException e){
-            log.error(e.getMessage(), e);
-            return null;
-        }
-    }
-    @Override
-    public Surcharge create(SurchargeCreateForm form) {
-
-        if (surchargeRepository.existsByName(form.getName())) {
-            throw new NVException(ErrorCode.NAME_ALREADY_EXISTS);
+    public List<Surcharge> getList() {
+        Integer typeRole = SecurityUtils.getTypeRole();
+        if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
+            return surchargeRepository.findAll();
         }
         String uuidAccount = SecurityUtils.getUuidKeycloak();
+        return surchargeRepository.findByCreatedBy(uuidAccount);
+    }
+
+    @Override
+    public Surcharge create(SurchargeCreateForm form) {
+        String uuidAccount = SecurityUtils.getUuidKeycloak();
+        Integer typeRole = SecurityUtils.getTypeRole();
+        String name = form.getName().trim();
+        if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
+            if (surchargeRepository.existsByNameIgnoreCase(name)) {
+                throw new NVException(ErrorCode.NAME_ALREADY_EXISTS);
+            }
+        }
+        else {
+            if (surchargeRepository.existsByNameIgnoreCaseAndCreatedBy(name, uuidAccount)) {
+                throw new NVException(ErrorCode.NAME_ALREADY_EXISTS);
+            }
+        }
         Surcharge surcharge = Surcharge.builder()
-                .name(form.getName())
+                .name(name)
                 .description(form.getDescription())
                 .createdAt(LocalDateTime.now())
                 .createdBy(uuidAccount)
                 .build();
         return surchargeRepository.save(surcharge);
     }
+
 }

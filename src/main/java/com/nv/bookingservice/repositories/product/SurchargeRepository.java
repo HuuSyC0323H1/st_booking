@@ -10,13 +10,14 @@ import java.util.List;
 
 @Repository
 public interface SurchargeRepository extends JpaRepository<Surcharge, Long> {
-    boolean existsByName(String name);
+    boolean existsByNameIgnoreCase(String name);
+    boolean existsByNameIgnoreCaseAndCreatedBy(String name, String createdBy);
     @Query("""
     SELECT s
     FROM Surcharge s
     WHERE s.createdBy = :uuidAccount
     ORDER BY s.createdAt DESC
 """)
-    List<Surcharge> findByCreatedBy(@Param("uuidAccount") String uuidAccount);
+        List<Surcharge> findByCreatedBy(@Param("uuidAccount") String uuidAccount);
 
 }
