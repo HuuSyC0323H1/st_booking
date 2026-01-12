@@ -9,6 +9,7 @@ import com.nv.bookingservice.model.MailTemplate;
 import com.nv.bookingservice.repositories.MailTemplateRepository;
 import com.nv.bookingservice.repositories.product.ProductPackageProgramRepository;
 import com.nv.bookingservice.repositories.product.ProductRepository;
+import com.nv.bookingservice.service.CartService;
 import com.nv.bookingservice.service.MailService;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -33,6 +34,8 @@ public class BookingScan {
     private UserProxy userProxy;
     @Resource
     private MailService mailService;
+    @Resource
+    private CartService cartService;
 
     @Scheduled(cron = "${cron.schedule}")
 //    @EventListener(ApplicationReadyEvent.class)
@@ -74,5 +77,10 @@ public class BookingScan {
                 );
             }
         });
+    }
+
+    @Scheduled(cron = "${card.schedule}")
+    public void cardScan() {
+        cartService.updateExpiredTickets();
     }
 }

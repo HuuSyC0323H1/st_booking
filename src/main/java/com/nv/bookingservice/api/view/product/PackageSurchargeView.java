@@ -1,6 +1,7 @@
 package com.nv.bookingservice.api.view.product;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.nv.bookingservice.model.product.Surcharge;
@@ -15,6 +16,7 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 @JsonInclude(JsonInclude.Include.ALWAYS)
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class PackageSurchargeView {
 
     private Long id;
@@ -30,6 +32,7 @@ public class PackageSurchargeView {
     @Data
     @NoArgsConstructor
     @AllArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class SurchargeChildView {
         private Long id;
         @JsonIgnore
@@ -42,11 +45,17 @@ public class PackageSurchargeView {
         private String description;
 
         public String getName() {
-            return surcharge.getName();
+            if (surcharge != null) {
+                return surcharge.getName();
+            }
+            return surchargeName;
         }
 
         public String getDescription() {
-            return surcharge.getDescription();
+            if (surcharge != null) {
+                return surcharge.getDescription();
+            }
+            return description;
         }
     }
 }

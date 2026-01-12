@@ -22,6 +22,7 @@ import com.nv.bookingservice.model.MailTemplate;
 import com.nv.bookingservice.model.Province;
 import com.nv.bookingservice.model.Ward;
 import com.nv.bookingservice.model.document.Content;
+import com.nv.bookingservice.model.document.Like;
 import com.nv.bookingservice.model.document.Region;
 import com.nv.bookingservice.model.elk.ContentElk;
 import com.nv.bookingservice.model.elk.Locations;
@@ -35,6 +36,7 @@ import com.nv.bookingservice.repositories.elk.ProductServiceElkRepository;
 import com.nv.bookingservice.repositories.elk.custom.ContentElkRepositoryCustom;
 import com.nv.bookingservice.repositories.elk.custom.ProductServiceElkRepositoryCustom;
 import com.nv.bookingservice.repositories.impl.DayTimeOfPackageSpec;
+import com.nv.bookingservice.repositories.nosql.LikeRepository;
 import com.nv.bookingservice.repositories.nosql.RegionCustomRepository;
 import com.nv.bookingservice.repositories.product.*;
 import com.nv.bookingservice.service.BookingCommandService;
@@ -50,6 +52,7 @@ import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.modelmapper.ModelMapper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.*;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
@@ -154,6 +157,8 @@ public class ProductServiceImpl implements ProductService {
     private DayTimeOfPackageRepository dayTimeOfPackageRepository;
 
     private final Random random = new Random();
+    @Autowired
+    private LikeRepository likeRepository;
 
     @Override
     @Transactional
@@ -2051,7 +2056,10 @@ public class ProductServiceImpl implements ProductService {
 
                 dto.setGroupPackageSurcharges(groupPackageSurchargeDtos);
                 dto.setObjectPricesView(objectPricesViews);
-                packageTime.getPackageDtoList().add(dto);
+                boolean checkHavePackage = packageTime.getPackageDtoList().stream().anyMatch(pkg -> Objects.equals(pkg.getPackageId(), dto.getPackageId()));
+                if (Boolean.FALSE.equals(checkHavePackage)) {
+                    packageTime.getPackageDtoList().add(dto);
+                }
             }
         });
 
@@ -2178,5 +2186,19 @@ public class ProductServiceImpl implements ProductService {
             }
         });
         return days;
+    }
+
+    @Override
+    public List<ProductInspirationPlaces> getFavoritesList(Pageable pageable, HttpServletRequest request) {
+        String requestTokenHeader = request.getHeader(applicationConfig.getTokenKey());
+        JwtUser jwtUser = jwtTokenUtil.getJwUserFromToken(requestTokenHeader);
+
+        List<Like> likeList = likeRepository.findByUserIdAndType(jwtUser.getId(), "services");
+        List<Long> productIds = likeList.stream().map(Like::getContentId)
+                .filter(Objects::nonNull).map(Long::valueOf)
+                .toList();
+
+        List<ProductElk> productElk = productServiceElkRepositoryCustom.getListProductByIds(productIds, pageable);
+        return resultProductInspirationPlaces(productElk);
     }
 }

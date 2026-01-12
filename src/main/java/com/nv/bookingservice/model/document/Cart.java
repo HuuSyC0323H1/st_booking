@@ -52,10 +52,10 @@ public class Cart {
     @Setter
     public static class Item {
         @Field(name = "type")
-        private String type;
+        private String type;          // loại dịch vụ
 
         @Field(name = "item_id")
-        private Long itemId;
+        private String itemId;
 
         @Field(name = "title")
         private String title;

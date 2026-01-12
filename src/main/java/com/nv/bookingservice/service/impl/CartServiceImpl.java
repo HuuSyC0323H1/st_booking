@@ -21,6 +21,7 @@ import com.nv.bookingservice.service.JwtUserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
+import org.bson.types.ObjectId;
 import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
@@ -64,7 +65,7 @@ public class CartServiceImpl implements CartService {
         }
         itemList = ObjectUtils.defaultIfNull(cart.getItems(), new ArrayList<>());
 
-        Set<Long> incomingIds = items.stream()
+        Set<String> incomingIds = items.stream()
                 .map(Cart.Item::getItemId)
                 .collect(Collectors.toSet());
 
@@ -74,7 +75,7 @@ public class CartServiceImpl implements CartService {
 
         cart.setItems(itemList);
 
-        recalcTotal(cart);
+//        recalcTotal(cart);
         cartRepository.save(cart);
 
         return modelMapper.map(cart, CartView.class);
@@ -119,7 +120,6 @@ public class CartServiceImpl implements CartService {
 
                 cartView.getItems().forEach(item -> {
                     if (!BookingType.TICKET.getValue().equals(item.getType())) return;
-
                     Map<String, Object> moreInfo = item.getMoreInfo();
                     Object siteIdObj = moreInfo.get(SITE_ID);
                     if (siteIdObj == null) return;
@@ -179,7 +179,7 @@ public class CartServiceImpl implements CartService {
         if (cart == null) throw new NVException(ErrorCode.CART_NOT_FOUND);
 
         Optional<Cart.Item> optionalItem = cart.getItems().stream()
-                .filter(i -> Objects.equals(i.getItemId(), updateCartForm.getItemId()))
+                .filter(i -> Objects.equals(i.getItemId(), new ObjectId(updateCartForm.getItemId())))
                 .findFirst();
 
         if (optionalItem.isPresent()) {
@@ -199,10 +199,10 @@ public class CartServiceImpl implements CartService {
     }
 
     @Override
-    public CartView deleteCart(List<Long> itemIdList) {
+    public CartView deleteCart(List<String> itemIdList) {
         Cart cart = cartRepository.findByUserId(getCurrentUserId());
         if (cart == null) throw new NVException(ErrorCode.CART_NOT_FOUND);
-        for (Long itemId : itemIdList) {
+        for (String itemId : itemIdList) {
             cart.getItems().removeIf(i -> Objects.equals(itemId, i.getItemId()));
         }
         recalcTotal(cart);
@@ -211,16 +211,16 @@ public class CartServiceImpl implements CartService {
     }
 
     @Override
-    public CartDetailItemView getDetailItem(Long itemId, String langCode) {
+    public CartDetailItemView getDetailItem(String itemId, String langCode) {
         Cart cart = cartRepository.findByUserId(getCurrentUserId());
         if (cart == null) throw new NVException(ErrorCode.CART_NOT_FOUND);
 
         return cart.getItems().stream()
-                .filter(i -> Objects.equals(i.getItemId(), itemId))
+                .filter(i -> Objects.equals(i.getItemId(), new ObjectId(itemId)))
                 .findFirst()
                 .map(item -> {
                     PartnerMapping mapping = partnerMappingRepository
-                            .findByPartnerEntityIdAndLocalEntityType(item.getItemId(), "TICKET_SITE");
+                            .findByPartnerEntityIdAndLocalEntityType(Long.valueOf(item.getItemId()), "TICKET_SITE");
 
                     Long localEntityId = Optional.ofNullable(mapping)
                             .map(PartnerMapping::getLocalEntityId)
@@ -243,7 +243,7 @@ public class CartServiceImpl implements CartService {
             throw new NVException(ErrorCode.CART_NOT_FOUND);
         }
 
-        Map<Long, List<String>> deleteMap = list.stream()
+        Map<String, List<String>> deleteMap = list.stream()
                 .collect(Collectors.groupingBy(
                         DeleteCartTicketItemForm::getItemId,
                         Collectors.mapping(DeleteCartTicketItemForm::getServiceGroupId, Collectors.toList())
@@ -373,7 +373,7 @@ public class CartServiceImpl implements CartService {
 
             if (targetItem == null) {
                 Cart.Item newItem = new Cart.Item();
-                newItem.setItemId(generateItemId((Integer) itemMore.get(SITE_ID), newCheckInDate));
+                newItem.setItemId(String.valueOf(generateItemId((Integer) itemMore.get(SITE_ID), newCheckInDate)));
                 newItem.setType("TICKET");
                 newItem.setQuantity(1);
 

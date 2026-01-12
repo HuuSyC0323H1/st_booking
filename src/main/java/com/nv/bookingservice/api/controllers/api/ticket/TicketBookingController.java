@@ -50,8 +50,8 @@ public class TicketBookingController {
             content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE)
     )
     @PostMapping("/create-booking")
-    public ResponseObject createBooking(@RequestBody @Valid CreateBookingForm form) {
-        return new ResponseObject(ticketBookingService.createBooking(form, false));
+    public ResponseObject createBooking(@RequestBody @Valid CreateBookingForm form, HttpServletRequest request) {
+        return new ResponseObject(ticketBookingService.createBooking(form, false, request));
     }
 
     @Operation(summary = "API xem chi tiết đơn mua vé.")
@@ -95,7 +95,7 @@ public class TicketBookingController {
             content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE)
     )
     @PostMapping("/add-to-cart")
-    public ResponseObject addBookingToCart(@RequestBody AddTicketCartForm request) {
+    public ResponseObject addBookingToCart(@RequestBody @Valid AddTicketCartForm request) {
         return new ResponseObject(ticketBookingService.addToCart(request));
     }
 }

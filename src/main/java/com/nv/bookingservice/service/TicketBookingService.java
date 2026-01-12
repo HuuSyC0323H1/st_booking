@@ -9,6 +9,7 @@ import com.nv.bookingservice.api.view.PaymentGatewayView;
 import com.nv.bookingservice.api.view.ticket.TicketBookingDetailView;
 import com.nv.bookingservice.infrastructure.ezcloud.payload.request.CancelBookingRequest;
 import com.nv.bookingservice.infrastructure.ezcloud.payload.request.HandleResultRequest;
+import jakarta.servlet.http.HttpServletRequest;
 
 import java.util.List;
 
@@ -20,7 +21,7 @@ import java.util.List;
 public interface TicketBookingService {
     List<PaymentGatewayView> getPaymentMethods(String langCode);
 
-    CreateBookingView createBooking(CreateBookingForm form, Boolean isFromCart);
+    CreateBookingView createBooking(CreateBookingForm form, Boolean isFromCart, HttpServletRequest request);
 
     TicketBookingDetailView getDetail(String bookingCode, String customerEmail, String orderCode, String langCode);
 

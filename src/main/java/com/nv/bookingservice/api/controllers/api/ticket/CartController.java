@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.AllArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
@@ -47,7 +48,7 @@ public class CartController {
             content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE)
     )
     @GetMapping("/detail")
-    public ResponseObject getDetailItem(@RequestParam(value = "itemId") Long itemId,
+    public ResponseObject getDetailItem(@RequestParam(value = "itemId") String itemId,
                                   @RequestParam(value = "langCode", required = false) String langCode) {
         langCode = langCode == null ? "vi" : langCode;
         return new ResponseObject(cartService.getDetailItem(itemId, langCode));
@@ -59,7 +60,7 @@ public class CartController {
             content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE)
     )
     @DeleteMapping("/delete")
-    public ResponseObject deleteCart(@RequestParam(value = "itemIds") List<Long> itemIds) {
+    public ResponseObject deleteCart(@RequestParam(value = "itemIds") List<String> itemIds) {
         return new ResponseObject(cartService.deleteCart(itemIds));
     }
 
@@ -79,8 +80,8 @@ public class CartController {
             content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE)
     )
     @PostMapping("/checkout")
-    public ResponseObject checkoutCart(@RequestBody CheckoutCartForm checkoutCartForm) {
-        return new ResponseObject(checkoutService.checkoutCart(checkoutCartForm));
+    public ResponseObject checkoutCart(@RequestBody CheckoutCartForm checkoutCartForm, HttpServletRequest request) {
+        return new ResponseObject(checkoutService.checkoutCart(checkoutCartForm, request));
     }
 
     @Operation(summary = "API xoá item TICKET trong giỏ hàng")
