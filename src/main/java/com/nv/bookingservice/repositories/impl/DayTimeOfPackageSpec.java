@@ -27,7 +27,7 @@ public class DayTimeOfPackageSpec {
             List<Predicate> base = List.of(
                     cb.equal(p.get("id"), productId),
                     cb.equal(p.get("status"), 2),
-                    cb.isTrue(p.get("isHide")),
+                    cb.isTrue(p.get("isShow")),
                     cb.equal(ppp.get("status"), 2)
             );
 

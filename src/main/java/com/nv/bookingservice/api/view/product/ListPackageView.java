@@ -4,5 +4,5 @@ import lombok.Data;
 public class ListPackageView {
     private Long id;
     private String name;
-    private Boolean isHide;
+    private Boolean isShow;
 }

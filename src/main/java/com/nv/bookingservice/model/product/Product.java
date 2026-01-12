@@ -92,8 +92,8 @@ public class Product {
     @Column(name = "count_5")
     private Long count5;
 
-    @Column(name = "is_hide", nullable = false)             //bật tắt dịch vụ
-    private Boolean isHide;
+    @Column(name = "is_show", nullable = false)             //bật tắt dịch vụ
+    private Boolean isShow;
 
     @Column(name = "is_trend")
     private Boolean isTrend;

@@ -182,7 +182,7 @@ public class ProductServiceImpl implements ProductService {
         product.setCode(request.getStatus() != 0 ? validateDto.getProductType() != null ? generateCode(now, validateDto.getProductType().getCode(), false) : null : null);
         product.setCreatedAt(now);
         product.setStatus(request.getStatus());
-        product.setIsHide(true);
+        product.setIsShow(true);
         for (String url : request.getThumbnail()) {
             if (url != null && !url.trim().isEmpty()) {
                 String urlImage = url.substring(applicationConfig.getBucketTmp().length() + 1);
@@ -268,7 +268,7 @@ public class ProductServiceImpl implements ProductService {
             ProductPackage productPackage = modelMapper.map(packageForm, ProductPackage.class);
             productPackage.setCode(request.getStatus() != 0 ? generateCode(now, validateDto.getProductType().getCode(), true) : null);
             productPackage.setProductId(productId);
-            productPackage.setIsHide(true);
+            productPackage.setIsShow(true);
             productPackage.setCreatedAt(now);
             productPackage.setCreatedBy(request.getCreatedBy());
 
@@ -473,7 +473,7 @@ public class ProductServiceImpl implements ProductService {
         elk.setDescription(product.getDescription());
         elk.setShortDescription(product.getShortDescription());
         elk.setStatus(product.getStatus());
-        elk.setIsHide(product.getIsHide());
+        elk.setIsShow(product.getIsShow());
         elk.setProductTypeId(product.getProductTypeId());
         elk.setImage(product.getThumbnail());
         elk.setRun(0);
@@ -490,7 +490,7 @@ public class ProductServiceImpl implements ProductService {
                 productElk.setDescription(product.getDescription());
                 productElk.setName(product.getName());
                 productElk.setProductTypeId(product.getProductTypeId());
-                productElk.setIsHide(product.getIsHide());
+                productElk.setIsShow(product.getIsShow());
                 productElk.setShortDescription(product.getShortDescription());
                 productElk.setDescription(product.getDescription());
                 productElk.setStatus(product.getStatus());
@@ -570,7 +570,7 @@ public class ProductServiceImpl implements ProductService {
         }
 
         productServiceElkRepository.findById(productId).ifPresentOrElse(elk -> {
-            elk.setIsHide(product.getIsHide());
+            elk.setIsShow(product.getIsShow());
             productServiceElkRepository.save(elk);
         }, () -> log.warn("Product ELK with id {} not found", productId));
     }
@@ -1014,15 +1014,15 @@ public class ProductServiceImpl implements ProductService {
     @Override
     @Transactional
     public void hideAllProductByMerchant(String uuidAccount, Integer status) {
-        boolean isHide = (status == 1); // 1 = mở | 3 = khóa
-        log.info("[LOCK_MERCHANT] uuid={}, status={}, isHide={}", uuidAccount, status, isHide);
-        int updated = productRepository.hideAllByCreatedBy(uuidAccount, isHide);
+        boolean isShow = (status == 1); // 1 = mở | 3 = khóa
+        log.info("[LOCK_MERCHANT] uuid={}, status={}, isShow={}", uuidAccount, status, isShow);
+        int updated = productRepository.hideAllByCreatedBy(uuidAccount, isShow);
         log.info("[LOCK_MERCHANT_RESULT] uuid={}, updated={}", uuidAccount, updated);
-        syncHideProductElkByMerchant(uuidAccount, isHide);
+        syncHideProductElkByMerchant(uuidAccount, isShow);
     }
 
     @Override
-    public void syncHideProductElkByMerchant(String uuidAccount, boolean isHide) {
+    public void syncHideProductElkByMerchant(String uuidAccount, boolean isShow) {
         List<Long> productIds =
                 productRepository.findAllProductIdsByCreatedBy(uuidAccount);
 
@@ -1032,9 +1032,9 @@ public class ProductServiceImpl implements ProductService {
         }
         List<ProductElk> elks = new ArrayList<>();
         productServiceElkRepository.findAllById(productIds).forEach(elks::add);
-        elks.forEach(elk -> elk.setIsHide(isHide));
+        elks.forEach(elk -> elk.setIsShow(isShow));
         productServiceElkRepository.saveAll(elks);
-        log.info("Synced {} products to ELK (isHide={})", elks.size(), isHide);
+        log.info("Synced {} products to ELK (isShow={})", elks.size(), isShow);
     }
 
 
@@ -1645,14 +1645,14 @@ public class ProductServiceImpl implements ProductService {
     public Map<String, Object> toggleHide(Long productId) {
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
-        product.setIsHide(!Boolean.TRUE.equals(product.getIsHide()));
+        product.setIsShow(!Boolean.TRUE.equals(product.getIsShow()));
         product.setUpdatedAt(LocalDateTime.now());
         productRepository.saveAndFlush(product);
         pushProductElk(4, product.getId());
         return Map.of(
                 "id", product.getId(),
-                "isHide", product.getIsHide(),
-                "statusText", Boolean.TRUE.equals(product.getIsHide()) ? "On" : "Off"
+                "IsShow", product.getIsShow(),
+                "statusText", Boolean.TRUE.equals(product.getIsShow()) ? "On" : "Off"
         );
     }
 
@@ -1661,13 +1661,13 @@ public class ProductServiceImpl implements ProductService {
     public Map<String, Object> toggleHidePackage(Long packageId) {
         ProductPackage productPackage = productPackageRepository.findById(packageId)
                 .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_PACKAGE_NOT_FOUND));
-        productPackage.setIsHide(!Boolean.TRUE.equals(productPackage.getIsHide()));
+        productPackage.setIsShow(!Boolean.TRUE.equals(productPackage.getIsShow()));
         productPackage.setUpdatedAt(LocalDateTime.now());
         productPackageRepository.save(productPackage);
         return Map.of(
                 "id", productPackage.getId(),
-                "isHide",productPackage.getIsHide(),
-                "statusText", Boolean.TRUE.equals(productPackage.getIsHide()) ? "On" : "Off"
+                "IsShow",productPackage.getIsShow(),
+                "statusText", Boolean.TRUE.equals(productPackage.getIsShow()) ? "On" : "Off"
         );
     }
 
@@ -1679,7 +1679,7 @@ public class ProductServiceImpl implements ProductService {
                     ListPackageView view = new ListPackageView();
                     view.setId(p.getId());
                     view.setName(p.getName());
-                    view.setIsHide(p.getIsHide());
+                    view.setIsShow(p.getIsShow());
                     return view;
                 })
                 .toList();
