@@ -179,26 +179,24 @@ public class ProductServiceImpl implements ProductService {
         ValidationUtils.validateTime( request.getTimeDay(),request.getTimeNight(), request.getStatus());
         ValidationUtils.validateText(request.getStatus(), request.getShortDescription(), ErrorCode.SHORT_DESCRIPTION_REQUIRED, null, 500, false);
         ValidationUtils.validate(request.getStatus(), request.getThumbnail(), ErrorCode.NOT_EMPTY, 1, ErrorCode.ONLY_ONE_FILE_IMAGE);
+        ValidationUtils.validate(request.getStatus(), request.getProductImagesDescription(), ErrorCode.PRODUCT_IMAGE_NOT_EMPTY, 20, ErrorCode.MAX_FILE_IMAGE_20);
         }
         ValidationUtils.validate(request.getStatus(), request.getProductPolicies(), ErrorCode.PRODUCT_POLICY_NOT_EMPTY, null, null);
         ValidationUtils.validate(request.getStatus(), request.getPackages(), ErrorCode.PRODUCT_PACKAGE_NOT_EMPTY, null, null);
         ValidationUtils.validateStatus(request.getStatus(), ErrorCode.PRODUCT_STATUS_REQUIRED);
         ValidateDto validateDto = validateNew(request);
         Product product = modelMapper.map(request, Product.class);
-        product.setCode(request.getStatus() != 0 ? validateDto.getProductType() != null ? generateCode(now, validateDto.getProductType().getCode(), false) : null : null);
+        product.setCode(request.getStatus() != null ? validateDto.getProductType() != null ? generateCode(now, validateDto.getProductType().getCode(), false) : null : null);
         product.setCreatedAt(now);
         product.setStatus(request.getStatus());
-        product.setIsShow(true);
-        if(request.getThumbnail() != null){
-            for (String url : request.getThumbnail()) {
-                if (url != null && !url.trim().isEmpty()) {
-                    String urlImage = url.substring(applicationConfig.getBucketTmp().length() + 1);
-                    urlFile.add(urlImage);
-                }
+        product.setIsShow(false);
+        for (String url : request.getThumbnail()) {
+            if (url != null && !url.trim().isEmpty()) {
+                String urlImage = url.substring(applicationConfig.getBucketTmp().length() + 1);
+                urlFile.add(urlImage);
             }
-            product.setThumbnail(String.join(",", urlFile));
         }
-
+        product.setThumbnail(String.join(",", urlFile));
 
         product = productRepository.save(product);
         Long productId = product.getId();
@@ -277,7 +275,7 @@ public class ProductServiceImpl implements ProductService {
             }
 
             ProductPackage productPackage = modelMapper.map(packageForm, ProductPackage.class);
-            productPackage.setCode(request.getStatus() != 0 ? generateCode(now, validateDto.getProductType().getCode(), true) : null);
+            productPackage.setCode(request.getStatus() != null ? generateCode(now, validateDto.getProductType().getCode(), true) : null);
             productPackage.setProductId(productId);
             productPackage.setIsShow(false);
             productPackage.setCreatedAt(now);
@@ -364,13 +362,15 @@ public class ProductServiceImpl implements ProductService {
         urlFile.forEach(url -> sendFileTransferProducer.sendToQueue(url, url, applicationConfig.getBucketTmp(), applicationConfig.getBucketService()));
         //Gửi thông báo đến admin, nếu là admin thì duyệt luôn
         Integer typeRole = SecurityUtils.getTypeRole();
-        if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
+        if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole) && !Objects.equals(request.getStatus(), ProductStatus.DRAFT.getStatus())) {
             product.setStatus(ProductStatus.APPROVED.getStatus());
         }
         else {
             notificationService.sendNotification(product, null, httpServletRequest, MailType.APPROVE_SERVICE.getCode());
         }
-        pushProductElk(1, productId);
+        if(!Objects.equals(request.getStatus(), ProductStatus.DRAFT.getStatus())){
+            pushProductElk(1, productId);
+        }
         return product;
     }
 
@@ -627,21 +627,23 @@ public class ProductServiceImpl implements ProductService {
         updatePolicies(id, request, now);
         updatePackages(id, request, now);
         Integer typeRole = SecurityUtils.getTypeRole();
-        if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
+        if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole) && !Objects.equals(request.getStatus(), ProductStatus.DRAFT.getStatus())) {
             product.setStatus(ProductStatus.APPROVED.getStatus());
         }
         else {
             notificationService.sendNotification(product, null,httpServletRequest, MailType.APPROVE_SERVICE.getCode());
         }
-        TransactionSynchronizationManager.registerSynchronization(
-                new TransactionSynchronization() {
-                    @Override
-                    public void afterCommit() {
-                        pushProductElk(2, id);
-                        pushProductElk(3, id);
+        if(!Objects.equals(request.getStatus(), ProductStatus.DRAFT.getStatus())){
+            TransactionSynchronizationManager.registerSynchronization(
+                    new TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            pushProductElk(2, id);
+                            pushProductElk(3, id);
+                        }
                     }
-                }
-        );
+            );
+        }
         return toProductView(product);
     }
 
@@ -710,7 +712,7 @@ public class ProductServiceImpl implements ProductService {
 
         if (request.getStatus() != null)
             product.setStatus(request.getStatus());
-        product.setUpdatedAt(now);
+        product.setCreatedAt(now);
         product.setIsShow(false);
         product.setUpdatedBy(request.getCreatedBy());
         productRepository.save(product);
@@ -1603,7 +1605,20 @@ public class ProductServiceImpl implements ProductService {
         }
         product.setStatus(newStatus.getStatus());
         productRepository.saveAndFlush(product);
-        sendNotificationSubmitForApproval(product, request);
+        boolean shouldSendNotify = true;
+        String accountUuid = product.getCreatedBy();
+        if (StringUtils.isNotBlank(accountUuid)) {
+            UserMerchantInfoRes userInfo = userProxy.getUserByUuid(accountUuid);
+            if (userInfo != null) {
+                Integer typeRole = userInfo.getTypeRole();
+                if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
+                    shouldSendNotify = false;
+                }
+            }
+        }
+        if (shouldSendNotify) {
+            sendNotificationSubmitForApproval(product, request);
+        }
         pushProductElk(3, product.getId());
         return true;
     }
@@ -1632,7 +1647,7 @@ public class ProductServiceImpl implements ProductService {
                 product.getName(),
                 req,
                 "",
-                merchant.getMerchant().getNameBusiness(),
+                merchant.getMerchant().getName(),
                 null,
                 applicationConfig.getToolUrl() + "/services/detail/" + product.getId()
         );

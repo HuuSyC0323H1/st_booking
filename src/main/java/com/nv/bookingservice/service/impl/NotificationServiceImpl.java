@@ -73,7 +73,7 @@ public class NotificationServiceImpl implements NotificationService {
         return userInfos.stream()
                 .filter(userInfo -> userInfo != null && StringUtils.isNotBlank(userInfo.getEmail()) &&
                         (Constant.Account.ADMIN_INTERNAL_USER_SYSTEM.equals(userInfo.getRole()) || Constant.Account.ADMIN_INTERNAL_TOUR.equals(userInfo.getRole()))
-                        && finalMerchant.getMerchant() != null && StringUtils.isNotBlank(finalMerchant.getMerchant().getNameBusiness())
+                        && finalMerchant.getMerchant() != null && StringUtils.isNotBlank(finalMerchant.getMerchant().getName())
                 )
                 .map(userInfo -> Map.of("uuid", userInfo.getUuid())).toList();
     }
