@@ -36,6 +36,7 @@ public class ProductView {
     private String video;
 
     private Boolean isTrend;
+    private Boolean isShow;
 
     private LocalDateTime createdAt;
     private String createdBy;

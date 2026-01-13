@@ -19,7 +19,8 @@ public class UpdateProductForm {
     private Integer status;
     private Integer timeDay;
     private Integer timeNight;
-    private String productTypeId;
+    private Boolean isShow;
+    private Long productTypeId;
     private String productTypeCode;
     private String shortDescription;
     private String description;
