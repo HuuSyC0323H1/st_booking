@@ -179,7 +179,6 @@ public class ProductServiceImpl implements ProductService {
         ValidationUtils.validateTime( request.getTimeDay(),request.getTimeNight(), request.getStatus());
         ValidationUtils.validateText(request.getStatus(), request.getShortDescription(), ErrorCode.SHORT_DESCRIPTION_REQUIRED, null, 500, false);
         ValidationUtils.validate(request.getStatus(), request.getThumbnail(), ErrorCode.NOT_EMPTY, 1, ErrorCode.ONLY_ONE_FILE_IMAGE);
-        ValidationUtils.validate(request.getStatus(), request.getProductImagesDescription(), ErrorCode.PRODUCT_IMAGE_NOT_EMPTY, 20, ErrorCode.MAX_FILE_IMAGE_20);
         }
         ValidationUtils.validate(request.getStatus(), request.getProductPolicies(), ErrorCode.PRODUCT_POLICY_NOT_EMPTY, null, null);
         ValidationUtils.validate(request.getStatus(), request.getPackages(), ErrorCode.PRODUCT_PACKAGE_NOT_EMPTY, null, null);
@@ -189,14 +188,17 @@ public class ProductServiceImpl implements ProductService {
         product.setCode(request.getStatus() != 0 ? validateDto.getProductType() != null ? generateCode(now, validateDto.getProductType().getCode(), false) : null : null);
         product.setCreatedAt(now);
         product.setStatus(request.getStatus());
-        product.setIsShow(false);
-        for (String url : request.getThumbnail()) {
-            if (url != null && !url.trim().isEmpty()) {
-                String urlImage = url.substring(applicationConfig.getBucketTmp().length() + 1);
-                urlFile.add(urlImage);
+        product.setIsShow(true);
+        if(request.getThumbnail() != null){
+            for (String url : request.getThumbnail()) {
+                if (url != null && !url.trim().isEmpty()) {
+                    String urlImage = url.substring(applicationConfig.getBucketTmp().length() + 1);
+                    urlFile.add(urlImage);
+                }
             }
+            product.setThumbnail(String.join(",", urlFile));
         }
-        product.setThumbnail(String.join(",", urlFile));
+
 
         product = productRepository.save(product);
         Long productId = product.getId();
@@ -2230,10 +2232,17 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
-    public UnratedProductView getUnratedProduct(Pageable pageable) {
-        List<BookingOrder> orders = bookingOrderRepositoryCustom.getListPaidOrders(pageable);
-
-
-        return null;
+    public List<UnratedProductView> getUnratedProduct(HttpServletRequest request, Pageable pageable) {
+        String requestTokenHeader = request.getHeader(applicationConfig.getTokenKey());
+        JwtUser jwtUser = jwtTokenUtil.getJwUserFromToken(requestTokenHeader);
+        List<Long> orders = bookingOrderRepositoryCustom.getListPaidOrders(jwtUser.getId(), pageable);
+        List<ProductElk>  productList= productServiceElkRepositoryCustom.getListProductByIds(orders, pageable);
+        return productList.stream().map(product -> {
+            UnratedProductView view = new UnratedProductView();
+            view.setId(product.getId());
+            view.setName(product.getName());
+            view.setImageUrl(getLinkFullCdn(applicationConfig.getBucketService(), product.getImage()));
+            return view;
+        }).toList();
     }
 }

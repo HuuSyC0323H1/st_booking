@@ -91,6 +91,15 @@ public class CreateBookingForm {
         private List<PackageSurchargeView.SurchargeChildView> surcharges;     // Thông tin phụ phí dịch vụ
         private List<Ticket> tickets;
         private String note;
+        private Boolean isRate;               // true: Cho phép đánh giá dịch vụ sau khi hoàn thành
+
+        public Boolean getRate() {
+            return isRate != null && isRate;
+        }
+
+        public void setRate(Boolean rate) {
+            isRate = rate != null && rate;
+        }
     }
 
     @Getter
