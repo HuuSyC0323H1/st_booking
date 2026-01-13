@@ -12,6 +12,7 @@ import org.springframework.stereotype.Repository;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 @SuppressWarnings({"java:S107"})
@@ -163,4 +164,11 @@ WHERE p.createdBy = :uuidAccount
     List<Product> findProductByLocations(List<String> contentIds, List<String> productTypeCodes);
 
     Long countProductByStatus(Integer status);
+
+
+    @Query("SELECT p FROM Product p " +
+            "LEFT JOIN FETCH p.locations " +
+            "LEFT JOIN FETCH p.productType " +
+            "WHERE p.id = :id")
+    Optional<Product> findWithDetailsById(@Param("id") Long id);
 }

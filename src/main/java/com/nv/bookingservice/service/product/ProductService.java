@@ -81,4 +81,6 @@ public interface ProductService {
     List<Map<String, Object>> getMonthPriceProduct(MonthPriceForm monthPriceForm, HttpServletRequest header);
 
     List<ProductInspirationPlaces> getFavoritesList(Pageable pageable, HttpServletRequest request);
+
+    UnratedProductView getUnratedProduct(Pageable pageable);
 }

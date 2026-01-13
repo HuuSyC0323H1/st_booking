@@ -10,6 +10,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.aggregation.Aggregation;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
@@ -84,5 +85,31 @@ public class BookingOrderRepositoryCustom {
         UpdateResult result = mongoTemplate.updateMulti(query, update, BookingOrder.class);
 
         log.info("Updated Completed Order: {}", result.getModifiedCount());
+    }
+
+    public List<BookingOrder> getListPaidOrders(Pageable pageable) {
+        Criteria criteria = Criteria.where(ORDER_STATUS_FIELD)
+                .is(BookingOrderStatus.PAID.getValue());
+//        Aggregation aggregation = Aggregation.newAggregation(
+//                Aggregation.match(criteria),
+//                Aggregation.unwind("more_info.orders"),
+//                Aggregation.sort(Sort.Direction.DESC, "createdAt")
+//                Aggregation.facet()
+//                        .and(
+//                                Aggregation.skip(pageable.getOffset()),
+//                                Aggregation.limit(pageable.getPageSize()),
+//
+//                                // [THAY ĐỔI 2]: Lấy productId từ bên trong object "orders"
+//                                // Cú pháp: "fieldCha.fieldCon"
+//                                Aggregation.project()
+//                                        .and("orders.productId").as("targetId") // Đổi tên thành targetId cho gọn
+//                        ).as("pagedData")
+//                        .and(
+//                                Aggregation.count().as("totalCount")
+//                        ).as("totalStats")
+//        );
+//
+//        return mongoTemplate.find(query, BookingOrder.class);
+        return new ArrayList<>();
     }
 }

@@ -21,6 +21,7 @@ import com.nv.bookingservice.infrastructure.security.JwtTokenUtil;
 import com.nv.bookingservice.model.MailTemplate;
 import com.nv.bookingservice.model.Province;
 import com.nv.bookingservice.model.Ward;
+import com.nv.bookingservice.model.document.BookingOrder;
 import com.nv.bookingservice.model.document.Content;
 import com.nv.bookingservice.model.document.Like;
 import com.nv.bookingservice.model.document.Region;
@@ -36,6 +37,8 @@ import com.nv.bookingservice.repositories.elk.ProductServiceElkRepository;
 import com.nv.bookingservice.repositories.elk.custom.ContentElkRepositoryCustom;
 import com.nv.bookingservice.repositories.elk.custom.ProductServiceElkRepositoryCustom;
 import com.nv.bookingservice.repositories.impl.DayTimeOfPackageSpec;
+import com.nv.bookingservice.repositories.nosql.BookingOrderRepository;
+import com.nv.bookingservice.repositories.nosql.BookingOrderRepositoryCustom;
 import com.nv.bookingservice.repositories.nosql.LikeRepository;
 import com.nv.bookingservice.repositories.nosql.RegionCustomRepository;
 import com.nv.bookingservice.repositories.product.*;
@@ -105,7 +108,6 @@ public class ProductServiceImpl implements ProductService {
     private ProductPackageSurchargeRepository productPackageSurchargeRepository;
     @Resource
     private SurchargeRepository surchargeRepository;
-
     @Resource
     private ProductTypeLogicRepository productTypeLogicRepository;
     @Resource
@@ -158,6 +160,8 @@ public class ProductServiceImpl implements ProductService {
     private WardRepository wardRepository;
     @Resource
     private DayTimeOfPackageRepository dayTimeOfPackageRepository;
+    @Resource
+    private BookingOrderRepositoryCustom bookingOrderRepositoryCustom;
 
     private final Random random = new Random();
     @Autowired
@@ -175,7 +179,6 @@ public class ProductServiceImpl implements ProductService {
         ValidationUtils.validateTime( request.getTimeDay(),request.getTimeNight(), request.getStatus());
         ValidationUtils.validateText(request.getStatus(), request.getShortDescription(), ErrorCode.SHORT_DESCRIPTION_REQUIRED, null, 500, false);
         ValidationUtils.validate(request.getStatus(), request.getThumbnail(), ErrorCode.NOT_EMPTY, 1, ErrorCode.ONLY_ONE_FILE_IMAGE);
-        ValidationUtils.validate(request.getStatus(), request.getProductImagesDescription(), ErrorCode.PRODUCT_IMAGE_NOT_EMPTY, 20, ErrorCode.MAX_FILE_IMAGE_20);
         }
         ValidationUtils.validate(request.getStatus(), request.getProductPolicies(), ErrorCode.PRODUCT_POLICY_NOT_EMPTY, null, null);
         ValidationUtils.validate(request.getStatus(), request.getPackages(), ErrorCode.PRODUCT_PACKAGE_NOT_EMPTY, null, null);
@@ -185,14 +188,17 @@ public class ProductServiceImpl implements ProductService {
         product.setCode(request.getStatus() != 0 ? validateDto.getProductType() != null ? generateCode(now, validateDto.getProductType().getCode(), false) : null : null);
         product.setCreatedAt(now);
         product.setStatus(request.getStatus());
-        product.setIsShow(false);
-        for (String url : request.getThumbnail()) {
-            if (url != null && !url.trim().isEmpty()) {
-                String urlImage = url.substring(applicationConfig.getBucketTmp().length() + 1);
-                urlFile.add(urlImage);
+        product.setIsShow(true);
+        if(request.getThumbnail() != null){
+            for (String url : request.getThumbnail()) {
+                if (url != null && !url.trim().isEmpty()) {
+                    String urlImage = url.substring(applicationConfig.getBucketTmp().length() + 1);
+                    urlFile.add(urlImage);
+                }
             }
+            product.setThumbnail(String.join(",", urlFile));
         }
-        product.setThumbnail(String.join(",", urlFile));
+
 
         product = productRepository.save(product);
         Long productId = product.getId();
@@ -209,25 +215,27 @@ public class ProductServiceImpl implements ProductService {
                 }).toList();
 
         productLocationRepository.saveAll(locations);
+        if(request.getProductImagesDescription() != null){
+            List<ProductImagesDescription> images = request.getProductImagesDescription()
+                    .stream()
+                    .map(req -> {
+                        ProductImagesDescription img = modelMapper.map(req, ProductImagesDescription.class);
+                        img.setProductId(productId);
+                        img.setCreatedAt(now);
+                        img.setCreatedBy(request.getCreatedBy());
 
-        List<ProductImagesDescription> images = request.getProductImagesDescription()
-                .stream()
-                .map(req -> {
-                    ProductImagesDescription img = modelMapper.map(req, ProductImagesDescription.class);
-                    img.setProductId(productId);
-                    img.setCreatedAt(now);
-                    img.setCreatedBy(request.getCreatedBy());
+                        if (req.getUrl() != null && !req.getUrl().trim().isEmpty()) {
+                            String urlImage = req.getUrl()
+                                    .substring(applicationConfig.getBucketTmp().length() + 1);
+                            img.setUrl(urlImage);
+                            urlFile.add(urlImage);
+                        }
+                        return img;
+                    }).toList();
+            productImagesDescriptionRepository.saveAll(images);
+        }
 
-                    if (req.getUrl() != null && !req.getUrl().trim().isEmpty()) {
-                        String urlImage = req.getUrl()
-                                .substring(applicationConfig.getBucketTmp().length() + 1);
-                        img.setUrl(urlImage);
-                        urlFile.add(urlImage);
-                    }
-                    return img;
-                }).toList();
 
-        productImagesDescriptionRepository.saveAll(images);
 
         List<ProductPolicies> policies = request.getProductPolicies()
                 .stream()
@@ -377,7 +385,9 @@ public class ProductServiceImpl implements ProductService {
         if (status != 0 || productTypeId != null) {
             productType = productTypeRepository.findById(productTypeId)
                     .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND));
-
+            if (!List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(productType.getCode())) {
+                ValidationUtils.validate(request.getStatus(), request.getProductImagesDescription(), ErrorCode.PRODUCT_IMAGE_NOT_EMPTY, 20, ErrorCode.MAX_FILE_IMAGE_20);
+            }
             isTicketOrSpa = isTicketOrSpa(productType);
         }
 
@@ -471,6 +481,9 @@ public class ProductServiceImpl implements ProductService {
 
     private ProductElk getProductElk(Product product) {
         ProductElk elk = new ProductElk();
+        List<ProductLocation> locationList = productLocationRepository.findByProduct_Id(product.getId());
+        ProductType productType = productTypeRepository.findById(product.getProductTypeId()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND));
+        ContentElk contentElk = contentElkRepository.findById(locationList.getFirst().getIdLocation()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_LOCATION_NOT_FOUND));
         elk.setId(product.getId());
         elk.setName(product.getName());
         elk.setDescription(product.getDescription());
@@ -478,7 +491,11 @@ public class ProductServiceImpl implements ProductService {
         elk.setStatus(product.getStatus());
         elk.setIsShow(product.getIsShow());
         elk.setProductTypeId(product.getProductTypeId());
-        elk.setImage(product.getThumbnail());
+        if (List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(productType.getCode())) {
+            elk.setImage(contentElk.getLogo());
+        }else {
+            elk.setImage(product.getThumbnail());
+        }
         elk.setRun(0);
         elk.setTimeDay(product.getTimeDay());
         elk.setTimeNight(product.getTimeNight());
@@ -487,6 +504,9 @@ public class ProductServiceImpl implements ProductService {
 
     private void updateProductElk(Long productId) {
         Product product = productRepository.findById(productId).orElse(null);
+        List<ProductLocation> locationList = productLocationRepository.findByProduct_Id(product.getId());
+        ProductType productType = productTypeRepository.findById(product.getProductTypeId()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND));
+        ContentElk contentElk = contentElkRepository.findById(locationList.getFirst().getIdLocation()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_LOCATION_NOT_FOUND));
         if (product != null) {
             ProductElk productElk = productServiceElkRepository.findById(productId).orElse(null);
             if (productElk != null) {
@@ -497,7 +517,11 @@ public class ProductServiceImpl implements ProductService {
                 productElk.setShortDescription(product.getShortDescription());
                 productElk.setDescription(product.getDescription());
                 productElk.setStatus(product.getStatus());
-                productElk.setImage(product.getThumbnail());
+                if (List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(productType.getCode())) {
+                    productElk.setImage(contentElk.getLogo());
+                }else {
+                    productElk.setImage(product.getThumbnail());
+                }
                 productElk.setTimeDay(product.getTimeDay());
                 productElk.setTimeNight(product.getTimeNight());
                 findLocationOfProduct(product, productElk);
@@ -2203,5 +2227,13 @@ public class ProductServiceImpl implements ProductService {
 
         List<ProductElk> productElk = productServiceElkRepositoryCustom.getListProductByIds(productIds, pageable);
         return resultProductInspirationPlaces(productElk);
+    }
+
+    @Override
+    public UnratedProductView getUnratedProduct(Pageable pageable) {
+        List<BookingOrder> orders = bookingOrderRepositoryCustom.getListPaidOrders(pageable);
+
+
+        return null;
     }
 }

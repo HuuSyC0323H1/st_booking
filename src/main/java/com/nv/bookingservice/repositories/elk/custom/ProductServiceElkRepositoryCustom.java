@@ -67,6 +67,8 @@ public class ProductServiceElkRepositoryCustom {
         BoolQuery.Builder query = new BoolQuery.Builder();
         query.filter(f -> f.terms(t -> t.field("id").terms(ts -> ts.value(ids.stream().map(FieldValue::of).toList()))));
         query.must(m -> m.term(t -> t.field(Constant.KeyAvailable.FIELD_STATUS).value(2)));
+        query.must(m -> m.term(t -> t.field(Constant.KeyAvailable.FIELD_IS_SHOW).value(true)));
+        query.must(m->m.term(t -> t.field(Constant.KeyAvailable.FIELD_RUN).value(1)));
         return queryElkQuery(query.build(), pageable);
     }
 
