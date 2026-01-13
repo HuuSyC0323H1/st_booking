@@ -13,9 +13,13 @@ import java.util.Set;
 @Repository
 public interface ProductPackageProgramStagesRepository extends JpaRepository<ProductPackageProgramStages, Long> {
 
-    @Query(value = """
-        SELECT DISTINCT ppps FROM ProductPackageProgramStages ppps WHERE ppps.id IN :programStageIds
-    """)
+    @Query("""
+    SELECT DISTINCT ppps
+    FROM ProductPackageProgramStages ppps
+    JOIN ppps.productPackage pp
+    WHERE ppps.id IN :programStageIds
+      AND pp.isShow = true
+""")
     List<ProductPackageProgramStages> findAllByIdIn(Set<Long> programStageIds);
 
     @Transactional
