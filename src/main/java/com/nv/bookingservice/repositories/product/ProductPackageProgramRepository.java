@@ -99,9 +99,10 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
     @Query("""
                 SELECT COUNT(p)
                 FROM ProductPackageProgram p
-                WHERE p.productId = :productId
+                WHERE p.product.id = :productId
                   AND p.status = 2
             """)
     long countRunningProgramByProduct(@Param("productId") Long productId);
+
 
 }
