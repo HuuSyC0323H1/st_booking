@@ -179,6 +179,7 @@ public class ProductServiceImpl implements ProductService {
         ValidationUtils.validateTime( request.getTimeDay(),request.getTimeNight(), request.getStatus());
         ValidationUtils.validateText(request.getStatus(), request.getShortDescription(), ErrorCode.SHORT_DESCRIPTION_REQUIRED, null, 500, false);
         ValidationUtils.validate(request.getStatus(), request.getThumbnail(), ErrorCode.NOT_EMPTY, 1, ErrorCode.ONLY_ONE_FILE_IMAGE);
+        ValidationUtils.validate(request.getStatus(), request.getProductImagesDescription(), ErrorCode.PRODUCT_IMAGE_NOT_EMPTY, 20, ErrorCode.MAX_FILE_IMAGE_20);
         }
         ValidationUtils.validate(request.getStatus(), request.getProductPolicies(), ErrorCode.PRODUCT_POLICY_NOT_EMPTY, null, null);
         ValidationUtils.validate(request.getStatus(), request.getPackages(), ErrorCode.PRODUCT_PACKAGE_NOT_EMPTY, null, null);
@@ -188,17 +189,14 @@ public class ProductServiceImpl implements ProductService {
         product.setCode(request.getStatus() != 0 ? validateDto.getProductType() != null ? generateCode(now, validateDto.getProductType().getCode(), false) : null : null);
         product.setCreatedAt(now);
         product.setStatus(request.getStatus());
-        product.setIsShow(true);
-        if(request.getThumbnail() != null){
-            for (String url : request.getThumbnail()) {
-                if (url != null && !url.trim().isEmpty()) {
-                    String urlImage = url.substring(applicationConfig.getBucketTmp().length() + 1);
-                    urlFile.add(urlImage);
-                }
+        product.setIsShow(false);
+        for (String url : request.getThumbnail()) {
+            if (url != null && !url.trim().isEmpty()) {
+                String urlImage = url.substring(applicationConfig.getBucketTmp().length() + 1);
+                urlFile.add(urlImage);
             }
-            product.setThumbnail(String.join(",", urlFile));
         }
-
+        product.setThumbnail(String.join(",", urlFile));
 
         product = productRepository.save(product);
         Long productId = product.getId();
@@ -608,17 +606,17 @@ public class ProductServiceImpl implements ProductService {
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
         if (request.getStatus() != 0) {
-            boolean productTicketAndSpa;
-            if (List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(product.getProductType().getCode())) {
-                productTicketAndSpa = true;
-                if (request.getProductLocations().size() > 1) throw new NVException(ErrorCode.ONLY_ONE_POINT_ASSIGNED);
-            } else productTicketAndSpa = false;
-            ValidationUtils.validate(request.getStatus(), request.getThumbnail(), ErrorCode.NOT_EMPTY, 1, ErrorCode.ONLY_ONE_FILE_IMAGE);
-            ValidationUtils.validate(request.getStatus(), request.getPackages(), ErrorCode.PRODUCT_PACKAGE_NOT_EMPTY, null, null);
-            validateProductPackages(request.getStatus(), request.getPackages(), productTicketAndSpa);
-            ValidationUtils.validate(request.getStatus(), request.getProductLocations(), ErrorCode.PRODUCT_LOCATION_NOT_EMPTY, null, null);
-            ValidationUtils.validate(request.getStatus(), request.getProductImagesDescription(), ErrorCode.PRODUCT_IMAGE_NOT_EMPTY, 20, ErrorCode.MAX_FILE_IMAGE_20);
+            boolean isTicketOnsen = productTypeLogicRepository.findTypeByProductTypeId(request.getProductTypeId()).equals("TICKET_ONSEN");
+            ValidationUtils.validateText(request.getStatus(), request.getName(), ErrorCode.PRODUCT_NAME_REQUIRED, ErrorCode.PRODUCT_NAME_INVALID_FORMAT, 255, true);
+            if (!isTicketOnsen) {
+                ValidationUtils.validateTime( request.getTimeDay(),request.getTimeNight(), request.getStatus());
+                ValidationUtils.validateText(request.getStatus(), request.getShortDescription(), ErrorCode.SHORT_DESCRIPTION_REQUIRED, null, 500, false);
+                ValidationUtils.validate(request.getStatus(), request.getThumbnail(), ErrorCode.NOT_EMPTY, 1, ErrorCode.ONLY_ONE_FILE_IMAGE);
+                ValidationUtils.validate(request.getStatus(), request.getProductImagesDescription(), ErrorCode.PRODUCT_IMAGE_NOT_EMPTY, 20, ErrorCode.MAX_FILE_IMAGE_20);
+            }
             ValidationUtils.validate(request.getStatus(), request.getProductPolicies(), ErrorCode.PRODUCT_POLICY_NOT_EMPTY, null, null);
+            ValidationUtils.validate(request.getStatus(), request.getPackages(), ErrorCode.PRODUCT_PACKAGE_NOT_EMPTY, null, null);
+            ValidationUtils.validateStatus(request.getStatus(), ErrorCode.PRODUCT_STATUS_REQUIRED);
         }
         LocalDateTime now = LocalDateTime.now();
         updateBasicInfo(product, request, now);
@@ -710,8 +708,8 @@ public class ProductServiceImpl implements ProductService {
 
         if (request.getStatus() != null)
             product.setStatus(request.getStatus());
-
         product.setUpdatedAt(now);
+        product.setIsShow(false);
         product.setUpdatedBy(request.getCreatedBy());
         productRepository.save(product);
     }
@@ -898,11 +896,13 @@ public class ProductServiceImpl implements ProductService {
             pkg.setProductId(productId);
             pkg.setCode(generateCode(now, request.getProductTypeCode(), true));
             pkg.setCreatedAt(now);
+            pkg.setIsShow(false);
             pkg.setCreatedBy(request.getCreatedBy());
         } else {
             pkg = productPackageRepository.findById(f.getId())
                     .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_PACKAGE_NOT_FOUND));
             pkg.setUpdatedAt(now);
+            pkg.setIsShow(false);
             pkg.setUpdatedBy(request.getCreatedBy());
         }
 
