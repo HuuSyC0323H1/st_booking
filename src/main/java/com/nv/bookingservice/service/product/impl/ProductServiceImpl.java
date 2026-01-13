@@ -105,6 +105,9 @@ public class ProductServiceImpl implements ProductService {
     private ProductPackageSurchargeRepository productPackageSurchargeRepository;
     @Resource
     private SurchargeRepository surchargeRepository;
+
+    @Resource
+    private ProductTypeLogicRepository productTypeLogicRepository;
     @Resource
     private ObjectRepository objectRepository;
     @Resource
@@ -166,23 +169,23 @@ public class ProductServiceImpl implements ProductService {
         log.info("Create product {}", request);
         LocalDateTime now = LocalDateTime.now();
         List<String> urlFile = new ArrayList<>();
-
+        boolean isTicketOnsen = productTypeLogicRepository.findTypeByProductTypeId(request.getProductTypeId()).equals("TICKET_ONSEN");
         ValidationUtils.validateText(request.getStatus(), request.getName(), ErrorCode.PRODUCT_NAME_REQUIRED, ErrorCode.PRODUCT_NAME_INVALID_FORMAT, 255, true);
+        if (!isTicketOnsen) {
         ValidationUtils.validateTime( request.getTimeDay(),request.getTimeNight(), request.getStatus());
         ValidationUtils.validateText(request.getStatus(), request.getShortDescription(), ErrorCode.SHORT_DESCRIPTION_REQUIRED, null, 500, false);
         ValidationUtils.validate(request.getStatus(), request.getThumbnail(), ErrorCode.NOT_EMPTY, 1, ErrorCode.ONLY_ONE_FILE_IMAGE);
         ValidationUtils.validate(request.getStatus(), request.getProductImagesDescription(), ErrorCode.PRODUCT_IMAGE_NOT_EMPTY, 20, ErrorCode.MAX_FILE_IMAGE_20);
+        }
         ValidationUtils.validate(request.getStatus(), request.getProductPolicies(), ErrorCode.PRODUCT_POLICY_NOT_EMPTY, null, null);
         ValidationUtils.validate(request.getStatus(), request.getPackages(), ErrorCode.PRODUCT_PACKAGE_NOT_EMPTY, null, null);
         ValidationUtils.validateStatus(request.getStatus(), ErrorCode.PRODUCT_STATUS_REQUIRED);
         ValidateDto validateDto = validateNew(request);
-
         Product product = modelMapper.map(request, Product.class);
-
         product.setCode(request.getStatus() != 0 ? validateDto.getProductType() != null ? generateCode(now, validateDto.getProductType().getCode(), false) : null : null);
         product.setCreatedAt(now);
         product.setStatus(request.getStatus());
-        product.setIsShow(true);
+        product.setIsShow(false);
         for (String url : request.getThumbnail()) {
             if (url != null && !url.trim().isEmpty()) {
                 String urlImage = url.substring(applicationConfig.getBucketTmp().length() + 1);
@@ -268,7 +271,7 @@ public class ProductServiceImpl implements ProductService {
             ProductPackage productPackage = modelMapper.map(packageForm, ProductPackage.class);
             productPackage.setCode(request.getStatus() != 0 ? generateCode(now, validateDto.getProductType().getCode(), true) : null);
             productPackage.setProductId(productId);
-            productPackage.setIsShow(true);
+            productPackage.setIsShow(false);
             productPackage.setCreatedAt(now);
             productPackage.setCreatedBy(request.getCreatedBy());
 
