@@ -150,4 +150,13 @@ public class WebProductController {
     public ResponseObject getFavoritesList(Pageable pageable, HttpServletRequest request){
         return new ResponseObject(productService.getFavoritesList(pageable, request));
     }
+
+    @GetMapping("unrated-product")
+    @Operation(
+            summary = "API danh sách dịch vụ chưa đánh giá",
+            description = "API danh sách dịch vụ chưa đánh giá"
+    )
+    public ResponseObject getUnratedProduct(Pageable pageable){
+        return new ResponseObject(productService.getUnratedProduct(pageable));
+    }
 }

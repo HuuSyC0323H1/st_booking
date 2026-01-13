@@ -2,6 +2,7 @@ package com.nv.bookingservice.repositories.nosql;
 
 
 import com.nv.bookingservice.model.document.BookingOrder;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.mongodb.repository.MongoRepository;
 import org.springframework.stereotype.Repository;
 
@@ -28,6 +29,5 @@ public interface BookingOrderRepository extends MongoRepository<BookingOrder, St
     List<BookingOrder> findByOrderStatusAndPaymentDeadlineBefore(String orderStatus, LocalDateTime time);
 
     List<BookingOrder> findByOrderStatusAndCreatedAtBefore(String orderStatus, LocalDateTime time);
-
 
 }
