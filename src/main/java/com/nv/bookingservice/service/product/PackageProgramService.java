@@ -9,7 +9,5 @@ public interface PackageProgramService {
 
     Boolean openSale(ProgramAdminApproveForm request);
 
-    Boolean verifyopenSale(Long id);
-
     Boolean stopProgram(@Valid ApproveForm request);
 }

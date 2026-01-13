@@ -22,6 +22,7 @@ import com.nv.bookingservice.repositories.product.ProductPackageProgramRepositor
 import com.nv.bookingservice.repositories.product.ProductRepository;
 import com.nv.bookingservice.service.MailService;
 import com.nv.bookingservice.service.product.PackageProgramService;
+import com.nv.bookingservice.utils.SecurityUtils;
 import io.micrometer.common.util.StringUtils;
 import jakarta.annotation.Resource;
 import jakarta.transaction.Transactional;
@@ -107,6 +108,7 @@ public class PackageProgramServiceImpl implements PackageProgramService {
     @Transactional
     public Boolean openSale(ProgramAdminApproveForm request) {
         Product product = productRepository.getDetail(request.getId().intValue());
+        String uuidAccount = SecurityUtils.getUuidKeycloak();
         if (product == null) {
             throw new NVException(ErrorCode.PRODUCT_NOT_FOUND);
         }
@@ -130,7 +132,7 @@ public class PackageProgramServiceImpl implements PackageProgramService {
                     feeForm.getId(),
                     productId,
                     feeForm.getPlatformFee(),
-                    "admin"
+                    uuidAccount
             );
 
             if (updated == 0) {
@@ -139,7 +141,6 @@ public class PackageProgramServiceImpl implements PackageProgramService {
         }
         return true;
     }
-
 
     public void sendNotificationSubmitForApproval(Product product, ProductPackageProgram program, ApproveForm request) {
         String mailType = getMailType(program);
@@ -189,7 +190,6 @@ public class PackageProgramServiceImpl implements PackageProgramService {
         return mailType;
     }
 
-    @Override
     public Boolean verifyopenSale(Long programId) {
         ProductPackageProgram program = productPackageProgramRepository.findById(programId).orElseThrow(() -> new NVException(ErrorCode.PROGRAM_NOT_FOUND));
         List<Long> stageIdsFinal = program.getProductPackageProgramStageList()
