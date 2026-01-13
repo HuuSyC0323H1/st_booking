@@ -4,6 +4,7 @@ import com.nv.bookingservice.api.forms.product.ApproveForm;
 import com.nv.bookingservice.api.forms.product.ProgramAdminApproveForm;
 import com.nv.bookingservice.api.view.user.UserMerchantInfoRes;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
+import com.nv.bookingservice.infrastructure.constants.Constant;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import com.nv.bookingservice.infrastructure.constants.MailType;
 import com.nv.bookingservice.infrastructure.constants.ProgramStatus;
@@ -91,7 +92,20 @@ public class PackageProgramServiceImpl implements PackageProgramService {
         program.setUpdatedAt(LocalDateTime.now());
         productPackageProgramRepository.save(program);
         updateRunProductElk(product.getId());
-        sendNotificationSubmitForApproval(product, program, request);
+        boolean shouldSendNotify = true;
+        String accountUuid = product.getCreatedBy();
+        if (org.apache.commons.lang3.StringUtils.isNotBlank(accountUuid)) {
+            UserMerchantInfoRes userInfo = userProxy.getUserByUuid(accountUuid);
+            if (userInfo != null) {
+                Integer typeRole = userInfo.getTypeRole();
+                if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
+                    shouldSendNotify = false;
+                }
+            }
+        }
+        if (shouldSendNotify) {
+            sendNotificationSubmitForApproval(product, program, request);
+        }
         return true;
     }
 
@@ -158,7 +172,7 @@ public class PackageProgramServiceImpl implements PackageProgramService {
                 product.getName(),
                 request,
                 program.getCode(),
-                merchant.getMerchant().getNameBusiness(),
+                merchant.getMerchant().getName(),
                 null,
                 applicationConfig.getToolUrl() + "/programs/edit/" + program.getId()
         );

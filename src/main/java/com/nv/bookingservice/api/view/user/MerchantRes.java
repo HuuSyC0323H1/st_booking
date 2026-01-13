@@ -11,5 +11,5 @@ import lombok.NoArgsConstructor;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class MerchantRes {
 
-    private String nameBusiness;
+    private String name;
 }
