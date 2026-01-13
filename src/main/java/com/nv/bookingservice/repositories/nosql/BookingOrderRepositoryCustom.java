@@ -5,12 +5,14 @@ import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
 import com.nv.bookingservice.model.document.BookingOrder;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.bson.Document;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.aggregation.Aggregation;
+import org.springframework.data.mongodb.core.aggregation.AggregationResults;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
@@ -19,7 +21,9 @@ import org.springframework.stereotype.Repository;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * @author Tieppv
@@ -87,29 +91,44 @@ public class BookingOrderRepositoryCustom {
         log.info("Updated Completed Order: {}", result.getModifiedCount());
     }
 
-    public List<BookingOrder> getListPaidOrders(Pageable pageable) {
-        Criteria criteria = Criteria.where(ORDER_STATUS_FIELD)
-                .is(BookingOrderStatus.PAID.getValue());
-//        Aggregation aggregation = Aggregation.newAggregation(
-//                Aggregation.match(criteria),
-//                Aggregation.unwind("more_info.orders"),
-//                Aggregation.sort(Sort.Direction.DESC, "createdAt")
-//                Aggregation.facet()
-//                        .and(
-//                                Aggregation.skip(pageable.getOffset()),
-//                                Aggregation.limit(pageable.getPageSize()),
-//
-//                                // [THAY ĐỔI 2]: Lấy productId từ bên trong object "orders"
-//                                // Cú pháp: "fieldCha.fieldCon"
-//                                Aggregation.project()
-//                                        .and("orders.productId").as("targetId") // Đổi tên thành targetId cho gọn
-//                        ).as("pagedData")
-//                        .and(
-//                                Aggregation.count().as("totalCount")
-//                        ).as("totalStats")
-//        );
-//
-//        return mongoTemplate.find(query, BookingOrder.class);
-        return new ArrayList<>();
+    public List<Long> getListPaidOrders(Long userId, Pageable pageable) {
+        Criteria matchOrderCriteria = Criteria.where(ORDER_STATUS_FIELD)
+                .is(BookingOrderStatus.COMPLETED.getValue())
+                .and("user_id").is(userId);
+
+        Aggregation aggregation = Aggregation.newAggregation(
+                Aggregation.match(matchOrderCriteria),
+                Aggregation.unwind("more_info.orders"),
+                Aggregation.match(Criteria.where("more_info.orders.is_rate").ne(true)),
+                Aggregation.sort(Sort.Direction.DESC, "createdAt"),
+                Aggregation.facet()
+                        .and(
+                                Aggregation.skip(pageable.getOffset()),
+                                Aggregation.limit(pageable.getPageSize()),
+                                Aggregation.project()
+                                        .and("more_info.orders.productId").as("targetId")
+                        ).as("pagedData")
+                        .and(
+                                Aggregation.count().as("totalCount")
+                        ).as("totalStats")
+        );
+
+        AggregationResults<Document> results = mongoTemplate.aggregate(aggregation, BookingOrder.class, Document.class);
+        Document resultDoc = results.getUniqueMappedResult();
+        List<Document> pagedData = (List<Document>) resultDoc.get("pagedData");
+
+        if (pagedData == null || pagedData.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        return pagedData.stream()
+                .map(doc -> {
+                    Object id = doc.get("targetId");
+                    if (id instanceof Integer) {
+                        return ((Integer) id).longValue();
+                    }
+                    return (Long) id;
+                })
+                .collect(Collectors.toList());
     }
 }

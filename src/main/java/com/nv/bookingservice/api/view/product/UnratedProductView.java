@@ -6,6 +6,5 @@ import lombok.Data;
 public class UnratedProductView {
     private Long id;
     private String name;
-    private String code;
     private String imageUrl;
 }
