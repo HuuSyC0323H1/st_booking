@@ -70,9 +70,14 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
     @Query(value = """
                 SELECT DISTINCT dtop.*
                 FROM product_package_program ppp
-                Join product_package_program_stages ppps on ppps.id_product_package_program = ppp.id
-                JOIN day_time_of_package dtop ON dtop.id_product_package_program_stage = ppps.id
+                JOIN product_package_program_stages ppps
+                    ON ppps.id_product_package_program = ppp.id
+                JOIN product_package pp
+                    ON pp.id = ppps.id_product_package
+                JOIN day_time_of_package dtop
+                    ON dtop.id_product_package_program_stage = ppps.id
                 WHERE ppp.status = 2
+                  AND pp.is_show = true
                   AND ppp.id_product = :productId
                   AND :date BETWEEN dtop.start_date AND dtop.end_date
             """, nativeQuery = true)
@@ -80,6 +85,7 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
             @Param("productId") Long productId,
             @Param("date") LocalDate date
     );
+
 
     @Query(value = """
             SELECT DISTINCT ppp FROM ProductPackageProgram ppp WHERE ppp.id IN :productPackageProgramIds
@@ -91,11 +97,11 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
     Long countProductPackageProgramByStatus(int i);
 
     @Query("""
-    SELECT COUNT(p)
-    FROM ProductPackageProgram p
-    WHERE p.productId = :productId
-      AND p.status = 2
-""")
+                SELECT COUNT(p)
+                FROM ProductPackageProgram p
+                WHERE p.productId = :productId
+                  AND p.status = 2
+            """)
     long countRunningProgramByProduct(@Param("productId") Long productId);
 
 }
