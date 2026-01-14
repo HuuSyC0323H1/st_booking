@@ -77,25 +77,25 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     Page<Product> searchRandom(Pageable pageable);
 
     @Query("""
-SELECT DISTINCT p
-FROM Product p
-LEFT JOIN ProductType pt ON pt.id = p.productTypeId
-LEFT JOIN ProductTypeLogic ptl ON ptl.id = pt.productTypeLogicId
-WHERE
-    (
-        :keyword IS NULL
-        OR LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
-        OR LOWER(p.code) LIKE LOWER(CONCAT('%', :keyword, '%'))
-    )
-AND (:status IS NULL OR p.status = :status)
-AND (
-    (:startDate IS NULL OR p.createdAt >= :startDate)
-    AND (:endDate IS NULL OR p.createdAt <= :endDate)
-)
-AND (:code IS NULL OR LOWER(pt.code) = LOWER(:code))
-AND (:type IS NULL OR LOWER(ptl.type) = LOWER(:type))
-AND (:uuidAccount IS NULL OR p.createdBy= :uuidAccount)
-""")
+            SELECT DISTINCT p
+            FROM Product p
+            LEFT JOIN ProductType pt ON pt.id = p.productTypeId
+            LEFT JOIN ProductTypeLogic ptl ON ptl.id = pt.productTypeLogicId
+            WHERE
+                (
+                    :keyword IS NULL
+                    OR LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                    OR LOWER(p.code) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                )
+            AND (:status IS NULL OR p.status = :status)
+            AND (
+                (:startDate IS NULL OR p.createdAt >= :startDate)
+                AND (:endDate IS NULL OR p.createdAt <= :endDate)
+            )
+            AND (:code IS NULL OR LOWER(pt.code) = LOWER(:code))
+            AND (:type IS NULL OR LOWER(ptl.type) = LOWER(:type))
+            AND (:uuidAccount IS NULL OR p.createdBy= :uuidAccount)
+            """)
     Page<Product> searchProductTool(
             @Param("keyword") String keyword,
             @Param("startDate") LocalDateTime startDate,
@@ -144,8 +144,14 @@ WHERE p.createdBy = :uuidAccount
 
     @Query("""
     select p from Product p
-    """)
-    List<Product> getAll(Pageable pageable);
+    where (:name is null or lower(p.name) like lower(concat('%', :name, '%')))
+    and (:type is null or p.productTypeId = :type)
+    and (:status is null or p.status = :status)
+""")
+    List<Product> getAll(@Param("name") String name,
+                         @Param("type") Long type,
+                         @Param("status") Integer status,
+                         Pageable pageable);
 
     @Query("""
     SELECT DISTINCT p FROM Product p JOIN ProductPackage pk ON pk.productId = p.id
