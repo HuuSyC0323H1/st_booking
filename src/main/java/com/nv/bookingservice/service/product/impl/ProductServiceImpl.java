@@ -718,9 +718,16 @@ public class ProductServiceImpl implements ProductService {
             }
             product.setThumbnail(String.join(",", urls));
         }
-
-        if (request.getStatus() != null)
-            product.setStatus(request.getStatus());
+        if (request.getStatus() != null) product.setStatus(request.getStatus());
+        if (StringUtils.isBlank(product.getCode())) {
+            if (request.getProductTypeId() != null) {
+                ProductType productType = productTypeRepository
+                        .findById(request.getProductTypeId())
+                        .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND));
+                String newCode = generateCode(now, productType.getCode(), false);
+                product.setCode(newCode);
+            }
+        }
         product.setCreatedAt(now);
         product.setIsShow(false);
         product.setUpdatedBy(request.getCreatedBy());
@@ -1077,14 +1084,20 @@ public class ProductServiceImpl implements ProductService {
         log.info("Synced {} products to ELK (isShow={})", elks.size(), isShow);
     }
 
-
     @Override
     public DetailProductViewTool getDetailProductTool(Long id) {
         Product product = productRepository.findById(id).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
         DetailProductViewTool view = modelMapper.map(product, DetailProductViewTool.class);
-        if (product.getThumbnail() != null) {
-            List<String> thumbnail = List.of(Arrays.stream(product.getThumbnail().split(",")).map(st -> applicationConfig.getBucketService() + "/" + st).toArray(String[]::new));
-            view.setThumbnail(thumbnail);
+        view.setThumbnail(Collections.emptyList());
+        if (StringUtils.isNotBlank(product.getThumbnail())) {
+            List<String> thumbnail = Arrays.stream(product.getThumbnail().split(","))
+                    .map(String::trim)
+                    .filter(StringUtils::isNotBlank)
+                    .map(st -> applicationConfig.getBucketService() + "/" + st)
+                    .toList();
+            if (!thumbnail.isEmpty()) {
+                view.setThumbnail(thumbnail);
+            }
         }
         List<ProductLocationView> locationViews =
                 productLocationRepository.findByProduct_Id(id)
