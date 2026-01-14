@@ -108,7 +108,9 @@ public class ProgramServiceImpl implements ProgramService {
         }
         Integer typeRole = SecurityUtils.getTypeRole();
         Integer isEditValue = Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole) ? 1 : 0;
-        productPackageProgram.setStartHour(String.join(",", programFormCreate.getHours()));
+        if(programFormCreate.getHours()!= null){
+            productPackageProgram.setStartHour(String.join(",", programFormCreate.getHours()));
+        }
         if (programFormCreate.getProgramForms() != null) {
             List<ProductPackageProgramStages> allStages = new ArrayList<>();
             for (ProgramForm programForm : programForms) {
@@ -216,7 +218,7 @@ public class ProgramServiceImpl implements ProgramService {
             }
             productPackageProgram.setProductPackageProgramStageList(allStages);
             productPackageProgramRepository.save(productPackageProgram);
-            if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
+            if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole) && programFormCreate.getStatus()!= 0) {
                 productPackageProgram.setStatus(2);
                 productPackageProgram.setUpdatedAt(now);
                 productPackageProgramRepository.save(productPackageProgram);

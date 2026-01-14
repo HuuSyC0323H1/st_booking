@@ -1647,6 +1647,9 @@ public class ProductServiceImpl implements ProductService {
                 && StringUtils.isBlank(request.getReason())) {
             throw new NVException(ErrorCode.REASON_REQUIRED);
         }
+        if(newStatus==ProductStatus.APPROVED){
+            product.setIsShow(true);
+        }
         product.setStatus(newStatus.getStatus());
         productRepository.saveAndFlush(product);
         boolean shouldSendNotify = true;
