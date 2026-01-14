@@ -449,23 +449,32 @@ public class ProductServiceImpl implements ProductService {
 
     // Cập nhật product lên elk
     private void pushProductElk(Integer type, Long productId) {
-        CompletableFuture.runAsync(() -> {
+        Runnable asyncTask = () -> CompletableFuture.runAsync(() -> {
             try {
                 switch (type) {
-                    // Tạo mới product trên elk
                     case 1 -> createProductElk(productId);
-                    // Cập nhật thông tin product trên elk
                     case 2 -> updateProductElk(productId);
-                    // Cập nhật trạng thái product trên elk
                     case 3 -> updateStatusProductElk(productId);
-                    // Cập nhật ẩn hiện product trên elk
                     case 4 -> updateHideProductElk(productId);
-                    default -> log.info("");
+                    default -> log.info("Unknown type: {}", type);
                 }
             } catch (Exception e) {
                 log.error("Push product failed: {} - {}", type, productId, e);
             }
         }, threadPoolExecutor);
+
+        //Nếu đang trong Transaction thì đợi Commit xong mới chạy
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    asyncTask.run();
+                }
+            });
+        } else {
+            // Nếu không có transaction thì chạy luôn
+            asyncTask.run();
+        }
     }
 
     private void createProductElk(Long productId) {
