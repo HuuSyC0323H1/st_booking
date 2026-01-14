@@ -47,6 +47,8 @@ public interface ProductService {
             Pageable pageable
     );
 
+    Page<ProductListItemSelect> listProductItemSelect(String name, Long type, Pageable pageable);
+
     Page<ProductTypeView> listProductType(String type, Pageable pageable);
 
     void deleteProduct(Long id);
@@ -58,7 +60,6 @@ public interface ProductService {
 
     Boolean approveProduct(@Valid ApproveForm request);
 
-    Page<ProductListItemSelect> listProductItemSelect(Pageable pageable);
 
     void updateInfoProduct(UpdateRateMessage message);
 

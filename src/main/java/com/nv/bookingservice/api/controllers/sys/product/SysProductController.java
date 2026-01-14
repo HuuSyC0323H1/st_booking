@@ -70,8 +70,10 @@ public class SysProductController {
 
     @GetMapping("/list/item")
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE)")
-    public ResponseObject getProductListItem(Pageable pageable){
-        return new ResponseObject(productService.listProductItemSelect(pageable));
+    public ResponseObject getProductListItem(@RequestParam(required = false) String name,
+                                             @RequestParam(required = false) Long type,
+                                             Pageable pageable){
+        return new ResponseObject(productService.listProductItemSelect(name,type, pageable));
     }
     @GetMapping("/list/productType")
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE)")
