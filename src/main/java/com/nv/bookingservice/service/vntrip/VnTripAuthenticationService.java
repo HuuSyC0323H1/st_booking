@@ -51,7 +51,7 @@ public class VnTripAuthenticationService {
 
     public AuthenticationResponse fetchInitialToken() {
         ResponseEntity<ResponseObject> response = executeRequestService
-                .executeGetRequest(applicationConfig.getExternalApiUrl() + ConstUrl.AUTHENTICATION,
+                .executeGetRequest(applicationConfig.getInternalUrl() + ConstUrl.AUTHENTICATION,
                          null, ResponseObject.class);
         assert response.getBody() != null;
         return mapper.convertValue(response.getBody().getData(), AuthenticationResponse.class);
@@ -59,7 +59,7 @@ public class VnTripAuthenticationService {
 
     public AuthenticationResponse refresh(String refreshToken) {
         ResponseEntity<ResponseObject> response = executeRequestService
-                .executeGetRequest(applicationConfig.getExternalApiUrl() + ConstUrl.AUTHENTICATION_REFRESH_TOKEN +
+                .executeGetRequest(applicationConfig.getInternalUrl() + ConstUrl.AUTHENTICATION_REFRESH_TOKEN +
                                 "?refreshToken=" + refreshToken, null, ResponseObject.class);
         assert response.getBody() != null;
         return mapper.convertValue(response.getBody().getData(), AuthenticationResponse.class);

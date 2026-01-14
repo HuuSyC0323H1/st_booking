@@ -33,7 +33,7 @@ public class PartnerServiceImpl implements PartnerService {
             partnerView.setLogoUrl(p.getLogoUrl() != null ? applicationConfig.getCdnUrl() + p.getLogoUrl() : null);
 
             if(p.getRedirectUrl() != null && p.getRedirectUrl().startsWith("/api")) {
-                partnerView.setRedirectUrl(applicationConfig.getAppUrl() + p.getRedirectUrl());
+                partnerView.setRedirectUrl(applicationConfig.getBusinessUrl() + p.getRedirectUrl());
             } else {
                 partnerView.setRedirectUrl(p.getRedirectUrl() != null ? p.getRedirectUrl() : null);
             }

@@ -4,11 +4,11 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nv.bookingservice.api.view.ResponseObject;
+import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.utils.SecurityUtils;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.env.Environment;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.*;
@@ -33,18 +33,15 @@ import java.util.*;
 @Repository
 @Slf4j
 public class FileProxy {
-    @Value("${file.upload.url}")
-    private String fileUploadUrl;
 
-    @Value("${file.checksum.key}")
-    private String fileChecksumKey;
-
-    private static final String UPLOAD_IMAGE = "/uploadImage";
+    private static final String UPLOAD_IMAGE = "/api/v1/upload/S3-Upload";
 
     private RestTemplate restTemplate;
 
     @Resource
     private Environment env;
+    @Resource
+    private ApplicationConfig applicationConfig;
 
     @Resource
     ObjectMapper mapper = new ObjectMapper();
@@ -89,7 +86,7 @@ public class FileProxy {
                 new HttpEntity<>(body, headers);
 
         ResponseEntity<ResponseObject> response =
-                restTemplate.exchange(fileUploadUrl + UPLOAD_IMAGE, HttpMethod.POST, requestEntity, ResponseObject.class);
+                restTemplate.exchange(applicationConfig.getBusinessUrl() + UPLOAD_IMAGE, HttpMethod.POST, requestEntity, ResponseObject.class);
 
         ResponseObject responseObject = response.getBody();
         if (responseObject == null) return new ArrayList<>();
@@ -99,7 +96,7 @@ public class FileProxy {
 
     private String buildChecksum(MultipartFile file, String module) {
         String checksum = "null" + Objects.requireNonNull(file.getOriginalFilename()).toLowerCase().replace(" ", "_")
-                + "|" + 1 + "|" + module + fileChecksumKey;
+                + "|" + 1 + "|" + module + applicationConfig.getChesumPrivateKey();
         log.info("Checksum: {}", checksum);
         String sha256 = SecurityUtils.Sha256(checksum);
         log.info("Sha256: {}", sha256);
@@ -107,7 +104,7 @@ public class FileProxy {
     }
 
     public ResponseObject executePost(String path, Map<String, Object> body) {
-        String url = fileUploadUrl + path;
+        String url = applicationConfig.getBusinessUrl() + path;
         if (body == null) body = new HashMap<>();
 
         HttpEntity<Map<String, Object>> entity = new HttpEntity<>(body, buildHeaders());

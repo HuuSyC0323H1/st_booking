@@ -1,8 +1,6 @@
 package com.nv.bookingservice.infrastructure.proxy;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nv.bookingservice.api.forms.RequestForm;
 import com.nv.bookingservice.api.view.ResponseObject;
@@ -19,7 +17,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.*;
 import org.springframework.stereotype.Repository;
-import org.springframework.web.ErrorResponse;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestClientException;
@@ -50,6 +47,8 @@ public class UserProxy implements UserRepository {
     private static final String FIND_USER_BY_LIST_UUID = "/sys/v1/user-system/account/admins";
     private static final String FIND_USER_BY_UUID = "/sys/v1/user-system/account/detail-merchant/{uuid}";
     private static final String FIND_USER_ADMIN_TOOL = "/sys/v1/user-system/account/internal-admin-tool-tour";
+    private static final String GET_INFO_USER_SYSTEM = "/sys/v1/user-system/account/by-uuid";
+    private static final String GET_INFO_USER = "/api/v1/user/info";
 
 
     @Override
@@ -57,7 +56,7 @@ public class UserProxy implements UserRepository {
         HttpHeaders headers = new HttpHeaders();
         headers.add("Content-Type", "application/json");
         headers.add(applicationConfig.getTokenKey(), token);
-        return restTemplate.exchange(applicationConfig.getGetInfoUrl(), HttpMethod.GET, new HttpEntity<Object>(headers), ResponseObject.class).getBody();
+        return restTemplate.exchange(applicationConfig.getBusinessUrl() + GET_INFO_USER, HttpMethod.GET, new HttpEntity<Object>(headers), ResponseObject.class).getBody();
     }
 
     @Override
@@ -158,7 +157,7 @@ public class UserProxy implements UserRepository {
         try {
             ResponseEntity<ResponseObject> responseEntity =
                     restTemplate.exchange(
-                            applicationConfig.getUsersInfoUrl(),
+                            applicationConfig.getInternalUrl() + GET_INFO_USER_SYSTEM,
                             HttpMethod.POST,
                             request,
                             ResponseObject.class

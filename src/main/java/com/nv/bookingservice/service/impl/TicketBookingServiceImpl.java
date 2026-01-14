@@ -27,11 +27,13 @@ import com.nv.bookingservice.model.TicketSite;
 import com.nv.bookingservice.model.document.BookingOrder;
 import com.nv.bookingservice.model.document.Cart;
 import com.nv.bookingservice.model.document.PaymentLog;
+import com.nv.bookingservice.model.product.Product;
 import com.nv.bookingservice.repositories.CartRepository;
 import com.nv.bookingservice.repositories.PartnerMappingRepository;
 import com.nv.bookingservice.repositories.PaymentLogRepository;
 import com.nv.bookingservice.repositories.TicketSiteRepository;
 import com.nv.bookingservice.repositories.nosql.BookingOrderRepository;
+import com.nv.bookingservice.repositories.product.ProductRepository;
 import com.nv.bookingservice.service.*;
 import com.nv.bookingservice.service.ezcloud.TicketItemValidatorService;
 import com.nv.bookingservice.utils.PriceUtils;
@@ -92,6 +94,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     private static final String CHECK_IN_DATE = "checkInDate";
     private static final String TICKET_SITE = "TICKET_SITE";
     private final ModelMapper modelMapper;
+    private final ProductRepository productRepository;
 
     @Value("${ezcloud.markup.price.percent}")
     private String ezMarkupPricePercent;
@@ -257,6 +260,12 @@ public class TicketBookingServiceImpl implements TicketBookingService {
             moreInfo.put("invoice", request.getInvoice());
         }
         moreInfo.put("coupons", request.getCoupons());
+
+        Product product = productRepository.findById(request.getOrders().getFirst().getProductId()).orElse(null);
+        if (product != null) {
+            product.setBookingCount(product.getBookingCount() != null ? product.getBookingCount() + 1 : 1);
+            productRepository.save(product);
+        }
 
         return moreInfo;
     }

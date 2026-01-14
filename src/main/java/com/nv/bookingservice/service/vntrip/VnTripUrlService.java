@@ -61,7 +61,7 @@ public class VnTripUrlService {
         body.put("headers", buildHeaderQuery());
 
         ResponseEntity<ResponseObject> response = executeRequestService
-                .executePostRequest(applicationConfig.getExternalApiUrl() + ConstUrl.GET_URL_WEB_VIEW, body, null,
+                .executePostRequest(applicationConfig.getInternalUrl() + ConstUrl.GET_URL_WEB_VIEW, body, null,
                         ResponseObject.class);
 
         assert response.getBody() != null;

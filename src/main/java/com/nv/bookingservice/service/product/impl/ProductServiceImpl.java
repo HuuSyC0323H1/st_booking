@@ -21,7 +21,6 @@ import com.nv.bookingservice.infrastructure.security.JwtTokenUtil;
 import com.nv.bookingservice.model.MailTemplate;
 import com.nv.bookingservice.model.Province;
 import com.nv.bookingservice.model.Ward;
-import com.nv.bookingservice.model.document.BookingOrder;
 import com.nv.bookingservice.model.document.Content;
 import com.nv.bookingservice.model.document.Like;
 import com.nv.bookingservice.model.document.Region;
@@ -37,7 +36,6 @@ import com.nv.bookingservice.repositories.elk.ProductServiceElkRepository;
 import com.nv.bookingservice.repositories.elk.custom.ContentElkRepositoryCustom;
 import com.nv.bookingservice.repositories.elk.custom.ProductServiceElkRepositoryCustom;
 import com.nv.bookingservice.repositories.impl.DayTimeOfPackageSpec;
-import com.nv.bookingservice.repositories.nosql.BookingOrderRepository;
 import com.nv.bookingservice.repositories.nosql.BookingOrderRepositoryCustom;
 import com.nv.bookingservice.repositories.nosql.LikeRepository;
 import com.nv.bookingservice.repositories.nosql.RegionCustomRepository;
@@ -55,7 +53,6 @@ import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.modelmapper.ModelMapper;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.*;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
@@ -162,10 +159,10 @@ public class ProductServiceImpl implements ProductService {
     private DayTimeOfPackageRepository dayTimeOfPackageRepository;
     @Resource
     private BookingOrderRepositoryCustom bookingOrderRepositoryCustom;
+    @Resource
+    private LikeRepository likeRepository;
 
     private final Random random = new Random();
-    @Autowired
-    private LikeRepository likeRepository;
 
     @Override
     @Transactional
@@ -173,20 +170,12 @@ public class ProductServiceImpl implements ProductService {
         log.info("Create product {}", request);
         LocalDateTime now = LocalDateTime.now();
         List<String> urlFile = new ArrayList<>();
-        boolean isTicketOnsen = productTypeLogicRepository.findTypeByProductTypeId(request.getProductTypeId()).equals("TICKET_ONSEN");
-        ValidationUtils.validateText(request.getStatus(), request.getName(), ErrorCode.PRODUCT_NAME_REQUIRED, ErrorCode.PRODUCT_NAME_INVALID_FORMAT, 255, true);
-        if (!isTicketOnsen) {
-        ValidationUtils.validateTime( request.getTimeDay(),request.getTimeNight(), request.getStatus());
-        ValidationUtils.validateText(request.getStatus(), request.getShortDescription(), ErrorCode.SHORT_DESCRIPTION_REQUIRED, null, 500, false);
-        ValidationUtils.validate(request.getStatus(), request.getThumbnail(), ErrorCode.NOT_EMPTY, 1, ErrorCode.ONLY_ONE_FILE_IMAGE);
-        ValidationUtils.validate(request.getStatus(), request.getProductImagesDescription(), ErrorCode.PRODUCT_IMAGE_NOT_EMPTY, 20, ErrorCode.MAX_FILE_IMAGE_20);
-        }
-        ValidationUtils.validate(request.getStatus(), request.getProductPolicies(), ErrorCode.PRODUCT_POLICY_NOT_EMPTY, null, null);
-        ValidationUtils.validate(request.getStatus(), request.getPackages(), ErrorCode.PRODUCT_PACKAGE_NOT_EMPTY, null, null);
-        ValidationUtils.validateStatus(request.getStatus(), ErrorCode.PRODUCT_STATUS_REQUIRED);
-        ValidateDto validateDto = validateNew(request);
+
+        ValidateDto validateDto = validateCreateProduct(request, now);
+
         Product product = modelMapper.map(request, Product.class);
-        product.setCode(request.getStatus() != null ? validateDto.getProductType() != null ? generateCode(now, validateDto.getProductType().getCode(), false) : null : null);
+
+        product.setCode(validateDto.getCode());
         product.setCreatedAt(now);
         product.setStatus(request.getStatus());
         product.setIsShow(false);
@@ -213,7 +202,7 @@ public class ProductServiceImpl implements ProductService {
                 }).toList();
 
         productLocationRepository.saveAll(locations);
-        if(request.getProductImagesDescription() != null){
+        if (request.getProductImagesDescription() != null) {
             List<ProductImagesDescription> images = request.getProductImagesDescription()
                     .stream()
                     .map(req -> {
@@ -233,8 +222,6 @@ public class ProductServiceImpl implements ProductService {
             productImagesDescriptionRepository.saveAll(images);
         }
 
-
-
         List<ProductPolicies> policies = request.getProductPolicies()
                 .stream()
                 .map(t -> {
@@ -253,6 +240,129 @@ public class ProductServiceImpl implements ProductService {
 
         List<ProductPackage> productPackageList = new ArrayList<>();
 
+        mapProductPackageWhenCreateProduct(request, validateDto, productId, urlFile, productPackageList, now);
+
+        productPackageRepository.saveAll(productPackageList);
+        // Move files from tmp folder -> service
+        urlFile.forEach(url -> sendFileTransferProducer.sendToQueue(url, url, applicationConfig.getBucketTmp(), applicationConfig.getBucketService()));
+        //Gửi thông báo đến admin, nếu là admin thì duyệt luôn
+        Integer typeRole = SecurityUtils.getTypeRole();
+        if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole) && !Objects.equals(request.getStatus(), ProductStatus.DRAFT.getStatus())) {
+            product.setStatus(ProductStatus.APPROVED.getStatus());
+        } else {
+            notificationService.sendNotification(product, null, httpServletRequest, MailType.APPROVE_SERVICE.getCode());
+        }
+        if (!Objects.equals(request.getStatus(), ProductStatus.DRAFT.getStatus())) {
+            pushProductElk(1, productId);
+        }
+        return product;
+    }
+
+    private ValidateDto validateCreateProduct(ProductForm request, LocalDateTime now) {
+        ProductType productType = null;
+        boolean isTicketOrSpa = false;
+        String code = null;
+        String codePackage = null;
+        if (request.getProductTypeId() != null) {
+            productType = productTypeRepository.findById(request.getProductTypeId())
+                    .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND));
+            isTicketOrSpa = isTicketOrSpa(productType);
+        }
+
+        if (request.getStatus() != null && request.getStatus() != 0) {
+            if (!isTicketOrSpa) {
+                ValidationUtils.validateTime(request.getTimeDay(), request.getTimeNight(), request.getStatus());
+                ValidationUtils.validateText(request.getStatus(), request.getShortDescription(), ErrorCode.SHORT_DESCRIPTION_REQUIRED, null, 500, false);
+                ValidationUtils.validate(request.getStatus(), request.getThumbnail(), ErrorCode.NOT_EMPTY, 1, ErrorCode.ONLY_ONE_FILE_IMAGE);
+                ValidationUtils.validate(request.getStatus(), request.getProductImagesDescription(), ErrorCode.PRODUCT_IMAGE_NOT_EMPTY, 20, ErrorCode.MAX_FILE_IMAGE_20);
+            }
+            if (productType != null) {
+                code = generateCode(now, productType.getCode(), false);
+                codePackage = generateCode(now, productType.getCode(), true);
+            }
+        }
+
+        ValidationUtils.validateText(request.getStatus(), request.getName(), ErrorCode.PRODUCT_NAME_REQUIRED, ErrorCode.PRODUCT_NAME_INVALID_FORMAT, 255, true);
+        ValidationUtils.validate(request.getStatus(), request.getProductPolicies(), ErrorCode.PRODUCT_POLICY_NOT_EMPTY, null, null);
+        ValidationUtils.validate(request.getStatus(), request.getPackages(), ErrorCode.PRODUCT_PACKAGE_NOT_EMPTY, null, null);
+        ValidationUtils.validateStatus(request.getStatus(), ErrorCode.PRODUCT_STATUS_REQUIRED);
+        validateNew(request);
+
+        return ValidateDto.builder().isTicketOrSpa(isTicketOrSpa).code(code).codePackage(codePackage).build();
+    }
+
+    private void validateNew(ProductForm request) {
+
+        Integer status = request.getStatus();
+        Long productTypeId = request.getProductTypeId();
+
+        ProductType productType;
+        boolean isTicketOrSpa = false;
+
+        if (status != 0 || productTypeId != null) {
+            productType = productTypeRepository.findById(productTypeId)
+                    .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND));
+            if (!List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(productType.getCode())) {
+                ValidationUtils.validate(request.getStatus(), request.getProductImagesDescription(), ErrorCode.PRODUCT_IMAGE_NOT_EMPTY, 20, ErrorCode.MAX_FILE_IMAGE_20);
+            }
+            isTicketOrSpa = isTicketOrSpa(productType);
+        }
+
+        validateLocations(request.getProductLocations(), isTicketOrSpa);
+
+        if (status != 0) {
+            validateProductPackages(status, request.getPackages(), isTicketOrSpa);
+        } else {
+            if (productTypeId == null && !request.getPackages().isEmpty()) {
+                throw new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND);
+            }
+        }
+    }
+
+    private boolean isTicketOrSpa(ProductType productType) {
+        return List.of(
+                Constant.ProductType.TICKET,
+                Constant.ProductType.SPA
+        ).contains(productType.getCode());
+    }
+
+    private void validateLocations(List<?> locations, boolean isTicketOrSpa) {
+
+        if (locations == null) {
+            return;
+        }
+
+        if (isTicketOrSpa) {
+            if (locations.size() > 1) {
+                throw new NVException(ErrorCode.ONLY_ONE_POINT_ASSIGNED);
+            }
+        } else {
+            if (locations.size() > 10) {
+                throw new NVException(ErrorCode.SIZE_SCHEDULE_ALLOWABLE_LIMIT);
+            }
+        }
+    }
+
+    void validateProductPackages(Integer status, List<ProductPackageForm> packages, Boolean productTicketAndSpa) {
+        for (ProductPackageForm pkg : packages) {
+            if (Boolean.FALSE.equals(productTicketAndSpa)) {
+                ValidationUtils.validate(status, pkg.getUpPoints(), ErrorCode.PRODUCT_UP_POINT_NOT_EMPTY, null, null);
+                ValidationUtils.validate(status, pkg.getGroupPackageScheduleForms(), ErrorCode.GROUP_PACKAGE_SCHEDULE_NOT_EMPTY, null, null);
+
+                boolean checkFieldSchedule = pkg.getGroupPackageScheduleForms()
+                        .stream()
+                        .flatMap(g -> g.getPackageInfoScheduleForms().stream())
+                        .anyMatch(i -> StringUtils.isBlank(i.getAddress()) || i.getHours() == null);
+                if (Boolean.TRUE.equals(checkFieldSchedule)) {
+                    throw new NVException(ErrorCode.LACK_SCHEDULE_INFORMATION);
+                }
+            }
+
+            ValidationUtils.validate(status, pkg.getPackageObjectForms(), ErrorCode.PACKAGE_OBJECT_NOT_EMPTY, null, null);
+        }
+    }
+
+    private void mapProductPackageWhenCreateProduct(ProductForm request, ValidateDto validateDto, Long productId, List<String> urlFile, List<ProductPackage> productPackageList, LocalDateTime now) {
         for (ProductPackageForm packageForm : request.getPackages()) {
 
             if (CollectionUtils.isEmpty(packageForm.getPackageObjectForms()) && request.getStatus() != 0) {
@@ -275,7 +385,7 @@ public class ProductServiceImpl implements ProductService {
             }
 
             ProductPackage productPackage = modelMapper.map(packageForm, ProductPackage.class);
-            productPackage.setCode(request.getStatus() != null ? generateCode(now, validateDto.getProductType().getCode(), true) : null);
+            productPackage.setCode(validateDto.getCodePackage());
             productPackage.setProductId(productId);
             productPackage.setIsShow(false);
             productPackage.setCreatedAt(now);
@@ -356,96 +466,6 @@ public class ProductServiceImpl implements ProductService {
 
             productPackageList.add(productPackage);
         }
-
-        productPackageRepository.saveAll(productPackageList);
-        // Move files from tmp folder -> service
-        urlFile.forEach(url -> sendFileTransferProducer.sendToQueue(url, url, applicationConfig.getBucketTmp(), applicationConfig.getBucketService()));
-        //Gửi thông báo đến admin, nếu là admin thì duyệt luôn
-        Integer typeRole = SecurityUtils.getTypeRole();
-        if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole) && !Objects.equals(request.getStatus(), ProductStatus.DRAFT.getStatus())) {
-            product.setStatus(ProductStatus.APPROVED.getStatus());
-            product.setIsShow(true);
-        }
-        else {
-            notificationService.sendNotification(product, null, httpServletRequest, MailType.APPROVE_SERVICE.getCode());
-        }
-        if(!Objects.equals(request.getStatus(), ProductStatus.DRAFT.getStatus())){
-            pushProductElk(1, productId);
-        }
-        return product;
-    }
-
-    private ValidateDto validateNew(ProductForm request) {
-
-        Integer status = request.getStatus();
-        Long productTypeId = request.getProductTypeId();
-
-        ProductType productType = null;
-        boolean isTicketOrSpa = false;
-
-        if (status != 0 || productTypeId != null) {
-            productType = productTypeRepository.findById(productTypeId)
-                    .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND));
-            if (!List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(productType.getCode())) {
-                ValidationUtils.validate(request.getStatus(), request.getProductImagesDescription(), ErrorCode.PRODUCT_IMAGE_NOT_EMPTY, 20, ErrorCode.MAX_FILE_IMAGE_20);
-            }
-            isTicketOrSpa = isTicketOrSpa(productType);
-        }
-
-        validateLocations(request.getProductLocations(), isTicketOrSpa);
-
-        if (status != 0) {
-            validateProductPackages(status, request.getPackages(), isTicketOrSpa);
-        } else {
-            if (productTypeId == null && !request.getPackages().isEmpty()) {
-                throw new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND);
-            }
-        }
-
-        return ValidateDto.builder().isTicketOrSpa(isTicketOrSpa).productType(productType).build();
-    }
-
-    private boolean isTicketOrSpa(ProductType productType) {
-        return List.of(
-                Constant.ProductType.TICKET,
-                Constant.ProductType.SPA
-        ).contains(productType.getCode());
-    }
-
-    private void validateLocations(List<?> locations, boolean isTicketOrSpa) {
-
-        if (locations == null) {
-            return;
-        }
-
-        if (isTicketOrSpa) {
-            if (locations.size() > 1) {
-                throw new NVException(ErrorCode.ONLY_ONE_POINT_ASSIGNED);
-            }
-        } else {
-            if (locations.size() > 10) {
-                throw new NVException(ErrorCode.SIZE_SCHEDULE_ALLOWABLE_LIMIT);
-            }
-        }
-    }
-
-    void validateProductPackages(Integer status, List<ProductPackageForm> packages, Boolean productTicketAndSpa) {
-        for (ProductPackageForm pkg : packages) {
-            if (Boolean.FALSE.equals(productTicketAndSpa)) {
-                ValidationUtils.validate(status, pkg.getUpPoints(), ErrorCode.PRODUCT_UP_POINT_NOT_EMPTY, null, null);
-                ValidationUtils.validate(status, pkg.getGroupPackageScheduleForms(), ErrorCode.GROUP_PACKAGE_SCHEDULE_NOT_EMPTY, null, null);
-
-                boolean checkFieldSchedule = pkg.getGroupPackageScheduleForms()
-                        .stream()
-                        .flatMap(g -> g.getPackageInfoScheduleForms().stream())
-                        .anyMatch(i -> StringUtils.isBlank(i.getAddress()) || i.getHours() == null);
-                if (Boolean.TRUE.equals(checkFieldSchedule)) {
-                    throw new NVException(ErrorCode.LACK_SCHEDULE_INFORMATION);
-                }
-            }
-
-            ValidationUtils.validate(status, pkg.getPackageObjectForms(), ErrorCode.PACKAGE_OBJECT_NOT_EMPTY, null, null);
-        }
     }
 
     // Cập nhật product lên elk
@@ -453,9 +473,13 @@ public class ProductServiceImpl implements ProductService {
         Runnable asyncTask = () -> CompletableFuture.runAsync(() -> {
             try {
                 switch (type) {
+                    // Tạo mới product trên elk
                     case 1 -> createProductElk(productId);
+                    // Cập nhật thông tin product trên elk
                     case 2 -> updateProductElk(productId);
+                    // Cập nhật trạng thái product trên elk
                     case 3 -> updateStatusProductElk(productId);
+                    // Cập nhật ẩn hiện product trên elk
                     case 4 -> updateHideProductElk(productId);
                     default -> log.info("Unknown type: {}", type);
                 }
@@ -503,7 +527,7 @@ public class ProductServiceImpl implements ProductService {
         elk.setProductTypeId(product.getProductTypeId());
         if (List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(productType.getCode())) {
             elk.setImage(contentElk.getLogo());
-        }else {
+        } else {
             elk.setImage(product.getThumbnail());
         }
         elk.setRun(0);
@@ -513,11 +537,11 @@ public class ProductServiceImpl implements ProductService {
     }
 
     private void updateProductElk(Long productId) {
-        Product product = productRepository.findById(productId).orElse(null);
-        List<ProductLocation> locationList = productLocationRepository.findByProduct_Id(product.getId());
-        ProductType productType = productTypeRepository.findById(product.getProductTypeId()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND));
-        ContentElk contentElk = contentElkRepository.findById(locationList.getFirst().getIdLocation()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_LOCATION_NOT_FOUND));
-        if (product != null) {
+        productRepository.findById(productId).ifPresent(product -> {
+            log.info("Find Product: {} - {}", productId, product.getName());
+            List<ProductLocation> locationList = productLocationRepository.findByProduct_Id(product.getId());
+            ProductType productType = productTypeRepository.findById(product.getProductTypeId()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND));
+            ContentElk contentElk = contentElkRepository.findById(locationList.getFirst().getIdLocation()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_LOCATION_NOT_FOUND));
             ProductElk productElk = productServiceElkRepository.findById(productId).orElse(null);
             if (productElk != null) {
                 productElk.setDescription(product.getDescription());
@@ -529,7 +553,7 @@ public class ProductServiceImpl implements ProductService {
                 productElk.setStatus(product.getStatus());
                 if (List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(productType.getCode())) {
                     productElk.setImage(contentElk.getLogo());
-                }else {
+                } else {
                     productElk.setImage(product.getThumbnail());
                 }
                 productElk.setTimeDay(product.getTimeDay());
@@ -542,9 +566,7 @@ public class ProductServiceImpl implements ProductService {
             } else {
                 createProductElk(productId);
             }
-        } else {
-            log.warn("Product with id {} not found to update", productId);
-        }
+        });
     }
 
     private void findLocationOfProduct(Product product, ProductElk productElk) {
@@ -621,7 +643,7 @@ public class ProductServiceImpl implements ProductService {
             boolean isTicketOnsen = productTypeLogicRepository.findTypeByProductTypeId(request.getProductTypeId()).equals("TICKET_ONSEN");
             ValidationUtils.validateText(request.getStatus(), request.getName(), ErrorCode.PRODUCT_NAME_REQUIRED, ErrorCode.PRODUCT_NAME_INVALID_FORMAT, 255, true);
             if (!isTicketOnsen) {
-                ValidationUtils.validateTime( request.getTimeDay(),request.getTimeNight(), request.getStatus());
+                ValidationUtils.validateTime(request.getTimeDay(), request.getTimeNight(), request.getStatus());
                 ValidationUtils.validateText(request.getStatus(), request.getShortDescription(), ErrorCode.SHORT_DESCRIPTION_REQUIRED, null, 500, false);
                 ValidationUtils.validate(request.getStatus(), request.getThumbnail(), ErrorCode.NOT_EMPTY, 1, ErrorCode.ONLY_ONE_FILE_IMAGE);
                 ValidationUtils.validate(request.getStatus(), request.getProductImagesDescription(), ErrorCode.PRODUCT_IMAGE_NOT_EMPTY, 20, ErrorCode.MAX_FILE_IMAGE_20);
@@ -640,11 +662,10 @@ public class ProductServiceImpl implements ProductService {
         if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole) && !Objects.equals(request.getStatus(), ProductStatus.DRAFT.getStatus())) {
             product.setStatus(ProductStatus.APPROVED.getStatus());
             product.setIsShow(true);
-        }
-        else {
+        } else {
             notificationService.sendNotification(product, null,httpServletRequest, MailType.APPROVE_SERVICE.getCode());
         }
-        if(!Objects.equals(request.getStatus(), ProductStatus.DRAFT.getStatus())){
+        if (!Objects.equals(request.getStatus(), ProductStatus.DRAFT.getStatus())) {
             TransactionSynchronizationManager.registerSynchronization(
                     new TransactionSynchronization() {
                         @Override
@@ -721,15 +742,14 @@ public class ProductServiceImpl implements ProductService {
             product.setThumbnail(String.join(",", urls));
         }
         if (request.getStatus() != null) product.setStatus(request.getStatus());
-        if (StringUtils.isBlank(product.getCode())) {
-            if (request.getProductTypeId() != null) {
-                ProductType productType = productTypeRepository
-                        .findById(request.getProductTypeId())
-                        .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND));
-                String newCode = generateCode(now, productType.getCode(), false);
-                product.setCode(newCode);
-            }
+        if (StringUtils.isBlank(product.getCode()) && request.getProductTypeId() != null) {
+            ProductType productType = productTypeRepository
+                    .findById(request.getProductTypeId())
+                    .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND));
+            String newCode = generateCode(now, productType.getCode(), false);
+            product.setCode(newCode);
         }
+
         product.setCreatedAt(now);
         product.setIsShow(false);
         product.setUpdatedBy(request.getCreatedBy());
@@ -1529,7 +1549,7 @@ public class ProductServiceImpl implements ProductService {
                         productPackageUpPointView.setCity(province);
                         productPackageUpPointView.setWard(ward);
                         return productPackageUpPointView;
-            }).toList();
+                    }).toList();
             detailProductViewApp.setProductUpPoints(upPointViews);
 
             List<PackageScheduleView> scheduleViews = product.getProductPackages()
@@ -1588,7 +1608,7 @@ public class ProductServiceImpl implements ProductService {
         detailProductViewApp.setDateSearch(resolveNearestDate(nearest, now));
         detailProductViewApp.setProductImages(imagesViews);
         detailProductViewApp.setListPrice(minAdultPrice);
-        detailProductViewApp.setBookedCount(80000);
+        detailProductViewApp.setBookedCount(product.getBookingCount() != null ? product.getBookingCount() : 0);
         Map<String, Object> languageEvaluateEnum = LanguageEvaluateEnum.getLanguageEvaluate(product.getRate(), langCode);
         detailProductViewApp.setEvaluateText(languageEvaluateEnum.getOrDefault("text", "").toString());
         detailProductViewApp.setIcon(getLinkFullCdn(applicationConfig.getBucketCms(), languageEvaluateEnum.getOrDefault("icon", "").toString()));
@@ -1757,7 +1777,7 @@ public class ProductServiceImpl implements ProductService {
         productPackageRepository.save(productPackage);
         return Map.of(
                 "id", productPackage.getId(),
-                "IsShow",productPackage.getIsShow(),
+                "IsShow", productPackage.getIsShow(),
                 "statusText", Boolean.TRUE.equals(productPackage.getIsShow()) ? "On" : "Off"
         );
     }
@@ -1780,35 +1800,35 @@ public class ProductServiceImpl implements ProductService {
     public void updateInfoProduct(UpdateRateMessage message) {
         try {
             productRepository.findById(Long.valueOf(message.getContentId())).ifPresentOrElse(product -> {
-                    if (List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(product.getProductType().getCode())) {
-                        updateRateProducer.sendToQueue(message);
-                        return;
-                    }
-                    long commentCount = Optional.ofNullable(product.getCommentCount()).orElse(0L);
-                    if (message.getType() > 0) {
-                        commentCount++;
-                    } else {
-                        commentCount = Math.max(0, commentCount - 1);
-                    }
-                    product.setCommentCount(commentCount);
-                    int rate = message.getPostRate();
+                        if (List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(product.getProductType().getCode())) {
+                            updateRateProducer.sendToQueue(message);
+                            return;
+                        }
+                        long commentCount = Optional.ofNullable(product.getCommentCount()).orElse(0L);
+                        if (message.getType() > 0) {
+                            commentCount++;
+                        } else {
+                            commentCount = Math.max(0, commentCount - 1);
+                        }
+                        product.setCommentCount(commentCount);
+                        int rate = message.getPostRate();
 
-                    if (message.getType() > 0) {
-                        increaseRateCount(product, rate);
-                    } else {
-                        decreaseRateCount(product, rate);
-                    }
+                        if (message.getType() > 0) {
+                            increaseRateCount(product, rate);
+                        } else {
+                            decreaseRateCount(product, rate);
+                        }
 
-                    if (commentCount > 0) {
-                        BigDecimal avgRate = getBigDecimal(product, commentCount);
-                        product.setRate(avgRate);
-                    } else {
-                        product.setRate(BigDecimal.TEN);
-                    }
-                    productRepository.save(product);
-                },
-                () -> log.warn("Update info product error: {} - {} with comment: {} - {} - {}", message.getContentId(), message.getContentType(),
-                        message.getCommentId(), message.getType(), message.getPostRate()));
+                        if (commentCount > 0) {
+                            BigDecimal avgRate = getBigDecimal(product, commentCount);
+                            product.setRate(avgRate);
+                        } else {
+                            product.setRate(BigDecimal.TEN);
+                        }
+                        productRepository.save(product);
+                    },
+                    () -> log.warn("Update info product error: {} - {} with comment: {} - {} - {}", message.getContentId(), message.getContentType(),
+                            message.getCommentId(), message.getType(), message.getPostRate()));
         } catch (Exception e) {
             log.warn(e.getMessage());
         }
@@ -1817,10 +1837,10 @@ public class ProductServiceImpl implements ProductService {
     private BigDecimal getBigDecimal(Product product, long commentCount) {
         long totalPoint =
                 safe(product.getCount1()) * 2 +
-                safe(product.getCount2()) * 4 +
-                safe(product.getCount3()) * 6 +
-                safe(product.getCount4()) * 8 +
-                safe(product.getCount5()) * 10;
+                        safe(product.getCount2()) * 4 +
+                        safe(product.getCount3()) * 6 +
+                        safe(product.getCount4()) * 8 +
+                        safe(product.getCount5()) * 10;
 
         return BigDecimal.valueOf(totalPoint).divide(BigDecimal.valueOf(commentCount), 2, RoundingMode.HALF_UP);
     }
@@ -1874,7 +1894,7 @@ public class ProductServiceImpl implements ProductService {
                 ProductTypeView productTypeView = modelMapper.map(productType, ProductTypeView.class);
                 productInspirationPlaces.setProductType(productTypeView);
                 productInspirationPlaces.setImage(applicationConfig.getCdnUrl() + "/" + applicationConfig.getBucketService() + "/" + pe.getImage());
-                BigDecimal minAdultPrice= productRepository.findMinAdultPriceByProductId(pe.getId());
+                BigDecimal minAdultPrice = productRepository.findMinAdultPriceByProductId(pe.getId());
                 productInspirationPlaces.setListPrice(minAdultPrice);
                 pe.getLocations().stream().filter(lo -> StringUtils.isNotBlank(lo.getAddress())).findFirst()
                         .ifPresent(location -> {
@@ -1987,7 +2007,7 @@ public class ProductServiceImpl implements ProductService {
 
         cardView.setDiscountPercent(20);
         cardView.setListPrice(price);
-        cardView.setBookedCount(80000);
+        cardView.setBookedCount(product.getBookingCount() != null ? product.getBookingCount() : 0);
         cardView.setDetailLink(getDetailLink(product.getId(), langCode, productTypeView.getCode()));
         if (minPrice != null && maxPrice != null) {
             if (price != null && price.compareTo(BigDecimal.valueOf(minPrice)) >= 0 && price.compareTo(BigDecimal.valueOf(maxPrice)) <= 0) {
@@ -2047,7 +2067,7 @@ public class ProductServiceImpl implements ProductService {
     }
 
     public String getDetailLink(Long productId, String langCode, String productType) {
-        return applicationConfig.getAppUrl() + "/api/v1/booking/product?id=" + productId + "&langCode=" + langCode + "&productType=" + productType;
+        return applicationConfig.getBusinessUrl() + "/api/v1/booking/product?id=" + productId + "&langCode=" + langCode + "&productType=" + productType;
     }
 
     @Override
@@ -2190,15 +2210,6 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public List<Map<String, Object>> getMonthPriceProduct(MonthPriceForm monthPriceForm, HttpServletRequest header) {
-        List<LocalDate> monthStarts = new ArrayList<>();
-        List<LocalDate> monthEnds = new ArrayList<>();
-        for (MonthPriceForm.DateForm my : monthPriceForm.getDates()) {
-            LocalDate start = LocalDate.of(my.getYear(), my.getMonth(), 1);
-            LocalDate end = start.withDayOfMonth(start.lengthOfMonth());
-            monthStarts.add(start);
-            monthEnds.add(end);
-        }
-
         Specification<DayTimeOfPackage> spec = DayTimeOfPackageSpec.byProductAndMonths(monthPriceForm.getProductId(), monthPriceForm.getDates());
 
         List<DayTimeOfPackage> list = dayTimeOfPackageRepository.findAll(spec);
@@ -2298,7 +2309,7 @@ public class ProductServiceImpl implements ProductService {
         String requestTokenHeader = request.getHeader(applicationConfig.getTokenKey());
         JwtUser jwtUser = jwtTokenUtil.getJwUserFromToken(requestTokenHeader);
         List<Long> orders = bookingOrderRepositoryCustom.getListPaidOrders(jwtUser.getId(), pageable);
-        List<ProductElk>  productList= productServiceElkRepositoryCustom.getListProductByIds(orders, pageable);
+        List<ProductElk> productList = productServiceElkRepositoryCustom.getListProductByIds(orders, pageable);
         return productList.stream().map(product -> {
             UnratedProductView view = new UnratedProductView();
             view.setId(product.getId());
