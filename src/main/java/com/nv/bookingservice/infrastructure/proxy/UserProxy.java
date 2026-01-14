@@ -49,6 +49,7 @@ public class UserProxy implements UserRepository {
     private static final String FIND_USER_ADMIN_TOOL = "/sys/v1/user-system/account/internal-admin-tool-tour";
     private static final String GET_INFO_USER_SYSTEM = "/sys/v1/user-system/account/by-uuid";
     private static final String GET_INFO_USER = "/api/v1/user/info";
+    private static final String GET_INFO_USER_BY_IDS = "/sys/v1/user/getUserId";
 
 
     @Override
@@ -56,7 +57,7 @@ public class UserProxy implements UserRepository {
         HttpHeaders headers = new HttpHeaders();
         headers.add("Content-Type", "application/json");
         headers.add(applicationConfig.getTokenKey(), token);
-        return restTemplate.exchange(applicationConfig.getBusinessUrl() + GET_INFO_USER, HttpMethod.GET, new HttpEntity<Object>(headers), ResponseObject.class).getBody();
+        return restTemplate.exchange(applicationConfig.getUserUrl() + GET_INFO_USER, HttpMethod.GET, new HttpEntity<Object>(headers), ResponseObject.class).getBody();
     }
 
     @Override
@@ -67,7 +68,7 @@ public class UserProxy implements UserRepository {
         requestForm.setData(data);
         ResponseObject body;
         try {
-            body = restTemplate.postForObject(applicationConfig.getUserIdUrl(), requestForm, ResponseObject.class);
+            body = restTemplate.postForObject(applicationConfig.getUserUrl() + GET_INFO_USER_BY_IDS, requestForm, ResponseObject.class);
             if (body != null) {
                 return mapper.convertValue(body.getData(), new TypeReference<>() {
                 });
