@@ -146,7 +146,7 @@ public class ProgramServiceImpl implements ProgramService {
                             }
                             if (tPp.getDayTimeOfPackageForms() != null) {
                                 boolean filterDayTime = tPp.getDayTimeOfPackageForms().stream().anyMatch(filter -> filter.getHours() != null);
-                                if (!(programFormCreate.getStatus() == 0) && !filterDayTime) {
+                                if (programFormCreate.getStatus() != 0 && !filterDayTime) {
                                     throw new NVException(ErrorCode.PACKAGE_HOUR_NOT_EMPTY);
                                 }
                                 dayTimeOfPackages = tPp.getDayTimeOfPackageForms().stream().map(dTpf -> {
@@ -220,7 +220,6 @@ public class ProgramServiceImpl implements ProgramService {
             productPackageProgramRepository.save(productPackageProgram);
             if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole) && programFormCreate.getStatus()!= 0) {
                 productPackageProgram.setStatus(2);
-                productPackageProgram.setUpdatedAt(now);
                 productPackageProgramRepository.save(productPackageProgram);
                 List<Long> stageIdsFinal = productPackageProgram.getProductPackageProgramStageList()
                         .stream()
@@ -407,9 +406,11 @@ public class ProgramServiceImpl implements ProgramService {
 
             Product detailProduct = productRepository.findById(detailProgram.getProductId()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
             ProgramFormCreate view = modelMapper.map(detailProduct, ProgramFormCreate.class);
-            List<String> timeHourProduct = Arrays.stream(detailProgram.getStartHour().split(",")).map(String::trim).collect(Collectors.toList());
+            if(detailProgram.getStartHour()!= null){
+                List<String> timeHourProduct = Arrays.stream(detailProgram.getStartHour().split(",")).map(String::trim).collect(Collectors.toList());
+                view.setHours(timeHourProduct);
+            }
             view.setProductId(detailProduct.getId());
-            view.setHours(timeHourProduct);
             view.setStartDate(detailProgram.getStartDate());
             view.setEndDate(detailProgram.getEndDate());
             view.setProgramId(detailProgram.getId());
