@@ -143,7 +143,7 @@ public class ProgramServiceImpl implements ProgramService {
                             }
                             if (tPp.getDayTimeOfPackageForms() != null) {
                                 boolean filterDayTime = tPp.getDayTimeOfPackageForms().stream().anyMatch(filter -> filter.getHours() != null);
-                                if (!filterDayTime) {
+                                if (!(programFormCreate.getStatus() == 0) && !filterDayTime) {
                                     throw new NVException(ErrorCode.PACKAGE_HOUR_NOT_EMPTY);
                                 }
                                 dayTimeOfPackages = tPp.getDayTimeOfPackageForms().stream().map(dTpf -> {
@@ -151,7 +151,9 @@ public class ProgramServiceImpl implements ProgramService {
                                     dayTimeOfPackage.setProductPackageProgramStage(productPackageProgramStage);
                                     dayTimeOfPackage.setStartDate(dTpf.getStartDate());
                                     dayTimeOfPackage.setEndDate(dTpf.getEndDate());
-                                    dayTimeOfPackage.setHour(String.join(",", dTpf.getHours()));
+                                    if(dTpf.getHours()!= null){
+                                        dayTimeOfPackage.setHour(String.join(",", dTpf.getHours()));
+                                    }
                                     dayTimeOfPackage.setCreatedBy(programFormCreate.getCreatedBy());
                                     dayTimeOfPackage.setCreatedAt(now);
                                     return dayTimeOfPackage;
