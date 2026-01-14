@@ -17,11 +17,11 @@ public class ApplicationConfig {
     @Value("${jwt.tokenSecret}")
     private String tokenSecret;
 
+    @Value("${user.url}")
+    public String userUrl;
+
     @Value("${payment.url}")
     public String paymentUrl;
-
-    @Value("${list.user.info}")
-    public String userIdUrl;
 
     @Value("${cdn.url}")
     private String cdnUrl;
@@ -86,6 +86,4 @@ public class ApplicationConfig {
     @Value("${config.constant.lon.region.default}")
     public Double lonRegionDefault;
 
-    @Value("${content.detail.url}")
-    private String contentUrl;
 }
