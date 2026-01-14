@@ -77,6 +77,9 @@ public class Product {
     @Column(name = "comment_count")
     private Long commentCount;
 
+    @Column(name = "booking_count")
+    private Integer bookingCount;
+
     @Column(name = "count_1")
     private Long count1;
 

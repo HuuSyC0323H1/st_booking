@@ -8,9 +8,6 @@ import org.springframework.stereotype.Component;
 @Component
 public class ApplicationConfig {
 
-    @Value("${user.get.info.url}")
-    private String getInfoUrl;
-
     @Value("${chesumPrivateKey}")
     private String chesumPrivateKey;
 
@@ -20,23 +17,17 @@ public class ApplicationConfig {
     @Value("${jwt.tokenSecret}")
     private String tokenSecret;
 
-    @Value("${payment.transaction.detail.url}")
-    public String paymentTransactionDetailUrl;
-
-    @Value("${payment.make.url}")
-    public String paymentMakeUrl;
+    @Value("${payment.url}")
+    public String paymentUrl;
 
     @Value("${list.user.info}")
     public String userIdUrl;
 
-    @Value("${external.api.url}")
-    public String externalApiUrl;
-
     @Value("${cdn.url}")
     private String cdnUrl;
 
-    @Value("${app.url}")
-    private String appUrl;
+    @Value("${business.url}")
+    private String businessUrl;
 
     @Value("${tool.url}")
     private String toolUrl;
@@ -94,9 +85,6 @@ public class ApplicationConfig {
 
     @Value("${config.constant.lon.region.default}")
     public Double lonRegionDefault;
-
-    @Value("${get.users.info}")
-    private String usersInfoUrl;
 
     @Value("${content.detail.url}")
     private String contentUrl;

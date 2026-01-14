@@ -27,11 +27,13 @@ public class PaymentTransactionProxy implements PaymentTransactionRepository {
 
     private final RestTemplate restTemplate;
 
+    private static final String GET_DETAIL_PAYMENT = "/sys/v1/payment/transaction/get-detail";
+
     @Override
     public PaymentTransactionView getDetailPaymentTransaction(String token, String orderId) {
         ObjectMapper mapper = new ObjectMapper();
 
-        UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(applicationConfig.getPaymentTransactionDetailUrl())
+        UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(applicationConfig.getPaymentUrl() + GET_DETAIL_PAYMENT)
                 .queryParam("orderId", orderId);
 
         HttpHeaders headers = new HttpHeaders();

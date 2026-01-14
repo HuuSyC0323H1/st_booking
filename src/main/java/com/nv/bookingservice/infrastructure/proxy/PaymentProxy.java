@@ -3,16 +3,11 @@ package com.nv.bookingservice.infrastructure.proxy;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nv.bookingservice.api.forms.CreatePaymentForm;
-import com.nv.bookingservice.api.forms.PaymentRequestForm;
 import com.nv.bookingservice.api.view.PaymentGatewayView;
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
-import com.nv.bookingservice.infrastructure.constants.ErrorCode;
-import com.nv.bookingservice.infrastructure.exception.NVException;
 import jakarta.annotation.Resource;
-import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -36,22 +31,16 @@ public class PaymentProxy {
     @Resource
     private ApplicationConfig applicationConfig;
 
-    @Value("${payment.api.url}")
-    private String paymentApiUrl;
-
-    @Value("${payment.sys.url}")
-    private String paymentSysUrl;
-
+    private static final String GET_PAYMENT_GATEWAY = "/api/v1/payment";
+    private static final String CREATE_PAYMENT = "/sys/v1/payments/create";
 
     @Resource
     private RestTemplate restTemplate;
 
     ObjectMapper mapper = new ObjectMapper();
 
-    private static final String CREATE_PAYMENT = "/create";
-
     public String createPayment(CreatePaymentForm form) {
-        ResponseObject responseObject = restTemplate.postForObject(paymentSysUrl + CREATE_PAYMENT,
+        ResponseObject responseObject = restTemplate.postForObject(applicationConfig.getPaymentUrl() + CREATE_PAYMENT,
                 form, ResponseObject.class);
 
         if (responseObject == null || responseObject.getData() == null) {
@@ -67,7 +56,7 @@ public class PaymentProxy {
         headers.add("Content-Type", "application/json");
         headers.add(applicationConfig.getTokenKey(), token);
 
-        URI uri = UriComponentsBuilder.fromHttpUrl(paymentApiUrl)
+        URI uri = UriComponentsBuilder.fromHttpUrl(applicationConfig.getPaymentUrl() + GET_PAYMENT_GATEWAY)
                 .queryParam("langCode", langCode)
                 .build()
                 .encode()

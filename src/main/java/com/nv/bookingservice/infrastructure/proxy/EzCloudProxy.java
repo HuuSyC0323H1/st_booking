@@ -244,7 +244,7 @@ public class EzCloudProxy {
     }
 
     public EzCloudResponse executePost(String path, Map<String, Object> body) {
-        String url = applicationConfig.getExternalApiUrl() + "/ezcloud/execute-post";
+        String url = applicationConfig.getInternalUrl() + "/ezcloud/execute-post";
         if (body == null) body = new HashMap<>();
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
