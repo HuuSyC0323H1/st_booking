@@ -79,6 +79,7 @@ public class ProgramServiceImpl implements ProgramService {
     private PackageProgramServiceImpl packageProgramServiceImpl;
     @Resource
     private ProductPackageObjectRepository productPackageObjectRepository;
+
     @Override
     @Transactional
     public Boolean createProgram(ProgramFormCreate programFormCreate, HttpServletRequest request) {
@@ -151,7 +152,7 @@ public class ProgramServiceImpl implements ProgramService {
                                     dayTimeOfPackage.setProductPackageProgramStage(productPackageProgramStage);
                                     dayTimeOfPackage.setStartDate(dTpf.getStartDate());
                                     dayTimeOfPackage.setEndDate(dTpf.getEndDate());
-                                    if(dTpf.getHours()!= null){
+                                    if (dTpf.getHours() != null) {
                                         dayTimeOfPackage.setHour(String.join(",", dTpf.getHours()));
                                     }
                                     dayTimeOfPackage.setCreatedBy(programFormCreate.getCreatedBy());
@@ -260,7 +261,7 @@ public class ProgramServiceImpl implements ProgramService {
         return prefix + "_" + String.format("%04d", nextSequence);
     }
 
-    private void validateNoOverlappingDates(List<DayTimeOfPackageForm> list, LocalDate startDate,LocalDate endDate) {
+    private void validateNoOverlappingDates(List<DayTimeOfPackageForm> list, LocalDate startDate, LocalDate endDate) {
         list.sort(Comparator.comparing(DayTimeOfPackageForm::getStartDate));
 
         for (int i = 0; i < list.size(); i++) {
@@ -268,15 +269,15 @@ public class ProgramServiceImpl implements ProgramService {
             LocalDate currentStart = current.getStartDate();
             LocalDate currentEnd = normalizeEndDate(current);
             //check ngày băắt đầu lớn hơn ngày kết thúc
-            if(currentStart.isAfter(currentEnd)){
+            if (currentStart.isAfter(currentEnd)) {
                 throw new NVException(ErrorCode.START_DATE_AFTER_END_DATE);
             }
             //check ngày bắt đầu và kết thúc trong khoảng ngày của chương trình
-            if(currentStart.isBefore(startDate) || currentEnd.isAfter(endDate)){
+            if (currentStart.isBefore(startDate) || currentEnd.isAfter(endDate)) {
                 throw new NVException(ErrorCode.PACKAGE_DATE_OUT_OF_RANGE);
             }
 
-            if(i < list.size() -1){
+            if (i < list.size() - 1) {
                 DayTimeOfPackageForm next = list.get(i + 1);
                 if (isOverlap(current, next)) {
                     throw new NVException(ErrorCode.PACKAGE_DATE_OVERLAP);
@@ -343,7 +344,12 @@ public class ProgramServiceImpl implements ProgramService {
                 List<ProductPackageObject> objectList = productPackageObjectRepository.findByProductPackageId(Arrays.stream(data.getProductPackageId().split(","))
                         .map(Long::valueOf)
                         .toList());
-                Map<Long,BigDecimal> mapPrice=  objectList.stream().collect(Collectors.toMap(ProductPackageObject::getObjectId,ProductPackageObject::getListPrice));
+                Map<Long, BigDecimal> mapPrice = objectList.stream()
+                        .collect(Collectors.toMap(
+                                ProductPackageObject::getObjectId,
+                                ProductPackageObject::getListPrice,
+                                (existing, replacement) -> existing
+                        ));
                 SaleOpenViewList item = modelMapper.map(data, SaleOpenViewList.class);
                 List<String> packageNames = codeToPackageNames.getOrDefault(data.getProductPackageId(), new ArrayList<>()).stream().map(ProductPackage::getName).collect(Collectors.toList());
                 Product product = productMap.get(data.getProductId());
@@ -614,7 +620,7 @@ public class ProgramServiceImpl implements ProgramService {
     }
 
     private void processProgramForms(ProgramFormCreate form, ProductPackageProgram program, Map<Long, ProductPackageProgramStages> stageMap,
-                                     LocalDateTime now, List<Long> stageIds,Integer typeRole) {
+                                     LocalDateTime now, List<Long> stageIds, Integer typeRole) {
         List<Long> formStageIds = form.getProgramForms().stream()
                 .filter(Objects::nonNull)
                 .flatMap(pf -> pf.getProductPackageProgramForms() != null ? pf.getProductPackageProgramForms().stream() : Stream.empty())
