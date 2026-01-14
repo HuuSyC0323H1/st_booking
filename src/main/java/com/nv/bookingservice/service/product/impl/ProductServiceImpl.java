@@ -364,6 +364,7 @@ public class ProductServiceImpl implements ProductService {
         Integer typeRole = SecurityUtils.getTypeRole();
         if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole) && !Objects.equals(request.getStatus(), ProductStatus.DRAFT.getStatus())) {
             product.setStatus(ProductStatus.APPROVED.getStatus());
+            product.setIsShow(true);
         }
         else {
             notificationService.sendNotification(product, null, httpServletRequest, MailType.APPROVE_SERVICE.getCode());
@@ -638,6 +639,7 @@ public class ProductServiceImpl implements ProductService {
         Integer typeRole = SecurityUtils.getTypeRole();
         if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole) && !Objects.equals(request.getStatus(), ProductStatus.DRAFT.getStatus())) {
             product.setStatus(ProductStatus.APPROVED.getStatus());
+            product.setIsShow(true);
         }
         else {
             notificationService.sendNotification(product, null,httpServletRequest, MailType.APPROVE_SERVICE.getCode());
@@ -1088,16 +1090,28 @@ public class ProductServiceImpl implements ProductService {
     public DetailProductViewTool getDetailProductTool(Long id) {
         Product product = productRepository.findById(id).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
         DetailProductViewTool view = modelMapper.map(product, DetailProductViewTool.class);
-        view.setThumbnail(Collections.emptyList());
+        if (product.getProductTypeId() != null) {
+            ProductType productType = productTypeRepository
+                    .findById(product.getProductTypeId())
+                    .orElse(null);
+            if (productType != null) {
+                view.setProductTypeName(productType.getName());
+                view.setProductTypeCode(productType.getCode());
+            }
+        }
+        BigDecimal minAdultPrice = productRepository.findMinAdultPriceByProductId(product.getId());
+        view.setPrice(minAdultPrice != null ? minAdultPrice : BigDecimal.ZERO);
+
         if (StringUtils.isNotBlank(product.getThumbnail())) {
-            List<String> thumbnail = Arrays.stream(product.getThumbnail().split(","))
+            List<String> thumbnails = Arrays.stream(product.getThumbnail().split(","))
                     .map(String::trim)
                     .filter(StringUtils::isNotBlank)
                     .map(st -> applicationConfig.getBucketService() + "/" + st)
                     .toList();
-            if (!thumbnail.isEmpty()) {
-                view.setThumbnail(thumbnail);
-            }
+
+            view.setThumbnail(thumbnails.isEmpty() ? null : thumbnails);
+        } else {
+            view.setThumbnail(null);
         }
         List<ProductLocationView> locationViews =
                 productLocationRepository.findByProduct_Id(id)
@@ -1105,12 +1119,15 @@ public class ProductServiceImpl implements ProductService {
                         .map(this::toLocationView)
                         .toList();
         view.setProductLocations(locationViews);
+        view.setProductImagesDescription(null);
         List<ProductImagesDescriptionView> imageViews =
                 productImagesDescriptionRepository.findByProductId(id)
                         .stream()
                         .map(this::toImageView)
                         .toList();
-        view.setProductImagesDescription(imageViews);
+        view.setProductImagesDescription(
+                imageViews.isEmpty() ? null : imageViews
+        );
         List<ProductPoliciesView> policyViews =
                 productPoliciesRepository.findByProductId(id)
                         .stream()

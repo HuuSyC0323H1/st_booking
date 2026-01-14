@@ -1,6 +1,9 @@
 package com.nv.bookingservice.api.view.product;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.*;
+
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -21,7 +24,9 @@ public class DetailProductViewTool {
 
     private Integer timeNight;
 
-    private String productTypeId;
+    private String productTypeName;
+
+    private BigDecimal price;
 
     private String productTypeCode;
 
@@ -43,6 +48,7 @@ public class DetailProductViewTool {
 
     private String createdBy;
 
+    @JsonFormat(pattern = "dd-MM-yyyy HH:mm:ss")
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;
