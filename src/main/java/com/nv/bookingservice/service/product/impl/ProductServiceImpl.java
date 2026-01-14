@@ -1299,13 +1299,18 @@ public class ProductServiceImpl implements ProductService {
                 sortedPageable
         );
         return productPage.map(product -> {
-            ProductListViewTool view = modelMapper.map(product, ProductListViewTool.class);
-            if (product.getProductType() != null) {
-                view.setProductTypeName(product.getProductType().getName());
+            try {
+                ProductListViewTool view = modelMapper.map(product, ProductListViewTool.class);
+                if (product.getProductType() != null) {
+                    view.setProductTypeName(product.getProductType().getName());
+                }
+                BigDecimal minAdultPrice = productRepository.findMinAdultPriceByProductId(product.getId());
+                view.setPrice(minAdultPrice != null ? minAdultPrice : BigDecimal.ZERO);
+                return view;
+            }catch (Exception e){
+                log.error("Error mapping Product to ProductListViewTool for product id {}: {}", product.getId(), e.getMessage());
+                throw new NVException(ErrorCode.PRODUCT_ERROR);
             }
-            BigDecimal minAdultPrice = productRepository.findMinAdultPriceByProductId(product.getId());
-            view.setPrice(minAdultPrice != null ? minAdultPrice : BigDecimal.ZERO);
-            return view;
         });
     }
 
