@@ -259,28 +259,27 @@ public class ProductServiceImpl implements ProductService {
     }
 
     private ValidateDto validateCreateProduct(ProductForm request, LocalDateTime now) {
-        ProductType productType = null;
-        boolean isTicketOrSpa = false;
-        String code = null;
-        String codePackage = null;
+        ProductType productType;
+        boolean isTicketOrSpa;
+        String code;
+        String codePackage;
         if (request.getProductTypeId() != null) {
             productType = productTypeRepository.findById(request.getProductTypeId())
                     .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND));
             isTicketOrSpa = isTicketOrSpa(productType);
+            code = generateCode(now, productType.getCode(), false);
+            codePackage = generateCode(now, productType.getCode(), true);
+        } else {
+            throw new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND);
         }
 
-        if (request.getStatus() != null && request.getStatus() != 0) {
-            if (!isTicketOrSpa) {
-                ValidationUtils.validateTime(request.getTimeDay(), request.getTimeNight(), request.getStatus());
-                ValidationUtils.validateText(request.getStatus(), request.getShortDescription(), ErrorCode.SHORT_DESCRIPTION_REQUIRED, null, 500, false);
-                ValidationUtils.validate(request.getStatus(), request.getThumbnail(), ErrorCode.NOT_EMPTY, 1, ErrorCode.ONLY_ONE_FILE_IMAGE);
-                ValidationUtils.validate(request.getStatus(), request.getProductImagesDescription(), ErrorCode.PRODUCT_IMAGE_NOT_EMPTY, 20, ErrorCode.MAX_FILE_IMAGE_20);
-            }
-            if (productType != null) {
-                code = generateCode(now, productType.getCode(), false);
-                codePackage = generateCode(now, productType.getCode(), true);
-            }
+        if (request.getStatus() != null && request.getStatus() != 0 && !isTicketOrSpa) {
+            ValidationUtils.validateTime(request.getTimeDay(), request.getTimeNight(), request.getStatus());
+            ValidationUtils.validateText(request.getStatus(), request.getShortDescription(), ErrorCode.SHORT_DESCRIPTION_REQUIRED, null, 500, false);
+            ValidationUtils.validate(request.getStatus(), request.getThumbnail(), ErrorCode.NOT_EMPTY, 1, ErrorCode.ONLY_ONE_FILE_IMAGE);
+            ValidationUtils.validate(request.getStatus(), request.getProductImagesDescription(), ErrorCode.PRODUCT_IMAGE_NOT_EMPTY, 20, ErrorCode.MAX_FILE_IMAGE_20);
         }
+
 
         ValidationUtils.validateText(request.getStatus(), request.getName(), ErrorCode.PRODUCT_NAME_REQUIRED, ErrorCode.PRODUCT_NAME_INVALID_FORMAT, 255, true);
         ValidationUtils.validate(request.getStatus(), request.getProductPolicies(), ErrorCode.PRODUCT_POLICY_NOT_EMPTY, null, null);
@@ -427,6 +426,8 @@ public class ProductServiceImpl implements ProductService {
                                                     urlFile.add(img);
                                                 }
                                                 info.setUrlImages(String.join(",", urls));
+                                            } else {
+                                                info.setUrlImages(null);
                                             }
                                             return info;
                                         }).toList();
@@ -920,6 +921,8 @@ public class ProductServiceImpl implements ProductService {
                     urls.add(normalizeServiceImage(url));
                 }
                 info.setUrlImages(String.join(",", urls));
+            } else {
+                info.setUrlImages(null);
             }
             info.setProductGroupPackageSchedule(group);
 
@@ -1250,14 +1253,13 @@ public class ProductServiceImpl implements ProductService {
                                     isv.setAddress(info.getAddress());
                                     isv.setDescription(info.getDescription());
                                     if (info.getUrlImages() != null && !info.getUrlImages().isBlank()) {
-                                        isv.setUrlImages(
-                                                Arrays.stream(info.getUrlImages().split(","))
-                                                        .map(String::trim)
-                                                        .map(url -> StringUtils.isNotBlank(url) ? applicationConfig.getBucketService() + "/" + url : null)
-                                                        .toList()
+                                        isv.setUrlImages(Arrays.stream(info.getUrlImages().split(","))
+                                                .map(String::trim)
+                                                .map(url -> StringUtils.isNotBlank(url) ? applicationConfig.getBucketService() + "/" + url : null)
+                                                .toList()
                                         );
                                     } else {
-                                        isv.setUrlImages(List.of());
+                                        isv.setUrlImages(null);
                                     }
                                     return isv;
                                 }).toList()
