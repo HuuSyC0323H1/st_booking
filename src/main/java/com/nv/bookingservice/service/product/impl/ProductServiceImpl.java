@@ -1259,7 +1259,7 @@ public class ProductServiceImpl implements ProductService {
                                                 .toList()
                                         );
                                     } else {
-                                        isv.setUrlImages(null);
+                                        isv.setUrlImages(Collections.emptyList());
                                     }
                                     return isv;
                                 }).toList()
