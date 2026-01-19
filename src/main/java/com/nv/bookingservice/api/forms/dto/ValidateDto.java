@@ -1,5 +1,6 @@
 package com.nv.bookingservice.api.forms.dto;
 
+import com.nv.bookingservice.model.product.ProductType;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -15,5 +16,5 @@ public class ValidateDto {
 
     private String code;
 
-    private String codePackage;
+    private ProductType productType;
 }
