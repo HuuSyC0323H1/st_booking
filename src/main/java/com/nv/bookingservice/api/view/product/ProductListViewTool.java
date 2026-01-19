@@ -32,6 +32,8 @@ public class ProductListViewTool {
 
     private String createdBy;
 
+    private String merchantName;
+
     @JsonFormat(pattern = "dd-MM-yyyy HH:mm:ss")
     private LocalDateTime createdAt;
 

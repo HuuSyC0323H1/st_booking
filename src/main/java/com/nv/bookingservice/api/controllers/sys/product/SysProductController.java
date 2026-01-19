@@ -59,13 +59,18 @@ public class SysProductController {
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String startDate,
             @RequestParam(required = false) String endDate,
-            @RequestParam(required = false) Integer status,
-            @RequestParam(required = false) String code,
+            @RequestParam(required = false) List<Integer> status,
+            @RequestParam(required = false) List<String> code,
             @RequestParam(required = false) String type,
             @PageableDefault() Pageable pageable) {
         Page<ProductListViewTool> page =
                 productService.searchProductTool(keyword, startDate, endDate, status, code, type, pageable);
         return new ResponseObject(page);
+    }
+    @GetMapping("/count-status")
+    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE)")
+    public ResponseObject countProductStatus() {
+        return new ResponseObject(productService.countProductStatus());
     }
 
     @GetMapping("/list/item")

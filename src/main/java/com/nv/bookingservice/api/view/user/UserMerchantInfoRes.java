@@ -15,6 +15,10 @@ public class UserMerchantInfoRes {
 
     private String email;
 
+    private String userName;
+
+    private String fullName;
+
     private Integer typeRole;
 
     private MerchantRes merchant;
