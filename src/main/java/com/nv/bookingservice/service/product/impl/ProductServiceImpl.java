@@ -741,14 +741,18 @@ public class ProductServiceImpl implements ProductService {
             product.setThumbnail(String.join(",", urls));
         }
         if (request.getStatus() != null) product.setStatus(request.getStatus());
-        if (StringUtils.isBlank(product.getCode()) && request.getProductTypeId() != null) {
-            ProductType productType = productTypeRepository
-                    .findById(request.getProductTypeId())
-                    .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND));
-            String newCode = generateCode(now, productType.getCode(), false);
-            product.setCode(newCode);
+        if (StringUtils.isBlank(product.getCode())) {
+            Long productTypeId = request.getProductTypeId();
+            if (productTypeId == null) {
+                productTypeId = product.getProductTypeId();
+            }
+            if (productTypeId == null) {
+                throw new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND);
+            }
+            ProductType productType = productTypeRepository.findById(productTypeId).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND));
+            String productTypeCode = productType.getCode();
+            product.setCode(generateCode(now, productTypeCode, false));
         }
-
         product.setCreatedAt(now);
         product.setIsShow(false);
         product.setUpdatedBy(request.getCreatedBy());
