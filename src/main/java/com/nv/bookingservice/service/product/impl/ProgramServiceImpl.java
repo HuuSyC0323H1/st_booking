@@ -34,6 +34,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -358,14 +359,36 @@ public class ProgramServiceImpl implements ProgramService {
                 item.setCreatedBy(mapName.get(data.getCreatedBy()));
                 item.setStartDate(data.getStartDate());
                 item.setEndDate(data.getEndDate());
-
                 DoubleSummaryStatistics stats = data.getProductPackageProgramStageList()
                         .stream()
                         .flatMap(ppp -> ppp.getObjectPrices().stream())
                         .mapToDouble(op -> {
-                            BigDecimal additionalPrice = op.getPrice() != null ? op.getPrice() : BigDecimal.ZERO;
+                            BigDecimal opPrice = op.getPrice() != null ? op.getPrice() : BigDecimal.ZERO;
                             BigDecimal basePrice = mapPrice.getOrDefault(op.getObjectId(), BigDecimal.ZERO);
-                            return additionalPrice.add(basePrice).doubleValue();
+                            int unit = op.getUnit() != null ? op.getUnit() : 0;
+                            int method = op.getPricingMethod() != null ? op.getPricingMethod() : 1;
+
+                            BigDecimal finalPrice = basePrice;
+                            if (unit == 0) {
+                                if (method == 0) {
+                                    finalPrice = basePrice.add(opPrice);
+                                } else {
+                                    finalPrice = basePrice.subtract(opPrice);
+                                }
+                            } else {
+                                BigDecimal percentageAmount = basePrice.multiply(opPrice)
+                                        .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+                                if (method == 0) {
+                                    finalPrice = basePrice.add(percentageAmount);
+                                } else {
+                                    finalPrice = basePrice.subtract(percentageAmount);
+                                }
+                            }
+                            if (finalPrice.compareTo(BigDecimal.ZERO) < 0) {
+                                return 0.0;
+                            }
+
+                            return finalPrice.doubleValue();
                         })
                         .summaryStatistics();
 
@@ -374,7 +397,7 @@ public class ProgramServiceImpl implements ProgramService {
                     item.setMaxPrice((long) stats.getMax());
                 } else {
                     DoubleSummaryStatistics baseStats = mapPrice.values().stream()
-                            .filter(Objects::nonNull) // Lọc null để tránh lỗi
+                            .filter(Objects::nonNull)
                             .mapToDouble(BigDecimal::doubleValue)
                             .summaryStatistics();
 
