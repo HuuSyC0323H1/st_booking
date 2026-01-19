@@ -1297,23 +1297,29 @@ public class ProductServiceImpl implements ProductService {
             String keyword,
             String startDate,
             String endDate,
-            Integer status,
-            String code,
+            List<Integer> status,
+            List<String> code,
             String type,
-            Pageable pageable) {
+            Pageable pageable
+    ) {
         String uuidAccount = SecurityUtils.getUuidKeycloak();
         Integer typeRole = SecurityUtils.getTypeRole();
+
         if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
             uuidAccount = null;
         }
+
         keyword = (keyword == null || keyword.trim().isEmpty()) ? null : keyword;
-        code = (code == null || code.trim().isEmpty()) ? null : code;
         type = (type == null || type.trim().isEmpty()) ? null : type;
+
+        status = (status == null || status.isEmpty()) ? null : status;
+        code = (code == null || code.isEmpty()) ? null : code;
 
         LocalDateTime startDateTime = null;
         LocalDateTime endDateTime = null;
 
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd-MM-yyyy");
+
         Pageable sortedPageable = PageRequest.of(
                 pageable.getPageNumber(),
                 pageable.getPageSize(),
@@ -1327,6 +1333,7 @@ public class ProductServiceImpl implements ProductService {
         if (endDate != null && !endDate.isBlank()) {
             endDateTime = LocalDate.parse(endDate, formatter).atTime(LocalTime.MAX);
         }
+
         Page<Product> productPage = productRepository.searchProductTool(
                 keyword,
                 startDateTime,
@@ -1337,21 +1344,57 @@ public class ProductServiceImpl implements ProductService {
                 uuidAccount,
                 sortedPageable
         );
+
         return productPage.map(product -> {
             try {
-                ProductListViewTool view = modelMapper.map(product, ProductListViewTool.class);
+                ProductListViewTool view =
+                        modelMapper.map(product, ProductListViewTool.class);
+
                 if (product.getProductType() != null) {
                     view.setProductTypeName(product.getProductType().getName());
                 }
-                BigDecimal minAdultPrice = productRepository.findMinAdultPriceByProductId(product.getId());
+                BigDecimal minAdultPrice =
+                        productRepository.findMinAdultPriceByProductId(product.getId());
                 view.setPrice(minAdultPrice != null ? minAdultPrice : BigDecimal.ZERO);
+                if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
+                    UserMerchantInfoRes merchant =
+                            userProxy.getUserByUuid(product.getCreatedBy());
+                    if (merchant != null) {
+                        if (merchant.getMerchant() != null) {
+                            view.setMerchantName(merchant.getMerchant().getName());
+                        }
+                        else {
+                            view.setMerchantName(merchant.getUserName());
+                        }
+                    }
+                }
+
                 return view;
-            }catch (Exception e){
-                log.error("Error mapping Product to ProductListViewTool for product id {}: {}", product.getId(), e.getMessage());
+            } catch (Exception e) {
+                log.error(
+                        "Error mapping Product to ProductListViewTool, productId={}",
+                        product.getId(),
+                        e
+                );
                 throw new NVException(ErrorCode.PRODUCT_ERROR);
             }
         });
     }
+
+    @Override
+    public ProductStatusCountView countProductStatus() {
+        List<ProductStatusItemView> items =
+                productRepository.countByStatus();
+        items.forEach(item -> {
+            ProductStatus ps = ProductStatus.fromStatus(item.getStatus());
+            item.setName(ps != null ? ps.getLabel() : null);
+        });
+        int total = items.stream()
+                .mapToInt(ProductStatusItemView::getCountStatus)
+                .sum();
+        return new ProductStatusCountView(total, items);
+    }
+
 
     @Override
     @Transactional

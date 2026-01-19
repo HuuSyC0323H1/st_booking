@@ -41,8 +41,8 @@ public interface ProductService {
             String keyword,
             String dateStart,
             String dateEnd,
-            Integer status,
-            String code,
+            List<Integer> status,
+            List<String> code,
             String type,
             Pageable pageable
     );
@@ -52,6 +52,8 @@ public interface ProductService {
     Page<ProductTypeView> listProductType(String type, Pageable pageable);
 
     void deleteProduct(Long id);
+
+    ProductStatusCountView countProductStatus();
 
     Page<ProductCardView> getPageProduct(String keyword, String productType, Long minPrice, Long maxPrice, Double rate, String locationName,
                                          Integer filterSort, Boolean isFavorite, String langCode, Pageable pageable, HttpServletRequest request);
