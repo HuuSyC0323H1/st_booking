@@ -262,13 +262,11 @@ public class ProductServiceImpl implements ProductService {
         ProductType productType;
         boolean isTicketOrSpa;
         String code;
-        String codePackage;
         if (request.getProductTypeId() != null) {
             productType = productTypeRepository.findById(request.getProductTypeId())
                     .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND));
             isTicketOrSpa = isTicketOrSpa(productType);
             code = generateCode(now, productType.getCode(), false);
-            codePackage = generateCode(now, productType.getCode(), true);
         } else {
             throw new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND);
         }
@@ -287,7 +285,7 @@ public class ProductServiceImpl implements ProductService {
         ValidationUtils.validateStatus(request.getStatus(), ErrorCode.PRODUCT_STATUS_REQUIRED);
         validateNew(request);
 
-        return ValidateDto.builder().isTicketOrSpa(isTicketOrSpa).code(code).codePackage(codePackage).build();
+        return ValidateDto.builder().isTicketOrSpa(isTicketOrSpa).code(code).productType(productType).build();
     }
 
     private void validateNew(ProductForm request) {
@@ -363,7 +361,7 @@ public class ProductServiceImpl implements ProductService {
 
     private void mapProductPackageWhenCreateProduct(ProductForm request, ValidateDto validateDto, Long productId, List<String> urlFile, List<ProductPackage> productPackageList, LocalDateTime now) {
         for (ProductPackageForm packageForm : request.getPackages()) {
-
+            String codePackage = generateCode(now, validateDto.getProductType().getCode(), true);
             if (CollectionUtils.isEmpty(packageForm.getPackageObjectForms()) && request.getStatus() != 0) {
                 throw new NVException(ErrorCode.ERR_REQUIRE_ADULT);
             }
@@ -384,7 +382,7 @@ public class ProductServiceImpl implements ProductService {
             }
 
             ProductPackage productPackage = modelMapper.map(packageForm, ProductPackage.class);
-            productPackage.setCode(validateDto.getCodePackage());
+            productPackage.setCode(codePackage);
             productPackage.setProductId(productId);
             productPackage.setIsShow(false);
             productPackage.setCreatedAt(now);
