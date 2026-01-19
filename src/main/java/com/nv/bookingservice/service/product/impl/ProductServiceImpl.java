@@ -1718,6 +1718,9 @@ public class ProductServiceImpl implements ProductService {
         }
         if(newStatus==ProductStatus.APPROVED){
             product.setIsShow(true);
+            if(product.getProductPackages()!=null){
+                product.getProductPackages().forEach(pkg->pkg.setIsShow(true));
+            }
         }
         product.setStatus(newStatus.getStatus());
         productRepository.saveAndFlush(product);
