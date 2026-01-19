@@ -337,21 +337,28 @@ public class ProgramServiceImpl implements ProgramService {
                                     ),
                                     (existing, replacement) -> existing
                             ));
+
             List<Long> productIds = programList.stream().map(ProductPackageProgram::getProductId).collect(Collectors.toList());
             List<Product> productList = productRepository.findAllById(productIds);
             Map<Long, Product> productMap = productList.stream().collect(Collectors.toMap(Product::getId, p -> p));
 
             Map<String, String> mapName = userData.stream().collect(Collectors.toMap(UsersInfoView::getUuid, UsersInfoView::getName));
+
             List<SaleOpenViewList> view = programList.stream().map(data -> {
-                List<ProductPackageObject> objectList = productPackageObjectRepository.findByProductPackageId(Arrays.stream(data.getProductPackageId().split(","))
-                        .map(Long::valueOf)
-                        .toList());
-                Map<Long, BigDecimal> mapPrice = objectList.stream()
-                        .collect(Collectors.toMap(
+                // Lấy danh sách các đối tượng trong TẤT CẢ các gói của chương trình này
+                List<ProductPackageObject> objectList = productPackageObjectRepository.findByProductPackageId(
+                        Arrays.stream(data.getProductPackageId().split(","))
+                                .map(Long::valueOf)
+                                .toList());
+
+                // --- SỬA ĐỔI QUAN TRỌNG 1: Gom nhóm giá gốc theo ObjectId ---
+                // Một ObjectId có thể xuất hiện ở nhiều gói với giá khác nhau -> Dùng List<BigDecimal>
+                Map<Long, List<BigDecimal>> mapBasePrices = objectList.stream()
+                        .collect(Collectors.groupingBy(
                                 ProductPackageObject::getObjectId,
-                                ProductPackageObject::getListPrice,
-                                (existing, replacement) -> existing
+                                Collectors.mapping(ProductPackageObject::getListPrice, Collectors.toList())
                         ));
+
                 SaleOpenViewList item = modelMapper.map(data, SaleOpenViewList.class);
                 List<String> packageNames = codeToPackageNames.getOrDefault(data.getProductPackageId(), new ArrayList<>()).stream().map(ProductPackage::getName).collect(Collectors.toList());
                 Product product = productMap.get(data.getProductId());
@@ -359,36 +366,45 @@ public class ProgramServiceImpl implements ProgramService {
                 item.setCreatedBy(mapName.get(data.getCreatedBy()));
                 item.setStartDate(data.getStartDate());
                 item.setEndDate(data.getEndDate());
+
                 DoubleSummaryStatistics stats = data.getProductPackageProgramStageList()
                         .stream()
-                        .flatMap(ppp -> ppp.getObjectPrices().stream())
-                        .mapToDouble(op -> {
+                        .flatMap(ppp -> ppp.getObjectPrices().stream()) // Duyệt qua từng quy tắc giá (Rule)
+                        .flatMapToDouble(op -> {
+                            List<BigDecimal> basePrices = mapBasePrices.getOrDefault(op.getObjectId(), new ArrayList<>());
+
+                            if (basePrices.isEmpty()) {
+                                return java.util.stream.DoubleStream.empty();
+                            }
+
                             BigDecimal opPrice = op.getPrice() != null ? op.getPrice() : BigDecimal.ZERO;
-                            BigDecimal basePrice = mapPrice.getOrDefault(op.getObjectId(), BigDecimal.ZERO);
                             int unit = op.getUnit() != null ? op.getUnit() : 0;
-                            int method = op.getPricingMethod() != null ? op.getPricingMethod() : 1;
+                            int method = op.getPricingMethod() != null ? op.getPricingMethod() : 1; // 1: Tăng (Cộng/Nhân), 0: Giảm (Trừ/Chia)
 
-                            BigDecimal finalPrice = basePrice;
-                            if (unit == 0) {
-                                if (method == 0) {
-                                    finalPrice = basePrice.add(opPrice);
-                                } else {
-                                    finalPrice = basePrice.subtract(opPrice);
-                                }
-                            } else {
-                                BigDecimal percentageAmount = basePrice.multiply(opPrice)
-                                        .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-                                if (method == 0) {
-                                    finalPrice = basePrice.add(percentageAmount);
-                                } else {
-                                    finalPrice = basePrice.subtract(percentageAmount);
-                                }
-                            }
-                            if (finalPrice.compareTo(BigDecimal.ZERO) < 0) {
-                                return 0.0;
-                            }
+                            return basePrices.stream().mapToDouble(basePrice -> {
+                                BigDecimal finalPrice;
 
-                            return finalPrice.doubleValue();
+                                if (unit == 0) {
+                                    if (method == 0) {
+                                        finalPrice = basePrice.add(opPrice);
+                                    } else {
+                                        finalPrice = basePrice.subtract(opPrice);
+                                    }
+                                } else {
+                                    BigDecimal percentageAmount = basePrice.multiply(opPrice)
+                                            .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+
+                                    if (method == 0) {
+                                        finalPrice = basePrice.add(percentageAmount);
+                                    } else {
+                                        finalPrice = basePrice.subtract(percentageAmount);
+                                    }
+                                }
+                                if (finalPrice.compareTo(BigDecimal.ZERO) < 0) {
+                                    return 0.0;
+                                }
+                                return finalPrice.doubleValue();
+                            });
                         })
                         .summaryStatistics();
 
@@ -396,7 +412,8 @@ public class ProgramServiceImpl implements ProgramService {
                     item.setMinPrice((long) stats.getMin());
                     item.setMaxPrice((long) stats.getMax());
                 } else {
-                    DoubleSummaryStatistics baseStats = mapPrice.values().stream()
+                    DoubleSummaryStatistics baseStats = mapBasePrices.values().stream()
+                            .flatMap(List::stream)
                             .filter(Objects::nonNull)
                             .mapToDouble(BigDecimal::doubleValue)
                             .summaryStatistics();
@@ -417,7 +434,7 @@ public class ProgramServiceImpl implements ProgramService {
 
             return new PageImpl<>(view, pageable, programList.getTotalElements());
         } catch (Exception e) {
-            log.error(e.getMessage());
+            log.error("Error calculating sale open prices: ", e);
             throw new NVException(ErrorCode.LIST_PROGRAM_ERROR);
         }
     }
