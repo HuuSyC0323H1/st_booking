@@ -77,8 +77,9 @@ public class SysProductController {
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE)")
     public ResponseObject getProductListItem(@RequestParam(required = false) String name,
                                              @RequestParam(required = false) Long type,
+                                             HttpServletRequest header,
                                              Pageable pageable){
-        return new ResponseObject(productService.listProductItemSelect(name,type, pageable));
+        return new ResponseObject(productService.listProductItemSelect(header, name,type, pageable));
     }
     @GetMapping("/list/productType")
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE)")

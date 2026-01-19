@@ -1779,8 +1779,9 @@ public class ProductServiceImpl implements ProductService {
 
 
     @Override
-    public Page<ProductListItemSelect> listProductItemSelect(String name, Long type, Pageable pageable) {
-        List<Product> listProduct = productRepository.getAll(name,type,2, pageable);
+    public Page<ProductListItemSelect> listProductItemSelect(HttpServletRequest header,String name, Long type, Pageable pageable) {
+        String uuidAccount = SecurityUtils.getUuidKeycloak();
+        List<Product> listProduct = productRepository.getAll(name,type,2,uuidAccount, pageable);
         List<ProductListItemSelect> view = listProduct.stream().map(data -> modelMapper.map(data, ProductListItemSelect.class)).toList();
         return new PageImpl<>(view, pageable, listProduct.size());
     }

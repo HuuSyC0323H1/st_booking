@@ -157,10 +157,12 @@ WHERE p.createdBy = :uuidAccount
     where (:name is null or lower(p.name) like lower(concat('%', :name, '%')))
     and (:type is null or p.productTypeId = :type)
     and (:status is null or p.status = :status)
+    and (:uuid is null or p.createdBy = :uuid)
 """)
     List<Product> getAll(@Param("name") String name,
                          @Param("type") Long type,
                          @Param("status") Integer status,
+                         @Param("uuid") String uuid,
                          Pageable pageable);
 
     @Query("""
