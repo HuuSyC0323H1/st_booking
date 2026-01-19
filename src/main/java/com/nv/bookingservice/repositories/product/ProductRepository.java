@@ -108,14 +108,17 @@ AND (:uuidAccount IS NULL OR p.createdBy = :uuidAccount)
     );
 
     @Query("""
-    SELECT new com.nv.bookingservice.api.view.product.ProductStatusItemView(
-        p.status,
-        CAST(COUNT(p.id) AS int)
-    )
-    FROM Product p
-    GROUP BY p.status
-""")
-    List<ProductStatusItemView> countByStatus();
+            SELECT new com.nv.bookingservice.api.view.product.ProductStatusItemView(
+                p.status,
+                COUNT(p.id)
+            )
+            FROM Product p
+            LEFT JOIN ProductType pt ON pt.id = p.productTypeId
+            LEFT JOIN ProductTypeLogic ptl ON ptl.id = pt.productTypeLogicId
+            WHERE (:type IS NULL OR LOWER(ptl.type) = LOWER(:type))
+            GROUP BY p.status
+            """)
+    List<ProductStatusItemView> countByStatus(@Param("type") String type);
 
     @Query("""
     SELECT MIN(ppo.listPrice)

@@ -1380,18 +1380,22 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
-    public ProductStatusCountView countProductStatus() {
+    public ProductStatusCountView countProductStatus(String type) {
         List<ProductStatusItemView> items =
-                productRepository.countByStatus();
+                productRepository.countByStatus(type);
+
         items.forEach(item -> {
             ProductStatus ps = ProductStatus.fromStatus(item.getStatus());
             item.setName(ps != null ? ps.getLabel() : null);
         });
+
         int total = items.stream()
                 .mapToInt(ProductStatusItemView::getCountStatus)
                 .sum();
+
         return new ProductStatusCountView(total, items);
     }
+
 
 
     @Override
@@ -1432,12 +1436,14 @@ public class ProductServiceImpl implements ProductService {
     private String generateCode(LocalDateTime local, String codeTypeProduct, Boolean isPackage) {
         String code;
         switch (codeTypeProduct) {
-            case Constant.ProductType.TICKET -> code = generateAutoCode(local, isPackage, "TI");
-            case "DAY_TOUR" -> code = generateAutoCode(local, isPackage, "TO");
-            case "MULTI_DAY_TOUR" -> code = generateAutoCode(local, isPackage, "MTO");
-            case "DAY_CRUISE" -> code = generateAutoCode(local, isPackage, "CRL");
-            case "OVERNIGHT_CRUISE" -> code = generateAutoCode(local, isPackage, "CRN");
-            default -> code = generateAutoCode(local, isPackage, "ON");
+            case Constant.ProductType.TICKET ->
+                    code = generateAutoCode(local, isPackage, "TI");
+            case "DAY_TOUR", "MULTI_DAY_TOUR" ->
+                    code = generateAutoCode(local, isPackage, "TO");
+            case "DAY_CRUISE", "OVERNIGHT_CRUISE" ->
+                    code = generateAutoCode(local, isPackage, "CR");
+            default ->
+                    code = generateAutoCode(local, isPackage, "ON");
         }
         return code;
     }

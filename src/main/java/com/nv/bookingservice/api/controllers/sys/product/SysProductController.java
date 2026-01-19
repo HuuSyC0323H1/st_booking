@@ -69,9 +69,12 @@ public class SysProductController {
     }
     @GetMapping("/count-status")
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE)")
-    public ResponseObject countProductStatus() {
-        return new ResponseObject(productService.countProductStatus());
+    public ResponseObject countProductStatus(
+            @RequestParam(required = false) String type
+    ) {
+        return new ResponseObject(productService.countProductStatus(type));
     }
+
 
     @GetMapping("/list/item")
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE)")
