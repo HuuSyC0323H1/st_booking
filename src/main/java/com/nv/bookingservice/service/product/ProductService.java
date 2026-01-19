@@ -53,7 +53,7 @@ public interface ProductService {
 
     void deleteProduct(Long id);
 
-    ProductStatusCountView countProductStatus();
+    ProductStatusCountView countProductStatus(String type);
 
     Page<ProductCardView> getPageProduct(String keyword, String productType, Long minPrice, Long maxPrice, Double rate, String locationName,
                                          Integer filterSort, Boolean isFavorite, String langCode, Pageable pageable, HttpServletRequest request);
