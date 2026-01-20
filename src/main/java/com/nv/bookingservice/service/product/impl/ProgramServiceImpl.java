@@ -625,6 +625,9 @@ public class ProgramServiceImpl implements ProgramService {
             program.setStatus(2);
             program.setUpdatedAt(now);
             productPackageProgramRepository.save(program);
+            ProductElk productElk = productServiceElkRepository.findById(program.getProductId()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
+            productElk.setRun(1);
+            productServiceElkRepository.save(productElk);
             List<Long> stageIdsFinal = program.getProductPackageProgramStageList()
                     .stream()
                     .map(ProductPackageProgramStages::getId)
