@@ -317,17 +317,18 @@ public class ProgramServiceImpl implements ProgramService {
             LocalDateTime start = null;
             LocalDateTime end = null;
             List<UsersInfoView> userData = new ArrayList<>();
-
             String uuidAccount = SecurityUtils.getUuidKeycloak();
             Integer typeRole = SecurityUtils.getTypeRole();
-            if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
-                uuidAccount = null;
-            }
             if (startDate != null && endDate != null) {
                 start = startDate.atStartOfDay();
                 end = endDate.atStartOfDay();
             }
-            Page<ProductPackageProgram> programList = productPackageProgramRepository.searchProgram(name, code, serviceType, start, end, status, uuidAccount, pageable);
+            Integer excludeStatus = null;
+            if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
+                uuidAccount = null;
+                excludeStatus = 0;
+            }
+            Page<ProductPackageProgram> programList = productPackageProgramRepository.searchProgram(name, code, serviceType, start, end, status, uuidAccount, pageable, excludeStatus);
             List<String> userIds = programList.stream()
                     .map(ProductPackageProgram::getCreatedBy)
                     .toList();

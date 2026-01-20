@@ -22,7 +22,8 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
                 FROM ProductPackageProgram ppp
                 JOIN Product p ON ppp.productId = p.id
                 WHERE
-                    ppp.status <> 0
+                    :exclude IS NULL
+                    OR ppp.status <> :exclude
                     AND (
                         :name IS NULL
                         OR :name = ''
@@ -60,7 +61,8 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
             LocalDateTime end,
             Integer status,
             String uuidAccount,
-            Pageable pageable
+            Pageable pageable,
+            Integer exclude
     );
 
     @Query("""
