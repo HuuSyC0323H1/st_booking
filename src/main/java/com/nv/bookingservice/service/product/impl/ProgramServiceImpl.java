@@ -13,8 +13,10 @@ import com.nv.bookingservice.infrastructure.exception.NVException;
 import com.nv.bookingservice.infrastructure.proxy.UserProxy;
 import com.nv.bookingservice.model.Province;
 import com.nv.bookingservice.model.elk.ContentElk;
+import com.nv.bookingservice.model.elk.ProductElk;
 import com.nv.bookingservice.model.product.*;
 import com.nv.bookingservice.repositories.ProvinceRepository;
+import com.nv.bookingservice.repositories.elk.ProductServiceElkRepository;
 import com.nv.bookingservice.repositories.elk.custom.ContentElkRepositoryCustom;
 import com.nv.bookingservice.repositories.product.*;
 import com.nv.bookingservice.service.NotificationService;
@@ -27,6 +29,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.modelmapper.ModelMapper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -81,6 +84,8 @@ public class ProgramServiceImpl implements ProgramService {
     private PackageProgramServiceImpl packageProgramServiceImpl;
     @Resource
     private ProductPackageObjectRepository productPackageObjectRepository;
+    @Autowired
+    private ProductServiceElkRepository productServiceElkRepository;
 
     @Override
     @Transactional
@@ -223,6 +228,9 @@ public class ProgramServiceImpl implements ProgramService {
             if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole) && programFormCreate.getStatus() != 0) {
                 productPackageProgram.setStatus(2);
                 productPackageProgramRepository.save(productPackageProgram);
+                ProductElk productElk = productServiceElkRepository.findById(product.getId()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
+                productElk.setRun(1);
+                productServiceElkRepository.save(productElk);
                 List<Long> stageIdsFinal = productPackageProgram.getProductPackageProgramStageList()
                         .stream()
                         .map(ProductPackageProgramStages::getId)
