@@ -27,6 +27,9 @@ public class Region {
 
     public String name;
 
+    @Field("vietnamDelta_code")
+    private String vietnamDeltaCode;
+
     public String logo;
 
     @Field("name_ascii")

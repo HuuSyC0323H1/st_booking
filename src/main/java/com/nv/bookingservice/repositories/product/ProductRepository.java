@@ -13,6 +13,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 @Repository
 @SuppressWarnings({"java:S107"})
@@ -192,4 +193,22 @@ WHERE p.createdBy = :uuidAccount
             "LEFT JOIN FETCH p.productType " +
             "WHERE p.id = :id")
     Optional<Product> findWithDetailsById(@Param("id") Long id);
+
+    @Query("SELECT p FROM Product p WHERE p.isTrend = true ORDER BY FUNCTION('RAND')")
+    Page<Product> findRandomTrendProducts(Pageable pageable);
+
+    @Query("""
+                SELECT DISTINCT p
+                FROM Product p
+                JOIN p.locations pl
+                JOIN p.productType pt
+                WHERE pl.idLocation IN :locationIds
+                AND pt.code IN :productTypeCodes
+                AND p.id NOT IN :productIds
+                AND p.isTrend = TRUE
+                ORDER BY FUNCTION('RAND')
+            """)
+    Page<Product> findByLocationId(@Param("locationIds") Set<String> locationIds, @Param("productTypeCodes") Set<String> productTypeCodes, @Param("productIds") List<Long> productIds, Pageable pageable);
+
+
 }
