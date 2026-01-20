@@ -249,6 +249,10 @@ public class ProductServiceImpl implements ProductService {
         Integer typeRole = SecurityUtils.getTypeRole();
         if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole) && !Objects.equals(request.getStatus(), ProductStatus.DRAFT.getStatus())) {
             product.setStatus(ProductStatus.APPROVED.getStatus());
+            product.setIsShow(true);
+            if(product.getProductPackages()!=null){
+                product.getProductPackages().forEach(pkg->pkg.setIsShow(true));
+            }
         } else {
             notificationService.sendNotification(product, null, httpServletRequest, MailType.APPROVE_SERVICE.getCode());
         }
@@ -375,7 +379,7 @@ public class ProductServiceImpl implements ProductService {
                     objectRepository.findObjectEntitiesByIdIn(new ArrayList<>(objectIds));
 
             boolean hasAdult = objectEntities.stream()
-                    .anyMatch(o -> Constant.ObjectEntity.ObjectCode.ADULT.equals(o.getCode()));
+                    .anyMatch(o -> "người lớn".equalsIgnoreCase(o.getName()));
 
             if (!hasAdult && request.getStatus() != 0) {
                 throw new NVException(ErrorCode.ERR_REQUIRE_ADULT);
@@ -661,6 +665,9 @@ public class ProductServiceImpl implements ProductService {
         if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole) && !Objects.equals(request.getStatus(), ProductStatus.DRAFT.getStatus())) {
             product.setStatus(ProductStatus.APPROVED.getStatus());
             product.setIsShow(true);
+            if(product.getProductPackages()!=null){
+                product.getProductPackages().forEach(pkg->pkg.setIsShow(true));
+            }
         } else {
             notificationService.sendNotification(product, null,httpServletRequest, MailType.APPROVE_SERVICE.getCode());
         }
