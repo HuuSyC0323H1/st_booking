@@ -30,6 +30,7 @@ import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -109,7 +110,7 @@ public class ProgramServiceImpl implements ProgramService {
         }
         Integer typeRole = SecurityUtils.getTypeRole();
         Integer isEditValue = Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole) ? 1 : 0;
-        if(programFormCreate.getHours()!= null){
+        if (programFormCreate.getHours() != null) {
             productPackageProgram.setStartHour(String.join(",", programFormCreate.getHours()));
         }
         if (programFormCreate.getProgramForms() != null) {
@@ -219,7 +220,7 @@ public class ProgramServiceImpl implements ProgramService {
             }
             productPackageProgram.setProductPackageProgramStageList(allStages);
             productPackageProgramRepository.save(productPackageProgram);
-            if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole) && programFormCreate.getStatus()!= 0) {
+            if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole) && programFormCreate.getStatus() != 0) {
                 productPackageProgram.setStatus(2);
                 productPackageProgramRepository.save(productPackageProgram);
                 List<Long> stageIdsFinal = productPackageProgram.getProductPackageProgramStageList()
@@ -345,14 +346,11 @@ public class ProgramServiceImpl implements ProgramService {
             Map<String, String> mapName = userData.stream().collect(Collectors.toMap(UsersInfoView::getUuid, UsersInfoView::getName));
 
             List<SaleOpenViewList> view = programList.stream().map(data -> {
-                // Lấy danh sách các đối tượng trong TẤT CẢ các gói của chương trình này
                 List<ProductPackageObject> objectList = productPackageObjectRepository.findByProductPackageId(
                         Arrays.stream(data.getProductPackageId().split(","))
                                 .map(Long::valueOf)
                                 .toList());
 
-                // --- SỬA ĐỔI QUAN TRỌNG 1: Gom nhóm giá gốc theo ObjectId ---
-                // Một ObjectId có thể xuất hiện ở nhiều gói với giá khác nhau -> Dùng List<BigDecimal>
                 Map<Long, List<BigDecimal>> mapBasePrices = objectList.stream()
                         .collect(Collectors.groupingBy(
                                 ProductPackageObject::getObjectId,
@@ -369,7 +367,7 @@ public class ProgramServiceImpl implements ProgramService {
 
                 DoubleSummaryStatistics stats = data.getProductPackageProgramStageList()
                         .stream()
-                        .flatMap(ppp -> ppp.getObjectPrices().stream()) // Duyệt qua từng quy tắc giá (Rule)
+                        .flatMap(ppp -> ppp.getObjectPrices().stream())
                         .flatMapToDouble(op -> {
                             List<BigDecimal> basePrices = mapBasePrices.getOrDefault(op.getObjectId(), new ArrayList<>());
 
@@ -379,7 +377,7 @@ public class ProgramServiceImpl implements ProgramService {
 
                             BigDecimal opPrice = op.getPrice() != null ? op.getPrice() : BigDecimal.ZERO;
                             int unit = op.getUnit() != null ? op.getUnit() : 0;
-                            int method = op.getPricingMethod() != null ? op.getPricingMethod() : 1; // 1: Tăng (Cộng/Nhân), 0: Giảm (Trừ/Chia)
+                            int method = op.getPricingMethod() != null ? op.getPricingMethod() : 1;
 
                             return basePrices.stream().mapToDouble(basePrice -> {
                                 BigDecimal finalPrice;
@@ -446,7 +444,7 @@ public class ProgramServiceImpl implements ProgramService {
 
             Product detailProduct = productRepository.findById(detailProgram.getProductId()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
             ProgramFormCreate view = modelMapper.map(detailProduct, ProgramFormCreate.class);
-            if(detailProgram.getStartHour()!= null){
+            if (detailProgram.getStartHour() != null) {
                 List<String> timeHourProduct = Arrays.stream(detailProgram.getStartHour().split(",")).map(String::trim).collect(Collectors.toList());
                 view.setHours(timeHourProduct);
             }
@@ -597,9 +595,6 @@ public class ProgramServiceImpl implements ProgramService {
     @Transactional(rollbackFor = Exception.class)
     public Boolean updateProgram(ProgramFormCreate form, HttpServletRequest request) {
         Integer typeRole = SecurityUtils.getTypeRole();
-        Product product = productRepository.findById(form.getProductId())
-                .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
-
         ProductPackageProgram program = productPackageProgramRepository.findById(form.getProgramId())
                 .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_PACKAGE_PROGRAM_NOT_FOUND));
 
@@ -796,12 +791,10 @@ public class ProgramServiceImpl implements ProgramService {
                         .type(form.getType())
                         .build();
 
-                // Logic gộp date cho item mới
                 if (KeyAvailable.IGNORE_TIME_RANGE.equals(ig.getName()) && ig.getStartDate() != null && ig.getEndDate() != null) {
                     String dateJoin = String.join(",", ig.getStartDate(), ig.getEndDate());
                     newEntity.setDate(dateJoin);
                 } else if (KeyAvailable.IGNORE_OPTION.equals(ig.getName()) && ig.getDates() != null) {
-                    // Nếu model mapper không tự map list string -> string
                     newEntity.setDate(String.join(",", ig.getDates()));
                 }
                 newEntity.setIsActive(ig.getIsActive());
@@ -862,7 +855,6 @@ public class ProgramServiceImpl implements ProgramService {
     }
 
     private void handlerIgnoreDateOld(List<Long> allIgnoreDateIdsToUpdate, Map<Long, ProductPackageProgramForm.ProgramDayConfig> mapIgnoreDateUpdate, LocalDateTime now) {
-        // --- IGNORE DATE OLD (CONFIG) ---
         List<ProductPackageProgramConfig> configList = productPackageProgramConfigRepository.findAllById(allIgnoreDateIdsToUpdate);
         configList.forEach(item -> {
             ProductPackageProgramForm.ProgramDayConfig dayConfig = mapIgnoreDateUpdate.get(item.getId());
@@ -989,4 +981,22 @@ public class ProgramServiceImpl implements ProgramService {
     }
 
 
+//    @Scheduled(cron = "${expired.schedule}")
+//    public void scheduledUpdateExpiredPrograms() {
+//        try {
+//            LocalDate today = LocalDate.now();
+//            List<ProductPackageProgram> expiredPrograms = productPackageProgramRepository.findByEndDateBeforeAndStatusNot(5, today);
+//            if (expiredPrograms.isEmpty()) return;
+//            for (ProductPackageProgram program : expiredPrograms) {
+//                    program.setStatus(5);
+//                    program.setUpdatedAt(LocalDateTime.now());
+//            }
+//            productPackageProgramRepository.saveAll(expiredPrograms);
+//            log.info("Scheduled task completed: Updated {} expired programs.", expiredPrograms.size());
+//        } catch (Exception e) {
+//            log.error("Error during scheduled update of expired programs: {}", e.getMessage(), e);
+//
+//
+//        }
+//    }
 }
