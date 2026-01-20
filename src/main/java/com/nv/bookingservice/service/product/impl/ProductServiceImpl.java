@@ -1984,7 +1984,12 @@ public class ProductServiceImpl implements ProductService {
             List<Long> listId = historyUserProducts.stream().map(HistoryUserProduct::getId).toList();
             List<ProductElk> productElksLists = productServiceElkRepositoryCustom.getListProductByIds(listId, pageable);
             if (productElksLists != null) {
-                return productElksLists.stream().map(pe -> modelMapper.map(pe, ProductInspirationPlaces.class)).toList();
+                return productElksLists.stream().map(pe -> {
+                    ProductInspirationPlaces place = new ProductInspirationPlaces();
+                    modelMapper.map(pe, place);
+                    place.setImage(applicationConfig.getCdnUrl() + "/" + applicationConfig.getBucketService() + "/" + pe.getImage());
+                    return place;
+                }).toList();
             }
         }
         return new ArrayList<>();
