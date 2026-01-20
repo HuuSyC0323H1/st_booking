@@ -1990,11 +1990,19 @@ public class ProductServiceImpl implements ProductService {
         if (historyUserProducts != null) {
             List<Long> listId = historyUserProducts.stream().map(HistoryUserProduct::getProductId).toList();
             List<ProductElk> productElksLists = productServiceElkRepositoryCustom.getListProductByIds(listId, pageable);
+            List<Long> productTypeId = productElksLists.stream().map(ProductElk::getProductTypeId).toList();
+            List<ProductType> productTypes = productTypeRepository.findAllById(productTypeId);
+            Map<Long, ProductType> mapProductType = productTypes.stream().collect(Collectors.toMap(ProductType::getId, u -> u));
             if (productElksLists != null) {
                 return productElksLists.stream().map(pe -> {
                     ProductInspirationPlaces place = new ProductInspirationPlaces();
                     modelMapper.map(pe, place);
+                    ProductType productType = mapProductType.getOrDefault(pe.getProductTypeId(), null);
+                    ProductTypeView productTypeView = modelMapper.map(productType, ProductTypeView.class);
+                    place.setProductType(productTypeView);
                     place.setImage(applicationConfig.getCdnUrl() + "/" + applicationConfig.getBucketService() + "/" + pe.getImage());
+                    place.setRate(pe.getRate() == null ? BigDecimal.valueOf(5) : pe.getRate());
+                    place.setCommentCount(pe.getCommentCount() == null ? 0 : pe.getCommentCount());
                     return place;
                 }).toList();
             }
