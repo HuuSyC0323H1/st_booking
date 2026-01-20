@@ -106,6 +106,6 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
     long countRunningProgramByProduct(@Param("productId") Long productId);
 
 
-    @Query("SELECT p FROM ProductPackageProgram p WHERE p.endDate < :today AND p.status <> :status")
-    List<ProductPackageProgram> findByEndDateBeforeAndStatusNot(@Param("status") Integer status, @Param("today") LocalDate today);
+    @Query("SELECT p FROM ProductPackageProgram p WHERE p.endDate < :today AND p.status in :status")
+    List<ProductPackageProgram> findByEndDateBeforeAndStatusNot(List<Integer> status, @Param("today") LocalDateTime today);
 }

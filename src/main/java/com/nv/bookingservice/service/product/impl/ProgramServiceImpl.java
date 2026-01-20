@@ -981,22 +981,23 @@ public class ProgramServiceImpl implements ProgramService {
     }
 
 
-//    @Scheduled(cron = "${expired.schedule}")
-//    public void scheduledUpdateExpiredPrograms() {
-//        try {
-//            LocalDate today = LocalDate.now();
-//            List<ProductPackageProgram> expiredPrograms = productPackageProgramRepository.findByEndDateBeforeAndStatusNot(5, today);
-//            if (expiredPrograms.isEmpty()) return;
-//            for (ProductPackageProgram program : expiredPrograms) {
-//                    program.setStatus(5);
-//                    program.setUpdatedAt(LocalDateTime.now());
-//            }
-//            productPackageProgramRepository.saveAll(expiredPrograms);
-//            log.info("Scheduled task completed: Updated {} expired programs.", expiredPrograms.size());
-//        } catch (Exception e) {
-//            log.error("Error during scheduled update of expired programs: {}", e.getMessage(), e);
-//
-//
-//        }
-//    }
+    @Scheduled(cron = "${expired.schedule}")
+    public void scheduledUpdateExpiredPrograms() {
+        try {
+            LocalDateTime today = LocalDateTime.now();
+            List<Integer> listStatus= List.of(2,3);
+            List<ProductPackageProgram> expiredPrograms = productPackageProgramRepository.findByEndDateBeforeAndStatusNot(listStatus, today);
+            if (expiredPrograms.isEmpty()) return;
+            for (ProductPackageProgram program : expiredPrograms) {
+                    program.setStatus(5);
+                    program.setUpdatedAt(LocalDateTime.now());
+            }
+            productPackageProgramRepository.saveAll(expiredPrograms);
+            log.info("Scheduled task completed: Updated {} expired programs.", expiredPrograms.size());
+        } catch (Exception e) {
+            log.error("Error during scheduled update of expired programs: {}", e.getMessage(), e);
+
+
+        }
+    }
 }
