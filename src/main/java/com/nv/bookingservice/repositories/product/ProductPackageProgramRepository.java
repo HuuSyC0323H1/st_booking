@@ -107,5 +107,5 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
 
 
     @Query("SELECT p FROM ProductPackageProgram p WHERE p.endDate < :today AND p.status in :status")
-    List<ProductPackageProgram> findByEndDateBeforeAndStatusNot(List<Integer> status, @Param("today") LocalDateTime today);
+    List<ProductPackageProgram> findByEndDateBeforeAndStatusNot(List<Integer> status, @Param("today") LocalDate today);
 }
