@@ -12,7 +12,7 @@ public class ProductInspirationPlaces {
     private String name;
     private String image;
     private String address;
-    private Float rate;
+    private BigDecimal rate;
     private Boolean isShow;
     private Long commentCount;
     private BigDecimal listPrice;
