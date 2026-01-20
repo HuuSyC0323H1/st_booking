@@ -14,8 +14,6 @@ import com.nv.bookingservice.service.CartService;
 import com.nv.bookingservice.service.MailService;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -89,8 +87,7 @@ public class BookingScan {
         cartService.updateExpiredTickets();
     }
 
-//    @Scheduled(cron = "${sync.bank.schedule}")
-    @EventListener(ApplicationReadyEvent.class)
+    @Scheduled(cron = "${sync.bank.schedule}")
     public void syncBank() {
         bankService.sync();
     }
