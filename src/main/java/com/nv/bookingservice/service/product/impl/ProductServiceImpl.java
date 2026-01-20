@@ -1577,12 +1577,19 @@ public class ProductServiceImpl implements ProductService {
         if (!StringUtils.isBlank(requestTokenHeader)) {
             LocalDate now = LocalDate.now();
             JwtUser jwtUser = jwtTokenUtil.getJwUserFromToken(requestTokenHeader);
-            HistoryUserProduct history = new HistoryUserProduct();
-            history.setUserId(jwtUser.getId());
-            history.setProductId(product.getId());
-            history.setIsSearch(1);
-            history.setCreated(now);
-            historyUserProductRepository.save(history);
+            HistoryUserProduct checkExist = historyUserProductRepository.listProductHistoryCheck(jwtUser.getId(), product.getId());
+            if(checkExist == null){
+                HistoryUserProduct history = new HistoryUserProduct();
+                history.setUserId(jwtUser.getId());
+                history.setProductId(product.getId());
+                history.setIsSearch(1);
+                history.setCreated(now);
+                historyUserProductRepository.save(history);
+            }else {
+                checkExist.setCreated(now);
+                historyUserProductRepository.save(checkExist);
+            }
+
         }
         DetailProductViewApp detailProductViewApp = modelMapper.map(product, DetailProductViewApp.class);
 
@@ -1981,7 +1988,7 @@ public class ProductServiceImpl implements ProductService {
         JwtUser jwtUser = jwtTokenUtil.getJwUserFromToken(requestTokenHeader);
         List<HistoryUserProduct> historyUserProducts = historyUserProductRepository.listProductHistory(jwtUser.getId());
         if (historyUserProducts != null) {
-            List<Long> listId = historyUserProducts.stream().map(HistoryUserProduct::getId).toList();
+            List<Long> listId = historyUserProducts.stream().map(HistoryUserProduct::getProductId).toList();
             List<ProductElk> productElksLists = productServiceElkRepositoryCustom.getListProductByIds(listId, pageable);
             if (productElksLists != null) {
                 return productElksLists.stream().map(pe -> {

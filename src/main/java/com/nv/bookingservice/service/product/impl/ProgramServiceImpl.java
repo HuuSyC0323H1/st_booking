@@ -984,7 +984,7 @@ public class ProgramServiceImpl implements ProgramService {
     @Scheduled(cron = "${expired.schedule}")
     public void scheduledUpdateExpiredPrograms() {
         try {
-            LocalDateTime today = LocalDateTime.now();
+            LocalDate today = LocalDate.now();
             List<Integer> listStatus= List.of(2,3);
             List<ProductPackageProgram> expiredPrograms = productPackageProgramRepository.findByEndDateBeforeAndStatusNot(listStatus, today);
             if (expiredPrograms.isEmpty()) return;
