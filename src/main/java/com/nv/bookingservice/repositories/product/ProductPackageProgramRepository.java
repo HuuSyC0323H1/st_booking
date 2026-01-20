@@ -22,7 +22,8 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
                 FROM ProductPackageProgram ppp
                 JOIN Product p ON ppp.productId = p.id
                 WHERE
-                    (
+                    ppp.status <> 0
+                    AND (
                         :name IS NULL
                         OR :name = ''
                         OR LOWER(p.name) LIKE LOWER(CONCAT('%', :name, '%'))
@@ -49,7 +50,7 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
                         (:start IS NULL AND :end IS NULL)
                         OR (ppp.createdAt >= :start AND ppp.createdAt < :end)
                     )
-                                ORDER BY ppp.createdAt DESC
+                ORDER BY ppp.createdAt DESC
             """)
     Page<ProductPackageProgram> searchProgram(
             String name,
@@ -105,4 +106,6 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
     long countRunningProgramByProduct(@Param("productId") Long productId);
 
 
+    @Query("SELECT p FROM ProductPackageProgram p WHERE p.endDate < :today AND p.status <> :status")
+    List<ProductPackageProgram> findByEndDateBeforeAndStatusNot(@Param("status") Integer status, @Param("today") LocalDate today);
 }

@@ -1575,10 +1575,13 @@ public class ProductServiceImpl implements ProductService {
         if (Boolean.FALSE.equals(checkProductActiveSale)) throw new NVException(ErrorCode.PRODUCT_NOT_ACTIVE_SALE);
         String requestTokenHeader = header.getHeader("NVTRAVEL-TOKEN");
         if (!StringUtils.isBlank(requestTokenHeader)) {
+            LocalDate now = LocalDate.now();
             JwtUser jwtUser = jwtTokenUtil.getJwUserFromToken(requestTokenHeader);
             HistoryUserProduct history = new HistoryUserProduct();
             history.setUserId(jwtUser.getId());
             history.setProductId(product.getId());
+            history.setIsSearch(1);
+            history.setCreated(now);
             historyUserProductRepository.save(history);
         }
         DetailProductViewApp detailProductViewApp = modelMapper.map(product, DetailProductViewApp.class);
