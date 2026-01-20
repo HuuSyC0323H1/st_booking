@@ -18,4 +18,28 @@ public interface ContentRepository extends MongoRepository<Content, String> {
 
     @Query(value = "{'_id': { $oid: ?0 } }")
     Content findContentById(String id);
+
+    @Query(value = "{ '_id': { $in: ?0 } }", fields = "{ 'meta_data.address' : 1, '_id' : 0 }")
+    List<contentProjection> findAddressByIds(List<String> arrays);
+
+     interface contentProjection {
+        Content.MetaData getMetaData();
+        List<String> getTags();
+    }
+
+    List<Content> findAllByIdIn(List<String> baseLocationIds);
+
+    @Query(value = "{ 'meta_data.address': { $in: ?0 } }", fields = "{ '_id': 1 }")
+    List<String> findPostIdByAddress(List<String>addresses );
+
+    @Query(value = "{ '_id': { $in: ?0 } }", fields = "{ 'region' : 1 }")
+    List<String> findRegionByIds(List<String> arrays);
+
+    @Query(value = "{ '_id': { $in: ?0 } }", fields = "{ 'tags' : 1, '_id': 0 }")
+    List<contentProjection> findTagsByIdIn(List<String> arrays);
+
+
+    @Query(value = "{ 'tags': { $in: ?0  } }", fields = "{ '_id': 1 }")
+    List<String> findIdByTags(List<String> tags);
+
 }

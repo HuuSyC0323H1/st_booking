@@ -5,7 +5,10 @@ import com.nv.bookingservice.api.forms.DeleteCartTicketItemForm;
 import com.nv.bookingservice.api.forms.UpdateCartForm;
 import com.nv.bookingservice.api.view.CartDetailItemView;
 import com.nv.bookingservice.api.view.CartView;
+import com.nv.bookingservice.api.view.product.ProductCardView;
 import com.nv.bookingservice.model.document.Cart;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 import java.util.List;
 
@@ -28,4 +31,8 @@ public interface CartService {
     CartView deleteTicketItem(List<DeleteCartTicketItemForm> list);
 
     void updateExpiredTickets();
+
+    Page<ProductCardView> getProductCategory(Pageable pageable);
+
+
 }

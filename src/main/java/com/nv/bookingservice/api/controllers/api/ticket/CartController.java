@@ -12,6 +12,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.AllArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
 
@@ -93,4 +95,13 @@ public class CartController {
     public ResponseObject deleteTicket(@RequestBody List<DeleteCartTicketItemForm> request) {
         return new ResponseObject(cartService.deleteTicketItem(request));
     }
+
+    @GetMapping ("/get-product-category")
+    public ResponseObject getProductCategory ( @RequestParam( defaultValue = "0") int page, // trang
+                                               @RequestParam (defaultValue =  "5") int size // kích thước trang
+    ) {
+        Pageable pageable = PageRequest.of(page, size);
+        return new ResponseObject((cartService.getProductCategory(pageable)));
+    }
+
 }

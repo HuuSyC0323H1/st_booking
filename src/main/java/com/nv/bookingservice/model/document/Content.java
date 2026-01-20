@@ -38,6 +38,9 @@ public class Content {
     @Field(name = "region")
     private List<String> region;
 
+    @Field(name = "tags")
+    private List<String> tags;
+
     @Data
     public static class MetaData {
         private String address;
