@@ -9,10 +9,13 @@ import com.nv.bookingservice.model.MailTemplate;
 import com.nv.bookingservice.repositories.MailTemplateRepository;
 import com.nv.bookingservice.repositories.product.ProductPackageProgramRepository;
 import com.nv.bookingservice.repositories.product.ProductRepository;
+import com.nv.bookingservice.service.BankService;
 import com.nv.bookingservice.service.CartService;
 import com.nv.bookingservice.service.MailService;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -36,6 +39,8 @@ public class BookingScan {
     private MailService mailService;
     @Resource
     private CartService cartService;
+    @Resource
+    private BankService bankService;
 
     @Scheduled(cron = "${cron.schedule}")
 //    @EventListener(ApplicationReadyEvent.class)
@@ -82,5 +87,11 @@ public class BookingScan {
     @Scheduled(cron = "${card.schedule}")
     public void cardScan() {
         cartService.updateExpiredTickets();
+    }
+
+//    @Scheduled(cron = "${sync.bank.schedule}")
+    @EventListener(ApplicationReadyEvent.class)
+    public void syncBank() {
+        bankService.sync();
     }
 }
