@@ -31,15 +31,16 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
                           OR ppp.status <> :exclude
                       )
                       AND (
-                          :name IS NULL
-                          OR :name = ''
-                          OR LOWER(p.name) LIKE LOWER(CONCAT('%', :name, '%'))
-                      )
-                      AND (
-                          :code IS NULL
-                          OR :code = ''
-                          OR LOWER(ppp.code) LIKE LOWER(CONCAT('%', :code, '%'))
-                      )
+                :name IS NULL
+                OR (
+                    LOWER(p.name) LIKE LOWER(CONCAT('%', :name, '%'))
+                    OR LOWER(ppp.code) LIKE LOWER(CONCAT('%', :name, '%'))
+                    OR (
+                        :merchantUuids IS NOT NULL
+                        AND ppp.createdBy IN :merchantUuids
+                    )
+                )
+                )
                       AND (
                           :serviceType IS NULL
                           OR p.productTypeId = :serviceType
@@ -53,18 +54,18 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
                           AND\s
                           (:end IS NULL OR ppp.createdAt < :end)
                       )
-                  ORDER BY ppp.createdAt DESC
+                  ORDER BY COALESCE(ppp.updatedAt, ppp.createdAt) DESC
             """)
     Page<ProductPackageProgram> searchProgram(
             String name,
-            String code,
             Integer serviceType,
             LocalDateTime start,
             LocalDateTime end,
             Integer status,
             String uuidAccount,
             Pageable pageable,
-            Integer exclude
+            Integer exclude,
+            List<String> merchantUuids
     );
 
     @Query("""
