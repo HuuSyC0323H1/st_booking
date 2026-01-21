@@ -19,38 +19,41 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
 
     @Query("""
                 SELECT ppp
-                                           FROM ProductPackageProgram ppp
-                                           JOIN Product p ON ppp.productId = p.id
-                                           WHERE
-                                               ppp.createdBy = :uuidAccount
-                                               AND ( 
-                                                   :exclude IS NULL
-                                                   OR ppp.status <> :exclude
-                                               )
-                                               AND (
-                                                   :name IS NULL
-                                                   OR :name = ''
-                                                   OR LOWER(p.name) LIKE LOWER(CONCAT('%', :name, '%'))
-                                               )
-                                               AND (
-                                                   :code IS NULL
-                                                   OR :code = ''
-                                                   OR LOWER(ppp.code) LIKE LOWER(CONCAT('%', :code, '%'))
-                                               )
-                                               AND (
-                                                   :serviceType IS NULL
-                                                   OR p.productTypeId = :serviceType
-                                               )
-                                               AND (
-                                                   :status IS NULL
-                                                   OR ppp.status = :status
-                                               )
-                                               AND (
-                                                   (:start IS NULL OR ppp.createdAt >= :start)
-                                                   AND
-                                                   (:end IS NULL OR ppp.createdAt < :end)
-                                               )
-                                           ORDER BY ppp.createdAt DESC
+                  FROM ProductPackageProgram ppp
+                  JOIN Product p ON ppp.productId = p.id
+                  WHERE
+                      ( 
+                          :uuidAccount IS NULL
+                          OR ppp.createdBy = :uuidAccount
+                      ) 
+                      AND (
+                          :exclude IS NULL
+                          OR ppp.status <> :exclude
+                      )
+                      AND (
+                          :name IS NULL
+                          OR :name = ''
+                          OR LOWER(p.name) LIKE LOWER(CONCAT('%', :name, '%'))
+                      )
+                      AND (
+                          :code IS NULL
+                          OR :code = ''
+                          OR LOWER(ppp.code) LIKE LOWER(CONCAT('%', :code, '%'))
+                      )
+                      AND (
+                          :serviceType IS NULL
+                          OR p.productTypeId = :serviceType
+                      )
+                      AND (
+                          :status IS NULL
+                          OR ppp.status = :status
+                      )
+                      AND (
+                          (:start IS NULL OR ppp.createdAt >= :start)
+                          AND\s
+                          (:end IS NULL OR ppp.createdAt < :end)
+                      )
+                  ORDER BY ppp.createdAt DESC
             """)
     Page<ProductPackageProgram> searchProgram(
             String name,
