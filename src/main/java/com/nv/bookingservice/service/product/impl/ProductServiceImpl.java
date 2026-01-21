@@ -656,6 +656,14 @@ public class ProductServiceImpl implements ProductService {
                 ValidationUtils.validate(request.getStatus(), request.getThumbnail(), ErrorCode.NOT_EMPTY, 1, ErrorCode.ONLY_ONE_FILE_IMAGE);
                 ValidationUtils.validate(request.getStatus(), request.getProductImagesDescription(), ErrorCode.PRODUCT_IMAGE_NOT_EMPTY, 20, ErrorCode.MAX_FILE_IMAGE_20);
             }
+            Long productTypeId = request.getProductTypeId();
+            boolean isTicketOrSpa = false;
+            if (productTypeId != null) {
+                ProductType productType = productTypeRepository.findById(productTypeId)
+                        .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND));
+                isTicketOrSpa = isTicketOrSpa(productType);
+            }
+            validateLocations(request.getProductLocations(), isTicketOrSpa);
             ValidationUtils.validate(request.getStatus(), request.getProductPolicies(), ErrorCode.PRODUCT_POLICY_NOT_EMPTY, null, null);
             ValidationUtils.validate(request.getStatus(), request.getPackages(), ErrorCode.PRODUCT_PACKAGE_NOT_EMPTY, null, null);
             ValidationUtils.validateStatus(request.getStatus(), ErrorCode.PRODUCT_STATUS_REQUIRED);
@@ -1342,6 +1350,21 @@ public class ProductServiceImpl implements ProductService {
         if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
             uuidAccount = null;
         }
+        List<String> merchantUuids = null;
+        if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole) && keyword != null) {
+            MerchantSearchData merchantData =
+                    userProxy.searchMerchantByName(keyword, 0, 20);
+            if (merchantData != null
+                    && merchantData.getData() != null
+                    && !merchantData.getData().isEmpty()) {
+
+                merchantUuids = merchantData.getData()
+                        .stream()
+                        .map(MerchantSearchItem::getUuidAccount)
+                        .toList();
+            }
+        }
+
 
         keyword = (keyword == null || keyword.trim().isEmpty()) ? null : keyword;
         type = (type == null || type.trim().isEmpty()) ? null : type;
@@ -1376,8 +1399,10 @@ public class ProductServiceImpl implements ProductService {
                 code,
                 type,
                 uuidAccount,
+                merchantUuids,
                 sortedPageable
         );
+
 
         return productPage.map(product -> {
             try {

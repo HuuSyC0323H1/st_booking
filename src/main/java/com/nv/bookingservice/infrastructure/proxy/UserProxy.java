@@ -165,7 +165,7 @@ public class UserProxy implements UserRepository {
         HttpEntity<Void> request = new HttpEntity<>(headers);
 
         try {
-            String url = applicationConfig.getUserUrl()
+            String url = applicationConfig.getInternalUrl()
                     + SEARCH_MERCHANT_BY_NAME
                     + "?name={name}&page={page}&size={size}";
 
