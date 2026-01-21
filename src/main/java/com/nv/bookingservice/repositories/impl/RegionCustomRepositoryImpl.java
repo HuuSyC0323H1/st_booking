@@ -54,4 +54,17 @@ public class RegionCustomRepositoryImpl implements RegionCustomRepository {
         Query query =  new Query(new Criteria().andOperator(langCodeCriteria, idCriteria));
         return mongoTemplate.findOne(query, Region.class);
     }
+
+    @Override
+    public List<Region> getRegionList(List<String> id, String langCode) {
+        List<ObjectId> objectIds = id.stream()
+                .map(ObjectId::new)
+                .toList();
+        Query query = new Query(
+                Criteria.where("_id").in(objectIds)
+                        .and("lang_code").is(langCode)
+        );
+
+        return mongoTemplate.find(query, Region.class);
+    }
 }
