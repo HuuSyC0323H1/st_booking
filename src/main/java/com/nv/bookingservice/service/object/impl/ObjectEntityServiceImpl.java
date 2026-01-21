@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 public class ObjectEntityServiceImpl implements ObjectEntityService {
@@ -34,8 +35,13 @@ public class ObjectEntityServiceImpl implements ObjectEntityService {
     public ObjectEntity create(ObjectEntityForm form) {
         String uuidAccount = SecurityUtils.getUuidKeycloak();
         Integer typeRole = SecurityUtils.getTypeRole();
-        String name = form.getName().trim();
-        if ("người lớn".equalsIgnoreCase(name)||Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
+        String name = form.getName() == null ? null : form.getName().trim();
+        if (Objects.requireNonNull(name).length() > 200) {
+            throw new NVException(ErrorCode.OBJECT_NAME_TOO_LONG);
+        }
+        if ("người lớn".equalsIgnoreCase(name)
+                || Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
+
             if (objectEntityRepository.existsByNameIgnoreCase(name)) {
                 throw new NVException(ErrorCode.OBJECT_NAME_EXISTED);
             }
@@ -54,5 +60,4 @@ public class ObjectEntityServiceImpl implements ObjectEntityService {
 
         return objectEntityRepository.save(objectEntity);
     }
-
 }
