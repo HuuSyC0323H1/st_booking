@@ -119,5 +119,7 @@ public enum ErrorCode implements Serializable {
     PACKAGE_DATE_OUT_OF_RANGE,
     PRODUCT_ERROR,
     ERROR_GET_PRODUCT_CATEGORY,
+    BANK_NOT_FOUND,
+    ERROR_GET_BANK,
     OBJECT_NAME_TOO_LONG
 }

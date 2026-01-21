@@ -71,7 +71,9 @@ public class WebSecurityConfig {
             "/api/v1/booking/product/home/inspiration",
             "/api/v1/booking/product/suggest",
             "/api/v1/booking/product/detail",
-            "/api/v1/booking/ticket/create-booking"
+            "/api/v1/booking/ticket/create-booking",
+            "/sys/v1/booking/banks",
+            "/api/v1/booking/reason"
     );
 
     @Bean
