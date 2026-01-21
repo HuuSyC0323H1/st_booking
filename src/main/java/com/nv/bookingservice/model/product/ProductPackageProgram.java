@@ -37,7 +37,7 @@ public class ProductPackageProgram {
     private List<ProductPackageProgramStages> productPackageProgramStageList = new ArrayList<>();
 
     @Column(name = "status", nullable = false)
-    private Integer status;          // 0: lưu nháp, 1: chờ duyệt, 2: đang chạy, 3: tạm dừng, 4: từ chối, 5: kết thúc, 6: xóa
+    private Integer status;          // 0: lưu nháp, 1: chờ duyệt, 2: đang chạy, 3: từ chối, 4: tạm dừng, 5: kết thúc, 6: xóa
 
     @Column(name = "start_date")
     private LocalDate startDate;

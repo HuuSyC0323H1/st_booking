@@ -10,4 +10,6 @@ public interface RegionCustomRepository {
     List<Region> getAllRegionCustom(String langCode);
 
     Region getRegionSingle(String id, String langCode);
+
+    List<Region> getRegionList(List<String> id, String langCode);
 }

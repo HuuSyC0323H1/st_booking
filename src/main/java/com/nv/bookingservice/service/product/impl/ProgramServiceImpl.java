@@ -12,28 +12,29 @@ import com.nv.bookingservice.infrastructure.constants.MailType;
 import com.nv.bookingservice.infrastructure.exception.NVException;
 import com.nv.bookingservice.infrastructure.proxy.UserProxy;
 import com.nv.bookingservice.model.Province;
+import com.nv.bookingservice.model.document.Region;
 import com.nv.bookingservice.model.elk.ContentElk;
 import com.nv.bookingservice.model.elk.ProductElk;
 import com.nv.bookingservice.model.product.*;
 import com.nv.bookingservice.repositories.ProvinceRepository;
 import com.nv.bookingservice.repositories.elk.ProductServiceElkRepository;
 import com.nv.bookingservice.repositories.elk.custom.ContentElkRepositoryCustom;
+import com.nv.bookingservice.repositories.nosql.RegionCustomRepository;
 import com.nv.bookingservice.repositories.product.*;
 import com.nv.bookingservice.service.NotificationService;
 import com.nv.bookingservice.service.product.ProgramService;
 import com.nv.bookingservice.utils.SecurityUtils;
 import com.nv.bookingservice.utils.ValidationUtils;
+import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.modelmapper.ModelMapper;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -84,8 +85,10 @@ public class ProgramServiceImpl implements ProgramService {
     private PackageProgramServiceImpl packageProgramServiceImpl;
     @Resource
     private ProductPackageObjectRepository productPackageObjectRepository;
-    @Autowired
+    @Resource
     private ProductServiceElkRepository productServiceElkRepository;
+    @Resource
+    private RegionCustomRepository regionCustomRepository;
 
     @Override
     @Transactional
@@ -175,7 +178,7 @@ public class ProgramServiceImpl implements ProgramService {
                                     objectPrice.setProductPackageProgramStage(productPackageProgramStage);
                                     objectPrice.setCreatedBy(programFormCreate.getCreatedBy());
                                     objectPrice.setCreatedAt(now);
-                                    if(cp.getPlatformFee()==null){
+                                    if (cp.getPlatformFee() == null) {
                                         objectPrice.setPlatformFee(BigDecimal.ZERO);
                                     }
                                     objectPrice.setIsEdit(isEditValue);
@@ -860,7 +863,7 @@ public class ProgramServiceImpl implements ProgramService {
                     item.setUpdatedBy(createdBy);
                     if (customerPriceForm.getPlatformFee() != null) {
                         item.setPlatformFee(customerPriceForm.getPlatformFee());
-                    }else{
+                    } else {
                         item.setPlatformFee(BigDecimal.ZERO);
                     }
                     newPrices.add(item);
@@ -900,8 +903,8 @@ public class ProgramServiceImpl implements ProgramService {
         ProductPackageProgram clone = ProductPackageProgram.builder()
                 .productPackageId(source.getProductPackageId())
                 .productId(source.getProductId())
-                .startDate(source.getStartDate())
-                .endDate(source.getEndDate())
+                .startDate(null)
+                .endDate(null)
                 .startHour(source.getStartHour())
                 .code(genCode())
                 .status(0)
@@ -962,6 +965,8 @@ public class ProgramServiceImpl implements ProgramService {
             List<Long> productPackages = product.getProductPackages().stream().map(ProductPackage::getId).toList();
             List<ProductPackageUpPoint> upPoints = productPackageUpPointRepository.findByProductPackageIdIn(productPackages);
             List<String> contentElkIds = product.getLocations().stream().map(ProductLocation::getIdLocation).toList();
+            List<Region> regions = regionCustomRepository.getRegionList(contentElkIds, "vi");
+
             List<ContentElk> contentElks = contentElkRepositoryCustom.getListContentByIds(contentElkIds);
             List<String> listDestinationName = contentElks.stream().map(ContentElk::getRegionName).toList();
             List<Long> listCityIds =
@@ -1002,19 +1007,34 @@ public class ProgramServiceImpl implements ProgramService {
     }
 
 
-    @Scheduled(cron = "${expired.schedule}")
+    @PostConstruct
     public void scheduledUpdateExpiredPrograms() {
         try {
             LocalDate today = LocalDate.now();
-            List<Integer> listStatus = List.of(2, 3);
+            List<Integer> listStatus = List.of(2, 4);
             List<ProductPackageProgram> expiredPrograms = productPackageProgramRepository.findByEndDateBeforeAndStatusNot(listStatus, today);
             if (expiredPrograms.isEmpty()) return;
+            Set<Long> affectedProductIds = new HashSet<>();
             for (ProductPackageProgram program : expiredPrograms) {
                 program.setStatus(5);
                 program.setUpdatedAt(LocalDateTime.now());
+                if (program.getProductId() != null) {
+                    affectedProductIds.add(program.getProductId());
+                }
             }
             productPackageProgramRepository.saveAll(expiredPrograms);
             log.info("Scheduled task completed: Updated {} expired programs.", expiredPrograms.size());
+            for (Long productId : affectedProductIds) {
+                Boolean hasActiveProgram = productPackageProgramRepository.existsByProductIdAndStatus(productId, 2);
+
+                if (Boolean.FALSE.equals(hasActiveProgram)) {
+                    log.info("Product {} has no active programs left. Syncing to ELK...", productId);
+                    productServiceElkRepository.findById(productId).ifPresentOrElse(elk -> {
+                        elk.setRun(0);
+                        productServiceElkRepository.save(elk);
+                    }, () -> log.error(""));
+                }
+            }
         } catch (Exception e) {
             log.error("Error during scheduled update of expired programs: {}", e.getMessage(), e);
 
