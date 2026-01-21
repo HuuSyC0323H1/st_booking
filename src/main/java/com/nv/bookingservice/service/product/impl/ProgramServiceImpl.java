@@ -175,7 +175,9 @@ public class ProgramServiceImpl implements ProgramService {
                                     objectPrice.setProductPackageProgramStage(productPackageProgramStage);
                                     objectPrice.setCreatedBy(programFormCreate.getCreatedBy());
                                     objectPrice.setCreatedAt(now);
-                                    objectPrice.setPlatformFee(cp.getPlatformFee());
+                                    if(cp.getPlatformFee()==null){
+                                        objectPrice.setPlatformFee(BigDecimal.ZERO);
+                                    }
                                     objectPrice.setIsEdit(isEditValue);
                                     return objectPrice;
                                 }).collect(Collectors.toList());
@@ -858,6 +860,8 @@ public class ProgramServiceImpl implements ProgramService {
                     item.setUpdatedBy(createdBy);
                     if (customerPriceForm.getPlatformFee() != null) {
                         item.setPlatformFee(customerPriceForm.getPlatformFee());
+                    }else{
+                        item.setPlatformFee(BigDecimal.ZERO);
                     }
                     newPrices.add(item);
                 }
@@ -953,30 +957,35 @@ public class ProgramServiceImpl implements ProgramService {
 
     @Override
     public ProductInfoViews getProgramOptionDetail(Long productId) {
-        Product product = productRepository.findById(productId).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
-        List<Long> productPackages = product.getProductPackages().stream().map(ProductPackage::getId).toList();
-        List<ProductPackageUpPoint> upPoints = productPackageUpPointRepository.findByProductPackageIdIn(productPackages);
-        List<String> contentElkIds = product.getLocations().stream().map(ProductLocation::getIdLocation).toList();
-        List<ContentElk> contentElks = contentElkRepositoryCustom.getListContentByIds(contentElkIds);
-        List<String> listDestinationName = contentElks.stream().map(ContentElk::getRegionName).toList();
-        List<Long> listCityIds =
-                upPoints.stream()
-                        .mapToLong(ProductPackageUpPoint::getCity)
-                        .boxed()
-                        .toList();
-        ProductTypeView viewType = modelMapper.map(product.getProductType(), ProductTypeView.class);
-        List<Province> provinces = provinceRepository.findAllById(listCityIds);
-        List<String> provinceNames = provinces.stream().map(Province::getName).toList();
-        ProductInfoViews view = new ProductInfoViews();
-        modelMapper.map(product, view);
-        if (product.getProductType() != null) {
-            view.setType(product.getProductType().getName());
+        try {
+            Product product = productRepository.findById(productId).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
+            List<Long> productPackages = product.getProductPackages().stream().map(ProductPackage::getId).toList();
+            List<ProductPackageUpPoint> upPoints = productPackageUpPointRepository.findByProductPackageIdIn(productPackages);
+            List<String> contentElkIds = product.getLocations().stream().map(ProductLocation::getIdLocation).toList();
+            List<ContentElk> contentElks = contentElkRepositoryCustom.getListContentByIds(contentElkIds);
+            List<String> listDestinationName = contentElks.stream().map(ContentElk::getRegionName).toList();
+            List<Long> listCityIds =
+                    upPoints.stream()
+                            .mapToLong(ProductPackageUpPoint::getCity)
+                            .boxed()
+                            .toList();
+            ProductTypeView viewType = modelMapper.map(product.getProductType(), ProductTypeView.class);
+            List<Province> provinces = provinceRepository.findAllById(listCityIds);
+            List<String> provinceNames = provinces.stream().map(Province::getName).toList();
+            ProductInfoViews view = new ProductInfoViews();
+            modelMapper.map(product, view);
+            if (product.getProductType() != null) {
+                view.setType(product.getProductType().getName());
+            }
+            view.setProductId(productId);
+            view.setFrom(String.join(",", provinceNames));
+            view.setTo(String.join(",", listDestinationName));
+            view.setProductType(viewType);
+            return view;
+        } catch (Exception e) {
+            log.error("Error getting program option detail: ", e);
+            throw new NVException(ErrorCode.ERROR_GET_PROGRAM_OPTION_DETAIL);
         }
-        view.setProductId(productId);
-        view.setFrom(String.join(",", provinceNames));
-        view.setTo(String.join(",", listDestinationName));
-        view.setProductType(viewType);
-        return view;
     }
 
     @Override
@@ -997,12 +1006,12 @@ public class ProgramServiceImpl implements ProgramService {
     public void scheduledUpdateExpiredPrograms() {
         try {
             LocalDate today = LocalDate.now();
-            List<Integer> listStatus= List.of(2,3);
+            List<Integer> listStatus = List.of(2, 3);
             List<ProductPackageProgram> expiredPrograms = productPackageProgramRepository.findByEndDateBeforeAndStatusNot(listStatus, today);
             if (expiredPrograms.isEmpty()) return;
             for (ProductPackageProgram program : expiredPrograms) {
-                    program.setStatus(5);
-                    program.setUpdatedAt(LocalDateTime.now());
+                program.setStatus(5);
+                program.setUpdatedAt(LocalDateTime.now());
             }
             productPackageProgramRepository.saveAll(expiredPrograms);
             log.info("Scheduled task completed: Updated {} expired programs.", expiredPrograms.size());
