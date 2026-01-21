@@ -8,4 +8,6 @@ import org.springframework.data.domain.Pageable;
 public interface BankService {
     Page<BankView> getAll(String keyword, String langCode, Pageable pageable, HttpServletRequest request);
     void sync();
+
+
 }

@@ -1,8 +1,11 @@
 package com.nv.bookingservice.service.impl;
 
+import com.nv.bookingservice.api.view.CartView;
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.api.view.bank.BankView;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
+import com.nv.bookingservice.infrastructure.constants.ErrorCode;
+import com.nv.bookingservice.infrastructure.exception.NVException;
 import com.nv.bookingservice.model.Bank;
 import com.nv.bookingservice.repositories.BankRepository;
 import com.nv.bookingservice.service.BankService;
@@ -10,6 +13,7 @@ import com.nv.bookingservice.service.vntrip.ExecuteRequestService;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
+import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -19,6 +23,7 @@ import org.springframework.stereotype.Service;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -34,12 +39,27 @@ public class BankServiceImpl implements BankService {
     @Resource
     private  ExecuteRequestService executeRequestService;
 
+    @Resource
+    private ModelMapper modelMapper;
+
     private static final String BANK_URL = "/external-api/bank/viet-qr";
 
     @Override
     public Page<BankView> getAll(String keyword, String langCode, Pageable pageable, HttpServletRequest request) {
-        return null;
+        try {
+            if (keyword == null) {
+                Page<Bank> banks = bankRepository.findAll(pageable);
+                return banks.map(bank -> modelMapper.map(bank, BankView.class));
+            }
+            Page<Bank> banks = bankRepository.findByCode(keyword, pageable);
+            return banks.map(bank -> modelMapper.map(bank, BankView.class));
+
+        } catch (Exception e){
+            throw new NVException(ErrorCode.ERROR_GET_BANK);
+        }
+
     }
+
 
     @Override
     public void sync() {

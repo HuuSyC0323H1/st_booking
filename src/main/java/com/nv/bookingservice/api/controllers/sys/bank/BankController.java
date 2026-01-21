@@ -25,4 +25,6 @@ public class BankController {
                                  Pageable pageable, HttpServletRequest request) {
         return new ResponseObject(bankService.getAll(keyword, langCode, pageable, request));
     }
+
+
 }
