@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nv.bookingservice.api.forms.RequestForm;
 import com.nv.bookingservice.api.view.ResponseObject;
+import com.nv.bookingservice.api.view.product.MerchantSearchData;
 import com.nv.bookingservice.api.view.user.UserInfo;
 import com.nv.bookingservice.api.view.user.UserMerchantInfoRes;
 import com.nv.bookingservice.api.view.user.UsersInfoView;
@@ -46,6 +47,7 @@ public class UserProxy implements UserRepository {
     private static final String FIND_USER_VERIFY = "/sys/v1/user-system/account/detail/other-tool";
     private static final String FIND_USER_BY_LIST_UUID = "/sys/v1/user-system/account/admins";
     private static final String FIND_USER_BY_UUID = "/sys/v1/user-system/account/detail-merchant/{uuid}";
+    private static final String SEARCH_MERCHANT_BY_NAME = "/api/v1/user-system/merchant/search";
     private static final String FIND_USER_ADMIN_TOOL = "/sys/v1/user-system/account/internal-admin-tool-tour";
     private static final String GET_INFO_USER_SYSTEM = "/sys/v1/user-system/account/by-uuid";
     private static final String GET_INFO_USER = "/api/v1/user/info";
@@ -151,6 +153,49 @@ public class UserProxy implements UserRepository {
 
         throw new NVException(ErrorCode.USER_NOT_FOUND);
     }
+    public MerchantSearchData searchMerchantByName(
+            String name,
+            int page,
+            int size
+    ) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.add("tool", applicationConfig.getToolConfig());
+
+        HttpEntity<Void> request = new HttpEntity<>(headers);
+
+        try {
+            String url = applicationConfig.getUserUrl()
+                    + SEARCH_MERCHANT_BY_NAME
+                    + "?name={name}&page={page}&size={size}";
+
+            ResponseEntity<ResponseObject> response =
+                    restTemplate.exchange(
+                            url,
+                            HttpMethod.GET,
+                            request,
+                            ResponseObject.class,
+                            name,
+                            page,
+                            size
+                    );
+
+            if (response.getStatusCode() == HttpStatus.OK
+                    && response.getBody() != null
+                    && response.getBody().getData() != null) {
+
+                return mapper.convertValue(
+                        response.getBody().getData(),
+                        MerchantSearchData.class
+                );
+            }
+        } catch (Exception e) {
+            log.error("Search merchant by name [{}] error: {}", name, e.getMessage());
+        }
+
+        return null;
+    }
+
 
     public List<UsersInfoView> getUsers(List<String> ids) {
         HttpHeaders headers = new HttpHeaders();

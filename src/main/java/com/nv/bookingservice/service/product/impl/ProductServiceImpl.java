@@ -369,7 +369,6 @@ public class ProductServiceImpl implements ProductService {
             if (CollectionUtils.isEmpty(packageForm.getPackageObjectForms()) && request.getStatus() != 0) {
                 throw new NVException(ErrorCode.ERR_REQUIRE_ADULT);
             }
-
             Set<Long> objectIds = packageForm.getPackageObjectForms()
                     .stream()
                     .map(PackageObjectForm::getObjectId)
@@ -377,14 +376,16 @@ public class ProductServiceImpl implements ProductService {
 
             List<ObjectEntity> objectEntities =
                     objectRepository.findObjectEntitiesByIdIn(new ArrayList<>(objectIds));
-
-            boolean hasAdult = objectEntities.stream()
-                    .anyMatch(o -> "người lớn".equalsIgnoreCase(o.getName()));
-
+            boolean hasAdult = packageForm.getPackageObjectForms().stream()
+                    .anyMatch(p -> objectEntities.stream()
+                            .anyMatch(o ->
+                                    o.getId().equals(p.getObjectId())
+                                            && "người lớn".equalsIgnoreCase(o.getName())
+                            )
+                    );
             if (!hasAdult && request.getStatus() != 0) {
                 throw new NVException(ErrorCode.ERR_REQUIRE_ADULT);
             }
-
             ProductPackage productPackage = modelMapper.map(packageForm, ProductPackage.class);
             productPackage.setCode(codePackage);
             productPackage.setProductId(productId);
@@ -640,6 +641,10 @@ public class ProductServiceImpl implements ProductService {
     @Override
     @Transactional
     public ProductView updateProduct(Long id, UpdateProductForm request, HttpServletRequest httpServletRequest) {
+        if (request.getStatus() == null
+                || ProductStatus.fromStatus(request.getStatus()) == null) {
+            throw new NVException(ErrorCode.PRODUCT_STATUS_REQUIRED);
+        }
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
         if (request.getStatus() != 0) {
@@ -672,15 +677,9 @@ public class ProductServiceImpl implements ProductService {
             notificationService.sendNotification(product, null,httpServletRequest, MailType.APPROVE_SERVICE.getCode());
         }
         if (!Objects.equals(request.getStatus(), ProductStatus.DRAFT.getStatus())) {
-            TransactionSynchronizationManager.registerSynchronization(
-                    new TransactionSynchronization() {
-                        @Override
-                        public void afterCommit() {
-                            pushProductElk(2, id);
-                            pushProductElk(3, id);
-                        }
-                    }
-            );
+            // Gọi trực tiếp, để hàm pushProductElk tự lo liệu việc chờ Transaction
+            pushProductElk(2, id);
+            pushProductElk(3, id);
         }
         return toProductView(product);
     }
@@ -860,9 +859,35 @@ public class ProductServiceImpl implements ProductService {
     private void updatePackages(Long productId, UpdateProductForm request, LocalDateTime now) {
 
         if (request.getPackages() == null) return;
-
         for (ProductPackageForm f : request.getPackages()) {
+            List<PackageObjectForm> packageObjectForms = f.getPackageObjectForms();
+            if (packageObjectForms == null || packageObjectForms.isEmpty()) {
+                if (!Objects.equals(request.getStatus(), ProductStatus.DRAFT.getStatus())) {
+                    throw new NVException(ErrorCode.ERR_REQUIRE_ADULT);
+                }
+            } else {
 
+                Set<Long> objectIds = packageObjectForms.stream()
+                        .map(PackageObjectForm::getObjectId)
+                        .filter(Objects::nonNull)
+                        .collect(Collectors.toSet());
+
+                boolean hasAdult = false;
+                if (!objectIds.isEmpty()) {
+                    List<ObjectEntity> objectEntities =
+                            objectRepository.findObjectEntitiesByIdIn(new ArrayList<>(objectIds));
+
+                    hasAdult = packageObjectForms.stream()
+                            .anyMatch(p -> objectEntities.stream().anyMatch(o ->
+                                            o.getId().equals(p.getObjectId())
+                                                    && "người lớn".equalsIgnoreCase(o.getName())
+                                    )
+                            );
+                }
+                if (!hasAdult && !Objects.equals(request.getStatus(), ProductStatus.DRAFT.getStatus())) {
+                    throw new NVException(ErrorCode.ERR_REQUIRE_ADULT);
+                }
+            }
             ProductPackage pkg = saveOrUpdatePackage(productId, request, f, now);
             updateUpPoints(pkg, request, f, now);
             updateGroupSchedules(pkg, request, f, now);
