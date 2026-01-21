@@ -518,10 +518,18 @@ public class ProductServiceImpl implements ProductService {
     }
 
     private ProductElk getProductElk(Product product) {
+        ContentElk contentElk = null;
+        Region region = null;
         ProductElk elk = new ProductElk();
         List<ProductLocation> locationList = productLocationRepository.findByProduct_Id(product.getId());
         ProductType productType = productTypeRepository.findById(product.getProductTypeId()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND));
-        ContentElk contentElk = contentElkRepository.findById(locationList.getFirst().getIdLocation()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_LOCATION_NOT_FOUND));
+        if (List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(productType.getCode())) {
+            if(Boolean.TRUE.equals(locationList.getFirst().getIsPlace())){
+                region = regionCustomRepository.getRegionSingle(locationList.getFirst().getIdLocation(), "vi");
+            }else{
+                contentElk = contentElkRepository.findById(locationList.getFirst().getIdLocation()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_LOCATION_NOT_FOUND));
+            }
+        }
         elk.setId(product.getId());
         elk.setName(product.getName());
         elk.setDescription(product.getDescription());
@@ -530,9 +538,14 @@ public class ProductServiceImpl implements ProductService {
         elk.setIsShow(product.getIsShow());
         elk.setProductTypeId(product.getProductTypeId());
         if (List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(productType.getCode())) {
-            elk.setImage(contentElk.getLogo());
+            if(Boolean.TRUE.equals(locationList.getFirst().getIsPlace())){
+                elk.setImage(contentElk.getLogo());
+            }else{
+               elk.setImage(region.getLogo());
+            }
+           elk.setImage(contentElk.getLogo());
         } else {
-            elk.setImage(product.getThumbnail());
+           elk.setImage(product.getThumbnail());
         }
         elk.setRun(0);
         elk.setTimeDay(product.getTimeDay());
@@ -542,10 +555,18 @@ public class ProductServiceImpl implements ProductService {
 
     private void updateProductElk(Long productId) {
         productRepository.findById(productId).ifPresent(product -> {
+            ContentElk contentElk = null;
+            Region region = null;
             log.info("Find Product: {} - {}", productId, product.getName());
             List<ProductLocation> locationList = productLocationRepository.findByProduct_Id(product.getId());
             ProductType productType = productTypeRepository.findById(product.getProductTypeId()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND));
-            ContentElk contentElk = contentElkRepository.findById(locationList.getFirst().getIdLocation()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_LOCATION_NOT_FOUND));
+            if (List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(productType.getCode())) {
+                if(Boolean.TRUE.equals(locationList.getFirst().getIsPlace())){
+                    region = regionCustomRepository.getRegionSingle(locationList.getFirst().getIdLocation(), "vi");
+                }else{
+                    contentElk = contentElkRepository.findById(locationList.getFirst().getIdLocation()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_LOCATION_NOT_FOUND));
+                }
+            }
             ProductElk productElk = productServiceElkRepository.findById(productId).orElse(null);
             if (productElk != null) {
                 productElk.setDescription(product.getDescription());
@@ -556,6 +577,11 @@ public class ProductServiceImpl implements ProductService {
                 productElk.setDescription(product.getDescription());
                 productElk.setStatus(product.getStatus());
                 if (List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(productType.getCode())) {
+                    if(Boolean.TRUE.equals(locationList.getFirst().getIsPlace())){
+                        productElk.setImage(contentElk.getLogo());
+                    }else{
+                        productElk.setImage(region.getLogo());
+                    }
                     productElk.setImage(contentElk.getLogo());
                 } else {
                     productElk.setImage(product.getThumbnail());
