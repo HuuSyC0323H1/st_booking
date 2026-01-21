@@ -6,9 +6,7 @@ import com.nv.bookingservice.api.view.product.ProductTypeView;
 import com.nv.bookingservice.api.view.product.ProgramListItemSelect;
 import com.nv.bookingservice.api.view.sale_services.SaleOpenViewList;
 import com.nv.bookingservice.api.view.user.UsersInfoView;
-import com.nv.bookingservice.infrastructure.constants.Constant;
-import com.nv.bookingservice.infrastructure.constants.ErrorCode;
-import com.nv.bookingservice.infrastructure.constants.MailType;
+import com.nv.bookingservice.infrastructure.constants.*;
 import com.nv.bookingservice.infrastructure.exception.NVException;
 import com.nv.bookingservice.infrastructure.proxy.UserProxy;
 import com.nv.bookingservice.model.Province;
@@ -83,6 +81,8 @@ public class ProgramServiceImpl implements ProgramService {
     private ContentElkRepositoryCustom contentElkRepositoryCustom;
     @Resource
     private PackageProgramServiceImpl packageProgramServiceImpl;
+    @Resource
+    private ApprovalReasonRepository approvalReasonRepository;
     @Resource
     private ProductPackageObjectRepository productPackageObjectRepository;
     @Resource
@@ -467,6 +467,15 @@ public class ProgramServiceImpl implements ProgramService {
             view.setEndDate(detailProgram.getEndDate());
             view.setProgramId(detailProgram.getId());
             view.setCode(detailProgram.getCode());
+            if (Objects.equals(detailProgram.getStatus(), ProgramStatus.REJECTED.getValue())) {
+                approvalReasonRepository
+                        .findTopByTargetTypeAndTargetIdAndStatusOrderByCreatedAtDesc(
+                                ApprovalTargetType.PROGRAM,
+                                detailProgram.getId(),
+                                ProgramStatus.REJECTED.getValue()
+                        )
+                        .ifPresent(ar -> view.setReasonReject(ar.getReason()));
+            }
             view.setStatus(detailProgram.getStatus());
             Set<String> allUserIds = detailProgram.getProductPackageProgramStageList().stream()
                     .flatMap(pp -> pp.getObjectPrices().stream())
