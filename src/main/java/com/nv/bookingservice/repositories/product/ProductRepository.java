@@ -171,11 +171,16 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
                 and (:type is null or p.productTypeId = :type)
                 and (:status is null or p.status = :status)
                 and (:uuid is null or p.createdBy = :uuid)
+                            AND (
+                          :exclude IS NULL
+                          OR p.status <> :exclude
+                      )
             """)
     List<Product> getAll(@Param("name") String name,
                          @Param("type") Long type,
                          @Param("status") Integer status,
                          @Param("uuid") String uuid,
+                         Integer exclude,
                          Pageable pageable);
 
     @Query("""

@@ -1,9 +1,7 @@
 package com.nv.bookingservice.service.product.impl;
 
 import com.nv.bookingservice.api.forms.product.*;
-import com.nv.bookingservice.api.view.product.ProductInfoViews;
-import com.nv.bookingservice.api.view.product.ProductTypeView;
-import com.nv.bookingservice.api.view.product.ProgramListItemSelect;
+import com.nv.bookingservice.api.view.product.*;
 import com.nv.bookingservice.api.view.sale_services.SaleOpenViewList;
 import com.nv.bookingservice.api.view.user.UsersInfoView;
 import com.nv.bookingservice.infrastructure.constants.*;
@@ -329,11 +327,23 @@ public class ProgramServiceImpl implements ProgramService {
                 end = endDate.atStartOfDay();
             }
             Integer excludeStatus = null;
+            List<String> merchantUuids = null;
             if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
                 uuidAccount = null;
                 excludeStatus = 0;
+                MerchantSearchData merchantData =
+                        userProxy.searchMerchantByName(name, 0, 20);
+                if (merchantData != null
+                        && merchantData.getData() != null
+                        && !merchantData.getData().isEmpty()) {
+
+                    merchantUuids = merchantData.getData()
+                            .stream()
+                            .map(MerchantSearchItem::getUuidAccount)
+                            .toList();
+                }
             }
-            Page<ProductPackageProgram> programList = productPackageProgramRepository.searchProgram(name, code, serviceType, start, end, status, uuidAccount, pageable, excludeStatus);
+            Page<ProductPackageProgram> programList = productPackageProgramRepository.searchProgram(name, serviceType, start, end, status, uuidAccount, pageable, excludeStatus, merchantUuids);
             List<String> userIds = programList.stream()
                     .map(ProductPackageProgram::getCreatedBy)
                     .toList();
