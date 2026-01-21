@@ -24,6 +24,8 @@ public class DetailProductViewTool {
 
     private Integer timeNight;
 
+    private String reasonReject;
+
     private String productTypeId;
 
     private String productTypeName;

@@ -4,20 +4,19 @@ import com.nv.bookingservice.api.forms.product.ApproveForm;
 import com.nv.bookingservice.api.forms.product.ProgramAdminApproveForm;
 import com.nv.bookingservice.api.view.user.UserMerchantInfoRes;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
-import com.nv.bookingservice.infrastructure.constants.Constant;
-import com.nv.bookingservice.infrastructure.constants.ErrorCode;
-import com.nv.bookingservice.infrastructure.constants.MailType;
-import com.nv.bookingservice.infrastructure.constants.ProgramStatus;
+import com.nv.bookingservice.infrastructure.constants.*;
 import com.nv.bookingservice.infrastructure.exception.NVException;
 import com.nv.bookingservice.infrastructure.proxy.UserProxy;
 import com.nv.bookingservice.infrastructure.rabbitmq.message.SentripNotifiMessage;
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.NotificationProducer;
 import com.nv.bookingservice.model.MailTemplate;
+import com.nv.bookingservice.model.product.ApprovalReason;
 import com.nv.bookingservice.model.product.Product;
 import com.nv.bookingservice.model.product.ProductPackageProgram;
 import com.nv.bookingservice.model.product.ProductPackageProgramStages;
 import com.nv.bookingservice.repositories.MailTemplateRepository;
 import com.nv.bookingservice.repositories.elk.ProductServiceElkRepository;
+import com.nv.bookingservice.repositories.product.ApprovalReasonRepository;
 import com.nv.bookingservice.repositories.product.ObjectPriceRepository;
 import com.nv.bookingservice.repositories.product.ProductPackageProgramRepository;
 import com.nv.bookingservice.repositories.product.ProductRepository;
@@ -44,6 +43,8 @@ public class PackageProgramServiceImpl implements PackageProgramService {
     private ProductRepository productRepository;
     @Resource
     private ProductPackageProgramRepository productPackageProgramRepository;
+    @Resource
+    private ApprovalReasonRepository approvalReasonRepository;
     @Resource
     private ProductServiceElkRepository productServiceElkRepository;
     @Resource
@@ -91,6 +92,17 @@ public class PackageProgramServiceImpl implements PackageProgramService {
         program.setStatus(newStatus.getValue());
         program.setUpdatedAt(LocalDateTime.now());
         productPackageProgramRepository.save(program);
+        if (newStatus == ProgramStatus.REJECTED) {
+            UserMerchantInfoRes merchant = userProxy.getUserByUuid(program.getCreatedBy());
+            ApprovalReason ar = new ApprovalReason();
+            ar.setTargetType(ApprovalTargetType.PROGRAM);
+            ar.setTargetId(program.getId());
+            ar.setStatus(request.getStatus());
+            ar.setReason(request.getReason());
+            ar.setCreatedAt(LocalDateTime.now());
+            ar.setCreatedBy(merchant.getUserName());
+            approvalReasonRepository.save(ar);
+        }
         updateRunProductElk(product.getId());
         boolean shouldSendNotify = true;
         String accountUuid = product.getCreatedBy();

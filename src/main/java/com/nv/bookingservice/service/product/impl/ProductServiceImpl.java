@@ -161,6 +161,8 @@ public class ProductServiceImpl implements ProductService {
     private BookingOrderRepositoryCustom bookingOrderRepositoryCustom;
     @Resource
     private LikeRepository likeRepository;
+    @Resource
+    private ApprovalReasonRepository approvalReasonRepository;
 
     private final Random random = new Random();
 
@@ -1192,6 +1194,15 @@ public class ProductServiceImpl implements ProductService {
         }
         BigDecimal minAdultPrice = productRepository.findMinAdultPriceByProductId(product.getId());
         view.setPrice(minAdultPrice != null ? minAdultPrice : BigDecimal.ZERO);
+        if (Objects.equals(product.getStatus(), ProductStatus.REJECTED.getStatus())) {
+            approvalReasonRepository
+                    .findTopByTargetTypeAndTargetIdAndStatusOrderByCreatedAtDesc(
+                            ApprovalTargetType.PRODUCT,
+                            product.getId(),
+                            ProductStatus.REJECTED.getStatus()
+                    )
+                    .ifPresent(ar -> view.setReasonReject(ar.getReason()));
+        }
 
         if (StringUtils.isNotBlank(product.getThumbnail())) {
             List<String> thumbnails = Arrays.stream(product.getThumbnail().split(","))
@@ -1821,6 +1832,17 @@ public class ProductServiceImpl implements ProductService {
         }
         product.setStatus(newStatus.getStatus());
         productRepository.saveAndFlush(product);
+        if (newStatus == ProductStatus.REJECTED) {
+            UserMerchantInfoRes merchant = userProxy.getUserByUuid(product.getCreatedBy());
+            ApprovalReason ar = new ApprovalReason();
+            ar.setTargetType(ApprovalTargetType.PRODUCT);
+            ar.setTargetId(product.getId());
+            ar.setStatus(newStatus.getStatus());
+            ar.setReason(request.getReason());
+            ar.setCreatedAt(LocalDateTime.now());
+            ar.setCreatedBy(merchant.getUserName());
+            approvalReasonRepository.save(ar);
+        }
         boolean shouldSendNotify = true;
         String accountUuid = product.getCreatedBy();
         if (StringUtils.isNotBlank(accountUuid)) {

@@ -28,6 +28,8 @@ public class ProgramFormCreate {
 
     private String code;
 
+    private String reasonReject;
+
     private Integer status;
 
     @NotNull(message = Message.NOT_NULL)
