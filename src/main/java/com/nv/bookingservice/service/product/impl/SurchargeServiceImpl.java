@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 
 @Slf4j
 @Service
@@ -35,6 +36,13 @@ public class SurchargeServiceImpl implements SurchargeService {
         String uuidAccount = SecurityUtils.getUuidKeycloak();
         Integer typeRole = SecurityUtils.getTypeRole();
         String name = form.getName().trim();
+        if (Objects.requireNonNull(name).length() > 200) {
+            throw new NVException(ErrorCode.SURCHARGE_NAME_TOO_LONG);
+        }
+        String regex = "^(?=.*[A-Za-z0-9À-ỹ])[A-Za-z0-9À-ỹ\\s]+$";
+        if (!name.matches(regex)) {
+            throw new NVException(ErrorCode.SURCHARGE_NAME_INVALID_FORMAT);
+        }
         if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
             if (surchargeRepository.existsByNameIgnoreCase(name)) {
                 throw new NVException(ErrorCode.NAME_ALREADY_EXISTS);

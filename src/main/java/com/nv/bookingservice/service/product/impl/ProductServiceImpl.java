@@ -1483,7 +1483,7 @@ public class ProductServiceImpl implements ProductService {
                         productRepository.findMinAdultPriceByProductId(product.getId());
                 view.setPrice(minAdultPrice != null ? minAdultPrice : BigDecimal.ZERO);
                 if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
-                    view.setCreatedBy(mapName.get(product.getCreatedBy()));
+                    view.setMerchantName(mapName.get(product.getCreatedBy()));
                 }
                 return view;
             } catch (Exception e) {

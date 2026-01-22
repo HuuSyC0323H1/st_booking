@@ -39,6 +39,10 @@ public class ObjectEntityServiceImpl implements ObjectEntityService {
         if (Objects.requireNonNull(name).length() > 200) {
             throw new NVException(ErrorCode.OBJECT_NAME_TOO_LONG);
         }
+        String regex = "^(?=.*[A-Za-z0-9À-ỹ])[A-Za-z0-9À-ỹ\\s]+$";
+        if (!name.matches(regex)) {
+            throw new NVException(ErrorCode.OBJECT_NAME_INVALID_FORMAT);
+        }
         if ("người lớn".equalsIgnoreCase(name)
                 || Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
 
