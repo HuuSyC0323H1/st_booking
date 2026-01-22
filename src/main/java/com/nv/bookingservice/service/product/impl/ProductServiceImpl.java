@@ -6,6 +6,7 @@ import com.nv.bookingservice.api.forms.product.*;
 import com.nv.bookingservice.api.view.product.*;
 import com.nv.bookingservice.api.view.productPackage.PackageInfoInDetailProduct;
 import com.nv.bookingservice.api.view.user.UserMerchantInfoRes;
+import com.nv.bookingservice.api.view.user.UsersInfoView;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.config.EntityPageIntoDtoPage;
 import com.nv.bookingservice.infrastructure.constants.*;
@@ -538,6 +539,9 @@ public class ProductServiceImpl implements ProductService {
         elk.setShortDescription(product.getShortDescription());
         elk.setStatus(product.getStatus());
         elk.setIsShow(product.getIsShow());
+        if(product.getStatus()==2){
+            elk.setIsShow(true);
+        }
         elk.setProductTypeId(product.getProductTypeId());
         if (List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(productType.getCode())) {
             if (Boolean.TRUE.equals(locationList.getFirst().getIsPlace())) {
@@ -578,6 +582,9 @@ public class ProductServiceImpl implements ProductService {
                 productElk.setName(product.getName());
                 productElk.setProductTypeId(product.getProductTypeId());
                 productElk.setIsShow(product.getIsShow());
+                if(product.getStatus()==2){
+                    productElk.setIsShow(true);
+                }
                 productElk.setShortDescription(product.getShortDescription());
                 productElk.setDescription(product.getDescription());
                 productElk.setStatus(product.getStatus());
@@ -715,11 +722,12 @@ public class ProductServiceImpl implements ProductService {
             if(product.getProductPackages()!=null){
                 product.getProductPackages().forEach(pkg->pkg.setIsShow(true));
             }
+            sendNotificationSubmitForApproval(product,null);
         } else {
             notificationService.sendNotification(product, null,httpServletRequest, MailType.APPROVE_SERVICE.getCode());
         }
+
         if (!Objects.equals(request.getStatus(), ProductStatus.DRAFT.getStatus())) {
-            // Gọi trực tiếp, để hàm pushProductElk tự lo liệu việc chờ Transaction
             pushProductElk(2, id);
             pushProductElk(3, id);
         }
@@ -1408,7 +1416,6 @@ public class ProductServiceImpl implements ProductService {
             }
         }
 
-
         keyword = (keyword == null || keyword.trim().isEmpty()) ? null : keyword;
         type = (type == null || type.trim().isEmpty()) ? null : type;
 
@@ -1445,8 +1452,25 @@ public class ProductServiceImpl implements ProductService {
                 merchantUuids,
                 sortedPageable
         );
+        Map<String, String> finalMapName = Collections.emptyMap();
+        if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
+            List<String> userIds = productPage.stream()
+                    .map(Product::getCreatedBy)
+                    .filter(StringUtils::isNotBlank)
+                    .distinct()
+                    .toList();
 
-
+            if (!userIds.isEmpty()) {
+                List<UsersInfoView> userData = userProxy.getUsers(userIds);
+                finalMapName = userData.stream()
+                        .collect(Collectors.toMap(
+                                UsersInfoView::getUuid,
+                                UsersInfoView::getName,
+                                (a, b) -> a
+                        ));
+            }
+        }
+        final Map<String, String> mapName = finalMapName;
         return productPage.map(product -> {
             try {
                 ProductListViewTool view =
@@ -1459,18 +1483,8 @@ public class ProductServiceImpl implements ProductService {
                         productRepository.findMinAdultPriceByProductId(product.getId());
                 view.setPrice(minAdultPrice != null ? minAdultPrice : BigDecimal.ZERO);
                 if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
-                    UserMerchantInfoRes merchant =
-                            userProxy.getUserByUuid(product.getCreatedBy());
-                    if (merchant != null) {
-                        if (merchant.getMerchant() != null) {
-                            view.setMerchantName(merchant.getMerchant().getName());
-                        }
-                        else {
-                            view.setMerchantName(merchant.getUserName());
-                        }
-                    }
+                    view.setCreatedBy(mapName.get(product.getCreatedBy()));
                 }
-
                 return view;
             } catch (Exception e) {
                 log.error(
@@ -1895,18 +1909,6 @@ public class ProductServiceImpl implements ProductService {
                 null,
                 applicationConfig.getToolUrl() + "/services/detail/" + product.getId()
         );
-        Map<String, Object> data = new HashMap<>();
-        data.put("code", mailType);
-        data.put("serviceId", product.getId());
-        data.put("serviceName", product.getName());
-        data.put("langCode", "vi");
-        Map<String, Object> account = new HashMap<>();
-        account.put("uuid", merchant.getUuid());
-        data.put("accounts", List.of(account));
-        SentripNotifiMessage message = new SentripNotifiMessage();
-        message.setNotificationType("SERVICE");
-        message.setData(data);
-        notificationProducer.sendToQueue(message);
     }
 
 
