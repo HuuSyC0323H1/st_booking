@@ -647,6 +647,7 @@ public class ProgramServiceImpl implements ProgramService {
 
         //Nếu là admin nội bộ thì duyệt luôn
         if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
+            packageProgramServiceImpl.sendNotificationSubmitForApproval(program.getProduct(), program, null);
             program.setStatus(2);
             program.setUpdatedAt(now);
             productPackageProgramRepository.save(program);
@@ -663,7 +664,7 @@ public class ProgramServiceImpl implements ProgramService {
             }
         }
         if (Constant.Account.ADMIN_MERCHANT.equals(typeRole)) {
-//            notificationService.sendNotification(product, program, request, MailType.APPROVE_PROGRAM.getCode());
+            notificationService.sendNotification(program.getProduct(), program, request, MailType.APPROVE_PROGRAM.getCode());
         }
         return true;
     }
