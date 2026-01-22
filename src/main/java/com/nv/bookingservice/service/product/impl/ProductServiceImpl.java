@@ -540,14 +540,17 @@ public class ProductServiceImpl implements ProductService {
         elk.setIsShow(product.getIsShow());
         elk.setProductTypeId(product.getProductTypeId());
         if (List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(productType.getCode())) {
-            if(Boolean.TRUE.equals(locationList.getFirst().getIsPlace())){
-                elk.setImage(contentElk.getLogo());
-            }else{
-               elk.setImage(region.getLogo());
+            if (Boolean.TRUE.equals(locationList.getFirst().getIsPlace())) {
+                if (region != null) {
+                    elk.setImage(region.getLogo());
+                }
+            } else {
+                if (contentElk != null) {
+                    elk.setImage(contentElk.getLogo());
+                }
             }
-           elk.setImage(contentElk.getLogo());
         } else {
-           elk.setImage(product.getThumbnail());
+            elk.setImage(product.getThumbnail());
         }
         elk.setRun(0);
         elk.setTimeDay(product.getTimeDay());
@@ -579,12 +582,15 @@ public class ProductServiceImpl implements ProductService {
                 productElk.setDescription(product.getDescription());
                 productElk.setStatus(product.getStatus());
                 if (List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(productType.getCode())) {
-                    if(Boolean.TRUE.equals(locationList.getFirst().getIsPlace())){
-                        productElk.setImage(contentElk.getLogo());
-                    }else{
-                        productElk.setImage(region.getLogo());
+                    if (Boolean.TRUE.equals(locationList.getFirst().getIsPlace())) {
+                        if (region != null) {
+                            productElk.setImage(region.getLogo());
+                        }
+                    } else {
+                        if (contentElk != null) {
+                            productElk.setImage(contentElk.getLogo());
+                        }
                     }
-                    productElk.setImage(contentElk.getLogo());
                 } else {
                     productElk.setImage(product.getThumbnail());
                 }
