@@ -980,32 +980,59 @@ public class ProgramServiceImpl implements ProgramService {
     @Override
     public ProductInfoViews getProgramOptionDetail(Long productId) {
         try {
-            Product product = productRepository.findById(productId).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
+            Product product = productRepository.findById(productId)
+                    .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
             List<Long> productPackages = product.getProductPackages().stream().map(ProductPackage::getId).toList();
             List<ProductPackageUpPoint> upPoints = productPackageUpPointRepository.findByProductPackageIdIn(productPackages);
-            List<String> contentElkIds = product.getLocations().stream().map(ProductLocation::getIdLocation).toList();
-            List<Region> regions = regionCustomRepository.getRegionList(contentElkIds, "vi");
-
-            List<ContentElk> contentElks = contentElkRepositoryCustom.getListContentByIds(contentElkIds);
-            List<String> listDestinationName = contentElks.stream().map(ContentElk::getRegionName).toList();
-            List<Long> listCityIds =
-                    upPoints.stream()
-                            .mapToLong(ProductPackageUpPoint::getCity)
-                            .boxed()
-                            .toList();
-            ProductTypeView viewType = modelMapper.map(product.getProductType(), ProductTypeView.class);
+            List<Long> listCityIds = upPoints.stream()
+                    .mapToLong(ProductPackageUpPoint::getCity)
+                    .boxed()
+                    .toList();
             List<Province> provinces = provinceRepository.findAllById(listCityIds);
             List<String> provinceNames = provinces.stream().map(Province::getName).toList();
+
+            List<ProductLocation> locations = product.getLocations();
+            List<String> destinationNames = new ArrayList<>();
+
+            List<String> regionIds = new ArrayList<>();
+            List<String> placeIds = new ArrayList<>();
+
+            if (locations != null) {
+                for (ProductLocation loc : locations) {
+                    Boolean isPlace = loc.getIsPlace() != null ? loc.getIsPlace() : false;
+
+                    if (isPlace == true) {
+                        regionIds.add(loc.getIdLocation());
+                    } else {
+                        placeIds.add(loc.getIdLocation());
+                    }
+                }
+            }
+            if (!regionIds.isEmpty()) {
+                List<Region> regions = regionCustomRepository.getRegionList(regionIds, "vi");
+                destinationNames.addAll(regions.stream().map(Region::getName).toList());
+            }
+
+            if (!placeIds.isEmpty()) {
+                List<ContentElk> smallPlaces = contentElkRepositoryCustom.getListContentByIds(placeIds);
+                destinationNames.addAll(smallPlaces.stream().map(ContentElk::getName).toList());
+            }
+
+            ProductTypeView viewType = modelMapper.map(product.getProductType(), ProductTypeView.class);
             ProductInfoViews view = new ProductInfoViews();
             modelMapper.map(product, view);
+
             if (product.getProductType() != null) {
                 view.setType(product.getProductType().getName());
             }
+
             view.setProductId(productId);
-            view.setFrom(String.join(",", provinceNames));
-            view.setTo(String.join(",", listDestinationName));
+            view.setFrom(String.join(", ", provinceNames));
+            view.setTo(String.join(", ", destinationNames));
             view.setProductType(viewType);
+
             return view;
+
         } catch (Exception e) {
             log.error("Error getting program option detail: ", e);
             throw new NVException(ErrorCode.ERROR_GET_PROGRAM_OPTION_DETAIL);
