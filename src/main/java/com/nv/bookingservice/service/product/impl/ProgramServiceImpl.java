@@ -321,6 +321,7 @@ public class ProgramServiceImpl implements ProgramService {
             LocalDateTime end = null;
             List<UsersInfoView> userData = new ArrayList<>();
             String uuidAccount = SecurityUtils.getUuidKeycloak();
+            String filterUuidAccount = uuidAccount;
             Integer typeRole = SecurityUtils.getTypeRole();
             if (startDate != null && endDate != null) {
                 start = startDate.atStartOfDay();
@@ -329,8 +330,8 @@ public class ProgramServiceImpl implements ProgramService {
             Integer excludeStatus = null;
             List<String> merchantUuids = null;
             if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
-                uuidAccount = null;
                 excludeStatus = 0;
+                filterUuidAccount = null;
                 MerchantSearchData merchantData =
                         userProxy.searchMerchantByName(name, 0, 20);
                 if (merchantData != null
@@ -343,7 +344,18 @@ public class ProgramServiceImpl implements ProgramService {
                             .toList();
                 }
             }
-            Page<ProductPackageProgram> programList = productPackageProgramRepository.searchProgram(name, serviceType, start, end, status, uuidAccount, pageable, excludeStatus, merchantUuids);
+            Page<ProductPackageProgram> programList = productPackageProgramRepository.searchProgram(
+                    name,
+                    serviceType,
+                    start,
+                    end,
+                    status,
+                    filterUuidAccount,
+                    pageable,
+                    excludeStatus,
+                    merchantUuids,
+                    uuidAccount
+            );
             List<String> userIds = programList.stream()
                     .map(ProductPackageProgram::getCreatedBy)
                     .toList();
@@ -1044,7 +1056,7 @@ public class ProgramServiceImpl implements ProgramService {
     public void deleteProgram(Long id) {
         try {
             ProductPackageProgram getDetail = productPackageProgramRepository.findById(id).orElseThrow(() -> new NVException(ErrorCode.PROGRAM_NOT_FOUND));
-            getDetail.setStatus(5);
+            getDetail.setStatus(6);
             getDetail.setUpdatedAt(LocalDateTime.now());
             productPackageProgramRepository.save(getDetail);
         } catch (Exception e) {

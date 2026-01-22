@@ -18,54 +18,59 @@ import java.util.Set;
 public interface ProductPackageProgramRepository extends JpaRepository<ProductPackageProgram, Long> {
 
     @Query("""
-                SELECT ppp
-                  FROM ProductPackageProgram ppp
-                  JOIN Product p ON ppp.productId = p.id
-                  WHERE
-                      ( 
-                          :uuidAccount IS NULL
-                          OR ppp.createdBy = :uuidAccount
-                      ) 
-                      AND (
-                          :exclude IS NULL
-                          OR ppp.status <> :exclude
-                      )
-                      AND (
-                :name IS NULL
+    SELECT ppp
+    FROM ProductPackageProgram ppp
+    JOIN Product p ON ppp.productId = p.id
+    WHERE
+        ppp.status <> 6
+        
+        AND ( 
+            :uuidAccount IS NULL 
+            OR ppp.createdBy = :uuidAccount
+        ) 
+        AND (
+            :exclude IS NULL
+            OR ppp.status <> :exclude
+            OR ppp.createdBy = :viewerUuid  
+        )
+        
+        AND (
+            :name IS NULL
+            OR (
+                LOWER(p.name) LIKE LOWER(CONCAT('%', :name, '%'))
+                OR LOWER(ppp.code) LIKE LOWER(CONCAT('%', :name, '%'))
                 OR (
-                    LOWER(p.name) LIKE LOWER(CONCAT('%', :name, '%'))
-                    OR LOWER(ppp.code) LIKE LOWER(CONCAT('%', :name, '%'))
-                    OR (
-                        :merchantUuids IS NOT NULL
-                        AND ppp.createdBy IN :merchantUuids
-                    )
+                    :merchantUuids IS NOT NULL
+                    AND ppp.createdBy IN :merchantUuids
                 )
-                )
-                      AND (
-                          :serviceType IS NULL
-                          OR p.productTypeId = :serviceType
-                      )
-                      AND (
-                          :status IS NULL
-                          OR ppp.status = :status
-                      )
-                      AND (
-                          (:start IS NULL OR ppp.createdAt >= :start)
-                          AND\s
-                          (:end IS NULL OR ppp.createdAt < :end)
-                      )
-                  ORDER BY COALESCE(ppp.updatedAt, ppp.createdAt) DESC
-            """)
+            )
+        )
+        AND (
+            :serviceType IS NULL
+            OR p.productTypeId = :serviceType
+        )
+        AND (
+            :status IS NULL
+            OR ppp.status = :status
+        )
+        AND (
+            (:start IS NULL OR ppp.createdAt >= :start)
+            AND
+            (:end IS NULL OR ppp.createdAt < :end)
+        )
+    ORDER BY COALESCE(ppp.updatedAt, ppp.createdAt) DESC
+""")
     Page<ProductPackageProgram> searchProgram(
-            String name,
-            Integer serviceType,
-            LocalDateTime start,
-            LocalDateTime end,
-            Integer status,
-            String uuidAccount,
+            @Param("name") String name,
+            @Param("serviceType") Integer serviceType,
+            @Param("start") LocalDateTime start,
+            @Param("end") LocalDateTime end,
+            @Param("status") Integer status,
+            @Param("uuidAccount") String uuidAccount,
             Pageable pageable,
-            Integer exclude,
-            List<String> merchantUuids
+            @Param("exclude") Integer exclude,
+            @Param("merchantUuids") List<String> merchantUuids,
+            @Param("viewerUuid") String viewerUuid
     );
 
     @Query("""
