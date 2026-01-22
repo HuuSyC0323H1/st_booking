@@ -10,6 +10,7 @@ import com.nv.bookingservice.infrastructure.proxy.UserProxy;
 import com.nv.bookingservice.infrastructure.rabbitmq.message.SentripNotifiMessage;
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.NotificationProducer;
 import com.nv.bookingservice.model.MailTemplate;
+import com.nv.bookingservice.model.elk.ProductElk;
 import com.nv.bookingservice.model.product.ApprovalReason;
 import com.nv.bookingservice.model.product.Product;
 import com.nv.bookingservice.model.product.ProductPackageProgram;
@@ -238,10 +239,15 @@ public class PackageProgramServiceImpl implements PackageProgramService {
                 .orElseThrow(
                         () -> new NVException(ErrorCode.PRODUCT_NOT_FOUND)
                 );
-        if(program.getStatus() == 4){
+        ProductElk productElk = productServiceElkRepository.findById(product.getId()).orElseThrow(
+                () -> new NVException(ErrorCode.PRODUCT_NOT_FOUND)
+        );
+        boolean isStopping = false;
+        if (program.getStatus() == 4) {
             program.setStatus(2);
-        }else if(program.getStatus() == 2){
+        } else if (program.getStatus() == 2) {
             program.setStatus(4);
+            isStopping = true;
         }
         ProgramStatus statusName = ProgramStatus.fromValue(program.getStatus());
         if (statusName == ProgramStatus.RUNNING) {
@@ -249,6 +255,17 @@ public class PackageProgramServiceImpl implements PackageProgramService {
         }
         program.setUpdatedAt(LocalDateTime.now());
         productPackageProgramRepository.save(program);
+        Boolean existsActiveProgram = productPackageProgramRepository
+                .existsByProductIdAndStatus(product.getId(), 2);
+        if (isStopping && !existsActiveProgram) {
+            log.info("Product {} has no active programs left. Syncing ELK status to OFF.", product.getId());
+            productElk.setRun(0);
+        }
+
+        else if (!isStopping) {
+            productElk.setRun(1);
+        }
+        productServiceElkRepository.save(productElk);
         sendNotificationSubmitForApproval(product, program, request);
         return true;
     }
