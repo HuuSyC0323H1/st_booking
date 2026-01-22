@@ -23,7 +23,7 @@ public class Surcharge {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(length = 50, nullable = false)
+    @Column(length = 200, nullable = false)
     private String name;
 
     @Column(columnDefinition = "text")
