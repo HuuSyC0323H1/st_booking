@@ -2116,7 +2116,11 @@ public class ProductServiceImpl implements ProductService {
                     ProductType productType = mapProductType.getOrDefault(pe.getProductTypeId(), null);
                     ProductTypeView productTypeView = modelMapper.map(productType, ProductTypeView.class);
                     place.setProductType(productTypeView);
-                    place.setImage(applicationConfig.getCdnUrl() + "/" + applicationConfig.getBucketService() + "/" + pe.getImage());
+                    if(productType.getCode().equals("TICKET") || productType.getCode().equals("SPA")){
+                        place.setImage(applicationConfig.getCdnUrl() + "/" + applicationConfig.getBucketCms() + "/" + pe.getImage());
+                    }else{
+                        place.setImage(applicationConfig.getCdnUrl() + "/" + applicationConfig.getBucketService() + "/" + pe.getImage());
+                    }
                     place.setRate(pe.getRate() == null ? BigDecimal.valueOf(5) : pe.getRate());
                     place.setCommentCount(pe.getCommentCount() == null ? 0 : pe.getCommentCount());
                     return place;
