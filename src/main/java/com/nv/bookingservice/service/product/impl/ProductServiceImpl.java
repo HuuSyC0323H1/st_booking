@@ -1961,11 +1961,22 @@ public class ProductServiceImpl implements ProductService {
         productPackage.setIsShow(!Boolean.TRUE.equals(productPackage.getIsShow()));
         productPackage.setUpdatedAt(LocalDateTime.now());
         productPackageRepository.save(productPackage);
+        Boolean isPackageActive = productPackageRepository.existsByProductIdAndIsShowTrue(productPackage.getProductId());
+        ProductElk productElk = productServiceElkRepository.findById(productPackage.getProductId()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_ERROR));
+        if(!isPackageActive){
+            productElk.setIsShow(false);
+            productServiceElkRepository.save(productElk);
+        }else{
+            productElk.setIsShow(true);
+            productServiceElkRepository.save(productElk);
+        }
+
         return Map.of(
                 "id", productPackage.getId(),
                 "IsShow", productPackage.getIsShow(),
                 "statusText", Boolean.TRUE.equals(productPackage.getIsShow()) ? "On" : "Off"
         );
+
     }
 
     @Override

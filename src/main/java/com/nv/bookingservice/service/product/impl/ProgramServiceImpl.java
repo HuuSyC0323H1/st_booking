@@ -327,9 +327,10 @@ public class ProgramServiceImpl implements ProgramService {
                 start = startDate.atStartOfDay();
                 end = endDate.atStartOfDay();
             }
+            boolean isAdmin = Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole);
             Integer excludeStatus = null;
             List<String> merchantUuids = null;
-            if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
+            if (isAdmin) {
                 excludeStatus = 0;
                 filterUuidAccount = null;
                 MerchantSearchData merchantData =
@@ -405,12 +406,12 @@ public class ProgramServiceImpl implements ProgramService {
                         .stream()
                         .flatMap(ppp -> ppp.getObjectPrices().stream())
                         .flatMapToDouble(op -> {
-                            List<BigDecimal> basePrices = mapBasePrices.getOrDefault(op.getObjectId(), new ArrayList<>());
-
-                            if (basePrices.isEmpty()) {
-                                return java.util.stream.DoubleStream.empty();
+                            List<BigDecimal> basePrices;
+                            if (isAdmin && op.getPlatformFee() != null) {
+                                basePrices = Collections.singletonList(op.getPlatformFee());
+                            } else {
+                                basePrices = mapBasePrices.getOrDefault(op.getObjectId(), new ArrayList<>());
                             }
-
                             BigDecimal opPrice = op.getPrice() != null ? op.getPrice() : BigDecimal.ZERO;
                             int unit = op.getUnit() != null ? op.getUnit() : 0;
                             int method = op.getPricingMethod() != null ? op.getPricingMethod() : 1;
