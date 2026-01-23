@@ -406,19 +406,15 @@ public class ProgramServiceImpl implements ProgramService {
                         .stream()
                         .flatMap(ppp -> ppp.getObjectPrices().stream())
                         .flatMapToDouble(op -> {
-                            List<BigDecimal> basePrices;
-                            if (isAdmin && op.getPlatformFee() != null) {
-                                basePrices = Collections.singletonList(op.getPlatformFee());
-                            } else {
-                                basePrices = mapBasePrices.getOrDefault(op.getObjectId(), new ArrayList<>());
-                            }
+                            List<BigDecimal> basePrices = mapBasePrices.getOrDefault(op.getObjectId(), new ArrayList<>());
                             BigDecimal opPrice = op.getPrice() != null ? op.getPrice() : BigDecimal.ZERO;
                             int unit = op.getUnit() != null ? op.getUnit() : 0;
                             int method = op.getPricingMethod() != null ? op.getPricingMethod() : 1;
+                            BigDecimal platformFee = op.getPlatformFee() != null ? op.getPlatformFee() : BigDecimal.ZERO;
+                            BigDecimal finalPlatformFee = platformFee;
 
                             return basePrices.stream().mapToDouble(basePrice -> {
                                 BigDecimal finalPrice;
-
                                 if (unit == 0) {
                                     if (method == 0) {
                                         finalPrice = basePrice.add(opPrice);
@@ -434,6 +430,9 @@ public class ProgramServiceImpl implements ProgramService {
                                     } else {
                                         finalPrice = basePrice.subtract(percentageAmount);
                                     }
+                                }
+                                if (isAdmin && op.getPlatformFee() != null) {
+                                    finalPrice = finalPrice.add(finalPlatformFee);
                                 }
                                 if (finalPrice.compareTo(BigDecimal.ZERO) < 0) {
                                     return 0.0;

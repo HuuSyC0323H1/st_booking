@@ -2134,6 +2134,11 @@ public class ProductServiceImpl implements ProductService {
                     }
                     place.setRate(pe.getRate() == null ? BigDecimal.valueOf(5) : pe.getRate());
                     place.setCommentCount(pe.getCommentCount() == null ? 0 : pe.getCommentCount());
+                    pe.getLocations().stream().filter(lo -> StringUtils.isNotBlank(lo.getAddress())).findFirst()
+                            .ifPresent(location -> {
+                                place.setLocationId(location.getId());
+                                place.setAddress(location.getAddress());
+                            });
                     return place;
                 }).toList();
             }
