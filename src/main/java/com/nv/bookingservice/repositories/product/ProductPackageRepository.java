@@ -27,4 +27,6 @@ public interface ProductPackageRepository extends JpaRepository<ProductPackage, 
     List<ProductPackage> findByProductIdFetchObjects(
             @Param("productId") Long productId
     );
+
+    Boolean existsByProductIdAndIsShowTrue(Long id);
 }
