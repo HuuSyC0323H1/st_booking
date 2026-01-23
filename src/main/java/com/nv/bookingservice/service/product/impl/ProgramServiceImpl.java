@@ -323,18 +323,17 @@ public class ProgramServiceImpl implements ProgramService {
             String uuidAccount = SecurityUtils.getUuidKeycloak();
             String filterUuidAccount = uuidAccount;
             Integer typeRole = SecurityUtils.getTypeRole();
+            boolean isAdmin = Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole);
             if (startDate != null && endDate != null) {
                 start = startDate.atStartOfDay();
                 end = endDate.atStartOfDay();
             }
-            boolean isAdmin = Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole);
             Integer excludeStatus = null;
             List<String> merchantUuids = null;
             if (isAdmin) {
                 excludeStatus = 0;
                 filterUuidAccount = null;
-                MerchantSearchData merchantData =
-                        userProxy.searchMerchantByName(name, 0, 20);
+                MerchantSearchData merchantData = userProxy.searchMerchantByName(name, 0, 20);
                 if (merchantData != null
                         && merchantData.getData() != null
                         && !merchantData.getData().isEmpty()) {
@@ -388,57 +387,66 @@ public class ProgramServiceImpl implements ProgramService {
                                 .map(Long::valueOf)
                                 .toList());
 
-                Map<Long, List<BigDecimal>> mapBasePrices = objectList.stream()
+                Map<Long, Map<Long, BigDecimal>> mapBasePrices = objectList.stream()
                         .collect(Collectors.groupingBy(
                                 ProductPackageObject::getObjectId,
-                                Collectors.mapping(ProductPackageObject::getListPrice, Collectors.toList())
+                                Collectors.toMap(
+                                        ProductPackageObject::getProductPackageId, // Key con là PackageId
+                                        obj -> obj.getListPrice() != null ? obj.getListPrice() : BigDecimal.ZERO,
+                                        (existing, replacement) -> existing
+                                )
                         ));
 
                 SaleOpenViewList item = modelMapper.map(data, SaleOpenViewList.class);
-                List<String> packageNames = codeToPackageNames.getOrDefault(data.getProductPackageId(), new ArrayList<>()).stream().map(ProductPackage::getName).collect(Collectors.toList());
+                List<String> packageNames = codeToPackageNames.getOrDefault(data.getProductPackageId(), new ArrayList<>()).stream()
+                        .map(ProductPackage::getName).collect(Collectors.toList());
                 Product product = productMap.get(data.getProductId());
-                item.setName(product.getName());
+                if (product != null) {
+                    item.setName(product.getName());
+                    if (product.getProductType() != null) {
+                        item.setServiceType(product.getProductType().getName());
+                    }
+                }
                 item.setCreatedBy(mapName.get(data.getCreatedBy()));
                 item.setStartDate(data.getStartDate());
                 item.setEndDate(data.getEndDate());
-
                 DoubleSummaryStatistics stats = data.getProductPackageProgramStageList()
                         .stream()
                         .flatMap(ppp -> ppp.getObjectPrices().stream())
                         .flatMapToDouble(op -> {
-                            List<BigDecimal> basePrices = mapBasePrices.getOrDefault(op.getObjectId(), new ArrayList<>());
+                            Map<Long, BigDecimal> packagePrices = mapBasePrices.get(op.getObjectId());
+
+                            if (packagePrices == null || packagePrices.isEmpty()) {
+                                return java.util.stream.DoubleStream.empty();
+                            }
+
+                            Long targetPackageId = op.getProductPackageProgramStage().getProductPackageId();
+                            BigDecimal basePrice = packagePrices.get(targetPackageId);
+
+                            if (basePrice == null) {
+                                return java.util.stream.DoubleStream.empty();
+                            }
                             BigDecimal opPrice = op.getPrice() != null ? op.getPrice() : BigDecimal.ZERO;
                             int unit = op.getUnit() != null ? op.getUnit() : 0;
                             int method = op.getPricingMethod() != null ? op.getPricingMethod() : 1;
                             BigDecimal platformFee = op.getPlatformFee() != null ? op.getPlatformFee() : BigDecimal.ZERO;
-                            BigDecimal finalPlatformFee = platformFee;
 
-                            return basePrices.stream().mapToDouble(basePrice -> {
-                                BigDecimal finalPrice;
-                                if (unit == 0) {
-                                    if (method == 0) {
-                                        finalPrice = basePrice.add(opPrice);
-                                    } else {
-                                        finalPrice = basePrice.subtract(opPrice);
-                                    }
-                                } else {
-                                    BigDecimal percentageAmount = basePrice.multiply(opPrice)
-                                            .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+                            BigDecimal finalPrice;
+                            if (unit == 0) {
+                                if (method == 0) finalPrice = basePrice.add(opPrice);
+                                else finalPrice = basePrice.subtract(opPrice);
+                            } else {
+                                BigDecimal percentageAmount = basePrice.multiply(opPrice).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+                                if (method == 0) finalPrice = basePrice.add(percentageAmount);
+                                else finalPrice = basePrice.subtract(percentageAmount);
+                            }
 
-                                    if (method == 0) {
-                                        finalPrice = basePrice.add(percentageAmount);
-                                    } else {
-                                        finalPrice = basePrice.subtract(percentageAmount);
-                                    }
-                                }
-                                if (isAdmin && op.getPlatformFee() != null) {
-                                    finalPrice = finalPrice.add(finalPlatformFee);
-                                }
-                                if (finalPrice.compareTo(BigDecimal.ZERO) < 0) {
-                                    return 0.0;
-                                }
-                                return finalPrice.doubleValue();
-                            });
+                            if (isAdmin && op.getPlatformFee() != null) {
+                                finalPrice = finalPrice.add(platformFee);
+                            }
+
+                            if (finalPrice.compareTo(BigDecimal.ZERO) < 0) return java.util.stream.DoubleStream.of(0.0);
+                            return java.util.stream.DoubleStream.of(finalPrice.doubleValue());
                         })
                         .summaryStatistics();
 
@@ -447,7 +455,7 @@ public class ProgramServiceImpl implements ProgramService {
                     item.setMaxPrice((long) stats.getMax());
                 } else {
                     DoubleSummaryStatistics baseStats = mapBasePrices.values().stream()
-                            .flatMap(List::stream)
+                            .flatMap(m -> m.values().stream())
                             .filter(Objects::nonNull)
                             .mapToDouble(BigDecimal::doubleValue)
                             .summaryStatistics();
@@ -460,8 +468,7 @@ public class ProgramServiceImpl implements ProgramService {
                         item.setMaxPrice(0L);
                     }
                 }
-                String type = product.getProductType().getName();
-                item.setServiceType(type);
+
                 item.setPackageAppliedName(packageNames);
                 return item;
             }).toList();
@@ -483,6 +490,8 @@ public class ProgramServiceImpl implements ProgramService {
             if (detailProgram.getStartHour() != null) {
                 List<String> timeHourProduct = Arrays.stream(detailProgram.getStartHour().split(",")).map(String::trim).collect(Collectors.toList());
                 view.setHours(timeHourProduct);
+            }else{
+                view.setHours(new ArrayList<>());
             }
             view.setProductId(detailProduct.getId());
             view.setStartDate(detailProgram.getStartDate());
