@@ -79,31 +79,35 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     Page<Product> searchRandom(Pageable pageable);
 
     @Query("""
-            SELECT DISTINCT p
-            FROM Product p
-            LEFT JOIN ProductType pt ON pt.id = p.productTypeId
-            LEFT JOIN ProductTypeLogic ptl ON ptl.id = pt.productTypeLogicId
-            WHERE
-            (
-                :keyword IS NULL
-                OR (
-                    LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                    OR LOWER(p.code) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                    OR (
-                        :merchantUuids IS NOT NULL
-                        AND p.createdBy IN :merchantUuids
-                    )
-                )
+    SELECT DISTINCT p
+    FROM Product p
+    LEFT JOIN ProductType pt ON pt.id = p.productTypeId
+    LEFT JOIN ProductTypeLogic ptl ON ptl.id = pt.productTypeLogicId
+    WHERE
+    (
+        :keyword IS NULL
+        OR (
+            LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
+            OR LOWER(p.code) LIKE LOWER(CONCAT('%', :keyword, '%'))
+            OR (
+                :merchantUuids IS NOT NULL
+                AND p.createdBy IN :merchantUuids
             )
-            AND (:status IS NULL OR p.status IN :status)
-            AND (
-                (:startDate IS NULL OR p.createdAt >= :startDate)
-                AND (:endDate IS NULL OR p.createdAt <= :endDate)
-            )
-            AND (:code IS NULL OR LOWER(pt.code) IN :code)
-            AND (:type IS NULL OR LOWER(ptl.type) = LOWER(:type))
-            AND (:uuidAccount IS NULL OR p.createdBy = :uuidAccount)
-            """)
+        )
+    )
+    AND (:status IS NULL OR p.status IN :status)
+    AND p.status <> 4
+    AND (
+        (:startDate IS NULL OR p.createdAt >= :startDate)
+        AND (:endDate IS NULL OR p.createdAt <= :endDate)
+    )
+    AND (:code IS NULL OR LOWER(pt.code) IN :code)
+    AND (:type IS NULL OR LOWER(ptl.type) = LOWER(:type))
+    AND (
+        :uuidAccount IS NULL
+        OR p.createdBy = :uuidAccount
+    )
+""")
     Page<Product> searchProductTool(
             @Param("keyword") String keyword,
             @Param("startDate") LocalDateTime startDate,
@@ -115,7 +119,6 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             @Param("merchantUuids") List<String> merchantUuids,
             Pageable pageable
     );
-
 
     @Query("""
             SELECT new com.nv.bookingservice.api.view.product.ProductStatusItemView(
