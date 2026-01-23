@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -22,7 +23,7 @@ public class SaleOpenViewList {
     private LocalDate endDate;
     @JsonProperty("supplier")
     private String createdBy;
-    private Long minPrice;
-    private Long maxPrice;
+    private BigDecimal minPrice;
+    private BigDecimal maxPrice;
     private Integer status;
 }
