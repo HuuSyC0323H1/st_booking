@@ -2095,8 +2095,8 @@ public class ProductServiceImpl implements ProductService {
                 }else{
                     productInspirationPlaces.setImage(applicationConfig.getCdnUrl() + "/" + applicationConfig.getBucketService() + "/" + pe.getImage());
                 }
-                BigDecimal minAdultPrice = productRepository.findMinAdultPriceByProductId(pe.getId());
-                productInspirationPlaces.setListPrice(minAdultPrice);
+                BigDecimal minPrice = productRepository.findMinAdultPriceByProductId(pe.getId());
+                productInspirationPlaces.setListPrice(minPrice);
                 pe.getLocations().stream().filter(lo -> StringUtils.isNotBlank(lo.getAddress())).findFirst()
                         .ifPresent(location -> {
                             productInspirationPlaces.setLocationId(location.getId());

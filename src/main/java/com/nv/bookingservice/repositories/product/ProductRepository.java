@@ -135,9 +135,9 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
                 FROM Product p
                 JOIN p.productPackages pp
                 JOIN pp.productPackageObjects ppo
-                JOIN ppo.objectEntity oe
+                
                 WHERE p.id = :productId
-                  AND oe.code = 'ADULT'
+                
             """)
     BigDecimal findMinAdultPriceByProductId(@Param("productId") Long productId);
 

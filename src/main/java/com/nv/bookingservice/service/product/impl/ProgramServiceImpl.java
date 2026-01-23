@@ -35,6 +35,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.MathContext;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -410,62 +411,76 @@ public class ProgramServiceImpl implements ProgramService {
                 item.setCreatedBy(mapName.get(data.getCreatedBy()));
                 item.setStartDate(data.getStartDate());
                 item.setEndDate(data.getEndDate());
-                DoubleSummaryStatistics stats = data.getProductPackageProgramStageList()
+                List<BigDecimal> calculatedPrices = data.getProductPackageProgramStageList()
                         .stream()
                         .flatMap(ppp -> ppp.getObjectPrices().stream())
-                        .flatMapToDouble(op -> {
+                        .flatMap(op -> { // Dùng flatMap thay vì flatMapToDouble
                             Map<Long, BigDecimal> packagePrices = mapBasePrices.get(op.getObjectId());
 
                             if (packagePrices == null || packagePrices.isEmpty()) {
-                                return java.util.stream.DoubleStream.empty();
+                                return java.util.stream.Stream.empty();
                             }
 
                             Long targetPackageId = op.getProductPackageProgramStage().getProductPackageId();
                             BigDecimal basePrice = packagePrices.get(targetPackageId);
 
                             if (basePrice == null) {
-                                return java.util.stream.DoubleStream.empty();
+                                return java.util.stream.Stream.empty();
                             }
+
                             BigDecimal opPrice = op.getPrice() != null ? op.getPrice() : BigDecimal.ZERO;
                             int unit = op.getUnit() != null ? op.getUnit() : 0;
                             int method = op.getPricingMethod() != null ? op.getPricingMethod() : 1;
+
                             BigDecimal platformFee = op.getPlatformFee() != null ? op.getPlatformFee() : BigDecimal.ZERO;
+                            int platformUnit = op.getPlatformUnit() != null ? op.getPlatformUnit() : 0;
 
                             BigDecimal finalPrice;
+
                             if (unit == 0) {
                                 if (method == 0) finalPrice = basePrice.add(opPrice);
                                 else finalPrice = basePrice.subtract(opPrice);
                             } else {
-                                BigDecimal percentageAmount = basePrice.multiply(opPrice).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+                                BigDecimal percentageAmount = basePrice.multiply(opPrice)
+                                        .divide(BigDecimal.valueOf(100), MathContext.DECIMAL128);
+
                                 if (method == 0) finalPrice = basePrice.add(percentageAmount);
                                 else finalPrice = basePrice.subtract(percentageAmount);
                             }
 
                             if (isAdmin && op.getPlatformFee() != null) {
-                                finalPrice = finalPrice.add(platformFee);
+                                if (platformUnit == 0) {
+                                    finalPrice = finalPrice.add(platformFee);
+                                } else {
+                                    BigDecimal feeAmount = finalPrice.multiply(platformFee)
+                                            .divide(BigDecimal.valueOf(100), MathContext.DECIMAL128);
+                                    finalPrice = finalPrice.add(feeAmount);
+                                }
                             }
 
-                            if (finalPrice.compareTo(BigDecimal.ZERO) < 0) return java.util.stream.DoubleStream.of(0.0);
-                            return java.util.stream.DoubleStream.of(finalPrice.doubleValue());
-                        })
-                        .summaryStatistics();
+                            if (finalPrice.compareTo(BigDecimal.ZERO) < 0) {
+                                return java.util.stream.Stream.of(BigDecimal.ZERO);
+                            }
 
-                if (stats.getCount() > 0) {
-                    item.setMinPrice((long) stats.getMin());
-                    item.setMaxPrice((long) stats.getMax());
+                            return java.util.stream.Stream.of(finalPrice);
+                        })
+                        .collect(Collectors.toList());
+
+                if (!calculatedPrices.isEmpty()) {
+                    item.setMinPrice(Collections.min(calculatedPrices));
+                    item.setMaxPrice(Collections.max(calculatedPrices));
                 } else {
-                    DoubleSummaryStatistics baseStats = mapBasePrices.values().stream()
+                    List<BigDecimal> basePriceList = mapBasePrices.values().stream()
                             .flatMap(m -> m.values().stream())
                             .filter(Objects::nonNull)
-                            .mapToDouble(BigDecimal::doubleValue)
-                            .summaryStatistics();
+                            .collect(Collectors.toList());
 
-                    if (baseStats.getCount() > 0) {
-                        item.setMinPrice((long) baseStats.getMin());
-                        item.setMaxPrice((long) baseStats.getMax());
+                    if (!basePriceList.isEmpty()) {
+                        item.setMinPrice(Collections.min(basePriceList));
+                        item.setMaxPrice(Collections.max(basePriceList));
                     } else {
-                        item.setMinPrice(0L);
-                        item.setMaxPrice(0L);
+                        item.setMinPrice(BigDecimal.ZERO);
+                        item.setMaxPrice(BigDecimal.ZERO);
                     }
                 }
 
@@ -938,7 +953,7 @@ public class ProgramServiceImpl implements ProgramService {
     public Boolean cloneProgram(Long id) {
         ProductPackageProgram source = productPackageProgramRepository.findById(id)
                 .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
-
+        String uuidAccount = SecurityUtils.getUuidKeycloak();
         LocalDateTime now = LocalDateTime.now();
 
         ProductPackageProgram clone = ProductPackageProgram.builder()
@@ -950,7 +965,7 @@ public class ProgramServiceImpl implements ProgramService {
                 .code(genCode())
                 .status(0)
                 .createdAt(now)
-                .createdBy(source.getCreatedBy())
+                .createdBy(uuidAccount)
                 .build();
 
         source.getProductPackageProgramStageList().forEach(item -> {
