@@ -121,6 +121,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             Pageable pageable
     );
 
+
     @Query("""
             SELECT new com.nv.bookingservice.api.view.product.ProductStatusItemView(
                 p.status,
@@ -143,6 +144,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
                 WHERE p.id = :productId
             """)
     List<ProductPackageObject> findMinAdultPriceByProductId(@Param("productId") Long productId);
+
     @Query("""
     SELECT MIN(ppo.listPrice)
     FROM Product p
@@ -161,8 +163,6 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
       AND LOWER(o.name) = 'người lớn'
 """)
     BigDecimal findMinAdultPrice(@Param("productId") Long productId);
-
-
 
 
     @Modifying

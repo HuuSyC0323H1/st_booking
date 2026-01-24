@@ -18,9 +18,10 @@ import java.util.Set;
 public interface ProductPackageProgramRepository extends JpaRepository<ProductPackageProgram, Long> {
 
     @Query("""
-    SELECT ppp
+    SELECT DISTINCT ppp   
     FROM ProductPackageProgram ppp
     JOIN Product p ON ppp.productId = p.id
+    JOIN ProductType pt ON p.productTypeId = pt.id
     WHERE
         ppp.status <> 6
         
@@ -47,24 +48,24 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
         )
         AND (
             :serviceType IS NULL
-            OR p.productTypeId = :serviceType
+            OR pt.code = :serviceType
         )
         AND (
             :status IS NULL
             OR ppp.status = :status
         )
         AND (
-            (:start IS NULL OR ppp.createdAt >= :start)
+            (:start IS NULL OR ppp.startDate >= :start)
             AND
-            (:end IS NULL OR ppp.createdAt < :end)
+            (:end IS NULL OR ppp.endDate <= :end)
         )
     ORDER BY COALESCE(ppp.updatedAt, ppp.createdAt) DESC
 """)
     Page<ProductPackageProgram> searchProgram(
             @Param("name") String name,
             @Param("serviceType") Integer serviceType,
-            @Param("start") LocalDateTime start,
-            @Param("end") LocalDateTime end,
+            @Param("start") LocalDate start,
+            @Param("end") LocalDate end,
             @Param("status") Integer status,
             @Param("uuidAccount") String uuidAccount,
             Pageable pageable,
