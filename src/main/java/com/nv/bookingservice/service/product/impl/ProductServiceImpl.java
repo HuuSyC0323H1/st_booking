@@ -1386,7 +1386,6 @@ public class ProductServiceImpl implements ProductService {
 
         return v;
     }
-
     @Override
     public Page<ProductListViewTool> searchProductTool(
             String keyword,
@@ -1507,19 +1506,47 @@ public class ProductServiceImpl implements ProductService {
     public ProductStatusCountView countProductStatus(String type) {
         List<ProductStatusItemView> items =
                 productRepository.countByStatus(type);
-        List<ProductStatusItemView> filteredItems = items.stream()
-                .filter(item -> !ProductStatus.DELETED.getStatus().equals(item.getStatus()))
-                .toList();
-        filteredItems.forEach(item -> {
+        List<ProductStatusItemView> result = new ArrayList<>();
+        for (ProductStatusItemView item : items) {
+            if (ProductStatus.DELETED.getStatus().equals(item.getStatus())) {
+                continue;
+            }
             ProductStatus ps = ProductStatus.fromStatus(item.getStatus());
-            item.setName(ps != null ? ps.getLabel() : null);
-        });
-        int total = filteredItems.stream()
+            if (ProductStatus.DRAFT.getStatus().equals(item.getStatus())) {
+                List<String> draftCreatedBys =
+                        productRepository.findCreatedByByStatus(type, ProductStatus.DRAFT.getStatus());
+                long adminDraftCount = draftCreatedBys.stream()
+                        .filter(this::isAdminInternalFromCreatedBy)
+                        .count();
+                if (adminDraftCount > 0) {
+                    item.setCountStatus((int) adminDraftCount);
+                    item.setName(ps.getLabel());
+                    result.add(item);
+                }
+            } else {
+                item.setName(ps != null ? ps.getLabel() : null);
+                result.add(item);
+            }
+        }
+
+        int total = result.stream()
                 .mapToInt(ProductStatusItemView::getCountStatus)
                 .sum();
-        return new ProductStatusCountView(total, filteredItems);
+
+        return new ProductStatusCountView(total, result);
     }
 
+    private boolean isAdminInternalFromCreatedBy(String createdBy) {
+        if (createdBy == null) {
+            return false;
+        }
+
+        UserMerchantInfoRes creator =
+                userProxy.getUserByUuid(createdBy);
+
+        return creator != null
+                && Constant.Account.ADMIN_INTERNAL_TOUR.equals(creator.getTypeRole());
+    }
 
 
     @Override
