@@ -26,25 +26,24 @@ public class ObjectEntityServiceImpl implements ObjectEntityService {
     private UserProxy userProxy;
 
     @Override
-    public Page<ObjectEntity> findAllObjectEntities(Pageable pageable) {
+    public List<ObjectEntity> findAllObjectEntities() {
         String currentUuid = SecurityUtils.getUuidKeycloak();
         Integer currentRole = SecurityUtils.getTypeRole();
-        Pageable fixedPageable = PageRequest.of(
-                pageable.getPageNumber(),
-                pageable.getPageSize(),
-                Sort.by(Sort.Direction.DESC, "createdAt")
-        );
+        List<ObjectEntity> all =
+                objectEntityRepository.findAll(
+                        Sort.by(Sort.Direction.DESC, "createdAt")
+                );
         if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(currentRole)) {
-            return objectEntityRepository.findAll(fixedPageable);
+            return all;
         }
-        Page<ObjectEntity> page = objectEntityRepository.findAll(fixedPageable);
-        List<ObjectEntity> filtered = page.getContent()
-                .stream()
+        return all.stream()
                 .filter(o -> {
                     String createdBy = o.getCreatedBy();
                     if (createdBy == null) return false;
                     UserMerchantInfoRes creator =
                             userProxy.getUserByUuid(createdBy);
+
+                    if (creator == null) return false;
                     if (Constant.Account.ADMIN_INTERNAL_TOUR
                             .equals(creator.getTypeRole())) {
                         return true;
@@ -52,8 +51,6 @@ public class ObjectEntityServiceImpl implements ObjectEntityService {
                     return createdBy.equals(currentUuid);
                 })
                 .toList();
-        return new PageImpl<>(filtered, fixedPageable, page.getTotalElements()
-        );
     }
 
     @Override
@@ -64,7 +61,7 @@ public class ObjectEntityServiceImpl implements ObjectEntityService {
         if (name == null || name.length() > 200) {
             throw new NVException(ErrorCode.OBJECT_NAME_TOO_LONG);
         }
-        String regex = "^(?=.*[A-Za-z0-9À-ỹ])[A-Za-z0-9À-ỹ\\s]+$";
+        String regex = "^(?=.*[A-Za-z0-9À-ỹ]).+$";
         if (!name.matches(regex)) {
             throw new NVException(ErrorCode.OBJECT_NAME_INVALID_FORMAT);
         }
