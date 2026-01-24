@@ -20,12 +20,10 @@ public class ObjectController {
     private ObjectEntityService objectEntityService;
 
     @GetMapping
-    public ResponseObject getListObjectEntity(
-            @PageableDefault(page = 0, size = 999, sort = "createdAt", direction = Sort.Direction.DESC)
-            Pageable pageable
-    ) {
-        return new ResponseObject(objectEntityService.findAllObjectEntities(pageable));
+    public ResponseObject getListObjectEntity() {
+        return new ResponseObject(objectEntityService.findAllObjectEntities());
     }
+
 
     @PostMapping("/create")
     public ResponseObject createObject(@Valid @RequestBody ObjectEntityForm form) {

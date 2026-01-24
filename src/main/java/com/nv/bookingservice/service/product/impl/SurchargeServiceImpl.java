@@ -25,25 +25,23 @@ public class SurchargeServiceImpl implements SurchargeService {
     private UserProxy userProxy;
 
     @Override
-    public Page<Surcharge> getList(Pageable pageable) {
+    public List<Surcharge> getList() {
         String currentUuid = SecurityUtils.getUuidKeycloak();
         Integer currentRole = SecurityUtils.getTypeRole();
-        Pageable fixedPageable = PageRequest.of(
-                pageable.getPageNumber(),
-                pageable.getPageSize(),
-                Sort.by(Sort.Direction.DESC, "createdAt")
-        );
+        List<Surcharge> all =
+                surchargeRepository.findAll(
+                        Sort.by(Sort.Direction.DESC, "createdAt")
+                );
         if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(currentRole)) {
-            return surchargeRepository.findAll(fixedPageable);
+            return all;
         }
-        Page<Surcharge> page = surchargeRepository.findAll(fixedPageable);
-        List<Surcharge> filtered = page.getContent()
-                .stream()
+        return all.stream()
                 .filter(s -> {
                     String createdBy = s.getCreatedBy();
                     if (createdBy == null) return false;
                     UserMerchantInfoRes creator =
                             userProxy.getUserByUuid(createdBy);
+                    if (creator == null) return false;
                     if (Constant.Account.ADMIN_INTERNAL_TOUR
                             .equals(creator.getTypeRole())) {
                         return true;
@@ -51,10 +49,7 @@ public class SurchargeServiceImpl implements SurchargeService {
                     return createdBy.equals(currentUuid);
                 })
                 .toList();
-        return new PageImpl<>(filtered, fixedPageable, page.getTotalElements()
-        );
     }
-
     @Override
     public Surcharge create(SurchargeCreateForm form) {
         String uuidAccount = SecurityUtils.getUuidKeycloak();
@@ -118,7 +113,6 @@ public class SurchargeServiceImpl implements SurchargeService {
 
         return surchargeRepository.save(surcharge);
     }
-
     private String normalizeName(String name) {
         return name
                 .trim()

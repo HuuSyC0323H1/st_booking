@@ -17,10 +17,8 @@ public class SysSurchargeController {
     private SurchargeService surchargeService;
 
     @GetMapping
-    public ResponseObject getListSurcharge(
-            @PageableDefault(page = 0, size = 999, sort = "createdAt", direction = Sort.Direction.DESC)
-            Pageable pageable) {
-        return new ResponseObject(surchargeService.getList(pageable));
+    public ResponseObject getListSurcharge() {
+        return new ResponseObject(surchargeService.getList());
     }
 
     @PostMapping("/create")
