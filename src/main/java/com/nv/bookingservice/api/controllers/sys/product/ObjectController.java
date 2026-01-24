@@ -6,6 +6,7 @@ import com.nv.bookingservice.service.object.ObjectEntityService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Pageable;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -16,10 +17,11 @@ public class ObjectController {
     @Resource
     private ObjectEntityService objectEntityService;
 
-    @GetMapping("")
-    public ResponseObject findAllObjectEntities() {
-        return new ResponseObject(objectEntityService.findAllObjectEntities());
+    @GetMapping
+    public ResponseObject getListObjectEntity(Pageable pageable){
+        return new ResponseObject(objectEntityService.findAllObjectEntities(pageable));
     }
+
     @PostMapping("/create")
     public ResponseObject createObject(@Valid @RequestBody ObjectEntityForm form) {
         return new ResponseObject(objectEntityService.create(form));

@@ -1,34 +1,59 @@
 package com.nv.bookingservice.service.object.impl;
 
 import com.nv.bookingservice.api.forms.product.ObjectEntityForm;
+import com.nv.bookingservice.api.view.user.UserMerchantInfoRes;
 import com.nv.bookingservice.infrastructure.constants.Constant;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import com.nv.bookingservice.infrastructure.exception.NVException;
+import com.nv.bookingservice.infrastructure.proxy.UserProxy;
 import com.nv.bookingservice.model.product.ObjectEntity;
 import com.nv.bookingservice.repositories.product.ObjectEntityRepository;
 import com.nv.bookingservice.service.object.ObjectEntityService;
 import com.nv.bookingservice.utils.SecurityUtils;
 import jakarta.annotation.Resource;
+import org.springframework.data.domain.*;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Objects;
 
 @Service
 public class ObjectEntityServiceImpl implements ObjectEntityService {
 
     @Resource
     private ObjectEntityRepository objectEntityRepository;
+    @Resource
+    private UserProxy userProxy;
 
     @Override
-    public List<ObjectEntity> findAllObjectEntities() {
-        Integer typeRole = SecurityUtils.getTypeRole();
-        if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
-            return objectEntityRepository.findAll();
+    public Page<ObjectEntity> findAllObjectEntities(Pageable pageable) {
+        String currentUuid = SecurityUtils.getUuidKeycloak();
+        Integer currentRole = SecurityUtils.getTypeRole();
+        Pageable fixedPageable = PageRequest.of(
+                pageable.getPageNumber(),
+                pageable.getPageSize(),
+                Sort.by(Sort.Direction.DESC, "createdAt")
+        );
+        if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(currentRole)) {
+            return objectEntityRepository.findAll(fixedPageable);
         }
-        String uuid = SecurityUtils.getUuidKeycloak();
-        return objectEntityRepository.findByCodeAndCreatedBy("ADULT", uuid);
+        Page<ObjectEntity> page = objectEntityRepository.findAll(fixedPageable);
+        List<ObjectEntity> filtered = page.getContent()
+                .stream()
+                .filter(o -> {
+                    String createdBy = o.getCreatedBy();
+                    if (createdBy == null) return false;
+                    UserMerchantInfoRes creator =
+                            userProxy.getUserByUuid(createdBy);
+                    if (Constant.Account.ADMIN_INTERNAL_TOUR
+                            .equals(creator.getTypeRole())) {
+                        return true;
+                    }
+                    return createdBy.equals(currentUuid);
+                })
+                .toList();
+        return new PageImpl<>(filtered, fixedPageable, page.getTotalElements()
+        );
     }
 
     @Override
@@ -36,24 +61,58 @@ public class ObjectEntityServiceImpl implements ObjectEntityService {
         String uuidAccount = SecurityUtils.getUuidKeycloak();
         Integer typeRole = SecurityUtils.getTypeRole();
         String name = form.getName() == null ? null : form.getName().trim();
-        if (Objects.requireNonNull(name).length() > 200) {
+        if (name == null || name.length() > 200) {
             throw new NVException(ErrorCode.OBJECT_NAME_TOO_LONG);
         }
         String regex = "^(?=.*[A-Za-z0-9À-ỹ])[A-Za-z0-9À-ỹ\\s]+$";
         if (!name.matches(regex)) {
             throw new NVException(ErrorCode.OBJECT_NAME_INVALID_FORMAT);
         }
-        if ("người lớn".equalsIgnoreCase(name)
-                || Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
+        String normalizedNewName = normalizeName(name);
+        if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
 
-            if (objectEntityRepository.existsByNameIgnoreCase(name)) {
+            boolean existed = objectEntityRepository.findAll()
+                    .stream()
+                    .anyMatch(o ->
+                            normalizeName(o.getName()).equals(normalizedNewName)
+                    );
+
+            if (existed) {
                 throw new NVException(ErrorCode.OBJECT_NAME_EXISTED);
             }
-        } else {
-            if (objectEntityRepository.existsByNameIgnoreCaseAndCreatedBy(name, uuidAccount)) {
+
+        }
+        else {
+            boolean existedAdmin = objectEntityRepository.findAll()
+                    .stream()
+                    .filter(o -> {
+                        String createdBy = o.getCreatedBy();
+                        if (createdBy == null) return false;
+
+                        UserMerchantInfoRes creator =
+                                userProxy.getUserByUuid(createdBy);
+
+                        return Constant.Account.ADMIN_INTERNAL_TOUR
+                                .equals(creator.getTypeRole());
+                    })
+                    .anyMatch(o ->
+                            normalizeName(o.getName()).equals(normalizedNewName)
+                    );
+
+            if (existedAdmin) {
+                throw new NVException(ErrorCode.OBJECT_NAME_EXISTED);
+            }
+            boolean existedSelf = objectEntityRepository.findByCreatedBy(uuidAccount)
+                    .stream()
+                    .anyMatch(o ->
+                            normalizeName(o.getName()).equals(normalizedNewName)
+                    );
+
+            if (existedSelf) {
                 throw new NVException(ErrorCode.OBJECT_NAME_EXISTED);
             }
         }
+
         ObjectEntity objectEntity = ObjectEntity.builder()
                 .name(name)
                 .code(form.getCode())
@@ -63,5 +122,12 @@ public class ObjectEntityServiceImpl implements ObjectEntityService {
                 .build();
 
         return objectEntityRepository.save(objectEntity);
+    }
+
+    private String normalizeName(String name) {
+        return name
+                .trim()
+                .replaceAll("\\s+", "")
+                .toLowerCase();
     }
 }

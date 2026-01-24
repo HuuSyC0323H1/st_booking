@@ -16,7 +16,7 @@ public interface ProductPackageRepository extends JpaRepository<ProductPackage, 
     """)
     List<ProductPackage> findAllByProductId(@Param("productId") Long productId);
     Boolean existsByCode(String code);
-    void deleteByProductId(Long productId);
+    void deleteByIdIn(List<Long> ids);
     List<ProductPackage> findByProductId(Long productId);
     @Query("""
         select distinct pp
