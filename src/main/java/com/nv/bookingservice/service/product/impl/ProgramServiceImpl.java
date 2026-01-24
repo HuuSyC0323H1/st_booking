@@ -39,6 +39,7 @@ import java.math.MathContext;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.function.Function;
@@ -318,17 +319,12 @@ public class ProgramServiceImpl implements ProgramService {
     @Override
     public Page<SaleOpenViewList> getSaleOpenService(String name, String code, Integer serviceType, LocalDate startDate, LocalDate endDate, Integer status, Pageable pageable) {
         try {
-            LocalDateTime start = null;
-            LocalDateTime end = null;
             List<UsersInfoView> userData = new ArrayList<>();
             String uuidAccount = SecurityUtils.getUuidKeycloak();
             String filterUuidAccount = uuidAccount;
             Integer typeRole = SecurityUtils.getTypeRole();
             boolean isAdmin = Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole);
-            if (startDate != null && endDate != null) {
-                start = startDate.atStartOfDay();
-                end = endDate.atStartOfDay();
-            }
+
             Integer excludeStatus = null;
             List<String> merchantUuids = null;
             if (isAdmin) {
@@ -348,8 +344,8 @@ public class ProgramServiceImpl implements ProgramService {
             Page<ProductPackageProgram> programList = productPackageProgramRepository.searchProgram(
                     name,
                     serviceType,
-                    start,
-                    end,
+                    startDate,
+                    endDate,
                     status,
                     filterUuidAccount,
                     pageable,
@@ -683,10 +679,10 @@ public class ProgramServiceImpl implements ProgramService {
 
         //Nếu là admin nội bộ thì duyệt luôn
         if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
-            packageProgramServiceImpl.sendNotificationSubmitForApproval(program.getProduct(), program, null);
             program.setStatus(2);
             program.setUpdatedAt(now);
             productPackageProgramRepository.save(program);
+            packageProgramServiceImpl.sendNotificationSubmitForApproval(program.getProduct(), program, null);
             ProductElk productElk = productServiceElkRepository.findById(program.getProductId()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
             productElk.setRun(1);
             productServiceElkRepository.save(productElk);
@@ -990,18 +986,20 @@ public class ProgramServiceImpl implements ProgramService {
 
             item.getProductPackageProgramConfigs().forEach(pPpC -> {
                 ProductPackageProgramConfig productPackageProgramConfig = new ProductPackageProgramConfig();
-                productPackageProgramConfig.setDate(pPpC.getDate());
+                productPackageProgramConfig.setDate(null);
                 productPackageProgramConfig.setName(pPpC.getName());
                 productPackageProgramConfig.setProductPackageProgramStage(copy);
                 productPackageProgramConfig.setCreatedAt(now);
+                productPackageProgramConfig.setIsActive(pPpC.getIsActive());
+                productPackageProgramConfig.setType(pPpC.getType());
                 copy.getProductPackageProgramConfigs().add(productPackageProgramConfig);
             });
 
             item.getDayTimeOfPackages().forEach(dToP -> {
                 DayTimeOfPackage dayTimeOfPackage = new DayTimeOfPackage();
-                dayTimeOfPackage.setStartDate(dayTimeOfPackage.getStartDate());
-                dayTimeOfPackage.setEndDate(dayTimeOfPackage.getEndDate());
-                dayTimeOfPackage.setHour(dayTimeOfPackage.getHour());
+                dayTimeOfPackage.setStartDate(null);
+                dayTimeOfPackage.setEndDate(null);
+                dayTimeOfPackage.setHour("");
                 dayTimeOfPackage.setProductPackageProgramStage(copy);
                 dayTimeOfPackage.setCreatedAt(now);
                 dayTimeOfPackage.setCreatedBy(source.getCreatedBy());

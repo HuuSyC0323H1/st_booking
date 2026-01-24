@@ -1386,6 +1386,7 @@ public class ProductServiceImpl implements ProductService {
 
         return v;
     }
+
     @Override
     public Page<ProductListViewTool> searchProductTool(
             String keyword,
@@ -1520,6 +1521,7 @@ public class ProductServiceImpl implements ProductService {
     }
 
 
+
     @Override
     @Transactional
     public void deleteProduct(Long id) {
@@ -1592,7 +1594,7 @@ public class ProductServiceImpl implements ProductService {
         if (requestTokenHeader != null && StringUtils.isNotBlank(keyword)) {
             JwtUser jwtUser = jwtTokenUtil.getJwUserFromToken(requestTokenHeader);
             HistoryUserProduct historyExistingPrefix = historyUserProductRepository.existSearchPrefix(jwtUser.getId(), keyword);
-            if (historyExistingPrefix != null) {
+            if (historyExistingPrefix == null) {
                 HistoryUserProduct historySearch = new HistoryUserProduct();
                 historySearch.setUserId(jwtUser.getId());
                 historySearch.setKeySearch(keyword);
