@@ -7,6 +7,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -18,7 +20,10 @@ public class ObjectController {
     private ObjectEntityService objectEntityService;
 
     @GetMapping
-    public ResponseObject getListObjectEntity(Pageable pageable){
+    public ResponseObject getListObjectEntity(
+            @PageableDefault(page = 0, size = 999, sort = "createdAt", direction = Sort.Direction.DESC)
+            Pageable pageable
+    ) {
         return new ResponseObject(objectEntityService.findAllObjectEntities(pageable));
     }
 

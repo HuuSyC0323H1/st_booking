@@ -121,7 +121,6 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             Pageable pageable
     );
 
-
     @Query("""
             SELECT new com.nv.bookingservice.api.view.product.ProductStatusItemView(
                 p.status,
@@ -144,6 +143,26 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
                 WHERE p.id = :productId
             """)
     List<ProductPackageObject> findMinAdultPriceByProductId(@Param("productId") Long productId);
+    @Query("""
+    SELECT MIN(ppo.listPrice)
+    FROM Product p
+    JOIN p.productPackages pp
+    JOIN pp.productPackageObjects ppo
+    WHERE p.id = :productId
+""")
+    BigDecimal findMinAnyPrice(@Param("productId") Long productId);
+    @Query("""
+    SELECT MIN(ppo.listPrice)
+    FROM Product p
+    JOIN p.productPackages pp
+    JOIN pp.productPackageObjects ppo
+    JOIN ObjectEntity o ON o.id = ppo.objectId
+    WHERE p.id = :productId
+      AND LOWER(o.name) = 'người lớn'
+""")
+    BigDecimal findMinAdultPrice(@Param("productId") Long productId);
+
+
 
     @Query("""
     SELECT MIN(ppo.listPrice)
@@ -247,5 +266,17 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             """)
     Page<Product> findByLocationId(@Param("locationIds") Set<String> locationIds, @Param("productTypeCodes") Set<String> productTypeCodes, @Param("productIds") List<Long> productIds, Pageable pageable);
 
+    @Query("""
+    SELECT p.createdBy
+    FROM Product p
+    LEFT JOIN ProductType pt ON pt.id = p.productTypeId
+    LEFT JOIN ProductTypeLogic ptl ON ptl.id = pt.productTypeLogicId
+    WHERE p.status = :status
+      AND (:type IS NULL OR LOWER(ptl.type) = LOWER(:type))
+""")
+    List<String> findCreatedByByStatus(
+            @Param("type") String type,
+            @Param("status") Integer status
+    );
 
 }
