@@ -2,12 +2,11 @@ package com.nv.bookingservice.service.object;
 
 import com.nv.bookingservice.api.forms.product.ObjectEntityForm;
 import com.nv.bookingservice.model.product.ObjectEntity;
-
-import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 public interface ObjectEntityService {
-
-    List<ObjectEntity> findAllObjectEntities();
+    Page<ObjectEntity> findAllObjectEntities(Pageable pageable);
 
     ObjectEntity create(ObjectEntityForm form);
 }

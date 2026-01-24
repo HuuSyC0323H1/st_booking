@@ -368,26 +368,6 @@ public class ProductServiceImpl implements ProductService {
     private void mapProductPackageWhenCreateProduct(ProductForm request, ValidateDto validateDto, Long productId, List<String> urlFile, List<ProductPackage> productPackageList, LocalDateTime now) {
         for (ProductPackageForm packageForm : request.getPackages()) {
             String codePackage = generateCode(now, validateDto.getProductType().getCode(), true);
-            if (CollectionUtils.isEmpty(packageForm.getPackageObjectForms()) && request.getStatus() != 0) {
-                throw new NVException(ErrorCode.ERR_REQUIRE_ADULT);
-            }
-            Set<Long> objectIds = packageForm.getPackageObjectForms()
-                    .stream()
-                    .map(PackageObjectForm::getObjectId)
-                    .collect(Collectors.toSet());
-
-            List<ObjectEntity> objectEntities =
-                    objectRepository.findObjectEntitiesByIdIn(new ArrayList<>(objectIds));
-            boolean hasAdult = packageForm.getPackageObjectForms().stream()
-                    .anyMatch(p -> objectEntities.stream()
-                            .anyMatch(o ->
-                                    o.getId().equals(p.getObjectId())
-                                            && "người lớn".equalsIgnoreCase(o.getName())
-                            )
-                    );
-            if (!hasAdult && request.getStatus() != 0) {
-                throw new NVException(ErrorCode.ERR_REQUIRE_ADULT);
-            }
             ProductPackage productPackage = modelMapper.map(packageForm, ProductPackage.class);
             productPackage.setCode(codePackage);
             productPackage.setProductId(productId);
@@ -906,37 +886,35 @@ public class ProductServiceImpl implements ProductService {
     }
 
     private void updatePackages(Long productId, UpdateProductForm request, LocalDateTime now) {
-
         if (request.getPackages() == null) return;
+        List<ProductPackage> existingPackages =
+                productPackageRepository.findByProductId(productId);
+        Set<Long> requestPackageIds = request.getPackages().stream()
+                .map(ProductPackageForm::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        existingPackages.stream()
+                .filter(pkg -> pkg.getId() != null)
+                .filter(pkg -> !requestPackageIds.contains(pkg.getId()))
+                .forEach(pkg -> {
+                    Long pkgId = pkg.getId();
+                    productPackageUpPointRepository.deleteByProductPackageId(pkgId);
+                    List<ProductGroupPackageSchedule> groups =
+                            productGroupPackageScheduleRepository
+                                    .findByProductPackageId(pkgId);
+                    for (ProductGroupPackageSchedule g : groups) {
+                        productPackageInfoScheduleRepository
+                                .deleteByProductGroupPackageScheduleId(g.getId());
+                    }
+                    productGroupPackageScheduleRepository
+                            .deleteByProductPackageId(pkgId);
+                    productPackageObjectRepository
+                            .deleteByProductPackageId(pkgId);
+                    productPackageSurchargeRepository
+                            .deleteByProductPackageId(pkgId);
+                    productPackageRepository.delete(pkg);
+                });
         for (ProductPackageForm f : request.getPackages()) {
-            List<PackageObjectForm> packageObjectForms = f.getPackageObjectForms();
-            if (packageObjectForms == null || packageObjectForms.isEmpty()) {
-                if (!Objects.equals(request.getStatus(), ProductStatus.DRAFT.getStatus())) {
-                    throw new NVException(ErrorCode.ERR_REQUIRE_ADULT);
-                }
-            } else {
-
-                Set<Long> objectIds = packageObjectForms.stream()
-                        .map(PackageObjectForm::getObjectId)
-                        .filter(Objects::nonNull)
-                        .collect(Collectors.toSet());
-
-                boolean hasAdult = false;
-                if (!objectIds.isEmpty()) {
-                    List<ObjectEntity> objectEntities =
-                            objectRepository.findObjectEntitiesByIdIn(new ArrayList<>(objectIds));
-
-                    hasAdult = packageObjectForms.stream()
-                            .anyMatch(p -> objectEntities.stream().anyMatch(o ->
-                                            o.getId().equals(p.getObjectId())
-                                                    && "người lớn".equalsIgnoreCase(o.getName())
-                                    )
-                            );
-                }
-                if (!hasAdult && !Objects.equals(request.getStatus(), ProductStatus.DRAFT.getStatus())) {
-                    throw new NVException(ErrorCode.ERR_REQUIRE_ADULT);
-                }
-            }
             ProductPackage pkg = saveOrUpdatePackage(productId, request, f, now);
             updateUpPoints(pkg, request, f, now);
             updateGroupSchedules(pkg, request, f, now);
@@ -1042,9 +1020,19 @@ public class ProductServiceImpl implements ProductService {
         return productPackageRepository.save(pkg);
     }
 
-    private void updateUpPoints(ProductPackage pkg, UpdateProductForm request,
-                                ProductPackageForm f, LocalDateTime now) {
+    private void updateUpPoints(ProductPackage pkg,
+                                UpdateProductForm request,
+                                ProductPackageForm f,
+                                LocalDateTime now) {
 
+        List<ProductPackageUpPoint> existing = productPackageUpPointRepository.findByProductPackageId(pkg.getId());
+        Set<Long> requestIds = f.getUpPoints().stream()
+                .map(ProductPackageUpPointForm::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        existing.stream()
+                .filter(e -> !requestIds.contains(e.getId()))
+                .forEach(productPackageUpPointRepository::delete);
         for (ProductPackageUpPointForm upForm : f.getUpPoints()) {
             if (upForm.getId() == null) {
                 ProductPackageUpPoint up = modelMapper.map(upForm, ProductPackageUpPoint.class);
@@ -1052,19 +1040,26 @@ public class ProductServiceImpl implements ProductService {
                 up.setCreatedAt(now);
                 up.setCreatedBy(request.getCreatedBy());
                 productPackageUpPointRepository.save(up);
-                continue;
+            } else {
+                ProductPackageUpPoint up = productPackageUpPointRepository.findById(upForm.getId())
+                        .orElseThrow(() -> new NVException(ErrorCode.UP_POINT_NOT_FOUND));
+                modelMapper.map(upForm, up);
+                up.setUpdatedAt(now);
+                up.setUpdatedBy(request.getCreatedBy());
             }
-            ProductPackageUpPoint up = productPackageUpPointRepository.findById(upForm.getId())
-                    .orElseThrow(() -> new NVException(ErrorCode.UP_POINT_NOT_FOUND));
-            modelMapper.map(upForm, up);
-            up.setUpdatedAt(now);
-            up.setUpdatedBy(request.getCreatedBy());
         }
     }
 
     private void updatePackageObjects(ProductPackage pkg, UpdateProductForm request,
                                       ProductPackageForm f, LocalDateTime now) {
-
+        List<ProductPackageObject> existing = productPackageObjectRepository.findByProductPackageId(pkg.getId());
+        Set<Long> requestIds = f.getPackageObjectForms().stream()
+                .map(PackageObjectForm::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        existing.stream()
+                .filter(o -> !requestIds.contains(o.getId()))
+                .forEach(productPackageObjectRepository::delete);
         for (PackageObjectForm o : f.getPackageObjectForms()) {
             if (o.getId() == null) {
                 ProductPackageObject obj = modelMapper.map(o, ProductPackageObject.class);
@@ -1086,6 +1081,16 @@ public class ProductServiceImpl implements ProductService {
                                          UpdateProductForm request,
                                          ProductPackageForm f,
                                          LocalDateTime now) {
+        List<ProductPackageSurcharge> existing =
+                productPackageSurchargeRepository.findByProductPackageId(pkg.getId());
+        Set<Long> requestIds = f.getPackageSurcharges().stream()
+                .flatMap(ps -> ps.getSurchargeChild().stream())
+                .map(PackageSurchargeForm.SurchargeChild::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        existing.stream()
+                .filter(e -> !requestIds.contains(e.getId()))
+                .forEach(productPackageSurchargeRepository::delete);
         List<PackageSurchargeForm.SurchargeChild> children = f.getPackageSurcharges().stream()
                 .flatMap(ps -> ps.getSurchargeChild().stream())
                 .toList();
@@ -1096,8 +1101,6 @@ public class ProductServiceImpl implements ProductService {
         if (surchargeMap.size() != surchargeIds.size()) {
             throw new NVException(ErrorCode.SURCHARGE_NOT_FOUND);
         }
-
-        // Lấy những phụ phí đã có
         Set<Long> updateIds = children.stream().map(PackageSurchargeForm.SurchargeChild::getId).filter(Objects::nonNull).collect(Collectors.toSet());
         Map<Long, ProductPackageSurcharge> existingMap = productPackageSurchargeRepository.findAllById(updateIds)
                 .stream().collect(Collectors.toMap(ProductPackageSurcharge::getId, Function.identity()));
@@ -1205,26 +1208,8 @@ public class ProductServiceImpl implements ProductService {
                 view.setProductTypeCode(productType.getCode());
             }
         }
-        List<ProductPackageObject> prices = productRepository.findMinAdultPriceByProductId(product.getId());
-        BigDecimal minPrice = null;
-        if (!prices.isEmpty()) {
-            boolean isAdultPrice = prices.stream().anyMatch(pr -> pr.getObjectEntity().getCode().equals(Constant.ObjectEntity.ObjectCode.ADULT));
-            if (isAdultPrice) {
-                minPrice = prices.stream()
-                        .filter(pr -> pr.getObjectEntity() != null && Constant.ObjectEntity.ObjectCode.ADULT.equals(pr.getObjectEntity().getCode()))
-                        .map(ProductPackageObject::getListPrice)
-                        .filter(Objects::nonNull)
-                        .min(BigDecimal::compareTo)
-                        .orElse(null);
-            } else {
-                minPrice = prices.stream()
-                        .map(ProductPackageObject::getListPrice)
-                        .filter(Objects::nonNull)
-                        .min(BigDecimal::compareTo)
-                        .orElse(null);
-            }
-        }
-        view.setPrice(minPrice != null ? minPrice : BigDecimal.ZERO);
+        BigDecimal minAdultPrice = getMinPriceByProduct(product.getId());
+        view.setPrice(minAdultPrice != null ? minAdultPrice : BigDecimal.ZERO);
         if (Objects.equals(product.getStatus(), ProductStatus.REJECTED.getStatus())) {
             approvalReasonRepository
                     .findTopByTargetTypeAndTargetIdAndStatusOrderByCreatedAtDesc(
@@ -1401,7 +1386,6 @@ public class ProductServiceImpl implements ProductService {
 
         return v;
     }
-
     @Override
     public Page<ProductListViewTool> searchProductTool(
             String keyword,
@@ -1414,28 +1398,23 @@ public class ProductServiceImpl implements ProductService {
     ) {
         String uuidAccount = SecurityUtils.getUuidKeycloak();
         Integer typeRole = SecurityUtils.getTypeRole();
-
-        if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
+        boolean isAdmin = Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole);
+        if (isAdmin) {
             uuidAccount = null;
         }
         List<String> merchantUuids = null;
-        if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole) && keyword != null) {
+        if (isAdmin && StringUtils.isNotBlank(keyword)) {
             MerchantSearchData merchantData =
                     userProxy.searchMerchantByName(keyword, 0, 20);
-            if (merchantData != null
-                    && merchantData.getData() != null
-                    && !merchantData.getData().isEmpty()) {
-
+            if (merchantData != null && merchantData.getData() != null) {
                 merchantUuids = merchantData.getData()
                         .stream()
                         .map(MerchantSearchItem::getUuidAccount)
                         .toList();
             }
         }
-
-        keyword = (keyword == null || keyword.trim().isEmpty()) ? null : keyword;
-        type = (type == null || type.trim().isEmpty()) ? null : type;
-
+        keyword = StringUtils.isBlank(keyword) ? null : keyword;
+        type = StringUtils.isBlank(type) ? null : type;
         status = (status == null || status.isEmpty()) ? null : status;
         code = (code == null || code.isEmpty()) ? null : code;
 
@@ -1443,19 +1422,18 @@ public class ProductServiceImpl implements ProductService {
         LocalDateTime endDateTime = null;
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd-MM-yyyy");
 
+        if (StringUtils.isNotBlank(startDate)) {
+            startDateTime = LocalDate.parse(startDate, formatter).atStartOfDay();
+        }
+        if (StringUtils.isNotBlank(endDate)) {
+            endDateTime = LocalDate.parse(endDate, formatter).atTime(LocalTime.MAX);
+        }
+
         Pageable sortedPageable = PageRequest.of(
                 pageable.getPageNumber(),
                 pageable.getPageSize(),
                 Sort.by(Sort.Direction.DESC, "createdAt")
         );
-
-        if (startDate != null && !startDate.isBlank()) {
-            startDateTime = LocalDate.parse(startDate, formatter).atStartOfDay();
-        }
-
-        if (endDate != null && !endDate.isBlank()) {
-            endDateTime = LocalDate.parse(endDate, formatter).atTime(LocalTime.MAX);
-        }
 
         Page<Product> productPage = productRepository.searchProductTool(
                 keyword,
@@ -1468,17 +1446,25 @@ public class ProductServiceImpl implements ProductService {
                 merchantUuids,
                 sortedPageable
         );
-        Map<String, String> finalMapName = Collections.emptyMap();
-        if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
-            List<String> userIds = productPage.stream()
+        List<Product> filtered = productPage.getContent().stream()
+                .filter(p -> !Objects.equals(p.getStatus(), ProductStatus.DELETED.getStatus()))
+                .filter(p -> {
+                    if (!Objects.equals(p.getStatus(), ProductStatus.DRAFT.getStatus())) {
+                        return true;
+                    }
+                    return Objects.equals(p.getCreatedBy(), SecurityUtils.getUuidKeycloak());
+                })
+                .toList();
+        Map<String, String> merchantNameMap = Collections.emptyMap();
+        if (isAdmin) {
+            List<String> userIds = filtered.stream()
                     .map(Product::getCreatedBy)
                     .filter(StringUtils::isNotBlank)
                     .distinct()
                     .toList();
-
             if (!userIds.isEmpty()) {
-                List<UsersInfoView> userData = userProxy.getUsers(userIds);
-                finalMapName = userData.stream()
+                merchantNameMap = userProxy.getUsers(userIds)
+                        .stream()
                         .collect(Collectors.toMap(
                                 UsersInfoView::getUuid,
                                 UsersInfoView::getName,
@@ -1486,65 +1472,51 @@ public class ProductServiceImpl implements ProductService {
                         ));
             }
         }
-        final Map<String, String> mapName = finalMapName;
-        return productPage.map(product -> {
-            try {
-                ProductListViewTool view =
-                        modelMapper.map(product, ProductListViewTool.class);
+        Map<String, String> finalMerchantNameMap = merchantNameMap;
 
-                if (product.getProductType() != null) {
-                    view.setProductTypeName(product.getProductType().getName());
-                }
-                List<ProductPackageObject> prices = productRepository.findMinAdultPriceByProductId(product.getId());
-                BigDecimal minPrice = null;
-                if (!prices.isEmpty()) {
-                    boolean isAdultPrice = prices.stream().anyMatch(pr -> pr.getObjectEntity().getCode().equals(Constant.ObjectEntity.ObjectCode.ADULT));
-                    if (isAdultPrice) {
-                        minPrice = prices.stream()
-                                .filter(pr -> pr.getObjectEntity() != null && Constant.ObjectEntity.ObjectCode.ADULT.equals(pr.getObjectEntity().getCode()))
-                                .map(ProductPackageObject::getListPrice)
-                                .filter(Objects::nonNull)
-                                .min(BigDecimal::compareTo)
-                                .orElse(null);
-                    } else {
-                        minPrice = prices.stream()
-                                .map(ProductPackageObject::getListPrice)
-                                .filter(Objects::nonNull)
-                                .min(BigDecimal::compareTo)
-                                .orElse(null);
-                    }
-                }
-                view.setPrice(minPrice != null ? minPrice : BigDecimal.ZERO);
-                if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
-                    view.setMerchantName(mapName.get(product.getCreatedBy()));
-                }
-                return view;
-            } catch (Exception e) {
-                log.error(
-                        "Error mapping Product to ProductListViewTool, productId={}",
-                        product.getId(),
-                        e
-                );
-                throw new NVException(ErrorCode.PRODUCT_ERROR);
+        List<ProductListViewTool> views = filtered.stream().map(product -> {
+            ProductListViewTool view = modelMapper.map(product, ProductListViewTool.class);
+            if (product.getProductType() != null) {
+                view.setProductTypeName(product.getProductType().getName());
             }
-        });
+            BigDecimal minPrice =getMinPriceByProduct(product.getId());
+            view.setPrice(minPrice != null ? minPrice : BigDecimal.ZERO);
+
+            if (isAdmin) {
+                view.setMerchantName(finalMerchantNameMap.get(product.getCreatedBy()));
+            }
+            return view;
+        }).toList();
+
+        return new PageImpl<>(views, sortedPageable, productPage.getTotalElements());
     }
+    public BigDecimal getMinPriceByProduct(Long productId) {
+        BigDecimal adultPrice =
+                productRepository.findMinAdultPrice(productId);
+
+        if (adultPrice != null) {
+            return adultPrice;
+        }
+
+        return  productRepository.findMinAnyPrice(productId);
+    }
+
 
     @Override
     public ProductStatusCountView countProductStatus(String type) {
         List<ProductStatusItemView> items =
                 productRepository.countByStatus(type);
-
-        items.forEach(item -> {
+        List<ProductStatusItemView> filteredItems = items.stream()
+                .filter(item -> !ProductStatus.DELETED.getStatus().equals(item.getStatus()))
+                .toList();
+        filteredItems.forEach(item -> {
             ProductStatus ps = ProductStatus.fromStatus(item.getStatus());
             item.setName(ps != null ? ps.getLabel() : null);
         });
-
-        int total = items.stream()
+        int total = filteredItems.stream()
                 .mapToInt(ProductStatusItemView::getCountStatus)
                 .sum();
-
-        return new ProductStatusCountView(total, items);
+        return new ProductStatusCountView(total, filteredItems);
     }
 
 
@@ -1556,44 +1528,17 @@ public class ProductServiceImpl implements ProductService {
         if (!Objects.equals(product.getStatus(), ProductStatus.DRAFT.getStatus())) {
             throw new NVException(ErrorCode.STATUS_INVALID);
         }
-        List<ProductPackage> packages = productPackageRepository.findByProductId(id);
-
-        for (ProductPackage pkg : packages) {
-
-            Long pkgId = pkg.getId();
-
-            productPackageUpPointRepository.deleteByProductPackageId(pkgId);
-
-            List<ProductGroupPackageSchedule> groups =
-                    productGroupPackageScheduleRepository.findByProductPackageId(pkgId);
-
-            for (ProductGroupPackageSchedule g : groups) {
-                productPackageInfoScheduleRepository
-                        .deleteByProductGroupPackageScheduleId(g.getId());
-            }
-
-            productGroupPackageScheduleRepository.deleteByProductPackageId(pkgId);
-            productPackageObjectRepository.deleteByProductPackageId(pkgId);
-            productPackageSurchargeRepository.deleteByProductPackageId(pkgId);
-        }
-        productPackageRepository.deleteByProductId(id);
-        productLocationRepository.deleteByProductId(id);
-        productImagesDescriptionRepository.deleteByProductId(id);
-        productPoliciesRepository.deleteByProductId(id);
-        productRepository.delete(product);
+        product.setStatus(ProductStatus.DELETED.getStatus());
+        productRepository.save(product);
     }
 
     private String generateCode(LocalDateTime local, String codeTypeProduct, Boolean isPackage) {
         String code;
         switch (codeTypeProduct) {
-            case Constant.ProductType.TICKET ->
-                    code = generateAutoCode(local, isPackage, "TI");
-            case "DAY_TOUR", "MULTI_DAY_TOUR" ->
-                    code = generateAutoCode(local, isPackage, "TO");
-            case "DAY_CRUISE", "OVERNIGHT_CRUISE" ->
-                    code = generateAutoCode(local, isPackage, "CR");
-            default ->
-                    code = generateAutoCode(local, isPackage, "ON");
+            case Constant.ProductType.TICKET -> code = generateAutoCode(local, isPackage, "TI");
+            case "DAY_TOUR", "MULTI_DAY_TOUR" -> code = generateAutoCode(local, isPackage, "TO");
+            case "DAY_CRUISE", "OVERNIGHT_CRUISE" -> code = generateAutoCode(local, isPackage, "CR");
+            default -> code = generateAutoCode(local, isPackage, "ON");
         }
         return code;
     }
@@ -2305,27 +2250,30 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public List<Map<String, Object>> findPriceLocation(List<String> contentIds) {
-
         List<Product> products = productRepository.findProductByLocations(contentIds, groupCodeProductType(1));
-
-        ObjectEntity adultObject = objectRepository
-                .findByCode(Constant.ObjectEntity.ObjectCode.ADULT);
-
-        if (adultObject == null) {
-            return Collections.emptyList();
-        }
-
-        Long adultObjectId = adultObject.getId();
-
+        ObjectEntity adultObject = objectRepository.findByCode(Constant.ObjectEntity.ObjectCode.ADULT);
+        Long adultObjectId = adultObject != null ? adultObject.getId() : null;
         return products.stream()
                 .flatMap(product -> {
-                    BigDecimal minPrice = Optional.ofNullable(product.getProductPackages())
-                            .orElse(Collections.emptyList())
-                            .stream()
-                            .flatMap(pkg -> Optional.ofNullable(pkg.getProductPackageObjects())
+                    List<ProductPackageObject> packageObjects =
+                            Optional.ofNullable(product.getProductPackages())
                                     .orElse(Collections.emptyList())
-                                    .stream())
-                            .filter(p -> adultObjectId.equals(p.getObjectId()))
+                                    .stream()
+                                    .flatMap(pkg -> Optional.ofNullable(pkg.getProductPackageObjects())
+                                            .orElse(Collections.emptyList())
+                                            .stream())
+                                    .toList();
+                    BigDecimal minAdultPrice = adultObjectId == null ? null :
+                            packageObjects.stream()
+                                    .filter(p -> adultObjectId.equals(p.getObjectId()))
+                                    .map(ProductPackageObject::getListPrice)
+                                    .filter(Objects::nonNull)
+                                    .min(BigDecimal::compareTo)
+                                    .orElse(null);
+
+                    BigDecimal minPrice = minAdultPrice != null
+                            ? minAdultPrice
+                            : packageObjects.stream()
                             .map(ProductPackageObject::getListPrice)
                             .filter(Objects::nonNull)
                             .min(BigDecimal::compareTo)
@@ -2339,13 +2287,18 @@ public class ProductServiceImpl implements ProductService {
                                 map.put("id", product.getId());
                                 map.put("name", product.getName());
                                 map.put("listPrice", minPrice);
-                                map.put("locationId", location != null ? location.getIdLocation() : null);
-                                map.put("productType", product.getProductType() != null ? product.getProductType().getName() : "Vé");
+                                map.put("locationId",
+                                        location != null ? location.getIdLocation() : null);
+                                map.put("productType",
+                                        product.getProductType() != null
+                                                ? product.getProductType().getName()
+                                                : "Vé");
                                 return map;
                             });
                 })
                 .toList();
     }
+
 
     public String getLinkFullCdn(String bucket, String path) {
         return applicationConfig.getCdnUrl() + "/" + bucket + "/" + path;

@@ -1,5 +1,4 @@
 package com.nv.bookingservice.service.product.impl;
-
 import com.nv.bookingservice.api.forms.product.SurchargeCreateForm;
 import com.nv.bookingservice.api.view.user.UserMerchantInfoRes;
 import com.nv.bookingservice.infrastructure.constants.Constant;
@@ -14,10 +13,8 @@ import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.*;
 import org.springframework.stereotype.Service;
-
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Objects;
 
 @Slf4j
 @Service
@@ -58,36 +55,6 @@ public class SurchargeServiceImpl implements SurchargeService {
         );
     }
 
-//    @Override
-//    public Surcharge create(SurchargeCreateForm form) {
-//        String uuidAccount = SecurityUtils.getUuidKeycloak();
-//        Integer typeRole = SecurityUtils.getTypeRole();
-//        String name = form.getName().trim();
-//        if (Objects.requireNonNull(name).length() > 200) {
-//            throw new NVException(ErrorCode.SURCHARGE_NAME_TOO_LONG);
-//        }
-//        String regex = "^(?=.*[A-Za-z0-9À-ỹ])[A-Za-z0-9À-ỹ\\s]+$";
-//        if (!name.matches(regex)) {
-//            throw new NVException(ErrorCode.SURCHARGE_NAME_INVALID_FORMAT);
-//        }
-//        if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
-//            if (surchargeRepository.existsByNameIgnoreCase(name)) {
-//                throw new NVException(ErrorCode.NAME_ALREADY_EXISTS);
-//            }
-//        }
-//        else {
-//            if (surchargeRepository.existsByNameIgnoreCaseAndCreatedBy(name, uuidAccount)) {
-//                throw new NVException(ErrorCode.NAME_ALREADY_EXISTS);
-//            }
-//        }
-//        Surcharge surcharge = Surcharge.builder()
-//                .name(name)
-//                .description(form.getDescription())
-//                .createdAt(LocalDateTime.now())
-//                .createdBy(uuidAccount)
-//                .build();
-//        return surchargeRepository.save(surcharge);
-//    }
     @Override
     public Surcharge create(SurchargeCreateForm form) {
         String uuidAccount = SecurityUtils.getUuidKeycloak();
@@ -96,15 +63,13 @@ public class SurchargeServiceImpl implements SurchargeService {
         if (name.length() > 200) {
             throw new NVException(ErrorCode.SURCHARGE_NAME_TOO_LONG);
         }
-
         String regex = "^(?=.*[A-Za-z0-9À-ỹ])[A-Za-z0-9À-ỹ\\s]+$";
         if (!name.matches(regex)) {
             throw new NVException(ErrorCode.SURCHARGE_NAME_INVALID_FORMAT);
         }
-
         String normalizedNewName = normalizeName(name);
-
         if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
+
             boolean existed = surchargeRepository.findAll()
                     .stream()
                     .anyMatch(s ->
@@ -114,22 +79,43 @@ public class SurchargeServiceImpl implements SurchargeService {
                 throw new NVException(ErrorCode.NAME_ALREADY_EXISTS);
             }
 
-        } else {
-            boolean existed = surchargeRepository.findByCreatedBy(uuidAccount)
+        }
+        else {
+            boolean existedAdmin = surchargeRepository.findAll()
+                    .stream()
+                    .filter(s -> {
+                        String createdBy = s.getCreatedBy();
+                        if (createdBy == null) return false;
+                        UserMerchantInfoRes creator =
+                                userProxy.getUserByUuid(createdBy);
+                        return Constant.Account.ADMIN_INTERNAL_TOUR
+                                .equals(creator.getTypeRole());
+                    })
+                    .anyMatch(s ->
+                            normalizeName(s.getName()).equals(normalizedNewName)
+                    );
+
+            if (existedAdmin) {
+                throw new NVException(ErrorCode.NAME_ALREADY_EXISTS);
+            }
+            boolean existedSelf = surchargeRepository.findByCreatedBy(uuidAccount)
                     .stream()
                     .anyMatch(s ->
                             normalizeName(s.getName()).equals(normalizedNewName)
                     );
-            if (existed) {
+
+            if (existedSelf) {
                 throw new NVException(ErrorCode.NAME_ALREADY_EXISTS);
             }
         }
+
         Surcharge surcharge = Surcharge.builder()
                 .name(name)
                 .description(form.getDescription())
                 .createdAt(LocalDateTime.now())
                 .createdBy(uuidAccount)
                 .build();
+
         return surchargeRepository.save(surcharge);
     }
 
