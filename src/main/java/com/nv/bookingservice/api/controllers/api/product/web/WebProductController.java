@@ -90,6 +90,7 @@ public class WebProductController {
             description = "API danh sách top 10 trải nghiệm hot nhất"
     )
     public ResponseObject getTopExperience(Pageable pageable) {
+        pageable = PageRequest.of(0, 10);
         return new ResponseObject(productService.getTopExperience(pageable));
     }
 

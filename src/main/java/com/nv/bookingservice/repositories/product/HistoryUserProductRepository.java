@@ -33,4 +33,10 @@ public interface HistoryUserProductRepository extends JpaRepository<HistoryUserP
                 limit 10
     """)
     HistoryUserProduct listProductHistoryCheck(Long userId, Long productId);
+
+    @Query("""
+    select hp FROM HistoryUserProduct hp
+        where hp.userId = :id and hp.isSearch = 1 and LOWER(hp.keySearch) LIKE LOWER(CONCAT('%', :keyword, '%'))
+    """)
+    HistoryUserProduct existSearchPrefix(Long id, String keyword);
 }
