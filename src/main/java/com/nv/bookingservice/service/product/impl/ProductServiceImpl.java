@@ -1918,24 +1918,22 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
-    public List<ProductTypeView> listProductTypeByCreator(String type) {
+    public Page<ProductTypeView> listProductTypeByCreator(String type, Pageable pageable) {
         if (type != null && type.trim().isEmpty()) {
             type = null;
         }
         String uuidAccount = SecurityUtils.getUuidKeycloak();
         if (uuidAccount == null) {
-            return List.of();
+            return Page.empty(pageable);
         }
         List<Long> productTypeIds = productRepository.findDistinctProductTypeIdsByCreatedBy(uuidAccount);
         if (productTypeIds.isEmpty()) {
-            return List.of();
+            return Page.empty(pageable);
         }
-        List<ProductType> productTypes =
-                productTypeRepository.findByIdsAndType(productTypeIds, type);
-        return productTypes.stream()
-                .map(pt -> modelMapper.map(pt, ProductTypeView.class))
-                .toList();
+        Page<ProductType> page = productTypeRepository.findByIdsAndType(productTypeIds, type, pageable);
+        return page.map(pt -> modelMapper.map(pt, ProductTypeView.class));
     }
+
 
     @Override
     public Page<ProductListItemSelect> listProductItemSelect(HttpServletRequest header, String name, Long type, Pageable pageable) {

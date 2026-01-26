@@ -77,8 +77,9 @@ public class SysProductController {
     @GetMapping("/list/productType/by-creator")
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE)")
     public ResponseObject getProductTypeListByCreator(
-            @RequestParam(required = false) String type) {
-        return new ResponseObject(productService.listProductTypeByCreator(type));
+            @RequestParam(required = false) String type,
+            @PageableDefault() Pageable pageable) {
+        return new ResponseObject(productService.listProductTypeByCreator(type, pageable));
     }
 
     @GetMapping("/list/item")
