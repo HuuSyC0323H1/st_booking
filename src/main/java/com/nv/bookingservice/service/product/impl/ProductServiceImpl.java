@@ -615,22 +615,17 @@ public class ProductServiceImpl implements ProductService {
         productElk.setLocations(locations);
     }
 
-    private void findMinPriceOfProductPackage(ProductElk productElk, List<ProductPackage> productPackages) {
-        List<ProductPackageObject> productPackageObjects = productPackages.stream()
-                .flatMap(pkg -> pkg.getProductPackageObjects().stream())
-                .toList();
+    private void findMinPriceOfProductPackage(
+            ProductElk productElk,
+            List<ProductPackage> productPackages
+    ) {
+        if (productElk == null || productElk.getId() == null) {
+            return;
+        }
 
-        ObjectEntity objectEntity = objectRepository.findByCode(Constant.ObjectEntity.ObjectCode.ADULT);
-        Map<Long, List<ProductPackageObject>> mapProductPackageObjects = productPackageObjects.stream().collect(
-                Collectors.groupingBy(ProductPackageObject::getObjectId));
+        BigDecimal minAdultPrice = getMinPriceByProduct(productElk.getId());
 
-        List<ProductPackageObject> productPackageObjectList = mapProductPackageObjects.get(objectEntity.getId());
-
-        // Lấy giá nhỏ nhất từ giá của các đối tượng thuộc các gói được áp dụng trong dịch vụ
-        BigDecimal price = productPackageObjectList.stream().min(Comparator.comparing(ProductPackageObject::getListPrice))
-                .map(ProductPackageObject::getListPrice).orElse(null);
-
-        productElk.setListPrice(price);
+        productElk.setListPrice(minAdultPrice);
     }
 
     private void updateStatusProductElk(Long productId) {
