@@ -121,5 +121,17 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
     List<ProductPackageProgram> findByEndDateBeforeAndStatusNot(List<Integer> status, @Param("today") LocalDate today);
 
 
-    Boolean existsByProductIdAndStatus(Long productId, Integer status);
+    @Query("""
+        SELECT CASE WHEN COUNT(p) > 0 THEN TRUE ELSE FALSE END
+        FROM ProductPackageProgram p
+        WHERE p.productId = :productId
+          AND p.status = :activeStatus
+          AND p.startDate <= :today
+          AND p.endDate >= :today
+    """)
+    boolean existsActualRunningProgram(
+            @Param("productId") Long productId,
+            @Param("activeStatus") Integer activeStatus,
+            @Param("today") LocalDate today
+    );
 }
