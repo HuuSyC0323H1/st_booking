@@ -2131,7 +2131,10 @@ public class ProductServiceImpl implements ProductService {
                     List<ProductPackageObject> prices = productRepository.findMinAdultPriceByProductId(pe.getId());
                     BigDecimal minPrice = null;
                     if (!prices.isEmpty()) {
-                        boolean isAdultPrice = prices.stream().anyMatch(pr -> pr.getObjectEntity().getCode().equals(Constant.ObjectEntity.ObjectCode.ADULT));
+                        boolean isAdultPrice = prices.stream().anyMatch(pr ->
+                                pr.getObjectEntity() != null &&
+                                        Constant.ObjectEntity.ObjectCode.ADULT.equals(pr.getObjectEntity().getCode())
+                        );
                         if (isAdultPrice) {
                             minPrice = prices.stream()
                                     .filter(pr -> pr.getObjectEntity() != null && Constant.ObjectEntity.ObjectCode.ADULT.equals(pr.getObjectEntity().getCode()))
