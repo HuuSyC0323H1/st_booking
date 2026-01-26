@@ -1888,6 +1888,10 @@ public class ProductServiceImpl implements ProductService {
     }
 
     private void sendNotificationSubmitForApproval(Product product, ApproveForm req) {
+        Integer typeRole = SecurityUtils.getTypeRole();
+        if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
+            return;
+        }
         String mailType;
         if (Objects.equals(product.getStatus(), ProductStatus.PENDING.getStatus())) {
             mailType = MailType.APPROVE_SERVICE.getCode();
@@ -1896,14 +1900,17 @@ public class ProductServiceImpl implements ProductService {
         } else {
             mailType = MailType.SERVICE_FAIL_MERCHANT.getCode();
         }
+
         String accountUuid = product.getCreatedBy();
         if (io.micrometer.common.util.StringUtils.isBlank(accountUuid)) return;
+
         UserMerchantInfoRes merchant = userProxy.getUserByUuid(accountUuid);
         log.info(new Gson().toJson(merchant));
+
         if (merchant == null || io.micrometer.common.util.StringUtils.isBlank(merchant.getEmail())) return;
-        MailTemplate mailTemplate = mailTemplateRepository.findByCode(
-                mailType
-        );
+
+        MailTemplate mailTemplate = mailTemplateRepository.findByCode(mailType);
+
         mailService.sendMail(
                 mailTemplate,
                 mailType,
@@ -1916,6 +1923,7 @@ public class ProductServiceImpl implements ProductService {
                 applicationConfig.getToolUrl() + "/services/detail/" + product.getId()
         );
     }
+
 
     @Override
     public Page<ProductTypeView> listProductTypeByCreator(String type, Pageable pageable) {
