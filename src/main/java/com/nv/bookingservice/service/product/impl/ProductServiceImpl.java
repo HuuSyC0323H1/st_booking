@@ -1765,12 +1765,7 @@ public class ProductServiceImpl implements ProductService {
                 })
                 .toList();
 
-        BigDecimal minAdultPrice = product.getProductPackages().stream()
-                .flatMap(pkg -> pkg.getProductPackageObjects().stream())
-                .filter(op -> Constant.ObjectEntity.ObjectCode.ADULT.equals(op.getObjectEntity().getCode()))
-                .map(ProductPackageObject::getListPrice)
-                .min(BigDecimal::compareTo)
-                .orElse(null);
+        BigDecimal minAdultPrice = getMinPriceByProduct(product.getId());
 
         List<Long> productTypePolicy = detailProductViewApp.getProductPolicies().stream().map(ProductPoliciesView::getProductTypePolicyId).toList();
         List<ProductTypePolicy> productTypePolicyList = productTypePolicyRepository.findAllById(productTypePolicy);
@@ -2283,12 +2278,7 @@ public class ProductServiceImpl implements ProductService {
         List<ProductPackageObject> productPackageObjects = map.get(product.getId());
         Map<Long, List<ProductPackageObject>> mapProductPackageObjects = productPackageObjects.stream().collect(
                 Collectors.groupingBy(ProductPackageObject::getObjectId));
-
-        ObjectEntity objectEntity = objectRepository.findByCode(Constant.ObjectEntity.ObjectCode.ADULT);
-        List<ProductPackageObject> productPackageObjectList = mapProductPackageObjects.get(objectEntity.getId());
-
-        BigDecimal price = productPackageObjectList.stream().min(Comparator.comparing(ProductPackageObject::getListPrice))
-                .map(ProductPackageObject::getListPrice).orElse(null);
+        BigDecimal price = getMinPriceByProduct(product.getId());
 
         cardView.setDiscountPercent(20);
         cardView.setListPrice(price);
