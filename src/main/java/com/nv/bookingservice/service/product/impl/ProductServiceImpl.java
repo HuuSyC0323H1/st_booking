@@ -1857,6 +1857,7 @@ public class ProductServiceImpl implements ProductService {
             }
         }
         product.setStatus(newStatus.getStatus());
+        product.setCreatedAt(LocalDateTime.now());
         productRepository.saveAndFlush(product);
         if (newStatus == ProductStatus.REJECTED) {
             UserMerchantInfoRes merchant = userProxy.getUserByUuid(product.getCreatedBy());
@@ -1888,8 +1889,15 @@ public class ProductServiceImpl implements ProductService {
     }
 
     private void sendNotificationSubmitForApproval(Product product, ApproveForm req) {
-        Integer typeRole = SecurityUtils.getTypeRole();
-        if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
+        String accountUuid = product.getCreatedBy();
+        if (io.micrometer.common.util.StringUtils.isBlank(accountUuid)) {
+            return;
+        }
+        UserMerchantInfoRes creator = userProxy.getUserByUuid(accountUuid);
+        if (creator == null) {
+            return;
+        }
+        if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(creator.getTypeRole())) {
             return;
         }
         String mailType;
@@ -1900,30 +1908,25 @@ public class ProductServiceImpl implements ProductService {
         } else {
             mailType = MailType.SERVICE_FAIL_MERCHANT.getCode();
         }
-
-        String accountUuid = product.getCreatedBy();
-        if (io.micrometer.common.util.StringUtils.isBlank(accountUuid)) return;
-
-        UserMerchantInfoRes merchant = userProxy.getUserByUuid(accountUuid);
-        log.info(new Gson().toJson(merchant));
-
-        if (merchant == null || io.micrometer.common.util.StringUtils.isBlank(merchant.getEmail())) return;
-
+        if (io.micrometer.common.util.StringUtils.isBlank(creator.getEmail())) {
+            return;
+        }
         MailTemplate mailTemplate = mailTemplateRepository.findByCode(mailType);
-
+        if (mailTemplate == null) {
+            return;
+        }
         mailService.sendMail(
                 mailTemplate,
                 mailType,
-                merchant.getEmail(),
+                creator.getEmail(),
                 product.getName(),
                 req,
                 "",
-                merchant.getMerchant().getName(),
+                creator.getMerchant() != null ? creator.getMerchant().getName() : null,
                 null,
                 applicationConfig.getToolUrl() + "/services/detail/" + product.getId()
         );
     }
-
 
     @Override
     public Page<ProductTypeView> listProductTypeByCreator(String type, Pageable pageable) {
