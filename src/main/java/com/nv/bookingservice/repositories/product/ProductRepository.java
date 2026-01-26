@@ -257,5 +257,14 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             @Param("type") String type,
             @Param("status") Integer status
     );
+    @Query("""
+        SELECT DISTINCT p.productTypeId
+        FROM Product p
+        WHERE p.createdBy = :createdBy
+          AND p.productTypeId IS NOT NULL
+    """)
+    List<Long> findDistinctProductTypeIdsByCreatedBy(
+            @Param("createdBy") String createdBy
+    );
 
 }

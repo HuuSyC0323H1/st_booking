@@ -47,6 +47,8 @@ public interface ProductService {
             Pageable pageable
     );
 
+    List<ProductTypeView> listProductTypeByCreator(String type);
+
     Page<ProductListItemSelect> listProductItemSelect(HttpServletRequest header, String name, Long type, Pageable pageable);
 
     Page<ProductTypeView> listProductType(String type, Pageable pageable);
