@@ -1106,14 +1106,15 @@ public class ProgramServiceImpl implements ProgramService {
             productPackageProgramRepository.saveAll(expiredPrograms);
             log.info("Scheduled task completed: Updated {} expired programs.", expiredPrograms.size());
             for (Long productId : affectedProductIds) {
-                Boolean hasActiveProgram = productPackageProgramRepository.existsByProductIdAndStatus(productId, 2);
-
-                if (Boolean.FALSE.equals(hasActiveProgram)) {
-                    log.info("Product {} has no active programs left. Syncing to ELK...", productId);
+                boolean hasActiveProgram = productPackageProgramRepository.existsActualRunningProgram(productId, 2, today);
+                if (!hasActiveProgram) {
+                    log.info("Product {} has no valid active running programs.", productId);
                     productServiceElkRepository.findById(productId).ifPresentOrElse(elk -> {
-                        elk.setRun(0);
-                        productServiceElkRepository.save(elk);
-                    }, () -> log.error(""));
+                        if (elk.getRun() == null || elk.getRun() != 0) {
+                            elk.setRun(0);
+                            productServiceElkRepository.save(elk);
+                        }
+                    }, () -> log.error("Elk product not found for id: {}", productId));
                 }
             }
         } catch (Exception e) {

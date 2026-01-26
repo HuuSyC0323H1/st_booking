@@ -29,6 +29,7 @@ import jakarta.annotation.Resource;
 import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
@@ -232,6 +233,7 @@ public class PackageProgramServiceImpl implements PackageProgramService {
 
     @Override
     public Boolean stopProgram(ApproveForm request) {
+        LocalDate today = LocalDate.now();
         ProductPackageProgram program =
                 productPackageProgramRepository.findById(request.getId())
                         .orElseThrow(() -> new NVException(ErrorCode.PROGRAM_NOT_FOUND));
@@ -255,8 +257,8 @@ public class PackageProgramServiceImpl implements PackageProgramService {
         }
         program.setUpdatedAt(LocalDateTime.now());
         productPackageProgramRepository.save(program);
-        Boolean existsActiveProgram = productPackageProgramRepository
-                .existsByProductIdAndStatus(product.getId(), 2);
+        boolean existsActiveProgram = productPackageProgramRepository
+                .existsActualRunningProgram(product.getId(), 2,today);
         if (isStopping && !existsActiveProgram) {
             log.info("Product {} has no active programs left. Syncing ELK status to OFF.", product.getId());
             productElk.setRun(0);
