@@ -992,7 +992,8 @@ public class ProgramServiceImpl implements ProgramService {
             item.getProductPackageProgramConfigs().forEach(pPpC -> {
                 ProductPackageProgramConfig productPackageProgramConfig = new ProductPackageProgramConfig();
                 productPackageProgramConfig.setDate(null);
-                productPackageProgramConfig.setName(pPpC.getConfigName());
+                productPackageProgramConfig.setConfigName(pPpC.getConfigName());
+                productPackageProgramConfig.setName(pPpC.getName());
                 productPackageProgramConfig.setProductPackageProgramStage(copy);
                 productPackageProgramConfig.setCreatedAt(now);
                 productPackageProgramConfig.setIsActive(pPpC.getIsActive());
