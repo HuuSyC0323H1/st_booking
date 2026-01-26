@@ -10,11 +10,12 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
 import java.time.LocalDate;
+import java.util.List;
 
 public interface ProgramService {
     Boolean createProgram(ProgramFormCreate programFormCreate, HttpServletRequest request);
 
-    Page<SaleOpenViewList> getSaleOpenService(String name, String code, Integer serviceType, LocalDate startDate, LocalDate endDate, Integer status, Pageable pageable);
+    Page<SaleOpenViewList> getSaleOpenService(String name, String code, List<String> serviceType, LocalDate startDate, LocalDate endDate, List<Integer> status, Pageable pageable);
 
     ProgramFormCreate getSaleOpenServiceDetail(Long id);
 

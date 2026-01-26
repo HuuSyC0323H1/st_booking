@@ -31,15 +31,14 @@ import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.MathContext;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.function.Function;
@@ -317,8 +316,14 @@ public class ProgramServiceImpl implements ProgramService {
     }
 
     @Override
-    public Page<SaleOpenViewList> getSaleOpenService(String name, String code, Integer serviceType, LocalDate startDate, LocalDate endDate, Integer status, Pageable pageable) {
+    public Page<SaleOpenViewList> getSaleOpenService(String name, String code, List<String> serviceType, LocalDate startDate, LocalDate endDate, List<Integer> status, Pageable pageable) {
         try {
+            if (status != null && status.isEmpty()) {
+                status = null;
+            }
+            if (serviceType != null && serviceType.isEmpty()) {
+                serviceType = null;
+            }
             List<UsersInfoView> userData = new ArrayList<>();
             String uuidAccount = SecurityUtils.getUuidKeycloak();
             String filterUuidAccount = uuidAccount;
@@ -678,7 +683,7 @@ public class ProgramServiceImpl implements ProgramService {
         processProgramForms(form, program, stageMap, now, stageIds, typeRole);
 
         //Nếu là admin nội bộ thì duyệt luôn
-        if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
+        if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole) && form.getStatus() != 0) {
             program.setStatus(2);
             program.setUpdatedAt(now);
             productPackageProgramRepository.save(program);
@@ -987,7 +992,7 @@ public class ProgramServiceImpl implements ProgramService {
             item.getProductPackageProgramConfigs().forEach(pPpC -> {
                 ProductPackageProgramConfig productPackageProgramConfig = new ProductPackageProgramConfig();
                 productPackageProgramConfig.setDate(null);
-                productPackageProgramConfig.setName(pPpC.getName());
+                productPackageProgramConfig.setName(pPpC.getConfigName());
                 productPackageProgramConfig.setProductPackageProgramStage(copy);
                 productPackageProgramConfig.setCreatedAt(now);
                 productPackageProgramConfig.setIsActive(pPpC.getIsActive());
@@ -1088,34 +1093,49 @@ public class ProgramServiceImpl implements ProgramService {
     }
 
 
-    @PostConstruct
+    @Scheduled(cron = "${expired.schedule}")
     public void scheduledUpdateExpiredPrograms() {
         try {
             LocalDate today = LocalDate.now();
             List<Integer> listStatus = List.of(2, 4);
             List<ProductPackageProgram> expiredPrograms = productPackageProgramRepository.findByEndDateBeforeAndStatusNot(listStatus, today);
-            if (expiredPrograms.isEmpty()) return;
             Set<Long> affectedProductIds = new HashSet<>();
-            for (ProductPackageProgram program : expiredPrograms) {
-                program.setStatus(5);
-                program.setUpdatedAt(LocalDateTime.now());
-                if (program.getProductId() != null) {
-                    affectedProductIds.add(program.getProductId());
+            if (!expiredPrograms.isEmpty()) {
+                for (ProductPackageProgram program : expiredPrograms) {
+                    program.setStatus(5);
+                    program.setUpdatedAt(LocalDateTime.now());
+                    if (program.getProductId() != null) {
+                        affectedProductIds.add(program.getProductId());
+                    }
+                }
+                productPackageProgramRepository.saveAll(expiredPrograms);
+                log.info("Updated {} expired programs.", expiredPrograms.size());
+            }
+
+            List<ProductPackageProgram> startingPrograms = productPackageProgramRepository.findStartingPrograms(today, 2);
+
+            if (!startingPrograms.isEmpty()) {
+                log.info("Found {} programs starting today.", startingPrograms.size());
+                for (ProductPackageProgram program : startingPrograms) {
+                    if (program.getProductId() != null) {
+                        affectedProductIds.add(program.getProductId());
+                    }
                 }
             }
             productPackageProgramRepository.saveAll(expiredPrograms);
             log.info("Scheduled task completed: Updated {} expired programs.", expiredPrograms.size());
+            if (affectedProductIds.isEmpty()) return;
             for (Long productId : affectedProductIds) {
                 boolean hasActiveProgram = productPackageProgramRepository.existsActualRunningProgram(productId, 2, today);
-                if (!hasActiveProgram) {
-                    log.info("Product {} has no valid active running programs.", productId);
-                    productServiceElkRepository.findById(productId).ifPresentOrElse(elk -> {
-                        if (elk.getRun() == null || elk.getRun() != 0) {
-                            elk.setRun(0);
-                            productServiceElkRepository.save(elk);
-                        }
-                    }, () -> log.error("Elk product not found for id: {}", productId));
-                }
+                int targetRunStatus = hasActiveProgram ? 1 : 0;
+
+                productServiceElkRepository.findById(productId).ifPresentOrElse(elk -> {
+                    if (elk.getRun() == null || elk.getRun() != targetRunStatus) {
+                        log.info("Syncing Product {} to ELK: set Run = {}", productId, targetRunStatus);
+                        elk.setRun(targetRunStatus);
+                        productServiceElkRepository.save(elk);
+                    }
+                }, () -> log.error("Elk product not found for id: {}", productId));
             }
         } catch (Exception e) {
             log.error("Error during scheduled update of expired programs: {}", e.getMessage(), e);

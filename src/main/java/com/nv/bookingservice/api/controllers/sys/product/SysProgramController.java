@@ -14,6 +14,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
+import java.util.List;
 
 @RestController
 @RequestMapping(value = "/sys/v1/booking/product/program")
@@ -34,12 +35,12 @@ public class SysProgramController {
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE_PRO)")
     public ResponseObject getSaleOpeningList(@RequestParam(value = "name", required = false) String name,
                                              @RequestParam(value = "code", required = false) String code,
-                                             @RequestParam(value = "type", required = false) Integer serviceType,
+                                             @RequestParam(value = "type", required = false) List<String> serviceType,
                                              @RequestParam(value = "startDate", required = false)
                                              @DateTimeFormat(pattern = "dd-MM-yyyy") LocalDate startDate,
                                              @RequestParam(value = "endDate", required = false)
                                              @DateTimeFormat(pattern = "dd-MM-yyyy") LocalDate endDate,
-                                             @RequestParam(value = "status", required = false) Integer status,
+                                             @RequestParam(value = "status", required = false) List<Integer> status,
                                              Pageable pageable) {
         return new ResponseObject(programService.getSaleOpenService(name, code, serviceType, startDate, endDate, status, pageable));
     }
