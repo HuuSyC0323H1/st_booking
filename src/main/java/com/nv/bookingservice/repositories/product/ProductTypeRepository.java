@@ -8,6 +8,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
+
 @Repository
 public interface ProductTypeRepository extends JpaRepository<ProductType, Long> {
     @Query("""
@@ -17,4 +19,15 @@ public interface ProductTypeRepository extends JpaRepository<ProductType, Long> 
         WHERE (:type IS NULL OR LOWER(ptl.type) = LOWER(:type))
     """)
     Page<ProductType> findAllByType(@Param("type") String type, Pageable pageable);
+    @Query("""
+        SELECT pt
+        FROM ProductType pt
+        JOIN ProductTypeLogic ptl ON ptl.id = pt.productTypeLogicId
+        WHERE (:type IS NULL OR LOWER(ptl.type) = LOWER(:type))
+          AND pt.id IN :ids
+    """)
+    List<ProductType> findByIdsAndType(
+            @Param("ids") List<Long> ids,
+            @Param("type") String type
+    );
 }
