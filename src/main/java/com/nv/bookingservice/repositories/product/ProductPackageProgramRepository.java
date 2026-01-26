@@ -48,11 +48,11 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
         )
         AND (
             :serviceType IS NULL
-            OR pt.code = :serviceType
+            OR pt.code in :serviceType
         )
         AND (
             :status IS NULL
-            OR ppp.status = :status
+            OR ppp.status in :status
         )
         AND (
             (:start IS NULL OR ppp.startDate >= :start)
@@ -63,10 +63,10 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
 """)
     Page<ProductPackageProgram> searchProgram(
             @Param("name") String name,
-            @Param("serviceType") Integer serviceType,
+            @Param("serviceType") List<String> serviceType,
             @Param("start") LocalDate start,
             @Param("end") LocalDate end,
-            @Param("status") Integer status,
+            @Param("status") List<Integer> status,
             @Param("uuidAccount") String uuidAccount,
             Pageable pageable,
             @Param("exclude") Integer exclude,
@@ -134,4 +134,12 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
             @Param("activeStatus") Integer activeStatus,
             @Param("today") LocalDate today
     );
+
+    @Query("""
+        SELECT p 
+        FROM ProductPackageProgram p 
+        WHERE p.startDate = :today 
+          AND p.status = :activeStatus
+    """)
+    List<ProductPackageProgram> findStartingPrograms(@Param("today") LocalDate today, @Param("activeStatus") Integer activeStatus);
 }
