@@ -692,9 +692,8 @@ public class ProgramServiceImpl implements ProgramService {
             ProductElk productElk = productServiceElkRepository.findById(program.getProductId()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
             if (!program.getStartDate().isAfter(today) && (program.getEndDate() == null || !program.getEndDate().isBefore(today))) {
                     productElk.setRun(1);
+                productServiceElkRepository.save(productElk);
                 }
-
-            productServiceElkRepository.save(productElk);
             List<Long> stageIdsFinal = program.getProductPackageProgramStageList()
                     .stream()
                     .map(ProductPackageProgramStages::getId)
@@ -990,6 +989,8 @@ public class ProgramServiceImpl implements ProgramService {
                 objectPrice.setPricingMethod(op.getPricingMethod());
                 objectPrice.setQuantity(op.getQuantity());
                 objectPrice.setUnit(op.getUnit());
+                objectPrice.setPlatformUnit(op.getPlatformUnit());
+                objectPrice.setPlatformFee(op.getPlatformFee());
                 copy.getObjectPrices().add(objectPrice);
             });
 

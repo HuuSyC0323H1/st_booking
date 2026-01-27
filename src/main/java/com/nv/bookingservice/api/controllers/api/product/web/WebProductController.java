@@ -81,6 +81,7 @@ public class WebProductController {
     )
     public ResponseObject getInspirationPlaces(@RequestParam(value = "address", required = false) String address,
                                                Pageable pageable){
+        pageable = PageRequest.of(0, 12);
         return new ResponseObject(productService.getInspirationPlaces(address, pageable));
     }
 
