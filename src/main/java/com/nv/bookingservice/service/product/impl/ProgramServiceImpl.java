@@ -1006,7 +1006,7 @@ public class ProgramServiceImpl implements ProgramService {
                 copy.getProductPackageProgramConfigs().add(productPackageProgramConfig);
             });
 
-            item.getDayTimeOfPackages().forEach(dToP -> {
+            item.getDayTimeOfPackages().stream().findFirst().ifPresent(dToP -> {
                 DayTimeOfPackage dayTimeOfPackage = new DayTimeOfPackage();
                 dayTimeOfPackage.setStartDate(null);
                 dayTimeOfPackage.setEndDate(null);
