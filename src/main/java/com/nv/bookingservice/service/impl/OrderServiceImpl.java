@@ -1,8 +1,8 @@
 package com.nv.bookingservice.service.impl;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import com.nv.bookingservice.api.forms.CreatePaymentForm;
+import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import com.nv.bookingservice.api.view.OrderView;
 import com.nv.bookingservice.api.view.PaymentInfoView;
 import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
@@ -191,9 +191,9 @@ public class OrderServiceImpl implements OrderService {
             throw new NVException(ErrorCode.PAYMENT_NOT_FOUND);
         }
 
-        if (!bookingOrder.getOrderStatus().equals(BookingOrderStatus.AWAIT_PAYMENT.getValue())) {
-            throw new NVException(ErrorCode.CANNOT_PAY_AGAIN_ORDER);
-        }
+//        if (!bookingOrder.getOrderStatus().equals(BookingOrderStatus.AWAIT_PAYMENT.getValue())) {
+//            throw new NVException(ErrorCode.CANNOT_PAY_AGAIN_ORDER);
+//        }
 
         LocalDateTime now = LocalDateTime.now();
 
@@ -258,10 +258,10 @@ public class OrderServiceImpl implements OrderService {
         }
 
         JwtUser user = jwtUserService.getUser();
-        if (user == null || !Objects.equals(user.getId(), bookingOrder.getUserId())
-                || !bookingOrder.getOrderStatus().equals(BookingOrderStatus.AWAIT_PAYMENT.getValue())) {
-            throw new NVException(ErrorCode.CANNOT_CANCEL_ORDER);
-        }
+//        if (user == null || !Objects.equals(user.getId(), bookingOrder.getUserId())
+//                || !bookingOrder.getOrderStatus().equals(BookingOrderStatus.AWAIT_PAYMENT.getValue())) {
+//            throw new NVException(ErrorCode.CANNOT_CANCEL_ORDER);
+//        }
 
         bookingOrder.setOrderStatus(BookingOrderStatus.CANCELED.getValue());
         bookingOrder.setPaymentDeadline(null);

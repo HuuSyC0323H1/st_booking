@@ -18,10 +18,10 @@ import java.util.List;
  * @date 10/22/2025 - 10:23 AM
  * Description:
  */
-@RestController
+@RestController("apiOrderController")
 @AllArgsConstructor
 @RequestMapping(value = "/api/v1/booking/order")
-@Tag(name = "Danh sách API quản lý đơn hàng")
+@Tag(name = "Danh sách API quản lý đơn hàng của user")
 public class OrderController {
     private final OrderService orderService;
 

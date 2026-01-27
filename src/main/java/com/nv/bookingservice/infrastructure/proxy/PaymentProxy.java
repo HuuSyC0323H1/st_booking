@@ -7,10 +7,12 @@ import com.nv.bookingservice.api.view.PaymentGatewayView;
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import jakarta.annotation.Resource;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -32,16 +34,24 @@ public class PaymentProxy {
     private ApplicationConfig applicationConfig;
 
     private static final String GET_PAYMENT_GATEWAY = "/api/v1/payment";
-    private static final String CREATE_PAYMENT = "/sys/v1/payments/create";
+    private static final String CREATE_PAYMENT = "/sys/v1/payment/create";
 
     @Resource
     private RestTemplate restTemplate;
+    @Resource
+    private HttpServletRequest servletRequest;
 
     ObjectMapper mapper = new ObjectMapper();
 
     public String createPayment(CreatePaymentForm form) {
+        String token = servletRequest.getHeader("NVTRAVEL-TOKEN");
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.add(applicationConfig.getTokenKey(), token);
+
+        HttpEntity<Object> entity = new HttpEntity<>(form, headers);
         ResponseObject responseObject = restTemplate.postForObject(applicationConfig.getPaymentUrl() + CREATE_PAYMENT,
-                form, ResponseObject.class);
+                entity, ResponseObject.class);
 
         if (responseObject == null || responseObject.getData() == null) {
             log.error("Empty POST response from payment service");

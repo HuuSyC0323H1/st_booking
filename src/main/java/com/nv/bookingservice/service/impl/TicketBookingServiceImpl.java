@@ -2,12 +2,18 @@ package com.nv.bookingservice.service.impl;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.nv.bookingservice.api.forms.*;
+import com.itextpdf.text.*;
+import com.itextpdf.text.pdf.*;
+import com.itextpdf.text.pdf.draw.LineSeparator;
+import com.nv.bookingservice.api.forms.CreatePaymentForm;
 import com.nv.bookingservice.api.forms.ticket.*;
-import com.nv.bookingservice.api.view.*;
+import com.nv.bookingservice.api.view.CartView;
+import com.nv.bookingservice.api.view.PaymentGatewayView;
+import com.nv.bookingservice.api.view.product.PackageSurchargeView;
 import com.nv.bookingservice.api.view.ticket.CreateBookingView;
 import com.nv.bookingservice.api.view.ticket.TicketBookingDetailView;
 import com.nv.bookingservice.api.view.ticket.TicketView;
+import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
 import com.nv.bookingservice.infrastructure.constants.Constant;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
@@ -20,24 +26,25 @@ import com.nv.bookingservice.infrastructure.ezcloud.payload.request.HandleResult
 import com.nv.bookingservice.infrastructure.ezcloud.payload.response.CreateBookingResponse;
 import com.nv.bookingservice.infrastructure.object.JwtUser;
 import com.nv.bookingservice.infrastructure.proxy.EzCloudProxy;
+import com.nv.bookingservice.infrastructure.proxy.FileProxy;
 import com.nv.bookingservice.infrastructure.proxy.PaymentProxy;
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.SendFileTransferProducer;
+import com.nv.bookingservice.model.MailTemplate;
 import com.nv.bookingservice.model.PartnerMapping;
 import com.nv.bookingservice.model.TicketSite;
 import com.nv.bookingservice.model.document.BookingOrder;
 import com.nv.bookingservice.model.document.Cart;
 import com.nv.bookingservice.model.document.PaymentLog;
 import com.nv.bookingservice.model.product.Product;
-import com.nv.bookingservice.repositories.CartRepository;
-import com.nv.bookingservice.repositories.PartnerMappingRepository;
-import com.nv.bookingservice.repositories.PaymentLogRepository;
-import com.nv.bookingservice.repositories.TicketSiteRepository;
+import com.nv.bookingservice.model.product.ProductPolicies;
+import com.nv.bookingservice.repositories.*;
 import com.nv.bookingservice.repositories.nosql.BookingOrderRepository;
 import com.nv.bookingservice.repositories.product.ProductRepository;
 import com.nv.bookingservice.service.*;
 import com.nv.bookingservice.service.ezcloud.TicketItemValidatorService;
 import com.nv.bookingservice.utils.PriceUtils;
 import com.nv.bookingservice.utils.StringUtilCustom;
+import com.nv.bookingservice.utils.Utils;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -45,16 +52,22 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.bson.types.ObjectId;
+import org.jsoup.Jsoup;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.text.DecimalFormat;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -82,6 +95,9 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     private final MailService mailService;
     private final FileService fileService;
     private final SendFileTransferProducer fileTransferProducer;
+    private final MailTemplateRepository mailTemplateRepository;
+    private final FileProxy fileProxy;
+    private final ApplicationConfig applicationConfig;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -93,6 +109,8 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     private static final String SITE_ID = "siteId";
     private static final String CHECK_IN_DATE = "checkInDate";
     private static final String TICKET_SITE = "TICKET_SITE";
+    private static final DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm:ss");
+    private static final DateTimeFormatter formatter2 = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
     private final ModelMapper modelMapper;
     private final ProductRepository productRepository;
 
@@ -115,7 +133,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         JwtUser user = jwtUserService.getUser();
         String orderCode = generateOrderCode();
         if (!form.getType().equals(Constant.ProductType.TICKET)) {
-            return createBookProduct(form, isFromCart, orderCode, servletRequest);
+            return createBookProduct(form, isFromCart, orderCode);
         }
         ticketItemValidatorService.validateTicketRequest(form.getSiteId(),
                 form.getCheckInDate(), form.getTickets(), form.getTotalAmount(), form.getPaymentAmount());
@@ -174,26 +192,26 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         return createBookingView;
     }
 
-    private CreateBookingView createBookProduct(CreateBookingForm form, Boolean isFromCart, String orderCode, HttpServletRequest request) {
+    private CreateBookingView createBookProduct(CreateBookingForm form, Boolean isFromCart, String orderCode) {
         if (Boolean.FALSE.equals(form.getIsConfirm())) {
             throw new NVException(ErrorCode.IS_CONFIRM_REQUIRED);
         }
-        String langCode = request.getHeader("langCode");
         CreateBookingView createBookingView = new CreateBookingView();
         JwtUser user = jwtUserService.getUser();
 
-        BookingOrder bookingOrder = createBookingOrder(user.getId(), orderCode, "NAMVIET", form);
+        BookingOrder bookingOrder = createBookingOrder(user.getId(), orderCode, "SENTRIP", form);
 
         bookingOrderRepository.save(bookingOrder);
 
-        //gửi mail tới user
-//        mailService.sendMailOrderTicketCreated(buildEmailContent(bookingOrder, form.getTickets()));
-
         if (Boolean.FALSE.equals(isFromCart)) {
-//            createBookingView.setPaymentData(createPaymentInfo(form, orderCode, user.getId(),
-//                    user.getUsername()));
-            createBookingView.setPaymentData("#ABCXYZ1234");
+            createBookingView.setPaymentData(createPaymentInfo(form, orderCode, user.getId(),
+                    user.getUsername()));
         }
+
+        //gửi mail tới user
+        MailTemplate mailTemplate = mailTemplateRepository.findByCode("PAYMENT_PENDING");
+        mailService.sendMailPaymentOrder(mailTemplate, buildEmailProduct(bookingOrder, form.getOrders()));
+
         createBookingView.setOrderCode(orderCode);
         return createBookingView;
     }
@@ -244,9 +262,14 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         return moreInfo;
     }
 
-    private Map<String, Object> createInfoTicketProduct(CreateBookingForm request) {
+    private Map<String, Object> createInfoTicketProduct(CreateBookingForm request, BookingOrder bookingOrder) {
         Map<String, Object> moreInfo = new HashMap<>();
-        moreInfo.put(CUSTOMER_KEY, request.getCustomer());
+
+        CreateBookingForm.Customer customer = request.getCustomer();
+        customer.setPhone(Utils.formatPhone(customer.getPhone()));
+
+        moreInfo.put(CUSTOMER_KEY, customer);
+        moreInfo.put(TICKET_LIST, request.getTickets());
         moreInfo.put(ORDERS, request.getOrders());
         moreInfo.put("issuedTicket", Boolean.FALSE);
         moreInfo.put("requestInvoice", request.getRequestInvoice());
@@ -261,10 +284,16 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         }
         moreInfo.put("coupons", request.getCoupons());
 
-        Product product = productRepository.findById(request.getOrders().getFirst().getProductId()).orElse(null);
-        if (product != null) {
-            product.setBookingCount(product.getBookingCount() != null ? product.getBookingCount() + 1 : 1);
-            productRepository.save(product);
+        if (!request.getType().equals(Constant.ProductType.TICKET)) {
+            Product product = productRepository.findById(request.getOrders().getFirst().getProductId())
+                    .orElseThrow(
+                            () -> new NVException(ErrorCode.PRODUCT_DATA_CHANGED)
+                    );
+            if (product != null) {
+                bookingOrder.setPartnerCode(product.getCreatedBy());
+                product.setBookingCount(product.getBookingCount() != null ? product.getBookingCount() + 1 : 1);
+                productRepository.save(product);
+            }
         }
 
         return moreInfo;
@@ -275,7 +304,8 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         bookingOrder.setUserId(userId);
         bookingOrder.setOrderCode(orderCode);
         bookingOrder.setPartnerCode(partnerCode);
-        bookingOrder.setOrderStatus(BookingOrderStatus.AWAIT_PAYMENT.getValue());
+        bookingOrder.setOrderStatus(BookingOrderStatus.AWAIT_CONFIRM.getValue());
+        bookingOrder.setPaymentStatus(PaymentStatus.PENDING.getValue());
         bookingOrder.setOrderType(form.getType());
         bookingOrder.setTotalPrice(form.getTotalAmount());
         bookingOrder.setChannel(form.getChannel());
@@ -283,8 +313,9 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         bookingOrder.setPaymentMethod(form.getPaymentMethod());
         bookingOrder.setPaymentGateway(form.getPaymentGatewayCode());
         bookingOrder.setGroup(form.getGroup());
+        bookingOrder.setCreatedAt(LocalDateTime.now());
 
-        Map<String, Object> moreInfo = createInfoTicketProduct(form);
+        Map<String, Object> moreInfo = createInfoTicketProduct(form, bookingOrder);
         bookingOrder.setMoreInfo(moreInfo);
 
         return bookingOrder;
@@ -317,7 +348,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         BookingOrder bookingOrder = bookingOrderRepository.findByOrderCode(orderCode);
         if (bookingOrder != null) {
             if (Objects.equals(status, PaymentStatus.SUCCESS.getValue())) {
-                bookingOrder.setOrderStatus(BookingOrderStatus.PAID.getValue());
+//                bookingOrder.setOrderStatus(BookingOrderStatus.PAID.getValue());
                 DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
                 LocalDateTime dateTime = LocalDateTime.parse(payDate, formatter);
                 bookingOrder.setPaymentDate(dateTime);
@@ -373,7 +404,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                 if (data.getBookingCode() != null) {
                     BookingOrder bookingOrder = bookingOrderRepository.findByPartnerOrderCode(data.getBookingCode());
                     if (bookingOrder != null && !bookingOrder.getOrderStatus().equals(BookingOrderStatus.CANCELED.getValue())
-                            && !bookingOrder.getOrderStatus().equals(BookingOrderStatus.COMPLETED.getValue())) {
+                            && !bookingOrder.getOrderStatus().equals(BookingOrderStatus.CONFIRM.getValue())) {
                         Map<String, Object> moreInfo = bookingOrder.getMoreInfo();
 
                         CreateBookingForm.Customer customer = Optional.ofNullable(moreInfo.get(CUSTOMER_KEY))
@@ -519,6 +550,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         CreatePaymentForm createPaymentForm = new CreatePaymentForm();
         createPaymentForm.setUsername(username);
         createPaymentForm.setUserId(userId);
+        createPaymentForm.setPaymentGWCode(form.getPaymentGatewayCode());
         if (form.getPaymentGatewayCode().equals("VNP")) {
             createPaymentForm.setPaymentGWCode("VNPV2");
         }
@@ -546,7 +578,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     }
 
     private String generateOrderCode() {
-        String orderCode = "";
+        String orderCode;
         int maxAttempts = 100;
         int attempts = 0;
         do {
@@ -686,6 +718,248 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         BookingOrderStatus status = BookingOrderStatus.valueOf(bookingOrder.getOrderStatus());
         mailInfo.setStatus(status.getVietnamese());
         return mailInfo;
+    }
+
+    private BookingTicketMailInfo buildEmailProduct(BookingOrder bookingOrder, List<CreateBookingForm.Order> orderList) {
+        BookingTicketMailInfo mailInfo = new BookingTicketMailInfo();
+        CreateBookingForm.Customer customer = objectMapper.convertValue(bookingOrder.getMoreInfo().get(CUSTOMER_KEY), CreateBookingForm.Customer.class);
+        mailInfo.setOrderCode(bookingOrder.getOrderCode());
+        mailInfo.setEmail(customer.getEmail());
+        mailInfo.setPhone(customer.getPhone());
+        mailInfo.setFullName(customer.getFirstName() + " " + customer.getLastName());
+
+        LocalDate date = LocalDate.parse(orderList.getFirst().getCheckInDate(),
+                DateTimeFormatter.ofPattern("yyyy-MM-dd"));
+        String checkInDate = date.format(DateTimeFormatter.ofPattern("dd-MM-yyyy"));
+        mailInfo.setCheckInDate(checkInDate);
+
+        DecimalFormat df = new DecimalFormat("#,###");
+        String formattedPrice = df.format(bookingOrder.getPaymentAmount()).replace(",", ".");
+
+        mailInfo.setTotalPrice(formattedPrice);
+        PaymentLog paymentLog = paymentLogRepository.findByOrderCode(bookingOrder.getOrderCode());
+        PaymentStatus status = PaymentStatus.fromValue(paymentLog.getStatus());
+        mailInfo.setStatus(status.getVietnamese());
+        mailInfo.setPaymentStatus(status.getValue());
+
+        String createdAtStr = bookingOrder.getCreatedAt().format(formatter);
+        mailInfo.setCreatedAt(createdAtStr);
+
+        String paymentDeadLine = bookingOrder.getCreatedAt().plusMinutes(30).format(formatter2);
+        mailInfo.setPaymentDeadline(paymentDeadLine);
+        mailInfo.setPaymentTime(paymentLog.getUpdatedAt() != null ? paymentLog.getUpdatedAt().format(formatter) : "");
+        mailInfo.setBookingOrder(bookingOrder.getBookingOrder());
+
+        List<BookingTicketMailInfo.ItemOrder> itemOrders = new ArrayList<>();
+        orderList.forEach(order -> {
+            BookingTicketMailInfo.ItemOrder itemOrder = new BookingTicketMailInfo.ItemOrder();
+
+            itemOrder.setProductId(order.getProductId());
+            itemOrder.setProductName(order.getProductName());
+            itemOrder.setProductThumbnail(order.getThumbnail());
+            itemOrder.setProductTypeCode(order.getProductType().getCode());
+            itemOrder.setProductTypeName(order.getProductType().getName());
+            itemOrder.setProductPackageName(order.getPackageName());
+
+            List<String> surcharges = order.getSurcharges().stream().map(PackageSurchargeView.SurchargeChildView::getName).toList();
+            itemOrder.setSurcharges(surcharges);
+
+            List<BookingTicketMailInfo.QuantilyObject> objects = order.getTickets().stream().map(ticket -> {
+                BookingTicketMailInfo.QuantilyObject quantilyObject = new BookingTicketMailInfo.QuantilyObject();
+                quantilyObject.setObjectName(ticket.getClassify());
+                quantilyObject.setQuantity(String.valueOf(ticket.getQuantity()));
+                return quantilyObject;
+            }).toList();
+            itemOrder.setObjects(objects);
+            itemOrders.add(itemOrder);
+        });
+        mailInfo.setItems(itemOrders);
+        mailInfo.setMailReceiver(customer.getEmail());
+        mailInfo.setAdvertises(new ArrayList<>());
+        mailInfo.setAttachedFiles(createPdfBookingOrder(bookingOrder, orderList, mailInfo));
+        return mailInfo;
+    }
+
+    @Override
+    public List<String> createPdfBookingOrder(BookingOrder bookingOrder, List<CreateBookingForm.Order> orderList, BookingTicketMailInfo mailInfo) {
+        List<String> attachFileUrls = new ArrayList<>();
+        try {
+            // Cài đặt Font và Màu sắc
+            BaseFont baseFont = BaseFont.createFont("/static/Inter-Bold.otf", BaseFont.IDENTITY_H, BaseFont.EMBEDDED, true);
+            BaseFont baseFont1 = BaseFont.createFont("/static/Inter-Regular.otf", BaseFont.IDENTITY_H, BaseFont.EMBEDDED, true);
+            BaseFont baseFont2 = BaseFont.createFont("/static/Inter-SemiBold.otf", BaseFont.IDENTITY_H, BaseFont.EMBEDDED, true);
+            BaseFont baseFont3 = BaseFont.createFont("/static/Inter-Medium.otf", BaseFont.IDENTITY_H, BaseFont.EMBEDDED, true);
+
+            Font fontNormal14 = new Font(baseFont1, 12, Font.NORMAL);
+            Font fontNormal16 = new Font(baseFont1, 14, Font.NORMAL);
+            Font fontBold = new Font(baseFont, 14, Font.NORMAL);
+            Font fontSemiBold = new Font(baseFont2, 14, Font.NORMAL);
+            Font fontMedium = new Font(baseFont3, 12, Font.NORMAL);
+
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            Document document = new Document(PageSize.A4, 36, 36, 0, 36);
+
+            PdfWriter writer = PdfWriter.getInstance(document, out);
+            BaseColor blueSentrip = new BaseColor(43, 71, 153);
+            writer.setPageEvent(new HeaderEvent(blueSentrip));
+            document.open();
+            for (CreateBookingForm.Order order : orderList) {
+                // PHẦN NỀN XANH & LOGO ---
+                PdfPTable logoTable = new PdfPTable(1);
+                logoTable.setTotalWidth(PageSize.A4.getWidth());
+                logoTable.setLockedWidth(true);
+
+                PdfPCell logoCell = new PdfPCell();
+                logoCell.setBorder(Rectangle.NO_BORDER);
+                logoCell.setBackgroundColor(blueSentrip);
+                logoCell.setPaddingLeft(19f);
+                logoCell.setPaddingBottom(9f);
+                logoCell.setPaddingTop(9f);
+
+                logoTable.addCell(logoCell);
+                logoTable.writeSelectedRows(0, -1, 0, PageSize.A4.getHeight(), writer.getDirectContent());
+
+                InputStream logoStream = getClass().getResourceAsStream("/static/Logo.png");
+                if (logoStream != null) {
+                    Image logoImg = Image.getInstance(logoStream.readAllBytes());
+                    logoImg.setInterpolation(true);
+                    logoImg.scaleToFit(80, 42); // Chỉnh kích thước logo
+                    logoCell.addElement(logoImg);
+                }
+
+                logoTable.addCell(logoCell);
+                logoTable.setSpacingAfter(12f);
+                document.add(logoTable);
+
+                // --- 3. TIÊU ĐỀ & MÃ ĐƠN HÀNG (Dưới thanh xanh) ---
+                PdfPTable titleTable = new PdfPTable(2);
+                titleTable.setWidthPercentage(100);
+                titleTable.setWidths(new float[]{70, 30});
+
+                PdfPCell cellTitle = new PdfPCell(new Phrase(order.getProductName(), new Font(baseFont, 16, Font.NORMAL)));
+                cellTitle.setBorder(Rectangle.NO_BORDER);
+                cellTitle.setVerticalAlignment(Element.ALIGN_BOTTOM);
+                titleTable.addCell(cellTitle);
+
+                // Mã đơn hàng với số màu xanh
+                Phrase codePhrase = new Phrase();
+                codePhrase.add(new Chunk("Mã đơn hàng: ", fontNormal14));
+                codePhrase.add(new Chunk(bookingOrder.getOrderCode(), new Font(baseFont, 12, Font.NORMAL, blueSentrip)));
+
+                PdfPCell cellCode = new PdfPCell(codePhrase);
+                cellCode.setHorizontalAlignment(Element.ALIGN_RIGHT);
+                cellCode.setVerticalAlignment(Element.ALIGN_BOTTOM);
+                cellCode.setBorder(Rectangle.NO_BORDER);
+                titleTable.addCell(cellCode);
+
+                document.add(titleTable);
+
+                LineSeparator ls = new LineSeparator(0.5f, 100, BaseColor.LIGHT_GRAY, Element.ALIGN_CENTER, 5);
+                Paragraph lineParagraph = new Paragraph();
+                lineParagraph.add(new Chunk(ls));
+                lineParagraph.setSpacingAfter(2f);
+                document.add(lineParagraph);
+
+                // --- GÓI DỊCH VỤ ---
+                document.add(new Paragraph(" " + order.getPackageName(), fontSemiBold));
+                document.add(new Paragraph("   • Dịch vụ đi kèm : " + String.join(", ", order.getSurcharges()
+                        .stream()
+                        .map(PackageSurchargeView.SurchargeChildView::getName)
+                        .toList()), fontNormal16)
+                );
+                document.add(lineParagraph);
+
+                // --- THÔNG TIN NGƯỜI ĐẠI DIỆN (Dùng Table 4 cột) ---
+                document.add(new Paragraph("Thông tin người đại diện", fontSemiBold));
+                PdfPTable infoTable = new PdfPTable(4);
+                infoTable.setWidthPercentage(100);
+                infoTable.setSpacingBefore(5);
+
+                float[] columnWidths = {2f, 2f, 2f, 4f};
+                infoTable.setWidths(columnWidths);
+
+                String[] headers = {"Ngày sử dụng", "Khách hàng", "Số điện thoại", "Email"};
+                String[] values = {mailInfo.getCheckInDate(), mailInfo.getFullName(), mailInfo.getPhone(), mailInfo.getEmail()};
+
+                for (String h : headers) {
+                    PdfPCell hCell = new PdfPCell(new Phrase(h, fontMedium));
+                    hCell.setBorder(Rectangle.NO_BORDER);
+                    hCell.setPaddingBottom(5);
+                    infoTable.addCell(hCell);
+                }
+                for (int i = 0; i < values.length; i++) {
+                    PdfPCell vCell;
+                    if (i == 2) {
+                        values[i] = "+" + values[i];
+                    }
+                    vCell = new PdfPCell(new Phrase(values[i], fontMedium));
+                    vCell.setBorder(Rectangle.NO_BORDER);
+                    vCell.setPaddingTop(5);
+                    infoTable.addCell(vCell);
+                }
+                document.add(infoTable);
+                document.add(lineParagraph);
+
+                // --- THÔNG TIN VÉ ---
+                Font fontBlueBold = new Font(baseFont2, 14, Font.NORMAL, blueSentrip);
+                Phrase ticketInfo = new Phrase();
+                ticketInfo.add(new Chunk("Thông tin vé ", fontSemiBold));
+                ticketInfo.add(new Chunk("(" + order.getTickets().stream().mapToInt(t -> t.getQuantity() != null ? t.getQuantity() : 0).sum() + " vé)", fontBlueBold));
+                document.add(new Paragraph(ticketInfo));
+
+                for (CreateBookingForm.Ticket ticket : order.getTickets()) {
+                    Phrase ticketInfo2 = new Phrase();
+                    ticketInfo2.add(new Chunk("  • " + ticket.getClassify() + " x " , fontNormal16));
+                    ticketInfo2.add(new Chunk(ticket.getQuantity() != null ? ticket.getQuantity() < 10 ? "0" + ticket.getQuantity() : String.valueOf(ticket.getQuantity()) : "0", fontBold));
+                    document.add(new Paragraph(ticketInfo2));
+                }
+
+                LineSeparator ls1 = new LineSeparator(0.5f, 100, BaseColor.WHITE, Element.ALIGN_CENTER, 5);
+                Paragraph lineParagraph1 = new Paragraph();
+                lineParagraph1.add(new Chunk(ls1));
+                lineParagraph1.setSpacingAfter(2f);
+                document.add(lineParagraph1);
+
+                Product product = productRepository.findById(order.getProductId()).orElse(null);
+                if (product != null && product.getStatus() == 2) {
+                    // --- CÁC ĐIỀU KHOẢN (Vòng lặp để tạo các mục giống nhau) ---
+                    for (ProductPolicies section : product.getProductPolicies()) {
+                        PdfPTable block = new PdfPTable(1);
+                        block.setWidthPercentage(100);
+                        block.setKeepTogether(true);
+
+                        PdfPCell titleCell = new PdfPCell(new Phrase(section.getProductTypePolicy().getName(), fontSemiBold));
+                        titleCell.setBorder(Rectangle.NO_BORDER);
+                        titleCell.setPaddingTop(9f);
+                        titleCell.setPaddingBottom(4f);
+                        block.addCell(titleCell);
+
+                        String html = section.getValue()
+                                .replaceAll("(?i)<br\\s*/?>", "\n")
+                                .replaceAll("(?i)</p>", "\n");
+                        String plainText = Jsoup.parse(html).text();
+                        PdfPCell contentCell = new PdfPCell(
+                                new Phrase(plainText, fontNormal14)
+                        );
+                        contentCell.setBorder(Rectangle.NO_BORDER);
+                        contentCell.setPaddingBottom(9f);
+                        contentCell.setHorizontalAlignment(Element.ALIGN_JUSTIFIED);
+                        block.addCell(contentCell);
+                        document.add(block);
+                    }
+                    document.close();
+                    String encodedFilename = URLEncoder.encode(" .pdf", StandardCharsets.UTF_8);
+                    String file = fileProxy.uploadFileStreamingBlocking(out.toByteArray(), encodedFilename.substring(0, encodedFilename.lastIndexOf('.')))
+                            .stream().map(u -> applicationConfig.getCdnUrl() + "/" + u).toList().getFirst();
+                    attachFileUrls.add(file);
+                }
+            }
+            writer.close();
+        } catch (Exception e) {
+            log.info(e.getMessage());
+            e.printStackTrace();
+        }
+        return attachFileUrls;
     }
 
 

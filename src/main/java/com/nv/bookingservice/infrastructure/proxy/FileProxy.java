@@ -11,7 +11,9 @@ import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.env.Environment;
 import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.*;
+import org.springframework.http.client.MultipartBodyBuilder;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Repository;
 import org.springframework.util.LinkedMultiValueMap;
@@ -19,7 +21,10 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.reactive.function.BodyInserters;
+import org.springframework.web.reactive.function.client.WebClient;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.Proxy;
@@ -122,5 +127,55 @@ public class FileProxy {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.MULTIPART_FORM_DATA);
         return headers;
+    }
+
+    public List<String> uploadFileStreamingBlocking(byte[] file, String encodedFilename) {
+        WebClient webClient = WebClient.builder()
+                .baseUrl(applicationConfig.getBusinessUrl() + UPLOAD_IMAGE)
+                .build();
+
+        MultipartBodyBuilder builder = new MultipartBodyBuilder();
+        builder.part("title", "file");
+        builder.part("folder", "data_files/pdf_files");
+        builder.part("module", "");
+        builder.part("bucket", "cms");
+
+        InputStreamResource resource = new InputStreamResource(new ByteArrayInputStream(file)) {
+            @Override
+            public String getFilename() {
+                return encodedFilename;
+            }
+            @Override
+            public long contentLength() {
+                return file.length;
+            }
+        };
+
+        builder.part("file", resource)
+                .filename(encodedFilename)
+                .contentType(MediaType.APPLICATION_OCTET_STREAM);
+
+        String rawChecksum = "data_files/pdf_files"
+                + encodedFilename.toLowerCase().replace(" ", "_")
+                + "|" + 1
+                + "|" + "NamVietVtvTr@vel2018";
+
+        builder.part("checksum", SecurityUtils.sha256New(rawChecksum));
+
+        MultiValueMap<String, HttpEntity<?>> multipartBody = builder.build();
+
+        ResponseObject response = webClient.post()
+                .contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(BodyInserters.fromMultipartData(multipartBody))
+                .retrieve()
+                .bodyToMono(ResponseObject.class)
+                .toFuture()
+                .join();
+
+        if (response != null && response.getData() != null) {
+            return mapper.convertValue(response.getData(), new TypeReference<>() {});
+        }
+
+        return Collections.emptyList();
     }
 }

@@ -102,6 +102,11 @@ public class PackageInfoInDetailProduct {
         }
 
         @JsonProperty
+        public Long getObjectId() {
+            return objectEntity.getId();
+        }
+
+        @JsonProperty
         public String getObjectCode() {
             return objectEntity.getCode();
         }

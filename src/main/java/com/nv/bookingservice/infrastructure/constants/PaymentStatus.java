@@ -9,13 +9,37 @@ import lombok.Getter;
  */
 @Getter
 public enum PaymentStatus {
-    PENDING(0),
-    SUCCESS(1),
-    FAILED(2);
+    PENDING(0),         // chờ thành toán
+    SUCCESS(1),         // thánh toán thành công
+    FAILED(2),          // thánh toán thất bại
+    NO_REFUND(3),       // chưa hoàn tiền
+    REFUNDED(4);        // đã hoàn tiền
 
     private Integer value;
 
     PaymentStatus(Integer value) {
         this.value = value;
+    }
+
+    public static PaymentStatus fromValue(Integer value) {
+        if (value == null) {
+            return null;
+        }
+        for (PaymentStatus status : values()) {
+            if (status.value.equals(value)) {
+                return status;
+            }
+        }
+        throw new IllegalArgumentException("Invalid PaymentStatus value: " + value);
+    }
+
+    public String getVietnamese() {
+        return switch (this) {
+            case PENDING -> "Chờ thành toán";
+            case SUCCESS -> "Thánh toán thành công";
+            case FAILED -> "Thánh toán thất bại";
+            case NO_REFUND -> "Chưa hoàn tiền";
+            case REFUNDED -> "Đã hoàn tiền";
+        };
     }
 }

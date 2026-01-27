@@ -2,13 +2,15 @@ package com.nv.bookingservice.service;
 
 
 import com.nv.bookingservice.api.forms.ticket.AddTicketCartForm;
+import com.nv.bookingservice.api.forms.ticket.BookingTicketMailInfo;
 import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import com.nv.bookingservice.api.view.CartView;
-import com.nv.bookingservice.api.view.ticket.CreateBookingView;
 import com.nv.bookingservice.api.view.PaymentGatewayView;
+import com.nv.bookingservice.api.view.ticket.CreateBookingView;
 import com.nv.bookingservice.api.view.ticket.TicketBookingDetailView;
 import com.nv.bookingservice.infrastructure.ezcloud.payload.request.CancelBookingRequest;
 import com.nv.bookingservice.infrastructure.ezcloud.payload.request.HandleResultRequest;
+import com.nv.bookingservice.model.document.BookingOrder;
 import jakarta.servlet.http.HttpServletRequest;
 
 import java.util.List;
@@ -32,4 +34,6 @@ public interface TicketBookingService {
     void handleResult(HandleResultRequest request);
 
     CartView addToCart(AddTicketCartForm request);
+
+    List<String> createPdfBookingOrder(BookingOrder bookingOrder, List<CreateBookingForm.Order> orderList, BookingTicketMailInfo mailInfo);
 }

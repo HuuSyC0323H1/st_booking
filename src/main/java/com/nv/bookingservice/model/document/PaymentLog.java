@@ -32,7 +32,7 @@ public class PaymentLog {
     private String orderCode;
 
     @Field(name = "status")
-    private Integer status;
+    private Integer status;              // trạng thái thanh toán     0: chờ thanh toán       1: đã thanh toán    2: chưa hoàn tiền   3: đã hoàn tiền
 
     @Field(name = "total_price")
     private Double totalPrice;
