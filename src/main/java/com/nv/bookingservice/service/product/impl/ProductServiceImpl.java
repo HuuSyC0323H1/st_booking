@@ -1621,7 +1621,7 @@ public class ProductServiceImpl implements ProductService {
                 historySearch.setUserId(jwtUser.getId());
                 historySearch.setKeySearch(keyword);
                 historySearch.setIsSearch(0);
-                historySearch.setCreated(LocalDate.now());
+                historySearch.setCreated(LocalDateTime.now());
                 historyUserProductRepository.save(historySearch);
             }
         }
@@ -1688,7 +1688,7 @@ public class ProductServiceImpl implements ProductService {
         if (Boolean.FALSE.equals(checkProductActiveSale)) throw new NVException(ErrorCode.PRODUCT_NOT_ACTIVE_SALE);
         String requestTokenHeader = header.getHeader("NVTRAVEL-TOKEN");
         if (!StringUtils.isBlank(requestTokenHeader)) {
-            LocalDate now = LocalDate.now();
+            LocalDateTime timeCreateHistory = LocalDateTime.now();
             JwtUser jwtUser = jwtTokenUtil.getJwUserFromToken(requestTokenHeader);
             HistoryUserProduct checkExist = historyUserProductRepository.listProductHistoryCheck(jwtUser.getId(), product.getId());
             if (checkExist == null) {
@@ -1696,10 +1696,10 @@ public class ProductServiceImpl implements ProductService {
                 history.setUserId(jwtUser.getId());
                 history.setProductId(product.getId());
                 history.setIsSearch(1);
-                history.setCreated(now);
+                history.setCreated(timeCreateHistory);
                 historyUserProductRepository.save(history);
             } else {
-                checkExist.setCreated(now);
+                checkExist.setCreated(timeCreateHistory);
                 historyUserProductRepository.save(checkExist);
             }
 
