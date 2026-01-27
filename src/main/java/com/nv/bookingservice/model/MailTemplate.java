@@ -20,6 +20,7 @@ public class MailTemplate {
     private String logo;
     private String title;
     private String contentHtml;
+    private String item;
     private String sender;
     private String password;
     private String langCode;

@@ -1,6 +1,5 @@
 package com.nv.bookingservice.api.controllers.sys.bank;
 
-import com.nv.bookingservice.api.forms.product.ProductForm;
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.service.BankService;
 import io.swagger.v3.oas.annotations.Parameter;

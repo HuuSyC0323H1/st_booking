@@ -4,30 +4,30 @@ import com.nv.bookingservice.api.forms.product.ApproveForm;
 import com.nv.bookingservice.api.forms.ticket.BookingTicketMailInfo;
 import com.nv.bookingservice.api.forms.ticket.BookingTicketSuccessMailInfo;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
+import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
 import com.nv.bookingservice.infrastructure.constants.MailType;
-import com.nv.bookingservice.infrastructure.constants.ProductStatus;
-import com.nv.bookingservice.infrastructure.constants.ProgramStatus;
+import com.nv.bookingservice.infrastructure.constants.PaymentStatus;
 import com.nv.bookingservice.infrastructure.rabbitmq.message.MailInfoMessage;
 import com.nv.bookingservice.infrastructure.rabbitmq.message.SendMailMessage;
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.SendMailProducer;
 import com.nv.bookingservice.infrastructure.vntrip.constants.BookingType;
 import com.nv.bookingservice.model.MailTemplate;
-import com.nv.bookingservice.model.product.Product;
-import com.nv.bookingservice.model.product.ProductPackageProgram;
+import com.nv.bookingservice.model.product.ProductPolicies;
+import com.nv.bookingservice.repositories.product.ProductPoliciesRepository;
+import com.nv.bookingservice.repositories.product.ProductTypePolicyRepository;
 import com.nv.bookingservice.service.MailService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
-import org.springframework.util.StringUtils;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * @author Tieppv
@@ -44,6 +44,8 @@ public class MailServiceImpl implements MailService {
     private static final String CDN_URL_PARAM = "${cdnUrl}";
     private static final String PATH_ASSET_TEMPLATE = "/booking_ticket";
     private final ApplicationConfig applicationConfig;
+    private final ProductTypePolicyRepository productTypePolicyRepository;
+    private final ProductPoliciesRepository productPoliciesRepository;
 
     @Value("${email.path.asset.url}")
     private String emailAssetUrl;
@@ -74,6 +76,13 @@ public class MailServiceImpl implements MailService {
         sendMailMessage.setHtmlContent(html);
 
         sendMailProducer.sendToQueue(sendMailMessage);
+    }
+
+    private String resultVariable (String variable) {
+        if (StringUtils.isNotBlank(variable)) {
+            return variable;
+        }
+        return StringUtils.EMPTY;
     }
 
     @Override
@@ -182,5 +191,206 @@ public class MailServiceImpl implements MailService {
             message.setData(data);
             sendMailProducer.sendMailToQueue(message);
         }
+    }
+
+    @Override
+    public void sendMailPaymentOrder(MailTemplate mailTemplate, BookingTicketMailInfo bookingTicketMailInfo) {
+        MailInfoMessage message = new MailInfoMessage();
+        message.setType("PAYMENT");
+
+        Map<String, Object> data = new HashMap<>();
+        String policy;
+        if (Objects.equals(bookingTicketMailInfo.getPaymentStatus(), PaymentStatus.PENDING.getValue())
+                || Objects.equals(bookingTicketMailInfo.getPaymentStatus(), PaymentStatus.SUCCESS.getValue())) {
+            if (List.of("TICKET", "SPA").contains(bookingTicketMailInfo.getItems().getFirst().getProductTypeCode())) {
+                policy = "<tr>\n" +
+                        "                <td colspan=\"2\" style=\"padding-bottom: 8px; padding-left: 24px; padding-right: 24px;\">\n" +
+                        "                    <table width=\"100%\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\">\n" +
+                        "                        <tr>\n" +
+                        "                            <td>\n" +
+                        "                                <table width=\"100%\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\">\n" +
+                        "                                    <tr>\n" +
+                        "                                        <td width=\"6\" style=\"background-color: #DD1F29; border-radius: 4px;\"></td>\n" +
+                        "                                        <td style=\"padding-left: 12px;\">\n" +
+                        "                                            <p\n" +
+                        "                                                style=\"margin: 0 0 4px 0; color: #DD1F29; font-weight: 600; font-size: 16px;\">\n" +
+                        "                                                Không hoàn hủy</p>\n" +
+                        "                                            <p style=\"margin: 0; color: #000; font-weight: 500; font-size: 14px;\">\n" +
+                        "                                                Vé sau khi phát hành sẽ không được hoàn hủy hoặc thay đổi</p>\n" +
+                        "                                        </td>\n" +
+                        "                                    </tr>\n" +
+                        "                                </table>\n" +
+                        "                            </td>\n" +
+                        "                        </tr>\n" +
+                        "                    </table>\n" +
+                        "                </td>\n" +
+                        "            </tr>";
+            } else {
+                policy = "<tr>\n" +
+                        "        <td colspan=\"2\" style=\"padding-bottom: 24px; padding-left: 24px; padding-right: 24px;\">\n" +
+                        "            <table width=\"100%\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\">\n" +
+                        "                <tr>\n" +
+                        "                    <td style=\"padding-bottom: 16px;\">\n" +
+                        "                        <table width=\"100%\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\">\n" +
+                        "                            <tr>\n" +
+                        "                                <td width=\"6\" style=\"background-color: #2A9F47; border-radius: 4px;\"></td>\n" +
+                        "                                <td style=\"padding-left: 12px;\">\n" +
+                        "                                    <p\n" +
+                        "                                            style=\"margin: 0 0 4px 0; color: #2A9F47; font-weight: 600; font-size: 16px;\">\n" +
+                        "                                        Hủy miễn phí</p>\n" +
+                        "                                    <p style=\"margin: 0; color: #000; font-weight: 500; font-size: 14px;\">\n" +
+                        "                                        Đến ${timeRefund} ngày ${dateRefund}</p>\n" +
+                        "                                </td>\n" +
+                        "                            </tr>\n" +
+                        "                        </table>\n" +
+                        "                    </td>\n" +
+                        "                </tr>\n" +
+                        "                <tr>\n" +
+                        "                    <td>\n" +
+                        "                        <table width=\"100%\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\">\n" +
+                        "                            <tr>\n" +
+                        "                                <td width=\"6\" style=\"background-color: #DD1F29; border-radius: 4px;\"></td>\n" +
+                        "                                <td style=\"padding-left: 12px;\">\n" +
+                        "                                    <p\n" +
+                        "                                            style=\"margin: 0 0 4px 0; color: #DD1F29; font-weight: 600; font-size: 16px;\">\n" +
+                        "                                        Không hoàn hủy</p>\n" +
+                        "                                    <p style=\"margin: 0; color: #000; font-weight: 500; font-size: 14px;\">\n" +
+                        "                                        Từ ${timeNotRefund} ngày ${dateNotRefund}</p>\n" +
+                        "                                </td>\n" +
+                        "                            </tr>\n" +
+                        "                        </table>\n" +
+                        "                    </td>\n" +
+                        "                </tr>\n" +
+                        "            </table>\n" +
+                        "        </td>\n" +
+                        "    </tr>";
+                policy = policy.replace("${timeRefund}", "15:00")
+                        .replace("${dateRefund}", "26/01/2026")
+                        .replace("${timeNotRefund}", "17:00")
+                        .replace("${dateNotRefund}", "26/01/2026");
+            }
+        } else {
+            policy = "";
+        }
+        String itemsHtml = bookingTicketMailInfo.getItems().stream()
+                .map(itemOrder -> {
+                    String quantityText = itemOrder.getObjects().stream()
+                            .map(o -> o.getObjectName() + " (x" + o.getQuantity() + ")")
+                            .collect(Collectors.joining(" - "));
+                    return mailTemplate.getItem().replace("${productThumbnail}", resultVariable(itemOrder.getProductThumbnail()))
+                            .replace("${productName}", resultVariable(itemOrder.getProductName()))
+                            .replace("${productType}", resultVariable(itemOrder.getProductTypeName()))
+                            .replace("${packageName}", resultVariable(itemOrder.getProductPackageName()))
+                            .replace("${surchargeList}", String.join(",", itemOrder.getSurcharges()))
+                            .replace("${objectList}", quantityText);
+                })
+                .collect(Collectors.joining());
+
+        String refundInfo = "";
+        String isHavePaymentTime = "";
+        String termsPolicy = "";
+        if (!List.of("TICKET", "SPA").contains(bookingTicketMailInfo.getItems().getFirst().getProductTypeCode())) {
+            if (mailTemplate.getCode().equals("USER_CANCEL")) {
+                refundInfo = "<tr>\n" +
+                        "                            <td colspan=\"2\"\n" +
+                        "                                style=\"padding-bottom: 20px; padding-left: 24px; padding-right: 24px; font-size: 14px; color: #1C2434; line-height: 1.5;\">\n" +
+                        "                                Trong trường hợp Quý khách đã thực hiện thanh toán, ${supplier} sẽ tiến hành hoàn tiền theo\n" +
+                        "                                đúng chính sách hiện hành với thông tin như sau:\n" +
+                        "                            </td>\n" +
+                        "                        </tr>\n" +
+                        "                        <tr>\n" +
+                        "                            <td colspan=\"2\" style=\"padding-bottom:16px; padding-left: 24px; padding-right: 24px;\">\n" +
+                        "                                <table width=\"100%\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\"\n" +
+                        "                                    style=\"border: 1px solid #EBEBEB; border-radius: 12px; padding: 16px;\">\n" +
+                        "                                    <tr>\n" +
+                        "                                        <td style=\"padding-bottom: 8px;\">\n" +
+                        "                                            <p style=\"margin: 0 0 4px 0; color: #334155; font-weight: 700; font-size: 14px;\">\n" +
+                        "                                                Hình thức hoàn tiền\n" +
+                        "                                            </p>\n" +
+                        "                                            <p style=\"margin: 0; color: #5C5C5C; font-size: 14px;\">\n" +
+                        "                                                Qua tài khoản ngân hàng\n" +
+                        "                                            </p>\n" +
+                        "                                        </td>\n" +
+                        "                                    </tr>\n" +
+                        "                                    <tr>\n" +
+                        "                                        <td style=\"padding-top: 8px;\">\n" +
+                        "                                            <p style=\"margin: 0 0 4px 0; color: #334155; font-weight: 700; font-size: 14px;\">\n" +
+                        "                                                Thời gian dự kiến\n" +
+                        "                                            </p>\n" +
+                        "                                            <p style=\"margin: 0; color: #5C5C5C; font-size: 14px;\">Từ 3 đến 5 ngày làm\n" +
+                        "                                                việc, không bao gồm Thứ Bảy, Chủ Nhật và ngày Lễ Tết.</p>\n" +
+                        "                                        </td>\n" +
+                        "                                    </tr>\n" +
+                        "                                </table>\n" +
+                        "                            </td>\n" +
+                        "                        </tr>";
+                refundInfo = refundInfo.replace("${supplier}", "Sentrip");
+            }
+
+            if (!Objects.equals(bookingTicketMailInfo.getPaymentStatus(), PaymentStatus.PENDING.getValue())) {
+                isHavePaymentTime = "<tr>\n" +
+                        "    <td style=\"padding-bottom: 8px; color: #64748B; font-size: 14px;\">\n" +
+                        "        Thời gian thanh toán\n" +
+                        "    </td>\n" +
+                        "    <td style=\"padding-bottom: 8px; color: #1C2434; font-size: 14px; text-align: right; font-weight: 600;\">\n" +
+                        "        ${paymentTime}\n" +
+                        "    </td>\n" +
+                        "</tr>";
+                isHavePaymentTime = isHavePaymentTime.replace("${paymentTime}", bookingTicketMailInfo.getPaymentTime());
+            }
+        } else if (BookingOrderStatus.INVOICED.getVietnamese().equals(bookingTicketMailInfo.getStatus())) {
+            Long productId = bookingTicketMailInfo.getItems().getFirst().getProductId();
+            List<ProductPolicies> productPolicies = productPoliciesRepository.findByProductId(productId);
+            termsPolicy = productPolicies.stream().map(pp -> {
+                String terms = "<tr>\n" +
+                        "    <td colspan=\"2\" style=\"padding-bottom: 24px;  padding-left: 24px; padding-right: 24px;\">\n" +
+                        "        <h3 style=\"margin: 0; font-size: 16px; font-weight: 600; color: #000;\">${policyName}\n" +
+                        "        </h3>\n" +
+                        "        <p style=\"margin-top: 4px; font-size: 14px;  color: #141414; \">\n" +
+                        "            ${contentPolicy}\n" +
+                        "        </p>\n" +
+                        "    </td>\n" +
+                        "</tr>";
+                return terms.replace("${policyName}", pp.getProductTypePolicy().getName())
+                        .replace("${contentPolicy}", pp.getValue());
+            }).collect(Collectors.joining());
+        }
+
+        String contentHtml = mailTemplate.getContentHtml()
+                .replace("${linkLogo}", applicationConfig.getCdnUrl() + "/" + mailTemplate.getLogo())
+                .replace("${orderCode}", resultVariable(bookingTicketMailInfo.getOrderCode()))
+                .replace("${orderStatusText}", resultVariable(bookingTicketMailInfo.getStatus()))
+                .replace("${checkInDate}", resultVariable(bookingTicketMailInfo.getCheckInDate()))
+                .replace("${fullName}", resultVariable(bookingTicketMailInfo.getFullName()))
+                .replace("${phone}", resultVariable(bookingTicketMailInfo.getPhone()))
+                .replace("${email}", resultVariable(bookingTicketMailInfo.getEmail()))
+                .replace("${item}", itemsHtml)
+                .replace("${createdAt}", resultVariable(bookingTicketMailInfo.getCreatedAt()))
+                .replace("${discountAmount}", StringUtils.isBlank(bookingTicketMailInfo.getDiscountAmount()) ? "0" : bookingTicketMailInfo.getDiscountAmount())
+                .replace("${paymentAmount}", resultVariable(bookingTicketMailInfo.getTotalPrice()))
+                .replace("${paymentTime}", resultVariable(bookingTicketMailInfo.getPaymentTime()))
+                .replace("${bookingOrder}", resultVariable(bookingTicketMailInfo.getBookingOrder()))
+                .replace("${savingAmount}", StringUtils.isBlank(bookingTicketMailInfo.getSavingAmount()) ? "0" : bookingTicketMailInfo.getSavingAmount())
+                .replace("${policy}", policy)
+                .replace("${refundInfo}", refundInfo)
+                .replace("${termsPolicy}", termsPolicy)
+                .replace("${isHavePaymentTime}", isHavePaymentTime)
+                .replace("${paymentDeadline}", bookingTicketMailInfo.getPaymentDeadline())
+                .replace("${url}", applicationConfig.getCdnUrl())
+                .replace("${hotline}", mailTemplate.getPhone())
+                .replace("${emailSupport}", mailTemplate.getMailSupport())
+                .replace("${linkUrl}", "url");
+
+
+        data.put("contentHtml", contentHtml);
+        data.put("sender", mailTemplate.getSender());
+        data.put("typeMail", "");
+        data.put("password", mailTemplate.getPassword());
+        data.put("mailReceiver", bookingTicketMailInfo.getMailReceiver());
+        data.put("subject", mailTemplate.getSubject());
+        data.put("attachedFiles", bookingTicketMailInfo.getAttachedFiles());
+        data.put("advertises", Collections.emptyList());
+        message.setData(data);
+        sendMailProducer.sendMailToQueue(message);
     }
 }

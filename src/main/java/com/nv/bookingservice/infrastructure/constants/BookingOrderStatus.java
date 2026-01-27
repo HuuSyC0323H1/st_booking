@@ -9,10 +9,11 @@ import lombok.Getter;
  */
 @Getter
 public enum BookingOrderStatus {
-    AWAIT_PAYMENT("AWAIT_PAYMENT"),
-    PAID("PAID"),
+    AWAIT_CONFIRM("AWAIT_CONFIRM"),
+    CONFIRM("CONFIRM"),
     CANCELED("CANCELED"),
-    COMPLETED("COMPLETED");
+    NOT_INVOICED("NOT_INVOICED"),
+    INVOICED("INVOICED");
 
     private String value;
 
@@ -22,10 +23,11 @@ public enum BookingOrderStatus {
 
     public String getVietnamese() {
         return switch (this) {
-            case AWAIT_PAYMENT -> "Chờ thanh toán";
-            case PAID -> "Đã thanh toán";
+            case AWAIT_CONFIRM -> "Chờ xác nhận";
+            case CONFIRM -> "Đã xác nhận";
             case CANCELED -> "Đã hủy";
-            case COMPLETED -> "Hoàn thành";
+            case NOT_INVOICED -> "Chưa xuất hóa đơn";
+            case INVOICED -> "Đã xuất hóa đơn";
         };
     }
 }

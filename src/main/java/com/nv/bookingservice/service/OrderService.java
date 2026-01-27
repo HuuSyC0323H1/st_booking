@@ -12,6 +12,7 @@ import java.util.Map;
  * @date 10/30/2025 - 3:29 PM
  * Description:
  */
+@SuppressWarnings({"java:S107"})
 public interface OrderService {
     Page<OrderView> search(String orderName, List<String> orderStatus, String orderType, String langCode,
                            Integer page, Integer size);

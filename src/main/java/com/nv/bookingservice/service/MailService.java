@@ -17,4 +17,5 @@ public interface MailService {
     void sendMailOrderTicketCanceled(String customerName, String email,
                                      String orderCode, String reason, String timeRefund);
     void sendMail(MailTemplate mailTemplate, String typeMail, String mailReceiver, String productName, ApproveForm req, String programCode, String merchantName, String count, String url);
+    void sendMailPaymentOrder(MailTemplate mailTemplate, BookingTicketMailInfo bookingTicketMailInfo);
 }

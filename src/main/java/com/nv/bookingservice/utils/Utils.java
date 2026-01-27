@@ -153,4 +153,21 @@ public class Utils {
             default -> "";
         };
     }
+
+    public static String formatPhone(String mobile) {
+        if(mobile!= null && !mobile.isEmpty()) {
+            if (!mobile.matches("^\\d+$")) {
+                throw new NVException(ErrorCode.PHONE_FORMAT_NOT_VALID);
+            }
+            if (mobile.indexOf("84") == 0 && mobile.length() == 11) return mobile;
+            if (mobile.length() == 9) {
+                mobile = "84" + mobile;
+            } else if (mobile.length() == 10 && mobile.indexOf("0") == 0) {
+                mobile = mobile.replaceFirst("0", "84");
+            } else {
+                throw new NVException(ErrorCode.PHONE_FORMAT_NOT_VALID);
+            }
+        }
+        return mobile;
+    }
 }

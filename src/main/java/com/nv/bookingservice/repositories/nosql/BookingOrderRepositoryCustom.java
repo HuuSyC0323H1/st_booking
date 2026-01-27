@@ -1,6 +1,5 @@
 package com.nv.bookingservice.repositories.nosql;
 
-import com.mongodb.client.result.UpdateResult;
 import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
 import com.nv.bookingservice.model.document.BookingOrder;
 import lombok.RequiredArgsConstructor;
@@ -15,11 +14,8 @@ import org.springframework.data.mongodb.core.aggregation.Aggregation;
 import org.springframework.data.mongodb.core.aggregation.AggregationResults;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
-import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Repository;
 
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -69,31 +65,9 @@ public class BookingOrderRepositoryCustom {
         return new PageImpl<>(orders, pageable, total);
     }
 
-    public void completePaidOrders(LocalDateTime date) {
-        String checkInDateStr = date.format(DateTimeFormatter.ofPattern("yyyy-MM-dd"));
-
-        Query query = new Query();
-
-        query.addCriteria(
-                Criteria.where(ORDER_STATUS_FIELD)
-                        .is(BookingOrderStatus.PAID.getValue())
-        );
-
-        query.addCriteria(
-                Criteria.where("more_info.checkInDate").lt(checkInDateStr)
-        );
-
-        Update update = new Update();
-        update.set(ORDER_STATUS_FIELD, BookingOrderStatus.COMPLETED.getValue());
-
-        UpdateResult result = mongoTemplate.updateMulti(query, update, BookingOrder.class);
-
-        log.info("Updated Completed Order: {}", result.getModifiedCount());
-    }
-
     public List<Long> getListPaidOrders(Long userId, Pageable pageable) {
         Criteria matchOrderCriteria = Criteria.where(ORDER_STATUS_FIELD)
-                .is(BookingOrderStatus.COMPLETED.getValue())
+                .is(BookingOrderStatus.CONFIRM.getValue())
                 .and("user_id").is(userId);
 
         Aggregation aggregation = Aggregation.newAggregation(
