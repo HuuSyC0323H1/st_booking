@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.Data;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 @Data
 @Entity
@@ -21,5 +22,5 @@ public class HistoryUserProduct {
     @Column(name = "key_search")
     private String keySearch;
     @Column(name = "created")
-    private LocalDate created;
+    private LocalDateTime created;
 }
