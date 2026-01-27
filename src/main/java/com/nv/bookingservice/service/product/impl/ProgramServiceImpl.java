@@ -686,10 +686,14 @@ public class ProgramServiceImpl implements ProgramService {
         if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole) && form.getStatus() != 0) {
             program.setStatus(2);
             program.setUpdatedAt(now);
+            LocalDate today = LocalDate.now();
             productPackageProgramRepository.save(program);
             packageProgramServiceImpl.sendNotificationSubmitForApproval(program.getProduct(), program, null);
             ProductElk productElk = productServiceElkRepository.findById(program.getProductId()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
-            productElk.setRun(1);
+            if (!program.getStartDate().isAfter(today) && (program.getEndDate() == null || !program.getEndDate().isBefore(today))) {
+                    productElk.setRun(1);
+                }
+
             productServiceElkRepository.save(productElk);
             List<Long> stageIdsFinal = program.getProductPackageProgramStageList()
                     .stream()
