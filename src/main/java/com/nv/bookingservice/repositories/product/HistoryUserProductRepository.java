@@ -36,7 +36,7 @@ public interface HistoryUserProductRepository extends JpaRepository<HistoryUserP
 
     @Query("""
     select hp FROM HistoryUserProduct hp
-        where hp.userId = :id and hp.isSearch = 1 and LOWER(hp.keySearch) LIKE LOWER(CONCAT('%', :keyword, '%'))
+        where hp.userId = :id and hp.isSearch = 0 and LOWER(hp.keySearch) LIKE LOWER(CONCAT('%', :keyword, '%'))
     """)
     HistoryUserProduct existSearchPrefix(Long id, String keyword);
 }
