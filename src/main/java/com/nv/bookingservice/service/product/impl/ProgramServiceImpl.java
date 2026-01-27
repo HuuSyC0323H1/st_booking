@@ -667,7 +667,8 @@ public class ProgramServiceImpl implements ProgramService {
         Integer typeRole = SecurityUtils.getTypeRole();
         ProductPackageProgram program = productPackageProgramRepository.findById(form.getProgramId())
                 .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_PACKAGE_PROGRAM_NOT_FOUND));
-
+        Integer oldStatus = program.getStatus();
+        boolean isChanged = hasProgramChanged(program, form);
         LocalDateTime now = LocalDateTime.now();
         updateProgramInfo(program, form, now);
 
@@ -705,6 +706,22 @@ public class ProgramServiceImpl implements ProgramService {
         }
         if (Constant.Account.ADMIN_MERCHANT.equals(typeRole)) {
             notificationService.sendNotification(program.getProduct(), program, request, MailType.APPROVE_PROGRAM.getCode());
+            if (oldStatus == 4) {
+                if (isChanged) {
+                    program.setStatus(1);
+                    notificationService.sendNotification(program.getProduct(), program, request, MailType.APPROVE_PROGRAM.getCode());
+                } else {
+                    program.setStatus(2);
+                    LocalDate today = LocalDate.now();
+                    if (!program.getStartDate().isAfter(today) && (program.getEndDate() == null || !program.getEndDate().isBefore(today))) {
+                        ProductElk productElk = productServiceElkRepository.findById(program.getProductId()).orElse(null);
+                        if (productElk != null) {
+                            productElk.setRun(1);
+                            productServiceElkRepository.save(productElk);
+                        }
+                    }
+                }
+            }
         }
         return true;
     }
@@ -887,24 +904,26 @@ public class ProgramServiceImpl implements ProgramService {
     }
 
     private void handlerDayTimeOld(List<Long> stageIds, List<DayTimeOfPackage> newDayTimes, List<Long> allDayTimeIdsToUpdate, Map<Long, DayTimeOfPackageForm> mapDayTimeUpdate, LocalDateTime now, String createdBy) {
-        if (!allDayTimeIdsToUpdate.isEmpty()) {
-            List<DayTimeOfPackage> dayTimeListDb = dayTimeOfPackageRepository.findDayTimeOfPackageByProductPackageProgramStageIdIn(stageIds)
-                    .stream()
-                    .filter(item -> !allDayTimeIdsToUpdate.contains(item.getId()))
-                    .collect(Collectors.toList());
-            dayTimeOfPackageRepository.findAllById(allDayTimeIdsToUpdate).forEach(item -> {
-                DayTimeOfPackageForm dayTimeOfPackageForm = mapDayTimeUpdate.get(item.getId());
-                if (dayTimeOfPackageForm != null) {
-                    modelMapper.map(dayTimeOfPackageForm, item);
-                    if (dayTimeOfPackageForm.getHours() != null && !dayTimeOfPackageForm.getHours().isEmpty()) {
-                        item.setHour(String.join(",", dayTimeOfPackageForm.getHours()));
+        List<DayTimeOfPackage> allDbDayTimes = dayTimeOfPackageRepository.findDayTimeOfPackageByProductPackageProgramStageIdIn(stageIds);
+        List<DayTimeOfPackage> toDelete = new ArrayList<>();
+        for (DayTimeOfPackage dbItem : allDbDayTimes) {
+            if (allDayTimeIdsToUpdate.contains(dbItem.getId())) {
+                DayTimeOfPackageForm form = mapDayTimeUpdate.get(dbItem.getId());
+                if (form != null) {
+                    modelMapper.map(form, dbItem);
+                    if (form.getHours() != null && !form.getHours().isEmpty()) {
+                        dbItem.setHour(String.join(",", form.getHours()));
                     }
-                    item.setUpdatedAt(now);
-                    item.setUpdatedBy(createdBy);
-                    newDayTimes.add(item);
+                    dbItem.setUpdatedAt(now);
+                    dbItem.setUpdatedBy(createdBy);
+                    newDayTimes.add(dbItem);
                 }
-            });
-            dayTimeOfPackageRepository.deleteAll(dayTimeListDb);
+            } else {
+                toDelete.add(dbItem);
+            }
+        }
+        if (!toDelete.isEmpty()) {
+            dayTimeOfPackageRepository.deleteAll(toDelete);
         }
     }
 
@@ -950,6 +969,126 @@ public class ProgramServiceImpl implements ProgramService {
             item.setUpdatedAt(now);
         });
         productPackageProgramConfigRepository.saveAll(configList);
+    }
+
+    private boolean hasProgramChanged(ProductPackageProgram program, ProgramFormCreate form) {
+        if (!Objects.equals(program.getStartDate(), form.getStartDate())) return true;
+        if (!Objects.equals(program.getEndDate(), form.getEndDate())) return true;
+        if (!Objects.equals(program.getStatus(), form.getStatus())) return true;
+
+        String formHours = form.getHours() != null ? String.join(",", form.getHours()) : null;
+        if (!Objects.equals(program.getStartHour(), formHours)) return true;
+
+        List<ProductPackageProgramForm> formStages = form.getProgramForms().stream()
+                .flatMap(p -> p.getProductPackageProgramForms().stream())
+                .toList();
+
+        List<ProductPackageProgramStages> dbStages = program.getProductPackageProgramStageList();
+
+        if (dbStages.size() != formStages.size()) return true;
+
+        Map<Long, ProductPackageProgramStages> dbStageMap = dbStages.stream()
+                .collect(Collectors.toMap(ProductPackageProgramStages::getId, Function.identity()));
+
+        for (ProductPackageProgramForm formStage : formStages) {
+            if (formStage.getId() == null) return true;
+
+            ProductPackageProgramStages dbStage = dbStageMap.get(formStage.getId());
+            if (dbStage == null) return true;
+
+            if (isStageDetailChanged(dbStage, formStage)) return true;
+        }
+
+        return false;
+    }
+
+    private boolean isStageDetailChanged(ProductPackageProgramStages dbStage, ProductPackageProgramForm formStage) {
+        if (isPriceListChanged(dbStage.getObjectPrices(), formStage.getCustomerPriceForms())) return true;
+
+        if (isDayTimeListChanged(dbStage.getDayTimeOfPackages(), formStage.getDayTimeOfPackageForms())) return true;
+
+        if (isConfigListChanged(dbStage.getProductPackageProgramConfigs(), formStage.getIgnoreDate())) return true;
+
+        return false;
+    }
+
+    private boolean isPriceListChanged(List<ObjectPrice> dbPrices, List<CustomerPriceForm> formPrices) {
+        if (getSafeSize(dbPrices) != getSafeSize(formPrices)) return true;
+        if (ObjectUtils.isEmpty(formPrices)) return false;
+
+        Map<Long, ObjectPrice> dbMap = dbPrices.stream().collect(Collectors.toMap(ObjectPrice::getId, Function.identity()));
+
+        for (CustomerPriceForm formPrice : formPrices) {
+            if (formPrice.getId() == null) return true; // Thêm mới
+            ObjectPrice dbPrice = dbMap.get(formPrice.getId());
+            if (dbPrice == null) return true; // ID lạ
+
+            if (compareBigDecimal(dbPrice.getPrice(), formPrice.getPrice()) != 0) return true;
+            BigDecimal dbFee = dbPrice.getPlatformFee() != null ? dbPrice.getPlatformFee() : BigDecimal.ZERO;
+            BigDecimal formFee = formPrice.getPlatformFee() != null ? formPrice.getPlatformFee() : BigDecimal.ZERO;
+            if (compareBigDecimal(dbFee, formFee) != 0) return true;
+
+            if (!Objects.equals(dbPrice.getUnit(), formPrice.getUnit())) return true;
+            if (!Objects.equals(dbPrice.getPricingMethod(), formPrice.getPricingMethod())) return true;
+        }
+        return false;
+    }
+
+    private boolean isDayTimeListChanged(List<DayTimeOfPackage> dbList, List<DayTimeOfPackageForm> formList) {
+        if (getSafeSize(dbList) != getSafeSize(formList)) return true;
+        if (ObjectUtils.isEmpty(formList)) return false;
+
+        Map<Long, DayTimeOfPackage> dbMap = dbList.stream().collect(Collectors.toMap(DayTimeOfPackage::getId, Function.identity()));
+
+        for (DayTimeOfPackageForm formItem : formList) {
+            if (formItem.getId() == null) return true;
+            DayTimeOfPackage dbItem = dbMap.get(formItem.getId());
+            if (dbItem == null) return true;
+
+            String formHourStr = formItem.getHours() != null ? String.join(",", formItem.getHours()) : "";
+            String dbHourStr = dbItem.getHour() != null ? dbItem.getHour() : "";
+            if (!Objects.equals(formHourStr, dbHourStr)) return true;
+        }
+        return false;
+    }
+
+    private boolean isConfigListChanged(List<ProductPackageProgramConfig> dbList, List<ProductPackageProgramForm.ProgramDayConfig> formList) {
+        if (getSafeSize(dbList) != getSafeSize(formList)) return true;
+        if (ObjectUtils.isEmpty(formList)) return false;
+
+        Map<Long, ProductPackageProgramConfig> dbMap = dbList.stream().collect(Collectors.toMap(ProductPackageProgramConfig::getId, Function.identity()));
+
+        for (ProductPackageProgramForm.ProgramDayConfig formItem : formList) {
+            if (formItem.getId() == null) return true;
+            ProductPackageProgramConfig dbItem = dbMap.get(formItem.getId());
+            if (dbItem == null) return true;
+
+            if (!Objects.equals(dbItem.getName(), formItem.getName())) return true;
+            if (!Objects.equals(dbItem.getType(), formItem.getType())) return true;
+            if (!Objects.equals(dbItem.getIsActive(), formItem.getIsActive())) return true;
+
+            String formDateStr = null;
+            if (KeyAvailable.IGNORE_TIME_RANGE.equals(formItem.getName())) {
+                formDateStr = StringUtils.isNotBlank(formItem.getStartDate()) && StringUtils.isNotBlank(formItem.getEndDate())
+                        ? String.join(",", formItem.getStartDate(), formItem.getEndDate()) : null;
+            } else if (KeyAvailable.IGNORE_OPTION.equals(formItem.getName())) {
+                formDateStr = ObjectUtils.isNotEmpty(formItem.getDates()) ? String.join(",", formItem.getDates()) : null;
+            }
+
+            if (!Objects.equals(dbItem.getDate(), formDateStr)) return true;
+        }
+        return false;
+    }
+
+    private int getSafeSize(List<?> list) {
+        return list == null ? 0 : list.size();
+    }
+
+    private int compareBigDecimal(BigDecimal b1, BigDecimal b2) {
+        if (b1 == null && b2 == null) return 0;
+        if (b1 == null) return -1;
+        if (b2 == null) return 1;
+        return b1.compareTo(b2);
     }
 
     @Override
