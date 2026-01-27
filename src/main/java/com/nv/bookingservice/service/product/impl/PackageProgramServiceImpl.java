@@ -173,6 +173,13 @@ public class PackageProgramServiceImpl implements PackageProgramService {
     public void sendNotificationSubmitForApproval(Product product, ProductPackageProgram program, ApproveForm request) {
         String mailType = getMailType(program);
         String accountUuid = product.getCreatedBy();
+        if (io.micrometer.common.util.StringUtils.isBlank(accountUuid)) {
+            return;
+        }
+        UserMerchantInfoRes creator = userProxy.getUserByUuid(accountUuid);
+        if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(creator.getTypeRole())) {
+            return;
+        }
         if (io.micrometer.common.util.StringUtils.isBlank(accountUuid)) return;
         UserMerchantInfoRes merchant = userProxy.getUserByUuid(accountUuid);
         if (merchant == null || io.micrometer.common.util.StringUtils.isBlank(merchant.getEmail())) return;
