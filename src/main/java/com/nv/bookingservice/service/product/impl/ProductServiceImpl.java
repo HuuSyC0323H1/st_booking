@@ -297,6 +297,7 @@ public class ProductServiceImpl implements ProductService {
     private void validateNew(ProductForm request) {
 
         Integer status = request.getStatus();
+        Integer timeDay= request.getTimeDay();
         Long productTypeId = request.getProductTypeId();
 
         ProductType productType;
@@ -314,7 +315,7 @@ public class ProductServiceImpl implements ProductService {
         validateLocations(request.getProductLocations(), isTicketOrSpa);
 
         if (status != 0) {
-            validateProductPackages(status, request.getPackages(), isTicketOrSpa);
+            validateProductPackages(status, timeDay, request.getPackages(), isTicketOrSpa);
         } else {
             if (productTypeId == null && !request.getPackages().isEmpty()) {
                 throw new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND);
@@ -346,12 +347,16 @@ public class ProductServiceImpl implements ProductService {
         }
     }
 
-    void validateProductPackages(Integer status, List<ProductPackageForm> packages, Boolean productTicketAndSpa) {
+    void validateProductPackages(Integer status, Integer timeDay, List<ProductPackageForm> packages, Boolean productTicketAndSpa) {
         for (ProductPackageForm pkg : packages) {
             if (Boolean.FALSE.equals(productTicketAndSpa)) {
                 ValidationUtils.validate(status, pkg.getUpPoints(), ErrorCode.PRODUCT_UP_POINT_NOT_EMPTY, null, null);
                 ValidationUtils.validate(status, pkg.getGroupPackageScheduleForms(), ErrorCode.GROUP_PACKAGE_SCHEDULE_NOT_EMPTY, null, null);
-
+                if (timeDay != null
+                        && pkg.getGroupPackageScheduleForms() != null
+                        && pkg.getGroupPackageScheduleForms().size() > timeDay) {
+                    throw new NVException(ErrorCode.GROUP_SCHEDULE_EXCEEDS_ALLOWED_LIMIT);
+                }
                 boolean checkFieldSchedule = pkg.getGroupPackageScheduleForms()
                         .stream()
                         .flatMap(g -> g.getPackageInfoScheduleForms().stream())
@@ -402,7 +407,12 @@ public class ProductServiceImpl implements ProductService {
                                             info.setProductGroupPackageSchedule(group);
                                             info.setCreatedAt(now);
                                             info.setCreatedBy(request.getCreatedBy());
-
+                                            if (org.apache.commons.lang3.StringUtils.isNotBlank(infoForm.getIdAddress())) {
+                                                info.setIdAddress(infoForm.getIdAddress());
+                                            } else {
+                                                info.setIdAddress(null);
+                                            }
+                                            info.setAddress(infoForm.getAddress());
                                             if (!CollectionUtils.isEmpty(infoForm.getUrlImages())) {
                                                 List<String> urls = new ArrayList<>();
                                                 for (String url : infoForm.getUrlImages()) {
@@ -922,9 +932,26 @@ public class ProductServiceImpl implements ProductService {
                                       UpdateProductForm request,
                                       ProductPackageForm f,
                                       LocalDateTime now) {
-
+        Integer timeDay = request.getTimeDay();
+        if (timeDay != null
+                && f.getGroupPackageScheduleForms() != null
+                && f.getGroupPackageScheduleForms().size() > timeDay) {
+            throw new NVException(ErrorCode.GROUP_SCHEDULE_EXCEEDS_ALLOWED_LIMIT);
+        }
         if (f.getGroupPackageScheduleForms() == null) return;
-
+        List<ProductGroupPackageSchedule> existingGroups = productGroupPackageScheduleRepository.findByProductPackageId(pkg.getId());
+        Set<Long> requestGroupIds = f.getGroupPackageScheduleForms().stream()
+                .map(GroupPackageScheduleForm::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        existingGroups.stream()
+                .filter(g -> g.getId() != null)
+                .filter(g -> !requestGroupIds.contains(g.getId()))
+                .forEach(g -> {
+                    productPackageInfoScheduleRepository
+                            .deleteByProductGroupPackageScheduleId(g.getId());
+                    productGroupPackageScheduleRepository.delete(g);
+                });
         for (GroupPackageScheduleForm gForm : f.getGroupPackageScheduleForms()) {
 
             ProductGroupPackageSchedule group;
@@ -953,11 +980,19 @@ public class ProductServiceImpl implements ProductService {
                                             LocalDateTime now) {
 
         if (gForm.getPackageInfoScheduleForms() == null) return;
+        List<ProductPackageInfoSchedule> existingInfos =
+                productPackageInfoScheduleRepository.findByProductGroupPackageScheduleId(group.getId());
+        Set<Long> requestInfoIds = gForm.getPackageInfoScheduleForms().stream()
+                .map(PackageInfoScheduleForm::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        existingInfos.stream()
+                .filter(info -> info.getId() != null)
+                .filter(info -> !requestInfoIds.contains(info.getId()))
+                .forEach(productPackageInfoScheduleRepository::delete);
 
         for (PackageInfoScheduleForm infoForm : gForm.getPackageInfoScheduleForms()) {
-
             ProductPackageInfoSchedule info;
-
             if (infoForm.getId() == null) {
                 info = new ProductPackageInfoSchedule();
                 info.setCreatedAt(now);
@@ -968,8 +1003,12 @@ public class ProductServiceImpl implements ProductService {
                 info.setUpdatedAt(now);
                 info.setUpdatedBy(request.getCreatedBy());
             }
-
             modelMapper.map(infoForm, info);
+            if (infoForm.getIdAddress() != null && !infoForm.getIdAddress().trim().isEmpty()) {
+                info.setIdAddress(infoForm.getIdAddress());
+            } else {
+                info.setIdAddress(null);
+            }
             if (!CollectionUtils.isEmpty(infoForm.getUrlImages())) {
                 transferTmpFiles(infoForm.getUrlImages());
                 List<String> urls = new ArrayList<>();
@@ -1224,8 +1263,9 @@ public class ProductServiceImpl implements ProductService {
 
             view.setThumbnail(thumbnails.isEmpty() ? null : thumbnails);
         } else {
-            view.setThumbnail(null);
+            view.setThumbnail(Collections.emptyList());
         }
+
         List<ProductLocationView> locationViews =
                 productLocationRepository.findByProduct_Id(id)
                         .stream()
@@ -1239,7 +1279,7 @@ public class ProductServiceImpl implements ProductService {
                         .map(this::toImageView)
                         .toList();
         view.setProductImagesDescription(
-                imageViews.isEmpty() ? null : imageViews
+                imageViews.isEmpty() ? Collections.emptyList() : imageViews
         );
         List<ProductPoliciesView> policyViews =
                 productPoliciesRepository.findByProductId(id)

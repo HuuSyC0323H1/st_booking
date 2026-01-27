@@ -30,6 +30,9 @@ public class ProductPackageInfoSchedule {
     @JsonFormat(pattern = "HH:mm")
     private LocalTime hours;
 
+    @Column(name = "id_address", length = 50, nullable = true)
+    private String idAddress;
+
     @Column(length = 254, nullable = false)
     private String address;
 

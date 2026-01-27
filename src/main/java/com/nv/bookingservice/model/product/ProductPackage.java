@@ -45,7 +45,7 @@ public class ProductPackage {
     @Column(length = 20, nullable = false, unique = true)
     private String code;
 
-    @Column(length = 100, nullable = false)
+    @Column(length = 255, nullable = false)
     private String name;
 
     @Column(name = "ticket_booking_deadline", nullable = false)
