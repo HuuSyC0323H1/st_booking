@@ -19,16 +19,9 @@ public interface ProductTypeRepository extends JpaRepository<ProductType, Long> 
         WHERE (:type IS NULL OR LOWER(ptl.type) = LOWER(:type))
     """)
     Page<ProductType> findAllByType(@Param("type") String type, Pageable pageable);
-    @Query("""
-    SELECT pt
-    FROM ProductType pt
-    LEFT JOIN ProductTypeLogic ptl ON ptl.id = pt.productTypeLogicId
-    WHERE pt.id IN :ids
-      AND (:type IS NULL OR LOWER(ptl.type) = LOWER(:type))
-""")
-    Page<ProductType> findByIdsAndType(
-            @Param("ids") List<Long> ids,
-            @Param("type") String type,
+
+    Page<ProductType> findByIdIn(
+            List<Integer> ids,
             Pageable pageable
     );
 

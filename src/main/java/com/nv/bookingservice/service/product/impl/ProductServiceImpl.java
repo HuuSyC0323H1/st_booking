@@ -1928,18 +1928,35 @@ public class ProductServiceImpl implements ProductService {
         if (type != null && type.trim().isEmpty()) {
             type = null;
         }
+        Integer typeRole = SecurityUtils.getTypeRole();
         String uuidAccount = SecurityUtils.getUuidKeycloak();
+
         if (uuidAccount == null) {
             return Page.empty(pageable);
         }
-        List<Long> productTypeIds = productRepository.findDistinctProductTypeIdsByCreatedBy(uuidAccount);
-        if (productTypeIds.isEmpty()) {
-            return Page.empty(pageable);
+        Page<ProductType> page;
+        if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole)) {
+            page = productTypeRepository.findAllByType(type, pageable);
         }
-        Page<ProductType> page = productTypeRepository.findByIdsAndType(productTypeIds, type, pageable);
+        else {
+            List<UsersInfoView> users =
+                    userProxy.getUsers(List.of(uuidAccount));
+
+            if (users.isEmpty() || users.getFirst().getTourType() == null) {
+                return Page.empty(pageable);
+            }
+
+            List<Integer> tourTypes = users.getFirst().getTourType();
+
+            if (tourTypes.isEmpty()) {
+                return Page.empty(pageable);
+            }
+
+            page = productTypeRepository.findByIdIn(tourTypes, pageable);
+
+        }
         return page.map(pt -> modelMapper.map(pt, ProductTypeView.class));
     }
-
 
     @Override
     public Page<ProductListItemSelect> listProductItemSelect(HttpServletRequest header, String name, Long type, Pageable pageable) {
