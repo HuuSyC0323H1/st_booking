@@ -842,9 +842,9 @@ public class ProgramServiceImpl implements ProgramService {
                 entity.setCreatedAt(now);
                 entity.setUpdatedAt(now);
                 entity.setCreatedBy(createdBy);
-                if(dt.getHours().isEmpty() || dt.getHours() == null){
+                if (dt.getHours() == null || dt.getHours().isEmpty()) {
                     throw new NVException(ErrorCode.HOUR_CANNOT_BE_EMPTY);
-                }else{
+                } else {
                     entity.setHour(String.join(",", dt.getHours()));
                 }
                 newList.add(entity);
