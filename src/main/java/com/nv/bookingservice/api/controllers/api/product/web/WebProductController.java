@@ -109,6 +109,15 @@ public class WebProductController {
     public ResponseObject getHistorySearch(HttpServletRequest header){
         return new ResponseObject(productService.getHistorySearch(header));
     }
+    @PostMapping("/delete-search-history")
+    @Operation(summary = "Xoá lịch sử tìm kiếm của người dùng")
+    public ResponseObject deleteSearchHistory(
+            @RequestParam(value = "id", required = false) Long id,
+            HttpServletRequest request
+    ) {
+        productService.deleteSearchHistory(id, request);
+        return new ResponseObject(true);
+    }
 
     @GetMapping("/detail/package-info")
     @Operation(
