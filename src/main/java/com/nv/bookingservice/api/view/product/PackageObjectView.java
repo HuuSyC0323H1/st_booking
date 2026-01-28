@@ -13,6 +13,8 @@ public class PackageObjectView {
 
     private Long id;
 
+    private String name;
+
     private Long objectId;
 
     private Long listPrice;
