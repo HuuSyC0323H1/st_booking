@@ -1246,6 +1246,7 @@ public class ProgramServiceImpl implements ProgramService {
             List<Long> productPackages = product.getProductPackages().stream().map(ProductPackage::getId).toList();
             List<ProductPackageUpPoint> upPoints = productPackageUpPointRepository.findByProductPackageIdIn(productPackages);
             List<Long> listCityIds = upPoints.stream()
+                    .filter(p -> p.getCity() != null)
                     .mapToLong(ProductPackageUpPoint::getCity)
                     .boxed()
                     .toList();
