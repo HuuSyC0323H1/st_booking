@@ -1670,7 +1670,7 @@ public class ProductServiceImpl implements ProductService {
                                                 String locationName, Integer filterSort, Boolean isFavorite, String langCode,
                                                 Pageable pageable, HttpServletRequest request) {
         String requestTokenHeader = request.getHeader(applicationConfig.getTokenKey());
-        if (requestTokenHeader != null && StringUtils.isNotBlank(keyword)) {
+        if (StringUtils.isNotBlank(requestTokenHeader) && StringUtils.isNotBlank(keyword)) {
             JwtUser jwtUser = jwtTokenUtil.getJwUserFromToken(requestTokenHeader);
             HistoryUserProduct historyExistingPrefix = historyUserProductRepository.existSearchPrefix(jwtUser.getId(), keyword);
             if (historyExistingPrefix == null) {
