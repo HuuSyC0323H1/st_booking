@@ -840,7 +840,11 @@ public class ProgramServiceImpl implements ProgramService {
                 entity.setCreatedAt(now);
                 entity.setUpdatedAt(now);
                 entity.setCreatedBy(createdBy);
-                entity.setHour(String.join(",", dt.getHours()));
+                if(dt.getHours().isEmpty()){
+                    throw new NVException(ErrorCode.HOUR_CANNOT_BE_EMPTY);
+                }else{
+                    entity.setHour(String.join(",", dt.getHours()));
+                }
                 newList.add(entity);
             } else {
                 allDayTimeIdsToUpdate.add(dt.getId());
@@ -972,12 +976,21 @@ public class ProgramServiceImpl implements ProgramService {
     }
 
     private boolean hasProgramChanged(ProductPackageProgram program, ProgramFormCreate form) {
-        if (!Objects.equals(program.getStartDate(), form.getStartDate())) return true;
-        if (!Objects.equals(program.getEndDate(), form.getEndDate())) return true;
-        if (!Objects.equals(program.getStatus(), form.getStatus())) return true;
+        // 1. So sánh thông tin cơ bản
+        if (!program.getStartDate().isEqual(form.getStartDate())) {
+            log.info("[Change] StartDate: DB={} vs Form={}", program.getStartDate(), form.getStartDate());
+            return true;
+        }
+        if (!program.getEndDate().isEqual(form.getEndDate())) {
+            log.info("[Change] EndDate: DB={} vs Form={}", program.getEndDate(), form.getEndDate());
+            return true;
+        }
 
         String formHours = form.getHours() != null ? String.join(",", form.getHours()) : null;
-        if (!Objects.equals(program.getStartHour(), formHours)) return true;
+        if (!Objects.equals(program.getStartHour(), formHours)) {
+            log.info("[Change] StartHour: DB={} vs Form={}", program.getStartHour(), formHours);
+            return true;
+        }
 
         List<ProductPackageProgramForm> formStages = form.getProgramForms().stream()
                 .flatMap(p -> p.getProductPackageProgramForms().stream())
@@ -985,18 +998,31 @@ public class ProgramServiceImpl implements ProgramService {
 
         List<ProductPackageProgramStages> dbStages = program.getProductPackageProgramStageList();
 
-        if (dbStages.size() != formStages.size()) return true;
+        if (dbStages.size() != formStages.size()) {
+            log.info("[Change] Stage Count: DB={} vs Form={}", dbStages.size(), formStages.size());
+            return true;
+        }
 
         Map<Long, ProductPackageProgramStages> dbStageMap = dbStages.stream()
                 .collect(Collectors.toMap(ProductPackageProgramStages::getId, Function.identity()));
 
         for (ProductPackageProgramForm formStage : formStages) {
-            if (formStage.getId() == null) return true;
+            if (formStage.getId() == null) {
+                log.info("[Change] New Stage detected (ID is null)");
+                return true;
+            }
 
             ProductPackageProgramStages dbStage = dbStageMap.get(formStage.getId());
-            if (dbStage == null) return true;
+            if (dbStage == null) {
+                log.info("[Change] Stage ID {} not found in DB", formStage.getId());
+                return true;
+            }
 
-            if (isStageDetailChanged(dbStage, formStage)) return true;
+
+            if (isStageDetailChanged(dbStage, formStage)) {
+                log.info("[Change] Detail changed in Stage ID: {}", formStage.getId());
+                return true;
+            }
         }
 
         return false;
@@ -1004,38 +1030,59 @@ public class ProgramServiceImpl implements ProgramService {
 
     private boolean isStageDetailChanged(ProductPackageProgramStages dbStage, ProductPackageProgramForm formStage) {
         if (isPriceListChanged(dbStage.getObjectPrices(), formStage.getCustomerPriceForms())) return true;
-
         if (isDayTimeListChanged(dbStage.getDayTimeOfPackages(), formStage.getDayTimeOfPackageForms())) return true;
-
-        if (isConfigListChanged(dbStage.getProductPackageProgramConfigs(), formStage.getIgnoreDate())) return true;
-
+        if (isConfigListChanged(dbStage.getProductPackageProgramConfigs(),
+                formStage.getIgnoreDate(),
+                formStage.getName())) return true;
         return false;
     }
 
     private boolean isPriceListChanged(List<ObjectPrice> dbPrices, List<CustomerPriceForm> formPrices) {
-        if (getSafeSize(dbPrices) != getSafeSize(formPrices)) return true;
+        if (getSafeSize(dbPrices) != getSafeSize(formPrices)) {
+            log.info("[Change] Price list size: DB={} vs Form={}", getSafeSize(dbPrices), getSafeSize(formPrices));
+            return true;
+        }
         if (ObjectUtils.isEmpty(formPrices)) return false;
 
         Map<Long, ObjectPrice> dbMap = dbPrices.stream().collect(Collectors.toMap(ObjectPrice::getId, Function.identity()));
 
         for (CustomerPriceForm formPrice : formPrices) {
-            if (formPrice.getId() == null) return true; // Thêm mới
+            if (formPrice.getId() == null) {
+                log.info("[Change] New Price item detected");
+                return true;
+            }
             ObjectPrice dbPrice = dbMap.get(formPrice.getId());
-            if (dbPrice == null) return true; // ID lạ
+            if (dbPrice == null) return true;
 
-            if (compareBigDecimal(dbPrice.getPrice(), formPrice.getPrice()) != 0) return true;
+            if (compareBigDecimal(dbPrice.getPrice(), formPrice.getPrice()) != 0) {
+                log.info("[Change] Price value at ID {}: DB={} vs Form={}", dbPrice.getId(), dbPrice.getPrice(), formPrice.getPrice());
+                return true;
+            }
+
             BigDecimal dbFee = dbPrice.getPlatformFee() != null ? dbPrice.getPlatformFee() : BigDecimal.ZERO;
             BigDecimal formFee = formPrice.getPlatformFee() != null ? formPrice.getPlatformFee() : BigDecimal.ZERO;
-            if (compareBigDecimal(dbFee, formFee) != 0) return true;
+            if (compareBigDecimal(dbFee, formFee) != 0) {
+                log.info("[Change] Platform Fee at ID {}: DB={} vs Form={}", dbPrice.getId(), dbFee, formFee);
+                return true;
+            }
 
-            if (!Objects.equals(dbPrice.getUnit(), formPrice.getUnit())) return true;
-            if (!Objects.equals(dbPrice.getPricingMethod(), formPrice.getPricingMethod())) return true;
+            if (!Objects.equals(dbPrice.getUnit(), formPrice.getUnit())) {
+                log.info("[Change] Price Unit at ID {}: DB={} vs Form={}", dbPrice.getId(), dbPrice.getUnit(), formPrice.getUnit());
+                return true;
+            }
+            if (!Objects.equals(dbPrice.getPricingMethod(), formPrice.getPricingMethod())) {
+                log.info("[Change] Pricing Method at ID {}: DB={} vs Form={}", dbPrice.getId(), dbPrice.getPricingMethod(), formPrice.getPricingMethod());
+                return true;
+            }
         }
         return false;
     }
 
     private boolean isDayTimeListChanged(List<DayTimeOfPackage> dbList, List<DayTimeOfPackageForm> formList) {
-        if (getSafeSize(dbList) != getSafeSize(formList)) return true;
+        if (getSafeSize(dbList) != getSafeSize(formList)) {
+            log.info("[Change] DayTime list size changed");
+            return true;
+        }
         if (ObjectUtils.isEmpty(formList)) return false;
 
         Map<Long, DayTimeOfPackage> dbMap = dbList.stream().collect(Collectors.toMap(DayTimeOfPackage::getId, Function.identity()));
@@ -1047,13 +1094,19 @@ public class ProgramServiceImpl implements ProgramService {
 
             String formHourStr = formItem.getHours() != null ? String.join(",", formItem.getHours()) : "";
             String dbHourStr = dbItem.getHour() != null ? dbItem.getHour() : "";
-            if (!Objects.equals(formHourStr, dbHourStr)) return true;
+            if (!Objects.equals(formHourStr, dbHourStr)) {
+                log.info("[Change] DayTime Hours at ID {}: DB='{}' vs Form='{}'", dbItem.getId(), dbHourStr, formHourStr);
+                return true;
+            }
         }
         return false;
     }
 
-    private boolean isConfigListChanged(List<ProductPackageProgramConfig> dbList, List<ProductPackageProgramForm.ProgramDayConfig> formList) {
-        if (getSafeSize(dbList) != getSafeSize(formList)) return true;
+    private boolean isConfigListChanged(List<ProductPackageProgramConfig> dbList, List<ProductPackageProgramForm.ProgramDayConfig> formList, String formStageName) {
+        if (getSafeSize(dbList) != getSafeSize(formList)) {
+            log.info("[Change] Config list size changed");
+            return true;
+        }
         if (ObjectUtils.isEmpty(formList)) return false;
 
         Map<Long, ProductPackageProgramConfig> dbMap = dbList.stream().collect(Collectors.toMap(ProductPackageProgramConfig::getId, Function.identity()));
@@ -1063,10 +1116,15 @@ public class ProgramServiceImpl implements ProgramService {
             ProductPackageProgramConfig dbItem = dbMap.get(formItem.getId());
             if (dbItem == null) return true;
 
-            if (!Objects.equals(dbItem.getName(), formItem.getName())) return true;
-            if (!Objects.equals(dbItem.getType(), formItem.getType())) return true;
-            if (!Objects.equals(dbItem.getIsActive(), formItem.getIsActive())) return true;
-
+            if (!Objects.equals(dbItem.getName(), formItem.getName())) {
+                log.info("[Change] Config Name at ID {}: DB='{}' vs Form='{}'", dbItem.getId(), dbItem.getName(), formItem.getName());
+                return true;
+            }
+            if (!Objects.equals(dbItem.getConfigName(), formStageName)) {
+                log.info("[Change] ConfigName mismatch at ID {}: DB='{}' vs FormStageName='{}'",
+                        dbItem.getId(), dbItem.getConfigName(), formStageName);
+                return true;
+            }
             String formDateStr = null;
             if (KeyAvailable.IGNORE_TIME_RANGE.equals(formItem.getName())) {
                 formDateStr = StringUtils.isNotBlank(formItem.getStartDate()) && StringUtils.isNotBlank(formItem.getEndDate())
@@ -1075,7 +1133,10 @@ public class ProgramServiceImpl implements ProgramService {
                 formDateStr = ObjectUtils.isNotEmpty(formItem.getDates()) ? String.join(",", formItem.getDates()) : null;
             }
 
-            if (!Objects.equals(dbItem.getDate(), formDateStr)) return true;
+            if (!Objects.equals(dbItem.getDate(), formDateStr)) {
+                log.info("[Change] Config Dates at ID {}: DB='{}' vs Form='{}'", dbItem.getId(), dbItem.getDate(), formDateStr);
+                return true;
+            }
         }
         return false;
     }

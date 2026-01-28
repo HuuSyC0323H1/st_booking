@@ -132,4 +132,5 @@ public enum ErrorCode implements Serializable {
     SURCHARGE_NAME_TOO_LONG,
     SURCHARGE_NAME_INVALID_FORMAT,
     FILE_TICKET_NOT_EMPTY,
+    HOUR_CANNOT_BE_EMPTY
 }
