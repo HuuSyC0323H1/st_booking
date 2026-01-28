@@ -39,4 +39,8 @@ public interface HistoryUserProductRepository extends JpaRepository<HistoryUserP
         where hp.userId = :id and hp.isSearch = 0 and LOWER(hp.keySearch) LIKE LOWER(CONCAT('%', :keyword, '%'))
     """)
     HistoryUserProduct existSearchPrefix(Long id, String keyword);
+
+    void deleteByIdAndUserIdAndIsSearch(Long id, Long userId, Integer isSearch);
+
+    void deleteByUserIdAndIsSearch(Long userId, Integer isSearch);
 }

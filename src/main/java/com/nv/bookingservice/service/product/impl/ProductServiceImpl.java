@@ -55,6 +55,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.*;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -2298,6 +2299,25 @@ public class ProductServiceImpl implements ProductService {
                         "value", historyUserProduct.getKeySearch()
                 ))
                 .toList();
+    }
+
+    @Override
+    @Transactional
+    public void deleteSearchHistory(Long id, HttpServletRequest request) {
+        JwtUser jwtUser = (JwtUser) SecurityContextHolder.getContext()
+                .getAuthentication()
+                .getPrincipal();
+        Long userId = jwtUser.getId();
+        if (userId == null) {
+            throw new NVException(ErrorCode.USER_NOT_FOUND);
+        }
+        if (id != null) {
+            historyUserProductRepository
+                    .deleteByIdAndUserIdAndIsSearch(id, userId, 0);
+        } else {
+            historyUserProductRepository
+                    .deleteByUserIdAndIsSearch(userId, 0);
+        }
     }
 
     @Override

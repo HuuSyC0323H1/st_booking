@@ -75,6 +75,8 @@ public interface ProductService {
 
     List<Map<String, Object>> getHistorySearch(HttpServletRequest header);
 
+    void deleteSearchHistory(Long id, HttpServletRequest request);
+
     Page<ProductCardView> pageTabProductSuggest(Double latitude, Double longitude, String langCode, Pageable pageable, HttpServletRequest request);
 
     List<Map<String, Object>> findPriceLocation(@NotEmpty List<String> contentIds);
