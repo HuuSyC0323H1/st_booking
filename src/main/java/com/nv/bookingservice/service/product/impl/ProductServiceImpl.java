@@ -188,7 +188,12 @@ public class ProductServiceImpl implements ProductService {
             }
         }
         product.setThumbnail(String.join(",", urlFile));
-
+        if (request.getVideo() != null && !request.getVideo().trim().isEmpty()) {
+            String videoPath = request.getVideo()
+                    .substring(applicationConfig.getBucketTmp().length() + 1);
+            product.setVideo(videoPath);
+            urlFile.add(videoPath);
+        }
         product = productRepository.save(product);
         Long productId = product.getId();
 
@@ -780,6 +785,13 @@ public class ProductServiceImpl implements ProductService {
             }
             product.setThumbnail(String.join(",", urls));
         }
+        if (request.getVideo() != null) {
+            transferTmpFiles(List.of(request.getVideo()));
+            String normalizedVideo = normalizeServiceImage(request.getVideo());
+            if (normalizedVideo != null) {
+                product.setVideo(normalizedVideo);
+            }
+        }
         if (request.getStatus() != null) product.setStatus(request.getStatus());
         if (StringUtils.isBlank(product.getCode())) {
             Long productTypeId = request.getProductTypeId();
@@ -1265,7 +1277,11 @@ public class ProductServiceImpl implements ProductService {
         } else {
             view.setThumbnail(Collections.emptyList());
         }
-
+        if (StringUtils.isNotBlank(product.getVideo())) {
+            view.setVideo(applicationConfig.getBucketService() + "/" + product.getVideo());
+        } else {
+            view.setVideo(null);
+        }
         List<ProductLocationView> locationViews =
                 productLocationRepository.findByProduct_Id(id)
                         .stream()
@@ -1405,12 +1421,13 @@ public class ProductServiceImpl implements ProductService {
 
                         PackageObjectView pov = new PackageObjectView();
                         pov.setId(po.getId());
+                        if (po.getObjectEntity() != null) {
+                            pov.setName(po.getObjectEntity().getName());
+                        }
                         pov.setObjectId(po.getObjectId());
-
                         if (po.getListPrice() != null) {
                             pov.setListPrice(po.getListPrice().longValue());
                         }
-
                         pov.setMinimumQuantity(po.getMinimumQuantity());
                         pov.setMultiples(po.getMultiples());
 
@@ -1418,7 +1435,6 @@ public class ProductServiceImpl implements ProductService {
                     }).toList()
             );
         }
-
         return v;
     }
     @Override
