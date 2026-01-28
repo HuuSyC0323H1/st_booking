@@ -230,11 +230,14 @@ public class ProgramServiceImpl implements ProgramService {
             productPackageProgram.setProductPackageProgramStageList(allStages);
             productPackageProgramRepository.save(productPackageProgram);
             if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole) && programFormCreate.getStatus() != 0) {
+                LocalDate today = LocalDate.now();
                 productPackageProgram.setStatus(2);
                 productPackageProgramRepository.save(productPackageProgram);
                 ProductElk productElk = productServiceElkRepository.findById(product.getId()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
-                productElk.setRun(1);
-                productServiceElkRepository.save(productElk);
+                if (!productPackageProgram.getStartDate().isAfter(today) && (productPackageProgram.getEndDate() == null || !productPackageProgram.getEndDate().isBefore(today))) {
+                    productElk.setRun(1);
+                    productServiceElkRepository.save(productElk);
+                }
                 List<Long> stageIdsFinal = productPackageProgram.getProductPackageProgramStageList()
                         .stream()
                         .map(ProductPackageProgramStages::getId)
