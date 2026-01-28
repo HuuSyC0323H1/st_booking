@@ -20,4 +20,6 @@ public class ProductLocationView {
     private Double latitude;
 
     private Double longitude;
+
+    private String regionId;
 }

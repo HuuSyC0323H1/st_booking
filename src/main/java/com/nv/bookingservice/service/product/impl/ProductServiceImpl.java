@@ -1679,6 +1679,9 @@ public class ProductServiceImpl implements ProductService {
                 historySearch.setIsSearch(0);
                 historySearch.setCreated(LocalDateTime.now());
                 historyUserProductRepository.save(historySearch);
+            }else{
+                historyExistingPrefix.setCreated(LocalDateTime.now());
+                historyUserProductRepository.save(historyExistingPrefix);
             }
         }
 
@@ -1859,6 +1862,7 @@ public class ProductServiceImpl implements ProductService {
             if (content != null) {
                 Region region = regionCustomRepository.getRegionSingle(content.getRegion().getFirst(), langCode);
                 l.setRegionName(region.getName());
+                l.setRegionId(region.getId());
                 Double latContent = content.getMetaData().getLoc().getCoordinates().getLast();
                 Double lonContent = content.getMetaData().getLoc().getCoordinates().getFirst();
                 l.setLatitude(latContent);
