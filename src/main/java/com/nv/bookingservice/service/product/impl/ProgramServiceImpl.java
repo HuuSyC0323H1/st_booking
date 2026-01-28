@@ -671,10 +671,9 @@ public class ProgramServiceImpl implements ProgramService {
         ProductPackageProgram program = productPackageProgramRepository.findById(form.getProgramId())
                 .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_PACKAGE_PROGRAM_NOT_FOUND));
         Integer oldStatus = program.getStatus();
-        boolean isChanged = hasProgramChanged(program, form);
         LocalDateTime now = LocalDateTime.now();
         updateProgramInfo(program, form, now);
-
+        boolean isChanged = hasProgramChanged(program, form);
         List<Long> stageIds = form.getProgramForms().stream()
                 .flatMap(p -> p.getProductPackageProgramForms().stream())
                 .map(ProductPackageProgramForm::getId)
@@ -980,11 +979,11 @@ public class ProgramServiceImpl implements ProgramService {
 
     private boolean hasProgramChanged(ProductPackageProgram program, ProgramFormCreate form) {
         // 1. So sánh thông tin cơ bản
-        if (!program.getStartDate().isEqual(form.getStartDate())) {
+        if (isDateChanged(program.getStartDate(), form.getStartDate())) {
             log.info("[Change] StartDate: DB={} vs Form={}", program.getStartDate(), form.getStartDate());
             return true;
         }
-        if (!program.getEndDate().isEqual(form.getEndDate())) {
+        if (isDateChanged(program.getEndDate(), form.getEndDate())) {
             log.info("[Change] EndDate: DB={} vs Form={}", program.getEndDate(), form.getEndDate());
             return true;
         }
@@ -1153,6 +1152,19 @@ public class ProgramServiceImpl implements ProgramService {
         if (b1 == null) return -1;
         if (b2 == null) return 1;
         return b1.compareTo(b2);
+    }
+
+    private boolean isDateChanged(LocalDate dbDate, LocalDate formDate) {
+        // Case 1: Cả 2 đều null -> Coi như KHÔNG thay đổi
+        if (dbDate == null && formDate == null) {
+            return false;
+        }
+        // Case 2: Một bên null, một bên có giá trị -> Chắc chắn thay đổi
+        if (dbDate == null || formDate == null) {
+            return true;
+        }
+        // Case 3: Cả 2 đều có giá trị -> Lúc này dùng isEqual mới an toàn
+        return !dbDate.isEqual(formDate);
     }
 
     @Override
