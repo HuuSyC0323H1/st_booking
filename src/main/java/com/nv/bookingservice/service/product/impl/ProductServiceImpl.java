@@ -24,9 +24,7 @@ import com.nv.bookingservice.model.Ward;
 import com.nv.bookingservice.model.document.Content;
 import com.nv.bookingservice.model.document.Like;
 import com.nv.bookingservice.model.document.Region;
-import com.nv.bookingservice.model.elk.ContentElk;
-import com.nv.bookingservice.model.elk.Locations;
-import com.nv.bookingservice.model.elk.ProductElk;
+import com.nv.bookingservice.model.elk.*;
 import com.nv.bookingservice.model.product.*;
 import com.nv.bookingservice.repositories.MailTemplateRepository;
 import com.nv.bookingservice.repositories.ProvinceRepository;
@@ -51,6 +49,7 @@ import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.*;
@@ -61,6 +60,8 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.CollectionUtils;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -1773,6 +1774,10 @@ public class ProductServiceImpl implements ProductService {
             if (contentElk.getMetaData() != null) {
                 detailProductViewApp.setAddress(contentElk.getMetaData().getAddress());
                 detailProductViewApp.setDistanceToCenter(contentElk.getMetaData().getDistanceToCenter());
+                detailProductViewApp.setOpenHours(null);
+                if (contentElk.getMetaData().getOpenHours() != null) {
+                    getRanceTimeForDetail(contentElk.getMetaData().getOpenHours(), detailProductViewApp, langCode);
+                }
             }
             detailProductViewApp.setDistanceText("Cách Trung Tâm tp");
             detailProductViewApp.setUrlImage(contentElk.getThumbnails()
@@ -1794,6 +1799,7 @@ public class ProductServiceImpl implements ProductService {
                         return productPackageUpPointView;
                     }).toList();
             detailProductViewApp.setProductUpPoints(upPointViews);
+            detailProductViewApp.setOpenHours(null);
 
             List<PackageScheduleView> scheduleViews = product.getProductPackages()
                     .stream()
@@ -1843,6 +1849,7 @@ public class ProductServiceImpl implements ProductService {
                         .findFirst()
                         .orElse(null);
 
+        detailProductViewApp.setLinkShare("");
         detailProductViewApp.setDateSearch(resolveNearestDate(nearest, now));
         detailProductViewApp.setProductImages(imagesViews);
         detailProductViewApp.setListPrice(minAdultPrice);
@@ -1871,6 +1878,81 @@ public class ProductServiceImpl implements ProductService {
             }
         });
         return detailProductViewApp;
+    }
+
+    public void getRanceTimeForDetail(OpenHoursElk openHoursElk, DetailProductViewApp detailProductViewApp, String langCode) {
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("HH:mm");
+        Calendar calendar = Calendar.getInstance();
+        int dayOfWeek = calendar.get(Calendar.DAY_OF_WEEK);
+        int customKey = dayOfWeek == Calendar.SUNDAY ? 8 : dayOfWeek;
+
+        LocalTime now = LocalTime.now();
+        long currentMinutes = (now.getHour() * 60 + now.getMinute());
+        List<Map<String, Object>> timeList = new ArrayList<>();
+
+        boolean isToday;
+        if (openHoursElk.getMon() != null) {
+            isToday = customKey == 2;
+            mapOpenHour(timeList, openHoursElk.getMon(), isToday, currentMinutes, langCode, LanguageDayEnum.MON.getDay(), formatter);
+        }
+        if (ObjectUtils.isNotEmpty(openHoursElk.getTue())) {
+            isToday = customKey == 3;
+            mapOpenHour(timeList, openHoursElk.getTue(), isToday, currentMinutes, langCode, LanguageDayEnum.TUE.getDay(), formatter);
+        }
+        if (ObjectUtils.isNotEmpty(openHoursElk.getWed())) {
+            isToday = customKey == 4;
+            mapOpenHour(timeList, openHoursElk.getWed(), isToday, currentMinutes, langCode, LanguageDayEnum.WED.getDay(), formatter);
+        }
+        if (ObjectUtils.isNotEmpty(openHoursElk.getThu())) {
+            isToday = customKey == 5;
+            mapOpenHour(timeList, openHoursElk.getThu(), isToday, currentMinutes, langCode,LanguageDayEnum.THU.getDay(), formatter);
+        }
+        if (ObjectUtils.isNotEmpty(openHoursElk.getFri())) {
+            isToday = customKey == 6;
+            mapOpenHour(timeList, openHoursElk.getFri(), isToday, currentMinutes, langCode,LanguageDayEnum.FRI.getDay(), formatter);
+        }
+        if (ObjectUtils.isNotEmpty(openHoursElk.getSat())) {
+            isToday = customKey == 7;
+            mapOpenHour(timeList, openHoursElk.getSat(), isToday, currentMinutes, langCode,LanguageDayEnum.SAT.getDay(), formatter);
+        }
+        if (ObjectUtils.isNotEmpty(openHoursElk.getSun())) {
+            isToday = customKey == 8;
+            mapOpenHour(timeList, openHoursElk.getSun(), isToday, currentMinutes, langCode,LanguageDayEnum.SUN.getDay(), formatter);
+        }
+        detailProductViewApp.setOpenHours(timeList);
+    }
+
+    private void mapOpenHour(List<Map<String, Object>> timeList, Time time, Boolean isToday, Long currentMinutes, String langCode, String lang, DateTimeFormatter formatter) {
+        Map<String, Object> dataOpen = new HashMap<>();
+        long start = 0;
+        long end = 0;
+        boolean showHour = false;
+        String hour = "";
+        if (StringUtils.isNotBlank(time.getStart()) && StringUtils.isNotBlank(time.getEnd())) {
+            showHour = true;
+            hour = "(" + time.getStart() + "-" + time.getEnd() + ")";
+            LocalTime timeStartConvert = LocalTime.parse(time.getStart(), formatter);
+            LocalTime timeEndConvert = LocalTime.parse(time.getEnd(), formatter);
+
+            start = (long) timeStartConvert.getHour() * 60 + timeStartConvert.getMinute();
+            end = (long) timeEndConvert.getHour() * 60 + timeEndConvert.getMinute();
+        }
+        dataOpen.put("isToday", isToday);
+        dataOpen.put(LanguageDayEnum.getLanguageDay(lang, langCode),
+                Boolean.TRUE.equals(showHour) ? hour  : ""
+        );
+        getTypeOpen(dataOpen, langCode, currentMinutes, start, end);
+        timeList.add(dataOpen);
+    }
+
+    private void getTypeOpen(Map<String, Object> dataOpen, String langCode, Long currentMinutes, Long start, Long end) {
+        if (currentMinutes < start || currentMinutes > end) {
+            dataOpen.put("typeOpen", (LanguageTypeOpenEnum.getTextByScore(LanguageTypeOpenEnum.CLOSE, langCode)));
+            dataOpen.put("typeOpenColor", (LanguageTypeOpenEnum.getColor(LanguageTypeOpenEnum.CLOSE_COLOR, Constant.KeyAvailable.OPEN_CLOSE_TYPE)));
+        } else {
+            dataOpen.put("typeOpen", (LanguageTypeOpenEnum.getTextByScore(LanguageTypeOpenEnum.OPEN, langCode)));
+            dataOpen.put("typeOpenColor", (LanguageTypeOpenEnum.getColor(LanguageTypeOpenEnum.OPEN_COLOR, "OPEN")));
+        }
     }
 
     private LocalDate resolveNearestDate(DayTimeOfPackage d, LocalDate now) {

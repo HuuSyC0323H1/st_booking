@@ -6,4 +6,5 @@ import jakarta.servlet.http.HttpServletRequest;
 
 public interface NotificationService {
     void sendNotification(Product product, ProductPackageProgram program, HttpServletRequest request, String typeMail);
+    void sendNotificationUpdateUIPayment(Long userId, String orderCode);
 }

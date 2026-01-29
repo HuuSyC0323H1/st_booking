@@ -28,17 +28,18 @@ import com.nv.bookingservice.infrastructure.object.JwtUser;
 import com.nv.bookingservice.infrastructure.proxy.EzCloudProxy;
 import com.nv.bookingservice.infrastructure.proxy.FileProxy;
 import com.nv.bookingservice.infrastructure.proxy.PaymentProxy;
+import com.nv.bookingservice.infrastructure.rabbitmq.producer.RabbitMqProducer;
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.SendFileTransferProducer;
 import com.nv.bookingservice.model.MailTemplate;
 import com.nv.bookingservice.model.PartnerMapping;
 import com.nv.bookingservice.model.TicketSite;
-import com.nv.bookingservice.model.document.BookingOrder;
-import com.nv.bookingservice.model.document.Cart;
-import com.nv.bookingservice.model.document.PaymentLog;
+import com.nv.bookingservice.model.document.*;
 import com.nv.bookingservice.model.product.Product;
 import com.nv.bookingservice.model.product.ProductPolicies;
 import com.nv.bookingservice.repositories.*;
 import com.nv.bookingservice.repositories.nosql.BookingOrderRepository;
+import com.nv.bookingservice.repositories.nosql.RegionRepository;
+import com.nv.bookingservice.repositories.product.ContentRepository;
 import com.nv.bookingservice.repositories.product.ProductRepository;
 import com.nv.bookingservice.service.*;
 import com.nv.bookingservice.service.ezcloud.TicketItemValidatorService;
@@ -98,6 +99,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     private final MailTemplateRepository mailTemplateRepository;
     private final FileProxy fileProxy;
     private final ApplicationConfig applicationConfig;
+    private final RabbitMqProducer rabbitMqProducer;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -113,6 +115,9 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     private static final DateTimeFormatter formatter2 = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
     private final ModelMapper modelMapper;
     private final ProductRepository productRepository;
+    private final NotificationService notificationService;
+    private final ContentRepository contentRepository;
+    private final RegionRepository regionRepository;
 
     @Value("${ezcloud.markup.price.percent}")
     private String ezMarkupPricePercent;
@@ -202,6 +207,9 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         BookingOrder bookingOrder = createBookingOrder(user.getId(), orderCode, "SENTRIP", form);
 
         bookingOrderRepository.save(bookingOrder);
+
+        // giữ order để check nếu user ko thanh toán trong vòng 30p, sau 30p thì cập nhật trạng thái hủy order
+        rabbitMqProducer.holdOrderPaymentToQueue(orderCode);
 
         if (Boolean.FALSE.equals(isFromCart)) {
             createBookingView.setPaymentData(createPaymentInfo(form, orderCode, user.getId(),
@@ -340,7 +348,21 @@ public class TicketBookingServiceImpl implements TicketBookingService {
 
     @Override
     public String cancelBooking(CancelBookingRequest request) {
-        return ezCloudProxy.cancelBooking(request);
+        if (request.getType().equals(Constant.ProductType.TICKET)) {
+            return ezCloudProxy.cancelBooking(request);
+        } else {
+            BookingOrder bookingOrder = bookingOrderRepository.findByOrderCode(request.getOrderCode());
+            if (bookingOrder != null) {
+                bookingOrder.setOrderStatus(BookingOrderStatus.CANCELED.getValue());
+                bookingOrderRepository.save(bookingOrder);
+
+                // bắn noti để FE cập nhật UI user
+                notificationService.sendNotificationUpdateUIPayment(bookingOrder.getUserId(), request.getOrderCode());
+
+                log.info("Đã cancel order {}, reason: user chưa thanh toán", request.getOrderCode());
+            }
+            return "";
+        }
     }
 
     @Override

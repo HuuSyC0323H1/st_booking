@@ -70,6 +70,7 @@ public class Constant {
         String PRICE = "price";
         String PROGRAM_PACKAGE_ID = "programPackageId";
         String FIELD_RUN = "run";
+        String OPEN_CLOSE_TYPE = "CLOSE";
     }
 
     public interface ActionCode {
