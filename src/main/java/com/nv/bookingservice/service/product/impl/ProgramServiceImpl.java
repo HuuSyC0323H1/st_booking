@@ -925,26 +925,32 @@ public class ProgramServiceImpl implements ProgramService {
     }
 
     private void handlerDayTimeOld(List<Long> stageIds, List<DayTimeOfPackage> newDayTimes, List<Long> allDayTimeIdsToUpdate, Map<Long, DayTimeOfPackageForm> mapDayTimeUpdate, LocalDateTime now, String createdBy) {
-        List<DayTimeOfPackage> allDbDayTimes = dayTimeOfPackageRepository.findDayTimeOfPackageByProductPackageProgramStageIdIn(stageIds);
-        List<DayTimeOfPackage> toDelete = new ArrayList<>();
-        for (DayTimeOfPackage dbItem : allDbDayTimes) {
-            if (allDayTimeIdsToUpdate.contains(dbItem.getId())) {
-                DayTimeOfPackageForm form = mapDayTimeUpdate.get(dbItem.getId());
-                if (form != null) {
-                    modelMapper.map(form, dbItem);
-                    if (form.getHours() != null && !form.getHours().isEmpty()) {
-                        dbItem.setHour(String.join(",", form.getHours()));
+        try {
+            List<DayTimeOfPackage> allDbDayTimes = dayTimeOfPackageRepository.findDayTimeOfPackageByProductPackageProgramStageIdIn(stageIds);
+            List<DayTimeOfPackage> toDelete = new ArrayList<>();
+            for (DayTimeOfPackage dbItem : allDbDayTimes) {
+                if (allDayTimeIdsToUpdate.contains(dbItem.getId())) {
+                    DayTimeOfPackageForm form = mapDayTimeUpdate.get(dbItem.getId());
+                    if (form != null) {
+                        modelMapper.map(form, dbItem);
+                        if (form.getHours() != null && !form.getHours().isEmpty()) {
+                            dbItem.setHour(String.join(",", form.getHours()));
+                        }
+                        dbItem.setUpdatedAt(now);
+                        dbItem.setUpdatedBy(createdBy);
+                        newDayTimes.add(dbItem);
                     }
-                    dbItem.setUpdatedAt(now);
-                    dbItem.setUpdatedBy(createdBy);
-                    newDayTimes.add(dbItem);
+                } else {
+                    toDelete.add(dbItem);
                 }
-            } else {
-                toDelete.add(dbItem);
             }
-        }
-        if (!toDelete.isEmpty()) {
-            dayTimeOfPackageRepository.deleteAll(toDelete);
+            log.info("Deleting {} old DayTimeOfPackage records", toDelete.size());
+            if (!toDelete.isEmpty()) {
+                dayTimeOfPackageRepository.deleteAll(toDelete);
+            }
+        }catch (Exception e){
+            log.error(e.getMessage());
+            throw e;
         }
     }
 
