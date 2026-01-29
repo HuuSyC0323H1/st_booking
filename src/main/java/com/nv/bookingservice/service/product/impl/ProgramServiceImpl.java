@@ -661,6 +661,7 @@ public class ProgramServiceImpl implements ProgramService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Boolean updateProgram(ProgramFormCreate form, HttpServletRequest request) {
         try {
 
@@ -732,7 +733,7 @@ public class ProgramServiceImpl implements ProgramService {
             return true;
         }catch (Exception e){
             log.error(e.getMessage());
-            throw e;
+            throw new NVException(e.getMessage());
         }
 
     }
@@ -818,7 +819,7 @@ public class ProgramServiceImpl implements ProgramService {
             productPackageProgramConfigRepository.saveAll(newConfigs);
         }catch (Exception e){
             log.error(e.getMessage());
-            throw e;
+            throw new NVException(e.getMessage());
         }
     }
 
@@ -946,11 +947,11 @@ public class ProgramServiceImpl implements ProgramService {
             log.info("Deleting {} old DayTimeOfPackage records", toDelete.size());
             if (!toDelete.isEmpty()) {
                 List<Long> ids = toDelete.stream().map(DayTimeOfPackage::getId).toList();
-                dayTimeOfPackageRepository.deleteAllById(ids);
+                dayTimeOfPackageRepository.deleteByIdIn(ids);
             }
         }catch (Exception e){
             log.error(e.getMessage());
-            throw e;
+            throw new NVException(e.getMessage());
         }
     }
 
