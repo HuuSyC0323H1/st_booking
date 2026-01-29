@@ -661,7 +661,6 @@ public class ProgramServiceImpl implements ProgramService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public Boolean updateProgram(ProgramFormCreate form, HttpServletRequest request) {
         try {
 
