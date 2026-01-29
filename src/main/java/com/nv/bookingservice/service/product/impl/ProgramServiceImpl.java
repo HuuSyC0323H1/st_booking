@@ -945,7 +945,8 @@ public class ProgramServiceImpl implements ProgramService {
             }
             log.info("Deleting {} old DayTimeOfPackage records", toDelete.size());
             if (!toDelete.isEmpty()) {
-                dayTimeOfPackageRepository.deleteAll(toDelete);
+                List<Long> ids = toDelete.stream().map(DayTimeOfPackage::getId).toList();
+                dayTimeOfPackageRepository.deleteAllById(ids);
             }
         }catch (Exception e){
             log.error(e.getMessage());
