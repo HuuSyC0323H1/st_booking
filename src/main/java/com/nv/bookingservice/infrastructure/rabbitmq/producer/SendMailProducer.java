@@ -25,15 +25,9 @@ public class SendMailProducer {
     @Resource
     private ApplicationConfig applicationConfig;
 
-    @Value("${booking.send.mail.exchange}")
-    private String bookingSendMailExchange;
-
-    @Value("${booking.send.mail.routingkey}")
-    private String bookingSendMailRoutingkey;
-
     public void sendToQueue(SendMailMessage message) {
         try {
-            rabbitTemplate.convertAndSend(bookingSendMailExchange, bookingSendMailRoutingkey, message);
+            rabbitTemplate.convertAndSend(applicationConfig.getBookingSendMailExchange(), applicationConfig.getBookingSendMailRoutingkey(), message);
         } catch (AmqpException e) {
             log.error(e.getMessage(), e);
         }

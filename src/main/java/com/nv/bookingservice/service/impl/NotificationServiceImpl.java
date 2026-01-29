@@ -77,4 +77,9 @@ public class NotificationServiceImpl implements NotificationService {
                 )
                 .map(userInfo -> Map.of("uuid", userInfo.getUuid())).toList();
     }
+
+    @Override
+    public void sendNotificationUpdateUIPayment(Long userId, String orderCode) {
+
+    }
 }

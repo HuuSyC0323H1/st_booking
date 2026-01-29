@@ -1,0 +1,28 @@
+package com.nv.bookingservice.infrastructure.rabbitmq.producer;
+
+import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
+import com.nv.bookingservice.infrastructure.rabbitmq.message.MailInfoMessage;
+import com.nv.bookingservice.infrastructure.rabbitmq.message.SendMailMessage;
+import jakarta.annotation.Resource;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.amqp.AmqpException;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.stereotype.Component;
+
+@Component
+@Slf4j
+public class RabbitMqProducer {
+    @Resource
+    private RabbitTemplate rabbitTemplate;
+
+    @Resource
+    private ApplicationConfig applicationConfig;
+
+    public void holdOrderPaymentToQueue(String orderCode) {
+        try {
+            rabbitTemplate.convertAndSend(applicationConfig.getOrderDelayExchange(), applicationConfig.getOrderDelayRoutingKey(), orderCode);
+        } catch (AmqpException e) {
+            log.error(e.getMessage(), e);
+        }
+    }
+}

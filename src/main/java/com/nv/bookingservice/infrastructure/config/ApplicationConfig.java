@@ -71,6 +71,21 @@ public class ApplicationConfig {
     @Value("${update.rate.routingkey}")
     private String updateRateRoutingKey;
 
+    @Value("${order.delay.exchange}")
+    private String orderDelayExchange;
+
+    @Value("${order.delay.routingkey}")
+    private String orderDelayRoutingKey;
+
+    @Value("${order.process.queue}")
+    private String orderProcessQueue;
+
+    @Value("${booking.send.mail.exchange}")
+    private String bookingSendMailExchange;
+
+    @Value("${booking.send.mail.routingkey}")
+    private String bookingSendMailRoutingkey;
+
     @Value("${bucket.tmp}")
     private String bucketTmp;
 

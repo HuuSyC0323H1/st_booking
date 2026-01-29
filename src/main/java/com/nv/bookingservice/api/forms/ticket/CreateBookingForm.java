@@ -153,5 +153,8 @@ public class CreateBookingForm {
     public static class Location {
         private String id;                   // id địa điểm lớn | nhỏ được gắn vào dịch vụ
         private String name;                 // tên địa điểm lớn | nhỏ được gắn vào dịch vụ
+        private Boolean isPlace;                 // tên địa điểm lớn | nhỏ được gắn vào dịch vụ
+        private String regionId;                 // id địa điểm lớn
+        private String regionName;                 // tên địa điểm lớn
     }
 }

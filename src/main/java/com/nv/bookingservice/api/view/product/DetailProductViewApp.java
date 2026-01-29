@@ -2,11 +2,13 @@ package com.nv.bookingservice.api.view.product;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 @Data
 @JsonInclude(JsonInclude.Include.ALWAYS)
@@ -25,6 +27,10 @@ public class DetailProductViewApp {
     private Integer distanceToCenter;
 
     private List<String> urlImage;
+
+    private List<Map<String, Object>> openHours;
+
+    private String linkShare;
 
     private ProductTypeView productType;
 
