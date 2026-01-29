@@ -21,7 +21,6 @@ import com.nv.bookingservice.service.NotificationService;
 import com.nv.bookingservice.service.product.ProgramService;
 import com.nv.bookingservice.utils.SecurityUtils;
 import com.nv.bookingservice.utils.ValidationUtils;
-import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
@@ -280,23 +279,20 @@ public class ProgramServiceImpl implements ProgramService {
     }
 
     private void validateNoOverlappingDates(List<DayTimeOfPackageForm> list, LocalDate startDate, LocalDate endDate) {
-        list.sort(Comparator.comparing(DayTimeOfPackageForm::getStartDate));
-
-        for (int i = 0; i < list.size(); i++) {
-            DayTimeOfPackageForm current = list.get(i);
+        List<DayTimeOfPackageForm> sortedList = new ArrayList<>(list);
+        sortedList.sort(Comparator.comparing(DayTimeOfPackageForm::getStartDate));
+        for (int i = 0; i < sortedList.size(); i++) {
+            DayTimeOfPackageForm current = sortedList.get(i); // Lấy từ sortedList
             LocalDate currentStart = current.getStartDate();
             LocalDate currentEnd = normalizeEndDate(current);
-            //check ngày băắt đầu lớn hơn ngày kết thúc
             if (currentStart.isAfter(currentEnd)) {
                 throw new NVException(ErrorCode.START_DATE_AFTER_END_DATE);
             }
-            //check ngày bắt đầu và kết thúc trong khoảng ngày của chương trình
             if (currentStart.isBefore(startDate) || currentEnd.isAfter(endDate)) {
                 throw new NVException(ErrorCode.PACKAGE_DATE_OUT_OF_RANGE);
             }
-
-            if (i < list.size() - 1) {
-                DayTimeOfPackageForm next = list.get(i + 1);
+            if (i < sortedList.size() - 1) {
+                DayTimeOfPackageForm next = sortedList.get(i + 1);
                 if (isOverlap(current, next)) {
                     throw new NVException(ErrorCode.PACKAGE_DATE_OVERLAP);
                 }
@@ -509,7 +505,7 @@ public class ProgramServiceImpl implements ProgramService {
             if (detailProgram.getStartHour() != null) {
                 List<String> timeHourProduct = Arrays.stream(detailProgram.getStartHour().split(",")).map(String::trim).collect(Collectors.toList());
                 view.setHours(timeHourProduct);
-            }else{
+            } else {
                 view.setHours(new ArrayList<>());
             }
             view.setProductId(detailProduct.getId());
@@ -667,65 +663,79 @@ public class ProgramServiceImpl implements ProgramService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Boolean updateProgram(ProgramFormCreate form, HttpServletRequest request) {
-        Integer typeRole = SecurityUtils.getTypeRole();
-        ProductPackageProgram program = productPackageProgramRepository.findById(form.getProgramId())
-                .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_PACKAGE_PROGRAM_NOT_FOUND));
-        Integer oldStatus = program.getStatus();
-        LocalDateTime now = LocalDateTime.now();
-        updateProgramInfo(program, form, now);
-        boolean isChanged = hasProgramChanged(program, form);
-        List<Long> stageIds = form.getProgramForms().stream()
-                .flatMap(p -> p.getProductPackageProgramForms().stream())
-                .map(ProductPackageProgramForm::getId)
-                .filter(Objects::nonNull)
-                .toList();
+        try {
 
-        Map<Long, ProductPackageProgramStages> stageMap =
-                loadStages(stageIds);
-
-        processProgramForms(form, program, stageMap, now, stageIds, typeRole);
-
-        //Nếu là admin nội bộ thì duyệt luôn
-        if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole) && form.getStatus() != 0) {
-            program.setStatus(2);
-            program.setUpdatedAt(now);
-            LocalDate today = LocalDate.now();
-            productPackageProgramRepository.save(program);
-            packageProgramServiceImpl.sendNotificationSubmitForApproval(program.getProduct(), program, null);
-            ProductElk productElk = productServiceElkRepository.findById(program.getProductId()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
-            if (!program.getStartDate().isAfter(today) && (program.getEndDate() == null || !program.getEndDate().isBefore(today))) {
-                    productElk.setRun(1);
-                productServiceElkRepository.save(productElk);
-                }
-            List<Long> stageIdsFinal = program.getProductPackageProgramStageList()
-                    .stream()
-                    .map(ProductPackageProgramStages::getId)
+            Integer typeRole = SecurityUtils.getTypeRole();
+            ProductPackageProgram program = productPackageProgramRepository.findById(form.getProgramId())
+                    .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_PACKAGE_PROGRAM_NOT_FOUND));
+            Integer oldStatus = program.getStatus();
+            LocalDateTime now = LocalDateTime.now();
+            updateProgramInfo(program, form, now);
+            boolean isChanged = hasProgramChanged(program, form);
+            List<Long> stageIds = form.getProgramForms().stream()
+                    .flatMap(p -> p.getProductPackageProgramForms().stream())
+                    .map(ProductPackageProgramForm::getId)
+                    .filter(Objects::nonNull)
                     .toList();
-            Long objectPriceList = objectPriceRepository.countObjectPriceMissingPlatformFeeByProgramStageIds(stageIdsFinal);
-            if (objectPriceList > 0) {
-                throw new NVException(ErrorCode.PLATFORM_FEE_REQUIRED);
+            List<DayTimeOfPackageForm> allDayTimesInPackage = form.getProgramForms().stream()
+                    .flatMap(pf -> pf.getProductPackageProgramForms() != null ? pf.getProductPackageProgramForms().stream() : Stream.empty())
+                    .flatMap(ppf -> ppf.getDayTimeOfPackageForms() != null ? ppf.getDayTimeOfPackageForms().stream() : Stream.empty())
+                    .toList();
+            if (allDayTimesInPackage.size() > 1) {
+                validateNoOverlappingDates(allDayTimesInPackage, form.getStartDate(), form.getEndDate());
+
             }
-        }
-        if (Constant.Account.ADMIN_MERCHANT.equals(typeRole)) {
-            notificationService.sendNotification(program.getProduct(), program, request, MailType.APPROVE_PROGRAM.getCode());
-            if (oldStatus == 4) {
-                if (isChanged) {
-                    program.setStatus(1);
-                    notificationService.sendNotification(program.getProduct(), program, request, MailType.APPROVE_PROGRAM.getCode());
-                } else {
-                    program.setStatus(2);
-                    LocalDate today = LocalDate.now();
-                    if (!program.getStartDate().isAfter(today) && (program.getEndDate() == null || !program.getEndDate().isBefore(today))) {
-                        ProductElk productElk = productServiceElkRepository.findById(program.getProductId()).orElse(null);
-                        if (productElk != null) {
-                            productElk.setRun(1);
-                            productServiceElkRepository.save(productElk);
+            Map<Long, ProductPackageProgramStages> stageMap =
+                    loadStages(stageIds);
+
+            processProgramForms(form, program, stageMap, now, stageIds, typeRole);
+
+            //Nếu là admin nội bộ thì duyệt luôn
+            if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole) && form.getStatus() != 0) {
+                program.setStatus(2);
+                program.setUpdatedAt(now);
+                LocalDate today = LocalDate.now();
+                productPackageProgramRepository.save(program);
+                packageProgramServiceImpl.sendNotificationSubmitForApproval(program.getProduct(), program, null);
+                ProductElk productElk = productServiceElkRepository.findById(program.getProductId()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
+                if (!program.getStartDate().isAfter(today) && (program.getEndDate() == null || !program.getEndDate().isBefore(today))) {
+                    productElk.setRun(1);
+                    productServiceElkRepository.save(productElk);
+                }
+                List<Long> stageIdsFinal = program.getProductPackageProgramStageList()
+                        .stream()
+                        .map(ProductPackageProgramStages::getId)
+                        .toList();
+                Long objectPriceList = objectPriceRepository.countObjectPriceMissingPlatformFeeByProgramStageIds(stageIdsFinal);
+                if (objectPriceList > 0) {
+                    throw new NVException(ErrorCode.PLATFORM_FEE_REQUIRED);
+                }
+            }
+            if (Constant.Account.ADMIN_MERCHANT.equals(typeRole)) {
+                notificationService.sendNotification(program.getProduct(), program, request, MailType.APPROVE_PROGRAM.getCode());
+                if (oldStatus == 4) {
+                    if (isChanged) {
+                        program.setStatus(1);
+                        notificationService.sendNotification(program.getProduct(), program, request, MailType.APPROVE_PROGRAM.getCode());
+                    } else {
+                        program.setStatus(2);
+                        LocalDate today = LocalDate.now();
+                        if (!program.getStartDate().isAfter(today) && (program.getEndDate() == null || !program.getEndDate().isBefore(today))) {
+                            ProductElk productElk = productServiceElkRepository.findById(program.getProductId()).orElse(null);
+                            if (productElk != null) {
+                                productElk.setRun(1);
+                                productServiceElkRepository.save(productElk);
+                            }
                         }
                     }
                 }
             }
+            return true;
+        }catch (Exception e){
+            log.error(e.getMessage());
+            throw e;
         }
-        return true;
+
     }
 
     private void updateProgramInfo(ProductPackageProgram program, ProgramFormCreate form, LocalDateTime now) {
@@ -755,57 +765,62 @@ public class ProgramServiceImpl implements ProgramService {
 
     private void processProgramForms(ProgramFormCreate form, ProductPackageProgram program, Map<Long, ProductPackageProgramStages> stageMap,
                                      LocalDateTime now, List<Long> stageIds, Integer typeRole) {
-        List<Long> formStageIds = form.getProgramForms().stream()
-                .filter(Objects::nonNull)
-                .flatMap(pf -> pf.getProductPackageProgramForms() != null ? pf.getProductPackageProgramForms().stream() : Stream.empty())
-                .map(ProductPackageProgramForm::getId)
-                .filter(Objects::nonNull)
-                .toList();
-        List<Long> idToDelete = program.getProductPackageProgramStageList().stream().map(ProductPackageProgramStages::getId).toList();
-        List<Long> stagesToDelete = idToDelete.stream()
-                .filter(dbId -> !formStageIds.contains(dbId))
-                .toList();
+        try {
+            List<Long> formStageIds = form.getProgramForms().stream()
+                    .filter(Objects::nonNull)
+                    .flatMap(pf -> pf.getProductPackageProgramForms() != null ? pf.getProductPackageProgramForms().stream() : Stream.empty())
+                    .map(ProductPackageProgramForm::getId)
+                    .filter(Objects::nonNull)
+                    .toList();
+            List<Long> idToDelete = program.getProductPackageProgramStageList().stream().map(ProductPackageProgramStages::getId).toList();
+            List<Long> stagesToDelete = idToDelete.stream()
+                    .filter(dbId -> !formStageIds.contains(dbId))
+                    .toList();
 
-        if (!stagesToDelete.isEmpty()) {
-            dayTimeOfPackageRepository.deleteByProductPackageProgramStage_IdIn(stagesToDelete);
-            objectPriceRepository.deleteByProductPackageProgramStage_IdIn(stagesToDelete);
-            productPackageProgramConfigRepository.deleteByProductPackageProgramStageIdIn(stagesToDelete);
-            productPackageProgramStagesRepository.deleteByProductPackageProgramStageIdIn(stagesToDelete);
+            if (!stagesToDelete.isEmpty()) {
+                dayTimeOfPackageRepository.deleteByProductPackageProgramStage_IdIn(stagesToDelete);
+                objectPriceRepository.deleteByProductPackageProgramStage_IdIn(stagesToDelete);
+                productPackageProgramConfigRepository.deleteByProductPackageProgramStageIdIn(stagesToDelete);
+                productPackageProgramStagesRepository.deleteByProductPackageProgramStageIdIn(stagesToDelete);
 
-            stagesToDelete.forEach(stageMap::remove);
-        }
-        List<Long> allDayTimeIdsToUpdate = new ArrayList<>();
-        Map<Long, DayTimeOfPackageForm> mapDayTimeUpdate = new HashMap<>();
-
-        List<Long> allPriceIdsToUpdate = new ArrayList<>();
-        Map<Long, CustomerPriceForm> mapPriceUpdate = new HashMap<>();
-
-        List<Long> allIgnoreDateIdsToUpdate = new ArrayList<>();
-        Map<Long, ProductPackageProgramForm.ProgramDayConfig> mapIgnoreDateUpdate = new HashMap<>();
-
-        List<DayTimeOfPackage> newDayTimes = new ArrayList<>();
-        List<ObjectPrice> newPrices = new ArrayList<>();
-        List<ProductPackageProgramConfig> newConfigs = new ArrayList<>();
-
-        for (var data : form.getProgramForms()) {
-            for (var f : data.getProductPackageProgramForms()) {
-
-                ProductPackageProgramStages stage =
-                        getOrCreateStage(f, program, stageMap, data.getPackageId(), now, form.getCreatedBy());
-
-                handleDayTime(f, stage, newDayTimes, now, form.getCreatedBy(), allDayTimeIdsToUpdate, mapDayTimeUpdate);
-                handlePrice(f, stage, newPrices, now, form.getCreatedBy(), allPriceIdsToUpdate, mapPriceUpdate, typeRole);
-                handleIgnoreDate(f, stage, newConfigs, now, allIgnoreDateIdsToUpdate, mapIgnoreDateUpdate);
+                stagesToDelete.forEach(stageMap::remove);
             }
+            List<Long> allDayTimeIdsToUpdate = new ArrayList<>();
+            Map<Long, DayTimeOfPackageForm> mapDayTimeUpdate = new HashMap<>();
+
+            List<Long> allPriceIdsToUpdate = new ArrayList<>();
+            Map<Long, CustomerPriceForm> mapPriceUpdate = new HashMap<>();
+
+            List<Long> allIgnoreDateIdsToUpdate = new ArrayList<>();
+            Map<Long, ProductPackageProgramForm.ProgramDayConfig> mapIgnoreDateUpdate = new HashMap<>();
+
+            List<DayTimeOfPackage> newDayTimes = new ArrayList<>();
+            List<ObjectPrice> newPrices = new ArrayList<>();
+            List<ProductPackageProgramConfig> newConfigs = new ArrayList<>();
+
+            for (var data : form.getProgramForms()) {
+                for (var f : data.getProductPackageProgramForms()) {
+
+                    ProductPackageProgramStages stage =
+                            getOrCreateStage(f, program, stageMap, data.getPackageId(), now, form.getCreatedBy());
+
+                    handleDayTime(f, stage, newDayTimes, now, form.getCreatedBy(), allDayTimeIdsToUpdate, mapDayTimeUpdate);
+                    handlePrice(f, stage, newPrices, now, form.getCreatedBy(), allPriceIdsToUpdate, mapPriceUpdate, typeRole);
+                    handleIgnoreDate(f, stage, newConfigs, now, allIgnoreDateIdsToUpdate, mapIgnoreDateUpdate);
+                }
+            }
+
+            handlerDayTimeOld(stageIds, newDayTimes, allDayTimeIdsToUpdate, mapDayTimeUpdate, now, form.getCreatedBy());
+            handlerObjectPriceOld(stageIds, newPrices, allPriceIdsToUpdate, mapPriceUpdate, now, form.getCreatedBy());
+            handlerIgnoreDateOld(allIgnoreDateIdsToUpdate, mapIgnoreDateUpdate, now);
+
+            dayTimeOfPackageRepository.saveAll(newDayTimes);
+            objectPriceRepository.saveAll(newPrices);
+            productPackageProgramConfigRepository.saveAll(newConfigs);
+        }catch (Exception e){
+            log.error(e.getMessage());
+            throw e;
         }
-
-        handlerDayTimeOld(stageIds, newDayTimes, allDayTimeIdsToUpdate, mapDayTimeUpdate, now, form.getCreatedBy());
-        handlerObjectPriceOld(stageIds, newPrices, allPriceIdsToUpdate, mapPriceUpdate, now, form.getCreatedBy());
-        handlerIgnoreDateOld(allIgnoreDateIdsToUpdate, mapIgnoreDateUpdate, now);
-
-        dayTimeOfPackageRepository.saveAll(newDayTimes);
-        objectPriceRepository.saveAll(newPrices);
-        productPackageProgramConfigRepository.saveAll(newConfigs);
     }
 
     private ProductPackageProgramStages getOrCreateStage(ProductPackageProgramForm form, ProductPackageProgram program,
@@ -1155,15 +1170,12 @@ public class ProgramServiceImpl implements ProgramService {
     }
 
     private boolean isDateChanged(LocalDate dbDate, LocalDate formDate) {
-        // Case 1: Cả 2 đều null -> Coi như KHÔNG thay đổi
         if (dbDate == null && formDate == null) {
             return false;
         }
-        // Case 2: Một bên null, một bên có giá trị -> Chắc chắn thay đổi
         if (dbDate == null || formDate == null) {
             return true;
         }
-        // Case 3: Cả 2 đều có giá trị -> Lúc này dùng isEqual mới an toàn
         return !dbDate.isEqual(formDate);
     }
 
@@ -1225,7 +1237,7 @@ public class ProgramServiceImpl implements ProgramService {
                 DayTimeOfPackage dayTimeOfPackage = new DayTimeOfPackage();
                 dayTimeOfPackage.setStartDate(null);
                 dayTimeOfPackage.setEndDate(null);
-                dayTimeOfPackage.setHour("");
+                dayTimeOfPackage.setHour(null);
                 dayTimeOfPackage.setProductPackageProgramStage(copy);
                 dayTimeOfPackage.setCreatedAt(now);
                 dayTimeOfPackage.setCreatedBy(source.getCreatedBy());
