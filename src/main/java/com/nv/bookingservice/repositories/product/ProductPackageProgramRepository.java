@@ -10,15 +10,13 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Set;
 
 @Repository
 public interface ProductPackageProgramRepository extends JpaRepository<ProductPackageProgram, Long> {
 
     @Query("""
-    SELECT DISTINCT ppp   
+    SELECT DISTINCT ppp
     FROM ProductPackageProgram ppp
     JOIN Product p ON ppp.productId = p.id
     JOIN ProductType pt ON p.productTypeId = pt.id
@@ -98,12 +96,6 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
             @Param("date") LocalDate date
     );
 
-
-    @Query(value = """
-            SELECT DISTINCT ppp FROM ProductPackageProgram ppp WHERE ppp.id IN :productPackageProgramIds
-            """)
-    List<ProductPackageProgram> findAllByIdInDayTimeOfPackage(Set<Long> productPackageProgramIds);
-
     Boolean existsProductPackageProgramsByProductIdAndStatus(Long productId, Integer status);
 
     Long countProductPackageProgramByStatus(int i);
@@ -135,13 +127,5 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
             @Param("today") LocalDate today
     );
 
-    @Query("""
-        SELECT p 
-        FROM ProductPackageProgram p 
-        WHERE p.startDate = :today 
-          AND p.status = :activeStatus
-    """)
-    List<ProductPackageProgram> findStartingPrograms(@Param("today") LocalDate today, @Param("activeStatus") Integer activeStatus);
-
-    List<ProductPackageProgram> findByProductIdAndStatusNot(Long productId, int i);
+    List<ProductPackageProgram> findAllByProductId(Long productId);
 }

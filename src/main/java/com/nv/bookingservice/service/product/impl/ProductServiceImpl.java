@@ -2701,7 +2701,7 @@ public class ProductServiceImpl implements ProductService {
             if (programStages == null) return;
             Map<Long, ProductPackageObject> objectMap = programStages.getProductPackage().getProductPackageObjects()
                     .stream()
-                    .filter(ppo -> ppo.getObjectEntity() != null && ppo.getObjectEntity().getCode().equals("ADULT"))
+                    .filter(ppo -> ppo.getObjectEntity() != null && "ADULT".equals(ppo.getObjectEntity().getCode()))
                     .collect(Collectors.toMap(
                             ppo -> ppo.getObjectEntity().getId(),
                             Function.identity()

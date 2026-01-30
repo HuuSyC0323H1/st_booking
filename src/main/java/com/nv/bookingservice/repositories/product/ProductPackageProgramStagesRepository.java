@@ -29,7 +29,16 @@ public interface ProductPackageProgramStagesRepository extends JpaRepository<Pro
 
     @Query("""
        SELECT p.id FROM ProductPackageProgramStages p where p.productPackageId = :packageId
-           
     """)
     List<Long> findStageIdsByPackageId(Long packageId);
+
+    @Query("""
+    SELECT DISTINCT ppps
+    FROM ProductPackageProgramStages ppps
+        JOIN ProductPackageProgram ppp ON ppp.id = ppps.productPackageProgramId
+        LEFT JOIN FETCH ppps.dayTimeOfPackages dt
+    WHERE ppp.productId = :productId
+      AND ppp.productPackageId IN :packageIds
+    """)
+    List<ProductPackageProgramStages> findByProgramIdAndPackageStageId(Long productId, List<Long> packageIds);
 }

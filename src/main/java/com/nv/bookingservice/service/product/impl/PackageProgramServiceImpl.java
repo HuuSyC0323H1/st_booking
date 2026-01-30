@@ -197,18 +197,20 @@ public class PackageProgramServiceImpl implements PackageProgramService {
                 null,
                 applicationConfig.getToolUrl() + "/programs/edit/" + program.getId()
         );
-        Map<String, Object> data = new HashMap<>();
-        data.put("code", mailType);
-        data.put("serviceId", product.getId());
-        data.put("serviceName", product.getName());
-        data.put("langCode", "vi");
-        Map<String, Object> account = new HashMap<>();
-        account.put("uuid", merchant.getUuid());
-        data.put("accounts", List.of(account));
-        SentripNotifiMessage message = new SentripNotifiMessage();
-        message.setNotificationType("SERVICE");
-        message.setData(data);
-        notificationProducer.sendToQueue(message);
+        if (StringUtils.isNotBlank(mailType)) {
+            Map<String, Object> data = new HashMap<>();
+            data.put("code", mailType);
+            data.put("serviceId", product.getId());
+            data.put("serviceName", product.getName());
+            data.put("langCode", "vi");
+            Map<String, Object> account = new HashMap<>();
+            account.put("uuid", merchant.getUuid());
+            data.put("accounts", List.of(account));
+            SentripNotifiMessage message = new SentripNotifiMessage();
+            message.setNotificationType("SERVICE");
+            message.setData(data);
+            notificationProducer.sendToQueue(message);
+        }
     }
 
     private String getMailType(ProductPackageProgram program) {

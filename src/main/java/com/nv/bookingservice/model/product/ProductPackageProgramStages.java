@@ -37,7 +37,7 @@ public class ProductPackageProgramStages {
     @Builder.Default
     private List<ProductPackageProgramConfig> productPackageProgramConfigs = new ArrayList<>();
 
-    @OneToMany(mappedBy = "productPackageProgramStage", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(mappedBy = "productPackageProgramStage", fetch = FetchType.LAZY)
     @Builder.Default
     private List<DayTimeOfPackage> dayTimeOfPackages = new ArrayList<>();
 
