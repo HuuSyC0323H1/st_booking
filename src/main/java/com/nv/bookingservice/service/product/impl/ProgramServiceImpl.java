@@ -1402,22 +1402,19 @@ public class ProgramServiceImpl implements ProgramService {
     }
 
     @Override
-    public List<String> getPackageDay(Long programId, Long packageId, LocalDate programStart, LocalDate programEnd) {
-        List<Long> listStatus = List.of(0L);
+    public DayConfigView getPackageDay(Long programId, Long packageId, LocalDate programStart, LocalDate programEnd) {
+        DayConfigView view = new DayConfigView();
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+        List<Long> listStatus = List.of(0L); // Giả sử 0 là status cần check (hoặc status xoá tùy db của bạn)
         List<Long> listStage = productPackageProgramStagesRepository.findStageIdsByPackageId(packageId, listStatus);
 
-        if (ObjectUtils.isEmpty(listStage)) {
-            return new ArrayList<>();
-        }
-
         List<DayTimeOfPackage> dayTimeList = dayTimeOfPackageRepository.findDayTimeByStageIds(listStage);
-        Set<LocalDate> occupiedDates = new HashSet<>();
+        Set<LocalDate> configDates = new HashSet<>();
 
         for (DayTimeOfPackage item : dayTimeList) {
             ProductPackageProgramStages stage = item.getProductPackageProgramStage();
             if (stage != null && stage.getProductPackageProgram() != null) {
                 Long currentItemProgramId = stage.getProductPackageProgram().getId();
-
                 if (programId != null && programId.equals(currentItemProgramId)) {
                     continue;
                 }
@@ -1425,22 +1422,48 @@ public class ProgramServiceImpl implements ProgramService {
 
             LocalDate start = item.getStartDate();
             LocalDate end = item.getEndDate() != null ? item.getEndDate() : start;
+            addDatesToSet(configDates, start, end, programStart, programEnd);
+        }
 
-            if (start != null) {
-                start.datesUntil(end.plusDays(1)).forEach(date -> {
+        view.setDayConfigExcludeDates(convertSetToSortedList(configDates, formatter));
+        Long productId = productPackageRepository.findProductIdByPackageId(packageId);
+        Set<LocalDate> runDates = new HashSet<>();
+        if (productId != null) {
+            List<ProductPackageProgram> runningPrograms = productPackageProgramRepository
+                    .findByProductIdAndStatus(productId, 2);
 
-                    if (programStart != null && programEnd != null) {
-                        if (!date.isBefore(programStart) && !date.isAfter(programEnd)) {
-                            occupiedDates.add(date);
-                        }
-                    } else {
-                        occupiedDates.add(date);
-                    }
-                });
+            for (ProductPackageProgram program : runningPrograms) {
+                if (programId != null && programId.equals(program.getId())) {
+                    continue;
+                }
+                LocalDate pStart = program.getStartDate();
+                LocalDate pEnd = program.getEndDate() != null ? program.getEndDate() : pStart;
+
+                addDatesToSet(runDates, pStart, pEnd, programStart, programEnd);
             }
         }
-        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-        return occupiedDates.stream()
+
+        view.setDayRunExcludeDates(convertSetToSortedList(runDates, formatter));
+
+        return view;
+    }
+
+    private void addDatesToSet(Set<LocalDate> dateSet, LocalDate start, LocalDate end, LocalDate limitStart, LocalDate limitEnd) {
+        if (start != null && end != null && !start.isAfter(end)) {
+            start.datesUntil(end.plusDays(1)).forEach(date -> {
+                if (limitStart != null && limitEnd != null) {
+                    if (!date.isBefore(limitStart) && !date.isAfter(limitEnd)) {
+                        dateSet.add(date);
+                    }
+                } else {
+                    dateSet.add(date);
+                }
+            });
+        }
+    }
+
+    private List<String> convertSetToSortedList(Set<LocalDate> dateSet, DateTimeFormatter formatter) {
+        return dateSet.stream()
                 .sorted()
                 .map(date -> date.format(formatter))
                 .collect(Collectors.toList());
