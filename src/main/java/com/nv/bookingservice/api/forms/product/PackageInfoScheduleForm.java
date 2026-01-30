@@ -20,7 +20,7 @@ public class PackageInfoScheduleForm {
     @JsonFormat(pattern = "HH:mm")
     private LocalTime hours;
 
-    private String idAddress;
+    private String addressId;
 
     private String address;
 
