@@ -232,7 +232,7 @@ public class ProgramServiceImpl implements ProgramService {
                 productPackageProgram.setStatus(2);
                 productPackageProgramRepository.save(productPackageProgram);
                 ProductElk productElk = productServiceElkRepository.findById(product.getId()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
-                if (!productPackageProgram.getStartDate().isAfter(today) && (productPackageProgram.getEndDate() == null || !productPackageProgram.getEndDate().isBefore(today))) {
+                if (productPackageProgram.getEndDate() == null || !productPackageProgram.getEndDate().isBefore(today)) {
                     productElk.setRun(1);
                     productServiceElkRepository.save(productElk);
                 }
@@ -281,7 +281,7 @@ public class ProgramServiceImpl implements ProgramService {
         List<DayTimeOfPackageForm> sortedList = new ArrayList<>(list);
         sortedList.sort(Comparator.comparing(DayTimeOfPackageForm::getStartDate));
         for (int i = 0; i < sortedList.size(); i++) {
-            DayTimeOfPackageForm current = sortedList.get(i); // Lấy từ sortedList
+            DayTimeOfPackageForm current = sortedList.get(i);
             LocalDate currentStart = current.getStartDate();
             LocalDate currentEnd = normalizeEndDate(current);
             if (currentStart.isAfter(currentEnd)) {
@@ -695,8 +695,9 @@ public class ProgramServiceImpl implements ProgramService {
                 LocalDate today = LocalDate.now();
                 productPackageProgramRepository.save(program);
                 packageProgramServiceImpl.sendNotificationSubmitForApproval(program.getProduct(), program, null);
-                ProductElk productElk = productServiceElkRepository.findById(program.getProductId()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
-                if (!program.getStartDate().isAfter(today) && (program.getEndDate() == null || !program.getEndDate().isBefore(today))) {
+                ProductElk productElk = productServiceElkRepository.findById(program.getProductId())
+                        .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
+                if (program.getEndDate() == null || !program.getEndDate().isBefore(today)) {
                     productElk.setRun(1);
                     productServiceElkRepository.save(productElk);
                 }
@@ -1393,19 +1394,6 @@ public class ProgramServiceImpl implements ProgramService {
                 productPackageProgramRepository.saveAll(expiredPrograms);
                 log.info("Updated {} expired programs.", expiredPrograms.size());
             }
-
-            List<ProductPackageProgram> startingPrograms = productPackageProgramRepository.findStartingPrograms(today, 2);
-
-            if (!startingPrograms.isEmpty()) {
-                log.info("Found {} programs starting today.", startingPrograms.size());
-                for (ProductPackageProgram program : startingPrograms) {
-                    if (program.getProductId() != null) {
-                        affectedProductIds.add(program.getProductId());
-                    }
-                }
-            }
-            productPackageProgramRepository.saveAll(expiredPrograms);
-            log.info("Scheduled task completed: Updated {} expired programs.", expiredPrograms.size());
             if (affectedProductIds.isEmpty()) return;
             for (Long productId : affectedProductIds) {
                 boolean hasActiveProgram = productPackageProgramRepository.existsActualRunningProgram(productId, 2, today);
@@ -1421,8 +1409,6 @@ public class ProgramServiceImpl implements ProgramService {
             }
         } catch (Exception e) {
             log.error("Error during scheduled update of expired programs: {}", e.getMessage(), e);
-
-
         }
     }
 }
