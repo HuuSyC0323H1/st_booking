@@ -28,9 +28,12 @@ public interface ProductPackageProgramStagesRepository extends JpaRepository<Pro
     void deleteByProductPackageProgramStageIdIn(List<Long> stagesToDelete);
 
     @Query("""
-       SELECT p.id FROM ProductPackageProgramStages p where p.productPackageId = :packageId
-    """)
-    List<Long> findStageIdsByPackageId(Long packageId);
+   SELECT p.id 
+   FROM ProductPackageProgramStages p 
+   WHERE p.productPackageId = :packageId
+   AND (:excludeIds IS NULL OR p.id NOT IN :excludeIds)
+""")
+    List<Long> findStageIdsByPackageId( Long packageId, List<Long> excludeIds);
 
     @Query("""
     SELECT DISTINCT ppps

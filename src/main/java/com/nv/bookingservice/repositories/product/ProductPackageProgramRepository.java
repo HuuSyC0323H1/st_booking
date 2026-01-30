@@ -1,7 +1,9 @@
 package com.nv.bookingservice.repositories.product;
 
+import com.nv.bookingservice.infrastructure.constants.Message;
 import com.nv.bookingservice.model.product.DayTimeOfPackage;
 import com.nv.bookingservice.model.product.ProductPackageProgram;
+import jakarta.validation.constraints.NotNull;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -127,5 +129,23 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
             @Param("today") LocalDate today
     );
 
+    @Query("""
+        SELECT p 
+        FROM ProductPackageProgram p 
+        WHERE p.startDate = :today 
+          AND p.status = :activeStatus
+    """)
+    List<ProductPackageProgram> findStartingPrograms(@Param("today") LocalDate today, @Param("activeStatus") Integer activeStatus);
+
+    List<ProductPackageProgram> findByProductIdAndStatusNot(Long productId, int i);
+
+    @Query("""
+        SELECT CASE WHEN COUNT(p) > 0 THEN TRUE ELSE FALSE END
+        FROM ProductPackageProgram p
+        WHERE p.startDate = :startDate
+            AND p.status=2
+            AND p.productId = :productId
+    """)
+    Boolean checkStartDate( LocalDate startDate, Long productId);
     List<ProductPackageProgram> findAllByProductId(Long productId);
 }

@@ -684,6 +684,10 @@ public class ProgramServiceImpl implements ProgramService {
             Integer typeRole = SecurityUtils.getTypeRole();
             ProductPackageProgram program = productPackageProgramRepository.findById(form.getProgramId())
                     .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_PACKAGE_PROGRAM_NOT_FOUND));
+            Boolean checkStartDate = productPackageProgramRepository.checkStartDate(form.getStartDate(), form.getProductId());
+            if(Boolean.FALSE.equals(checkStartDate)){
+                throw new NVException(ErrorCode.START_DATE_CONFLICT);
+            }
             Integer oldStatus = program.getStatus();
             LocalDateTime now = LocalDateTime.now();
             updateProgramInfo(program, form, now);
@@ -1399,7 +1403,8 @@ public class ProgramServiceImpl implements ProgramService {
 
     @Override
     public List<String> getPackageDay(Long programId, Long packageId, LocalDate programStart, LocalDate programEnd) {
-        List<Long> listStage = productPackageProgramStagesRepository.findStageIdsByPackageId(packageId);
+        List<Long> listStatus = List.of(0);
+        List<Long> listStage = productPackageProgramStagesRepository.findStageIdsByPackageId(packageId, listStatus);
 
         if (ObjectUtils.isEmpty(listStage)) {
             return new ArrayList<>();
