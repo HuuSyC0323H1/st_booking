@@ -51,4 +51,7 @@ public interface DayTimeOfPackageRepository extends JpaRepository<DayTimeOfPacka
     @Modifying
     @Query("DELETE FROM DayTimeOfPackage e WHERE e.id IN :idToDelete")
     void deleteByIdIn(List<Long> idToDelete);
+
+    @Query("SELECT d FROM DayTimeOfPackage d WHERE d.productPackageProgramStageId IN :stageIds")
+    List<DayTimeOfPackage> findDayTimeByStageIds(@Param("stageIds") List<Long> stageIds);
 }

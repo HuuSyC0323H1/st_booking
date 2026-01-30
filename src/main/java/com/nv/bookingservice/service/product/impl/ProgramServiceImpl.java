@@ -150,7 +150,6 @@ public class ProgramServiceImpl implements ProgramService {
                             productPackageProgramStage.setProductPackageProgram(productPackageProgram);
                             if (allDayTimesInPackage.size() > 1) {
                                 validateNoOverlappingDates(allDayTimesInPackage, programFormCreate.getStartDate(), programFormCreate.getEndDate());
-
                             }
                             if (tPp.getDayTimeOfPackageForms() != null) {
                                 boolean filterDayTime = tPp.getDayTimeOfPackageForms().stream().anyMatch(filter -> filter.getHours() != null);
@@ -290,12 +289,6 @@ public class ProgramServiceImpl implements ProgramService {
             }
             if (currentStart.isBefore(startDate) || currentEnd.isAfter(endDate)) {
                 throw new NVException(ErrorCode.PACKAGE_DATE_OUT_OF_RANGE);
-            }
-            if (i < sortedList.size() - 1) {
-                DayTimeOfPackageForm next = sortedList.get(i + 1);
-                if (isOverlap(current, next)) {
-                    throw new NVException(ErrorCode.PACKAGE_DATE_OVERLAP);
-                }
             }
         }
     }
@@ -671,6 +664,11 @@ public class ProgramServiceImpl implements ProgramService {
             Integer oldStatus = program.getStatus();
             LocalDateTime now = LocalDateTime.now();
             updateProgramInfo(program, form, now);
+            Set<Long> currentPackageIds = form.getProgramForms().stream()
+                    .filter(Objects::nonNull)
+                    .map(ProgramForm::getPackageId) // Lấy packageId từ ProgramForm
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toSet());
             boolean isChanged = hasProgramChanged(program, form);
             List<Long> stageIds = form.getProgramForms().stream()
                     .flatMap(p -> p.getProductPackageProgramForms().stream())
@@ -1331,6 +1329,43 @@ public class ProgramServiceImpl implements ProgramService {
             log.error(e.getMessage(), e);
             throw new NVException(ErrorCode.ERROR_DELETE_PROGRAM);
         }
+    }
+
+    @Override
+    public List<String> getPackageDay(Long packageId) {
+        // 1. Lấy danh sách Stage IDs (Code cũ của bạn)
+        List<Long> listStage = productPackageProgramStagesRepository.findStageIdsByPackageId(packageId);
+
+        // Kiểm tra rỗng
+        if (listStage == null || listStage.isEmpty()) {
+            return new ArrayList<>();
+        }
+
+        // 2. Lấy danh sách các khoảng thời gian từ DB
+        List<DayTimeOfPackage> dayTimeList = dayTimeOfPackageRepository.findDayTimeByStageIds(listStage);
+
+        // 3. Dùng Set để tránh trùng lặp ngày giữa các khoảng
+        Set<LocalDate> uniqueDates = new HashSet<>();
+
+        for (DayTimeOfPackage item : dayTimeList) {
+            LocalDate start = item.getStartDate();
+            // Nếu end_date null thì coi như gói chỉ chạy 1 ngày (start == end)
+            LocalDate end = item.getEndDate() != null ? item.getEndDate() : start;
+
+            if (start != null) {
+                // Hàm datesUntil chạy từ start (inclusive) đến end (exclusive)
+                // Vì vậy cần .plusDays(1) để lấy cả ngày cuối cùng
+                start.datesUntil(end.plusDays(1)).forEach(uniqueDates::add);
+            }
+        }
+
+        // 4. Sắp xếp lại và Format thành String (dd-MM-yyyy hoặc yyyy-MM-dd)
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+        return uniqueDates.stream()
+                .sorted() // Sắp xếp ngày tăng dần
+                .map(date -> date.format(formatter)) // Convert sang String
+                .collect(Collectors.toList());
     }
 
 

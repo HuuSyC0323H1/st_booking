@@ -28,4 +28,6 @@ public interface ProgramService {
     ProductInfoViews getProgramOptionDetail(Long productId);
 
     void deleteProgram(Long id);
+
+    List<String> getPackageDay(Long packageId);
 }

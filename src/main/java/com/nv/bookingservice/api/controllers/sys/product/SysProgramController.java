@@ -79,4 +79,9 @@ public class SysProgramController {
         programService.deleteProgram(id);
         return new ResponseObject(true);
     }
+
+    @GetMapping("/package-day")
+    public ResponseObject getPackageDayTime(@RequestParam(value = "packageId") Long packageId) {
+        return new ResponseObject(programService.getPackageDay(packageId));
+    }
 }
