@@ -1332,42 +1332,48 @@ public class ProgramServiceImpl implements ProgramService {
     }
 
     @Override
-    public List<String> getPackageDay(Long packageId) {
-        // 1. Lấy danh sách Stage IDs (Code cũ của bạn)
+    public List<String> getPackageDay(Long programId, Long packageId, LocalDate programStart, LocalDate programEnd) {
         List<Long> listStage = productPackageProgramStagesRepository.findStageIdsByPackageId(packageId);
 
-        // Kiểm tra rỗng
-        if (listStage == null || listStage.isEmpty()) {
+        if (ObjectUtils.isEmpty(listStage)) {
             return new ArrayList<>();
         }
 
-        // 2. Lấy danh sách các khoảng thời gian từ DB
         List<DayTimeOfPackage> dayTimeList = dayTimeOfPackageRepository.findDayTimeByStageIds(listStage);
-
-        // 3. Dùng Set để tránh trùng lặp ngày giữa các khoảng
-        Set<LocalDate> uniqueDates = new HashSet<>();
+        Set<LocalDate> occupiedDates = new HashSet<>();
 
         for (DayTimeOfPackage item : dayTimeList) {
+            ProductPackageProgramStages stage = item.getProductPackageProgramStage();
+            if (stage != null && stage.getProductPackageProgram() != null) {
+                Long currentItemProgramId = stage.getProductPackageProgram().getId();
+
+                if (programId != null && programId.equals(currentItemProgramId)) {
+                    continue;
+                }
+            }
+
             LocalDate start = item.getStartDate();
-            // Nếu end_date null thì coi như gói chỉ chạy 1 ngày (start == end)
             LocalDate end = item.getEndDate() != null ? item.getEndDate() : start;
 
             if (start != null) {
-                // Hàm datesUntil chạy từ start (inclusive) đến end (exclusive)
-                // Vì vậy cần .plusDays(1) để lấy cả ngày cuối cùng
-                start.datesUntil(end.plusDays(1)).forEach(uniqueDates::add);
+                start.datesUntil(end.plusDays(1)).forEach(date -> {
+
+                    if (programStart != null && programEnd != null) {
+                        if (!date.isBefore(programStart) && !date.isAfter(programEnd)) {
+                            occupiedDates.add(date);
+                        }
+                    } else {
+                        occupiedDates.add(date);
+                    }
+                });
             }
         }
-
-        // 4. Sắp xếp lại và Format thành String (dd-MM-yyyy hoặc yyyy-MM-dd)
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-
-        return uniqueDates.stream()
-                .sorted() // Sắp xếp ngày tăng dần
-                .map(date -> date.format(formatter)) // Convert sang String
+        return occupiedDates.stream()
+                .sorted()
+                .map(date -> date.format(formatter))
                 .collect(Collectors.toList());
     }
-
 
     @Scheduled(cron = "${expired.schedule}")
     public void scheduledUpdateExpiredPrograms() {

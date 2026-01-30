@@ -81,7 +81,10 @@ public class SysProgramController {
     }
 
     @GetMapping("/package-day")
-    public ResponseObject getPackageDayTime(@RequestParam(value = "packageId") Long packageId) {
-        return new ResponseObject(programService.getPackageDay(packageId));
+    public ResponseObject getPackageDayTime(@RequestParam(value = "programId", required = false) Long programId,
+                                            @RequestParam(value = "packageId") Long packageId,
+                                            @RequestParam(value = "startDate", required = false) LocalDate startDate,
+                                            @RequestParam(value = "endDate", required = false) LocalDate endDate) {
+        return new ResponseObject(programService.getPackageDay(programId, packageId, startDate, endDate));
     }
 }

@@ -29,6 +29,7 @@ public interface ProductPackageProgramStagesRepository extends JpaRepository<Pro
 
     @Query("""
        SELECT p.id FROM ProductPackageProgramStages p where p.productPackageId = :packageId
+           
     """)
     List<Long> findStageIdsByPackageId(Long packageId);
 }
