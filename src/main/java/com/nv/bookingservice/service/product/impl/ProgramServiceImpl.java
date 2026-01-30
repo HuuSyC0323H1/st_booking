@@ -1403,7 +1403,7 @@ public class ProgramServiceImpl implements ProgramService {
 
     @Override
     public List<String> getPackageDay(Long programId, Long packageId, LocalDate programStart, LocalDate programEnd) {
-        List<Long> listStatus = List.of(0);
+        List<Long> listStatus = List.of(0L);
         List<Long> listStage = productPackageProgramStagesRepository.findStageIdsByPackageId(packageId, listStatus);
 
         if (ObjectUtils.isEmpty(listStage)) {
