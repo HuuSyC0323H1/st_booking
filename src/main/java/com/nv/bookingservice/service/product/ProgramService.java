@@ -29,5 +29,5 @@ public interface ProgramService {
 
     void deleteProgram(Long id);
 
-    List<String> getPackageDay(Long packageId);
+    List<String> getPackageDay(Long programId, Long packageId, LocalDate startDate, LocalDate endDate);
 }
