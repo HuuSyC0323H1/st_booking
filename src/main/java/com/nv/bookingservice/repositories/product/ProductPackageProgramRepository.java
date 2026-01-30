@@ -142,4 +142,6 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
           AND p.status = :activeStatus
     """)
     List<ProductPackageProgram> findStartingPrograms(@Param("today") LocalDate today, @Param("activeStatus") Integer activeStatus);
+
+    List<ProductPackageProgram> findByProductIdAndStatusNot(Long productId, int i);
 }
