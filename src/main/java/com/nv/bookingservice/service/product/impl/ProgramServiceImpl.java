@@ -93,7 +93,6 @@ public class ProgramServiceImpl implements ProgramService {
     public Boolean createProgram(ProgramFormCreate programFormCreate, HttpServletRequest request) {
         LocalDateTime now = LocalDateTime.now();
         Product product = productRepository.findById(programFormCreate.getProductId()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
-        productRepository.save(product);
         List<ProgramForm> programForms = programFormCreate.getProgramForms();
         List<Long> packageIds = programForms.stream().map(ProgramForm::getPackageId).toList();
         List<ProductPackage> productPackages = productPackageRepository.findAllById(packageIds);
@@ -101,6 +100,9 @@ public class ProgramServiceImpl implements ProgramService {
             throw new NVException(ErrorCode.PACKAGE_NOT_FOUND);
         }
         Map<Long, ProductPackage> packageMap = productPackages.stream().collect(Collectors.toMap(ProductPackage::getId, pp -> pp));
+
+        Map<Long, List<DayTimeOfPackage>> map = mapDataDayTimeByPackageId(programFormCreate, packageIds);
+
         ProductPackageProgram productPackageProgram = new ProductPackageProgram();
         productPackageProgram.setCreatedBy(programFormCreate.getCreatedBy());
         productPackageProgram.setCreatedAt(now);
@@ -134,6 +136,9 @@ public class ProgramServiceImpl implements ProgramService {
                         }
                     }
                 }
+
+                overLoadWithMoreProgram(map, allDayTimesInPackage, programForm);
+
                 try {
                     if (programForm.getProductPackageProgramForms() != null && !programForm.getProductPackageProgramForms().isEmpty()) {
                         List<ProductPackageProgramStages> productPackageProgramStageList = programForm.getProductPackageProgramForms().stream().map(tPp -> {
@@ -290,7 +295,25 @@ public class ProgramServiceImpl implements ProgramService {
             if (currentStart.isBefore(startDate) || currentEnd.isAfter(endDate)) {
                 throw new NVException(ErrorCode.PACKAGE_DATE_OUT_OF_RANGE);
             }
+            if (i < sortedList.size() - 1) {
+                DayTimeOfPackageForm next = sortedList.get(i + 1);
+                if (isOverlapNew(current.getStartDate(), current.getEndDate(), next.getStartDate(), next.getEndDate())) {
+                    throw new NVException(ErrorCode.PACKAGE_DATE_OVERLAP);
+                }
+                boolean checkOverLoadHour = current.getHours().stream().anyMatch(hour -> next.getHours().contains(hour));
+                if (checkOverLoadHour) {
+                    throw new NVException(ErrorCode.TIME_DUPLICATE_IN_PACKAGE_OF_PROGRAM);
+                }
+            }
         }
+    }
+
+    private boolean isOverlapNew(LocalDate a, LocalDate b, LocalDate c, LocalDate d) {
+        LocalDate aEnd = b != null ? b : a;
+
+        LocalDate bEnd = d != null ? d : c;
+
+        return !aEnd.isBefore(c) && !bEnd.isBefore(a);
     }
 
     private boolean isOverlap(DayTimeOfPackageForm a, DayTimeOfPackageForm b) {
@@ -675,6 +698,10 @@ public class ProgramServiceImpl implements ProgramService {
                     .map(ProductPackageProgramForm::getId)
                     .filter(Objects::nonNull)
                     .toList();
+
+            List<Long> packageIds = form.getProgramForms().stream().map(ProgramForm::getPackageId).toList();
+            Map<Long, List<DayTimeOfPackage>> map = mapDataDayTimeByPackageId(form, packageIds);
+
             List<DayTimeOfPackageForm> allDayTimesInPackage = form.getProgramForms().stream()
                     .flatMap(pf -> pf.getProductPackageProgramForms() != null ? pf.getProductPackageProgramForms().stream() : Stream.empty())
                     .flatMap(ppf -> ppf.getDayTimeOfPackageForms() != null ? ppf.getDayTimeOfPackageForms().stream() : Stream.empty())
@@ -686,7 +713,7 @@ public class ProgramServiceImpl implements ProgramService {
             Map<Long, ProductPackageProgramStages> stageMap =
                     loadStages(stageIds);
 
-            processProgramForms(form, program, stageMap, now, stageIds, typeRole);
+            processProgramForms(form, program, stageMap, now, stageIds, typeRole, map, allDayTimesInPackage);
 
             //Nếu là admin nội bộ thì duyệt luôn
             if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole) && form.getStatus() != 0) {
@@ -737,6 +764,26 @@ public class ProgramServiceImpl implements ProgramService {
 
     }
 
+    private Map<Long, List<DayTimeOfPackage>> mapDataDayTimeByPackageId(ProgramFormCreate form, List<Long> packageIds) {
+        List<ProductPackageProgram> productPackagePrograms = productPackageProgramRepository.findAllByProductId((form.getProductId()));
+        boolean checkOverloadTimeProductProgram = productPackagePrograms.stream()
+                .anyMatch(ppp -> form.getStartDate().isAfter(ppp.getStartDate())
+                        && form.getEndDate().isBefore(ppp.getEndDate())
+                );
+        if (Boolean.TRUE.equals(checkOverloadTimeProductProgram)) throw new NVException(ErrorCode.PACKAGE_PROGRAM_DATE_OVERLAP);
+
+        List<ProductPackageProgramStages> productPackageProgramStages = productPackageProgramStagesRepository.findByProgramIdAndPackageStageId(form.getProductId(), packageIds);
+        return productPackageProgramStages.stream()
+                        .flatMap(stage ->
+                                stage.getDayTimeOfPackages().stream()
+                                        .map(d -> Map.entry(stage.getProductPackageId(), d))
+                        )
+                        .collect(Collectors.groupingBy(
+                                Map.Entry::getKey,
+                                Collectors.mapping(Map.Entry::getValue, Collectors.toList())
+                        ));
+    }
+
     private void updateProgramInfo(ProductPackageProgram program, ProgramFormCreate form, LocalDateTime now) {
         program.setStartDate(form.getStartDate());
         program.setEndDate(form.getEndDate());
@@ -763,7 +810,7 @@ public class ProgramServiceImpl implements ProgramService {
     }
 
     private void processProgramForms(ProgramFormCreate form, ProductPackageProgram program, Map<Long, ProductPackageProgramStages> stageMap,
-                                     LocalDateTime now, List<Long> stageIds, Integer typeRole) {
+                                     LocalDateTime now, List<Long> stageIds, Integer typeRole, Map<Long, List<DayTimeOfPackage>> map, List<DayTimeOfPackageForm> allDayTimesInPackage) {
         try {
             List<Long> formStageIds = form.getProgramForms().stream()
                     .filter(Objects::nonNull)
@@ -798,6 +845,7 @@ public class ProgramServiceImpl implements ProgramService {
             List<ProductPackageProgramConfig> newConfigs = new ArrayList<>();
 
             for (var data : form.getProgramForms()) {
+                overLoadWithMoreProgram(map, allDayTimesInPackage, data);
                 for (var f : data.getProductPackageProgramForms()) {
 
                     ProductPackageProgramStages stage =
@@ -819,6 +867,23 @@ public class ProgramServiceImpl implements ProgramService {
         }catch (Exception e){
             log.error(e.getMessage());
             throw new NVException(e.getMessage());
+        }
+    }
+
+    private void overLoadWithMoreProgram(Map<Long, List<DayTimeOfPackage>> map, List<DayTimeOfPackageForm> allDayTimesInPackage, ProgramForm pf) {
+        List<DayTimeOfPackage> oldList = map.getOrDefault(pf.getPackageId(), List.of());
+        for (DayTimeOfPackageForm newDt : allDayTimesInPackage) {
+            boolean overlap = oldList.stream().anyMatch(oldDt ->
+                    isOverlapNew(newDt.getStartDate(), newDt.getEndDate(), oldDt.getStartDate(), oldDt.getEndDate())
+            );
+            if (overlap) {
+                throw new IllegalArgumentException(
+                        String.format(
+                                "DayTime bị trùng: NEW [%s - %s]",
+                                newDt.getStartDate(), newDt.getEndDate()
+                        )
+                );
+            }
         }
     }
 
