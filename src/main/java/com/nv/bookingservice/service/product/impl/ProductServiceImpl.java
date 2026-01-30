@@ -414,8 +414,8 @@ public class ProductServiceImpl implements ProductService {
                                             info.setProductGroupPackageSchedule(group);
                                             info.setCreatedAt(now);
                                             info.setCreatedBy(request.getCreatedBy());
-                                            if (org.apache.commons.lang3.StringUtils.isNotBlank(infoForm.getIdAddress())) {
-                                                info.setIdAddress(infoForm.getIdAddress());
+                                            if (org.apache.commons.lang3.StringUtils.isNotBlank(infoForm.getAddressId())) {
+                                                info.setIdAddress(infoForm.getAddressId());
                                             } else {
                                                 info.setIdAddress(null);
                                             }
@@ -1018,8 +1018,8 @@ public class ProductServiceImpl implements ProductService {
                 info.setUpdatedBy(request.getCreatedBy());
             }
             modelMapper.map(infoForm, info);
-            if (infoForm.getIdAddress() != null && !infoForm.getIdAddress().trim().isEmpty()) {
-                info.setIdAddress(infoForm.getIdAddress());
+            if (infoForm.getAddressId() != null && !infoForm.getAddressId().trim().isEmpty()) {
+                info.setIdAddress(infoForm.getAddressId());
             } else {
                 info.setIdAddress(null);
             }
