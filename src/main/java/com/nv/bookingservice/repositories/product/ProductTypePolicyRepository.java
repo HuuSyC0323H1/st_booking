@@ -9,5 +9,5 @@ import java.util.List;
 @Repository
 public interface ProductTypePolicyRepository extends JpaRepository<ProductTypePolicy, Long> {
 
-    List<ProductTypePolicy> getProductTypePoliciesByProductTypeId(Long id);
+    List<ProductTypePolicy> getProductTypePoliciesByProductTypeIdOrderByOrderAsc(Long id);
 }

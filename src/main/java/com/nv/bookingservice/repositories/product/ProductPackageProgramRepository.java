@@ -148,7 +148,6 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
             AND p.productId = :productId
     """)
     Boolean checkStartDate( LocalDate startDate, Long productId);
-    List<ProductPackageProgram> findAllByProductId(Long productId);
 
     List<ProductPackageProgram> findByProductIdAndStatus(Long productId, int i);
     List<ProductPackageProgram> findByProductIdAndStatusIn(Long productId, Collection<Integer> statuses);
