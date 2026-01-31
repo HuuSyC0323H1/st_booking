@@ -769,23 +769,31 @@ public class ProgramServiceImpl implements ProgramService {
     }
 
     private Map<Long, List<DayTimeOfPackage>> mapDataDayTimeByPackageId(ProgramFormCreate form, List<Long> packageIds) {
-        List<ProductPackageProgram> productPackagePrograms = productPackageProgramRepository.findAllByProductId((form.getProductId()));
-        boolean checkOverloadTimeProductProgram = productPackagePrograms.stream()
-                .anyMatch(ppp -> form.getStartDate().isAfter(ppp.getStartDate())
-                        && form.getEndDate().isBefore(ppp.getEndDate())
-                );
-        if (Boolean.TRUE.equals(checkOverloadTimeProductProgram)) throw new NVException(ErrorCode.PACKAGE_PROGRAM_DATE_OVERLAP);
+        List<Integer> activeStatuses = List.of(1, 2, 3, 4);
+        List<ProductPackageProgram> activePrograms = productPackageProgramRepository
+                .findByProductIdAndStatusIn(form.getProductId(), activeStatuses);
+        boolean isProgramDateOverlap = activePrograms.stream()
+                .anyMatch(ppp -> {
+                    LocalDate pStart = ppp.getStartDate();
+                    LocalDate pEnd = ppp.getEndDate() != null ? ppp.getEndDate() : pStart;
 
-        List<ProductPackageProgramStages> productPackageProgramStages = productPackageProgramStagesRepository.findByProgramIdAndPackageStageId(form.getProductId(), packageIds);
-        return productPackageProgramStages.stream()
-                        .flatMap(stage ->
-                                stage.getDayTimeOfPackages().stream()
-                                        .map(d -> Map.entry(stage.getProductPackageId(), d))
-                        )
-                        .collect(Collectors.groupingBy(
-                                Map.Entry::getKey,
-                                Collectors.mapping(Map.Entry::getValue, Collectors.toList())
-                        ));
+                    return !form.getStartDate().isAfter(pEnd) && !form.getEndDate().isBefore(pStart);
+                });
+
+        if (isProgramDateOverlap) {
+            throw new NVException(ErrorCode.PACKAGE_PROGRAM_DATE_OVERLAP);
+        }
+        return activePrograms.stream()
+                .flatMap(program -> program.getProductPackageProgramStageList().stream()) // Lấy Stages
+                .filter(stage -> packageIds.contains(stage.getProductPackageId()))         // Chỉ lấy PackageId có trong form
+                .flatMap(stage ->
+                        stage.getDayTimeOfPackages().stream()
+                                .map(d -> Map.entry(stage.getProductPackageId(), d)) // Map <PackageId, DayTime>
+                )
+                .collect(Collectors.groupingBy(
+                        Map.Entry::getKey,
+                        Collectors.mapping(Map.Entry::getValue, Collectors.toList())
+                ));
     }
 
     private void updateProgramInfo(ProductPackageProgram program, ProgramFormCreate form, LocalDateTime now) {

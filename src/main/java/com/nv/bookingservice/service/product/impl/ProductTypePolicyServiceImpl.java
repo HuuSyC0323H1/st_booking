@@ -17,7 +17,7 @@ public class ProductTypePolicyServiceImpl implements ProductTypePolicyService {
 
     @Override
     public List<ProductTypePolicyView> getProductTypePolicies(Long id) {
-        return policyRepository.getProductTypePoliciesByProductTypeId(id)
+        return policyRepository.getProductTypePoliciesByProductTypeIdOrderByOrderAsc(id)
                 .stream()
                 .map(p -> ProductTypePolicyView.builder()
                         .id(p.getId())

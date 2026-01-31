@@ -40,4 +40,7 @@ public class ProductTypePolicy {
 
     @Column(name = "updated_by", length = 50)
     private String updatedBy;
+
+    @Column(name = "order")
+    private Integer order;
 }
