@@ -80,36 +80,45 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     Page<Product> searchRandom(Pageable pageable);
 
     @Query("""
-            SELECT DISTINCT p
-            FROM Product p
-            LEFT JOIN ProductType pt ON pt.id = p.productTypeId
-            LEFT JOIN ProductTypeLogic ptl ON ptl.id = pt.productTypeLogicId
-            WHERE
-            (
-                :keyword IS NULL
-                OR (
-                    LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                    OR LOWER(p.code) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                    OR (
-                        :merchantUuids IS NOT NULL
-                        AND p.createdBy IN :merchantUuids
-                    )
-                )
-            )
-            AND (:status IS NULL OR p.status IN :status)
-            AND p.status <> 4
-            AND (
-                (:startDate IS NULL OR p.createdAt >= :startDate)
-                AND (:endDate IS NULL OR p.createdAt <= :endDate)
-            )
-            AND (:code IS NULL OR LOWER(pt.code) IN :code)
-            AND (:type IS NULL OR LOWER(ptl.type) = LOWER(:type))
-            AND
-            (
-            (:uuidAccount IS NULL AND p.status <> 0)   OR
-                (:uuidAccount IS NOT NULL AND p.createdBy = :uuidAccount)
-            )
-            """)
+SELECT DISTINCT p
+FROM Product p
+LEFT JOIN ProductType pt ON pt.id = p.productTypeId
+LEFT JOIN ProductTypeLogic ptl ON ptl.id = pt.productTypeLogicId
+WHERE
+(
+    :keyword IS NULL
+    OR (
+        LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
+        OR LOWER(p.code) LIKE LOWER(CONCAT('%', :keyword, '%'))
+        OR (
+            :merchantUuids IS NOT NULL
+            AND p.createdBy IN :merchantUuids
+        )
+    )
+)
+AND (:status IS NULL OR p.status IN :status)
+AND p.status <> 4
+AND (
+    (:startDate IS NULL OR p.createdAt >= :startDate)
+    AND (:endDate IS NULL OR p.createdAt <= :endDate)
+)
+AND (:code IS NULL OR LOWER(pt.code) IN :code)
+AND (:type IS NULL OR LOWER(ptl.type) = LOWER(:type))
+AND
+(
+    (
+        :isAdmin = false
+        AND p.createdBy = :uuidAccount
+    )
+    OR
+    (
+        :isAdmin = true
+        AND
+        (
+            p.status <> 0  OR p.createdBy = :uuidAccount  )
+    )
+)
+""")
     Page<Product> searchProductTool(
             @Param("keyword") String keyword,
             @Param("startDate") LocalDateTime startDate,
@@ -118,9 +127,11 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             @Param("code") List<String> code,
             @Param("type") String type,
             @Param("uuidAccount") String uuidAccount,
+            @Param("isAdmin") boolean isAdmin,
             @Param("merchantUuids") List<String> merchantUuids,
             Pageable pageable
     );
+
 
 
     @Query("""

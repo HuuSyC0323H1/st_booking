@@ -1452,9 +1452,6 @@ public class ProductServiceImpl implements ProductService {
         String uuidAccount = SecurityUtils.getUuidKeycloak();
         Integer typeRole = SecurityUtils.getTypeRole();
         boolean isAdmin = Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole);
-        if (isAdmin) {
-            uuidAccount = null;
-        }
         List<String> merchantUuids = null;
         if (isAdmin && StringUtils.isNotBlank(keyword)) {
             MerchantSearchData merchantData =
@@ -1496,6 +1493,7 @@ public class ProductServiceImpl implements ProductService {
                 code,
                 type,
                 uuidAccount,
+                isAdmin,
                 merchantUuids,
                 sortedPageable
         );
