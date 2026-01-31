@@ -685,7 +685,7 @@ public class ProgramServiceImpl implements ProgramService {
             ProductPackageProgram program = productPackageProgramRepository.findById(form.getProgramId())
                     .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_PACKAGE_PROGRAM_NOT_FOUND));
             Boolean checkStartDate = productPackageProgramRepository.checkStartDate(form.getStartDate(), form.getProductId());
-            if(Boolean.FALSE.equals(checkStartDate)){
+            if(Boolean.TRUE.equals(checkStartDate)){
                 throw new NVException(ErrorCode.START_DATE_CONFLICT);
             }
             Integer oldStatus = program.getStatus();
