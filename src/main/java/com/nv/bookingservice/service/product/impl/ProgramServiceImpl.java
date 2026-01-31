@@ -301,7 +301,7 @@ public class ProgramServiceImpl implements ProgramService {
                     throw new NVException(ErrorCode.PACKAGE_DATE_OVERLAP);
                 }
                 boolean checkOverLoadHour = current.getHours().stream().anyMatch(hour -> next.getHours().contains(hour));
-                if (checkOverLoadHour) {
+                if (current.getStartDate().isEqual(next.getStartDate()) && checkOverLoadHour ) {
                     throw new NVException(ErrorCode.TIME_DUPLICATE_IN_PACKAGE_OF_PROGRAM);
                 }
             }
