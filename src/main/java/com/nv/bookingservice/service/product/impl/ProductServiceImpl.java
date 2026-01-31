@@ -1499,15 +1499,7 @@ public class ProductServiceImpl implements ProductService {
                 merchantUuids,
                 sortedPageable
         );
-        List<Product> filtered = productPage.getContent().stream()
-                .filter(p -> !Objects.equals(p.getStatus(), ProductStatus.DELETED.getStatus()))
-                .filter(p -> {
-                    if (!Objects.equals(p.getStatus(), ProductStatus.DRAFT.getStatus())) {
-                        return true;
-                    }
-                    return Objects.equals(p.getCreatedBy(), SecurityUtils.getUuidKeycloak());
-                })
-                .toList();
+        List<Product> filtered = productPage.getContent();
         Map<String, String> merchantNameMap = Collections.emptyMap();
         if (isAdmin) {
             List<String> userIds = filtered.stream()

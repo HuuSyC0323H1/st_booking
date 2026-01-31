@@ -80,35 +80,36 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     Page<Product> searchRandom(Pageable pageable);
 
     @Query("""
-    SELECT DISTINCT p
-    FROM Product p
-    LEFT JOIN ProductType pt ON pt.id = p.productTypeId
-    LEFT JOIN ProductTypeLogic ptl ON ptl.id = pt.productTypeLogicId
-    WHERE
-    (
-        :keyword IS NULL
-        OR (
-            LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
-            OR LOWER(p.code) LIKE LOWER(CONCAT('%', :keyword, '%'))
-            OR (
-                :merchantUuids IS NOT NULL
-                AND p.createdBy IN :merchantUuids
+            SELECT DISTINCT p
+            FROM Product p
+            LEFT JOIN ProductType pt ON pt.id = p.productTypeId
+            LEFT JOIN ProductTypeLogic ptl ON ptl.id = pt.productTypeLogicId
+            WHERE
+            (
+                :keyword IS NULL
+                OR (
+                    LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                    OR LOWER(p.code) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                    OR (
+                        :merchantUuids IS NOT NULL
+                        AND p.createdBy IN :merchantUuids
+                    )
+                )
             )
-        )
-    )
-    AND (:status IS NULL OR p.status IN :status)
-    AND p.status <> 4
-    AND (
-        (:startDate IS NULL OR p.createdAt >= :startDate)
-        AND (:endDate IS NULL OR p.createdAt <= :endDate)
-    )
-    AND (:code IS NULL OR LOWER(pt.code) IN :code)
-    AND (:type IS NULL OR LOWER(ptl.type) = LOWER(:type))
-    AND (
-        :uuidAccount IS NULL
-        OR p.createdBy = :uuidAccount
-    )
-""")
+            AND (:status IS NULL OR p.status IN :status)
+            AND p.status <> 4
+            AND (
+                (:startDate IS NULL OR p.createdAt >= :startDate)
+                AND (:endDate IS NULL OR p.createdAt <= :endDate)
+            )
+            AND (:code IS NULL OR LOWER(pt.code) IN :code)
+            AND (:type IS NULL OR LOWER(ptl.type) = LOWER(:type))
+            AND
+            (
+            (:uuidAccount IS NULL AND p.status <> 0)   OR
+                (:uuidAccount IS NOT NULL AND p.createdBy = :uuidAccount)
+            )
+            """)
     Page<Product> searchProductTool(
             @Param("keyword") String keyword,
             @Param("startDate") LocalDateTime startDate,
@@ -120,6 +121,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             @Param("merchantUuids") List<String> merchantUuids,
             Pageable pageable
     );
+
 
     @Query("""
             SELECT new com.nv.bookingservice.api.view.product.ProductStatusItemView(
@@ -139,28 +141,29 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
                 FROM Product p
                 JOIN p.productPackages pp
                 JOIN pp.productPackageObjects ppo
-
+            
                 WHERE p.id = :productId
             """)
     List<ProductPackageObject> findMinAdultPriceByProductId(@Param("productId") Long productId);
+
     @Query("""
-    SELECT MIN(ppo.listPrice)
-    FROM Product p
-    JOIN p.productPackages pp
-    JOIN pp.productPackageObjects ppo
-    WHERE p.id = :productId
-""")
+                SELECT MIN(ppo.listPrice)
+                FROM Product p
+                JOIN p.productPackages pp
+                JOIN pp.productPackageObjects ppo
+                WHERE p.id = :productId
+            """)
     BigDecimal findMinAnyPrice(@Param("productId") Long productId);
 
     @Query("""
-    SELECT MIN(ppo.listPrice)
-    FROM Product p
-    JOIN p.productPackages pp
-    JOIN pp.productPackageObjects ppo
-    JOIN ObjectEntity o ON o.id = ppo.objectId
-    WHERE p.id = :productId
-      AND LOWER(o.name) = 'người lớn'
-""")
+                SELECT MIN(ppo.listPrice)
+                FROM Product p
+                JOIN p.productPackages pp
+                JOIN pp.productPackageObjects ppo
+                JOIN ObjectEntity o ON o.id = ppo.objectId
+                WHERE p.id = :productId
+                  AND LOWER(o.name) = 'người lớn'
+            """)
     BigDecimal findMinAdultPrice(@Param("productId") Long productId);
 
     @Modifying
@@ -246,23 +249,24 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     Page<Product> findByLocationId(@Param("locationIds") Set<String> locationIds, @Param("productTypeCodes") Set<String> productTypeCodes, @Param("productIds") List<Long> productIds, Pageable pageable);
 
     @Query("""
-    SELECT p.createdBy
-    FROM Product p
-    LEFT JOIN ProductType pt ON pt.id = p.productTypeId
-    LEFT JOIN ProductTypeLogic ptl ON ptl.id = pt.productTypeLogicId
-    WHERE p.status = :status
-      AND (:type IS NULL OR LOWER(ptl.type) = LOWER(:type))
-""")
+                SELECT p.createdBy
+                FROM Product p
+                LEFT JOIN ProductType pt ON pt.id = p.productTypeId
+                LEFT JOIN ProductTypeLogic ptl ON ptl.id = pt.productTypeLogicId
+                WHERE p.status = :status
+                  AND (:type IS NULL OR LOWER(ptl.type) = LOWER(:type))
+            """)
     List<String> findCreatedByByStatus(
             @Param("type") String type,
             @Param("status") Integer status
     );
+
     @Query("""
-        SELECT DISTINCT p.productTypeId
-        FROM Product p
-        WHERE p.createdBy = :createdBy
-          AND p.productTypeId IS NOT NULL
-    """)
+                SELECT DISTINCT p.productTypeId
+                FROM Product p
+                WHERE p.createdBy = :createdBy
+                  AND p.productTypeId IS NOT NULL
+            """)
     List<Long> findDistinctProductTypeIdsByCreatedBy(
             @Param("createdBy") String createdBy
     );
