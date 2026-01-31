@@ -1427,19 +1427,14 @@ public class ProgramServiceImpl implements ProgramService {
         return convertSetToSortedList(runDates, formatter);
     }
 
-// --- Giữ nguyên 2 hàm Helper này ---
-
     private void addDatesToSet(Set<LocalDate> dateSet, LocalDate start, LocalDate end, LocalDate limitStart, LocalDate limitEnd) {
         if (start != null && end != null && !start.isAfter(end)) {
-            // datesUntil chạy từ Start -> End (exclusive) nên cần plusDays(1)
             start.datesUntil(end.plusDays(1)).forEach(date -> {
                 if (limitStart != null && limitEnd != null) {
-                    // Chỉ lấy ngày nằm trong khoảng Start/End giới hạn (của form input)
                     if (!date.isBefore(limitStart) && !date.isAfter(limitEnd)) {
                         dateSet.add(date);
                     }
                 } else {
-                    // Nếu không có giới hạn thì lấy hết
                     dateSet.add(date);
                 }
             });
