@@ -30,5 +30,5 @@ public interface ProgramService {
 
     void deleteProgram(Long id);
 
-    DayConfigView getPackageDay(Long programId, Long packageId, LocalDate startDate, LocalDate endDate);
+    List<String> getPackageDay(Long programId, Long packageId, LocalDate startDate, LocalDate endDate);
 }
