@@ -3,6 +3,7 @@ package com.nv.bookingservice.utils;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import com.nv.bookingservice.infrastructure.exception.NVException;
 import org.apache.commons.lang3.StringUtils;
+import org.jsoup.Jsoup;
 
 import java.util.List;
 import java.util.regex.Pattern;
@@ -21,13 +22,16 @@ public class ValidationUtils {
         return l == null || l.isEmpty();
     }
 
-    public static void validateText(Integer status, String value, ErrorCode error, ErrorCode errorFormat, Integer size, Boolean isName) {
+    public static void validateText(Integer status, String value, ErrorCode error, ErrorCode errorFormat, ErrorCode errorSize, Integer size, Boolean isName) {
         if (status != null && status > 0 && StringUtils.isEmpty(value)) {
             throw new NVException(error);
         }
         if (Boolean.TRUE.equals(isName)) validateFormatText(value, errorFormat);
+        value = Jsoup.parse(value
+                .replaceAll("(?i)<br\\s*/?>", "\n")
+                .replaceAll("(?i)</p>", "\n")).text();
         if (size != null && value.trim().length() > size) {
-            throw new NVException(ErrorCode.LENGTH_TOO_LONG);
+            throw new NVException(errorSize);
         }
     }
 

@@ -144,7 +144,7 @@ public class ProgramServiceImpl implements ProgramService {
                         List<ProductPackageProgramStages> productPackageProgramStageList = programForm.getProductPackageProgramForms().stream().map(tPp -> {
                             List<DayTimeOfPackage> dayTimeOfPackages = new ArrayList<>();
 
-                            ValidationUtils.validateText(productPackageProgram.getStatus(), tPp.getName(), ErrorCode.TITLE_REQUIRED, ErrorCode.TITLE_INVALID_FORMAT, 200, false);
+                            ValidationUtils.validateText(productPackageProgram.getStatus(), tPp.getName(), ErrorCode.TITLE_REQUIRED, ErrorCode.TITLE_INVALID_FORMAT,ErrorCode.TITLE_REQUIRED_SIZE_200, 200, false);
 
                             List<ObjectPrice> customerPrices = new ArrayList<>();
                             List<ProductPackageProgramConfig> productPackageProgramConfigs = new ArrayList<>();
@@ -1409,18 +1409,36 @@ public class ProgramServiceImpl implements ProgramService {
         Long productId = productPackageRepository.findProductIdByPackageId(packageId);
 
         if (productId != null) {
-            List<ProductPackageProgram> runningPrograms = productPackageProgramRepository
-                    .findByProductIdAndStatus(productId, 2);
+            List<Integer> targetStatuses = List.of(1, 2, 3, 4);
+            List<ProductPackageProgram> programs = productPackageProgramRepository
+                    .findByProductIdAndStatusIn(productId, targetStatuses);
 
-            for (ProductPackageProgram program : runningPrograms) {
+            for (ProductPackageProgram program : programs) {
                 if (programId != null && programId.equals(program.getId())) {
                     continue;
                 }
 
-                LocalDate pStart = program.getStartDate();
-                LocalDate pEnd = program.getEndDate() != null ? program.getEndDate() : pStart;
+                if (program.getProductPackageProgramStageList() != null) {
+                    program.getProductPackageProgramStageList().stream()
+                            .filter(stage -> Objects.equals(stage.getProductPackageId(), packageId)) // Chỉ lấy stage của package này
+                            .findFirst()
+                            .ifPresent(stage -> {
+                                List<DayTimeOfPackage> dayTimes = stage.getDayTimeOfPackages();
 
-                addDatesToSet(runDates, pStart, pEnd, programStart, programEnd);
+                                if (!ObjectUtils.isEmpty(dayTimes)) {
+                                    for (DayTimeOfPackage dt : dayTimes) {
+                                        LocalDate dtStart = dt.getStartDate();
+                                        LocalDate dtEnd = dt.getEndDate() != null ? dt.getEndDate() : dtStart;
+                                        addDatesToSet(runDates, dtStart, dtEnd, programStart, programEnd);
+                                    }
+                                }
+                                else {
+                                    LocalDate pStart = program.getStartDate();
+                                    LocalDate pEnd = program.getEndDate() != null ? program.getEndDate() : pStart;
+                                    addDatesToSet(runDates, pStart, pEnd, programStart, programEnd);
+                                }
+                            });
+                }
             }
         }
 
