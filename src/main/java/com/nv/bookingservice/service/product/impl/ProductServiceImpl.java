@@ -286,13 +286,13 @@ public class ProductServiceImpl implements ProductService {
 
         if (request.getStatus() != null && request.getStatus() != 0 && !isTicketOrSpa) {
             ValidationUtils.validateTime(request.getTimeDay(), request.getTimeNight(), request.getStatus());
-            ValidationUtils.validateText(request.getStatus(), request.getShortDescription(), ErrorCode.SHORT_DESCRIPTION_REQUIRED, null, 500, false);
+            ValidationUtils.validateText(request.getStatus(), request.getShortDescription(), ErrorCode.SHORT_DESCRIPTION_REQUIRED, null,ErrorCode.SHORT_DESCRIPTION_REQUIRED_SIZE_500, 500, false);
             ValidationUtils.validate(request.getStatus(), request.getThumbnail(), ErrorCode.NOT_EMPTY, 1, ErrorCode.ONLY_ONE_FILE_IMAGE);
             ValidationUtils.validate(request.getStatus(), request.getProductImagesDescription(), ErrorCode.PRODUCT_IMAGE_NOT_EMPTY, 20, ErrorCode.MAX_FILE_IMAGE_20);
         }
 
 
-        ValidationUtils.validateText(request.getStatus(), request.getName(), ErrorCode.PRODUCT_NAME_REQUIRED, ErrorCode.PRODUCT_NAME_INVALID_FORMAT, 255, true);
+        ValidationUtils.validateText(request.getStatus(), request.getName(), ErrorCode.PRODUCT_NAME_REQUIRED, ErrorCode.PRODUCT_NAME_INVALID_FORMAT,ErrorCode.PRODUCT_NAME_REQUIRED_SIZE_255 ,255, true);
         ValidationUtils.validate(request.getStatus(), request.getProductPolicies(), ErrorCode.PRODUCT_POLICY_NOT_EMPTY, null, null);
         ValidationUtils.validate(request.getStatus(), request.getPackages(), ErrorCode.PRODUCT_PACKAGE_NOT_EMPTY, null, null);
         ValidationUtils.validateStatus(request.getStatus(), ErrorCode.PRODUCT_STATUS_REQUIRED);
@@ -681,10 +681,10 @@ public class ProductServiceImpl implements ProductService {
                 .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
         if (request.getStatus() != 0) {
             boolean isTicketOnsen = productTypeLogicRepository.findTypeByProductTypeId(request.getProductTypeId()).equals("TICKET_ONSEN");
-            ValidationUtils.validateText(request.getStatus(), request.getName(), ErrorCode.PRODUCT_NAME_REQUIRED, ErrorCode.PRODUCT_NAME_INVALID_FORMAT, 255, true);
+            ValidationUtils.validateText(request.getStatus(), request.getName(), ErrorCode.PRODUCT_NAME_REQUIRED, ErrorCode.PRODUCT_NAME_INVALID_FORMAT, ErrorCode.PRODUCT_NAME_REQUIRED_SIZE_255,255, true);
             if (!isTicketOnsen) {
                 ValidationUtils.validateTime(request.getTimeDay(), request.getTimeNight(), request.getStatus());
-                ValidationUtils.validateText(request.getStatus(), request.getShortDescription(), ErrorCode.SHORT_DESCRIPTION_REQUIRED, null, 500, false);
+                ValidationUtils.validateText(request.getStatus(), request.getShortDescription(), ErrorCode.SHORT_DESCRIPTION_REQUIRED, null,ErrorCode.SHORT_DESCRIPTION_REQUIRED_SIZE_500, 500, false);
                 ValidationUtils.validate(request.getStatus(), request.getThumbnail(), ErrorCode.NOT_EMPTY, 1, ErrorCode.ONLY_ONE_FILE_IMAGE);
                 ValidationUtils.validate(request.getStatus(), request.getProductImagesDescription(), ErrorCode.PRODUCT_IMAGE_NOT_EMPTY, 20, ErrorCode.MAX_FILE_IMAGE_20);
             }

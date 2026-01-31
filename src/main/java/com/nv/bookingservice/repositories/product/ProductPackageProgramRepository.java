@@ -12,6 +12,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 
 @Repository
@@ -150,4 +151,5 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
     List<ProductPackageProgram> findAllByProductId(Long productId);
 
     List<ProductPackageProgram> findByProductIdAndStatus(Long productId, int i);
+    List<ProductPackageProgram> findByProductIdAndStatusIn(Long productId, Collection<Integer> statuses);
 }
