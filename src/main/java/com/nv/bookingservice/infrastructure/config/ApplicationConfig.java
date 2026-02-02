@@ -101,4 +101,45 @@ public class ApplicationConfig {
     @Value("${config.constant.lon.region.default}")
     public Double lonRegionDefault;
 
+    @Value("${url.hn}")
+    private String urlHn;
+
+    @Value("${url.hcm}")
+    private String urlHcm;
+
+    @Value("${url.dn}")
+    private String urlDn;
+
+    @Value("${url.pq}")
+    private String urlPq;
+
+    @Value("${url.nt}")
+    private String urlNt;
+
+    @Value("${url.hl}")
+    private String urlHl;
+
+    @Value("${url.hue}")
+    private String urlHue;
+
+    @Value("${url.dl}")
+    private String urlDl;
+
+    @Value("${url.nb}")
+    private String urlNb;
+
+    @Value("${url.sp}")
+    private String urlSp;
+
+    @Value("${url.qb}")
+    private String urlQb;
+
+    @Value("${url.qn}")
+    private String urlQn;
+
+    @Value("${url.pt}")
+    private String urlPt;
+
+    @Value("${url.hg}")
+    private String urlHg;
 }
