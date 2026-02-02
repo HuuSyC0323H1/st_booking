@@ -1,9 +1,7 @@
 package com.nv.bookingservice.repositories.product;
 
-import com.nv.bookingservice.infrastructure.constants.Message;
 import com.nv.bookingservice.model.product.DayTimeOfPackage;
 import com.nv.bookingservice.model.product.ProductPackageProgram;
-import jakarta.validation.constraints.NotNull;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -19,49 +17,49 @@ import java.util.List;
 public interface ProductPackageProgramRepository extends JpaRepository<ProductPackageProgram, Long> {
 
     @Query("""
-    SELECT DISTINCT ppp
-    FROM ProductPackageProgram ppp
-    JOIN Product p ON ppp.productId = p.id
-    JOIN ProductType pt ON p.productTypeId = pt.id
-    WHERE
-        ppp.status <> 6
-        
-        AND ( 
-            :uuidAccount IS NULL 
-            OR ppp.createdBy = :uuidAccount
-        ) 
-        AND (
-            :exclude IS NULL
-            OR ppp.status <> :exclude
-            OR ppp.createdBy = :viewerUuid  
-        )
-        
-        AND (
-            :name IS NULL
-            OR (
-                LOWER(p.name) LIKE LOWER(CONCAT('%', :name, '%'))
-                OR LOWER(ppp.code) LIKE LOWER(CONCAT('%', :name, '%'))
-                OR (
-                    :merchantUuids IS NOT NULL
-                    AND ppp.createdBy IN :merchantUuids
-                )
-            )
-        )
-        AND (
-            :serviceType IS NULL
-            OR pt.code in :serviceType
-        )
-        AND (
-            :status IS NULL
-            OR ppp.status in :status
-        )
-        AND (
-            (:start IS NULL OR ppp.startDate >= :start)
-            AND
-            (:end IS NULL OR ppp.endDate <= :end)
-        )
-    ORDER BY COALESCE(ppp.updatedAt, ppp.createdAt) DESC
-""")
+                SELECT DISTINCT ppp
+                FROM ProductPackageProgram ppp
+                JOIN Product p ON ppp.productId = p.id
+                JOIN ProductType pt ON p.productTypeId = pt.id
+                WHERE
+                    ppp.status <> 6
+            
+                    AND ( 
+                        :uuidAccount IS NULL 
+                        OR ppp.createdBy = :uuidAccount
+                    ) 
+                    AND (
+                        :exclude IS NULL
+                        OR ppp.status <> :exclude
+                        OR ppp.createdBy = :viewerUuid  
+                    )
+            
+                    AND (
+                        :name IS NULL
+                        OR (
+                            LOWER(p.name) LIKE LOWER(CONCAT('%', :name, '%'))
+                            OR LOWER(ppp.code) LIKE LOWER(CONCAT('%', :name, '%'))
+                            OR (
+                                :merchantUuids IS NOT NULL
+                                AND ppp.createdBy IN :merchantUuids
+                            )
+                        )
+                    )
+                    AND (
+                        :serviceType IS NULL
+                        OR pt.code in :serviceType
+                    )
+                    AND (
+                        :status IS NULL
+                        OR ppp.status in :status
+                    )
+                    AND (
+                        (:start IS NULL OR ppp.startDate >= :start)
+                        AND
+                        (:end IS NULL OR ppp.endDate <= :end)
+                    )
+                ORDER BY COALESCE(ppp.updatedAt, ppp.createdAt) DESC
+            """)
     Page<ProductPackageProgram> searchProgram(
             @Param("name") String name,
             @Param("serviceType") List<String> serviceType,
@@ -117,12 +115,12 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
 
 
     @Query("""
-        SELECT CASE WHEN COUNT(p) > 0 THEN TRUE ELSE FALSE END
-        FROM ProductPackageProgram p
-        WHERE p.productId = :productId
-          AND p.status = :activeStatus
-          AND p.endDate >= :today
-    """)
+                SELECT CASE WHEN COUNT(p) > 0 THEN TRUE ELSE FALSE END
+                FROM ProductPackageProgram p
+                WHERE p.productId = :productId
+                  AND p.status = :activeStatus
+                  AND p.endDate >= :today
+            """)
     boolean existsActualRunningProgram(
             @Param("productId") Long productId,
             @Param("activeStatus") Integer activeStatus,
@@ -130,25 +128,26 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
     );
 
     @Query("""
-        SELECT p 
-        FROM ProductPackageProgram p 
-        WHERE p.startDate = :today 
-          AND p.status = :activeStatus
-    """)
+                SELECT p 
+                FROM ProductPackageProgram p 
+                WHERE p.startDate = :today 
+                  AND p.status = :activeStatus
+            """)
     List<ProductPackageProgram> findStartingPrograms(@Param("today") LocalDate today, @Param("activeStatus") Integer activeStatus);
 
     List<ProductPackageProgram> findByProductIdAndStatusNot(Long productId, int i);
 
     @Query("""
-        SELECT CASE WHEN COUNT(p) > 0 THEN TRUE ELSE FALSE END
-        FROM ProductPackageProgram p
-        WHERE p.startDate = :startDate
-            AND p.status=2
-            AND p.productId = :productId
-    """)
-    Boolean checkStartDate( LocalDate startDate, Long productId);
+                SELECT CASE WHEN COUNT(p) > 0 THEN TRUE ELSE FALSE END
+                FROM ProductPackageProgram p
+                WHERE p.startDate = :startDate
+                    AND p.status=2
+                    AND p.productId = :productId
+            """)
+    Boolean checkStartDate(LocalDate startDate, Long productId);
 
     List<ProductPackageProgram> findByProductIdAndStatus(Long productId, int i);
+
     List<ProductPackageProgram> findByProductIdAndStatusIn(Long productId, Collection<Integer> statuses);
 
     List<ProductPackageProgram> findByProductIdInAndStatus(List<Long> productIds, int i);
@@ -158,6 +157,7 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
     @Query("SELECT p.status, COUNT(p) " +
             "FROM ProductPackageProgram p " +
             "WHERE (:createdBy IS NULL OR p.createdBy = :createdBy) " +
+            "AND p.status <> 6 " +
             "GROUP BY p.status")
     List<Object[]> countTotalStatus(@Param("createdBy") String createdBy);
 }

@@ -30,6 +30,6 @@ public interface ProductPackageRepository extends JpaRepository<ProductPackage, 
 
     Boolean existsByProductIdAndIsShowTrue(Long id);
 
-    @Query("SELECT p.product.id FROM ProductPackage p WHERE p.id = :packageId")
+    @Query("SELECT p.product.id FROM ProductPackage p WHERE p.id in :packageId")
     Long findProductIdByPackageId(@Param("packageId") Long packageId);
 }
