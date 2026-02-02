@@ -15,6 +15,7 @@ import org.springframework.data.domain.*;
 import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 
 @Slf4j
 @Service
@@ -25,15 +26,21 @@ public class SurchargeServiceImpl implements SurchargeService {
     private UserProxy userProxy;
 
     @Override
-    public List<Surcharge> getList() {
+    public List<Surcharge> getList(String merchantUuid) {
         String currentUuid = SecurityUtils.getUuidKeycloak();
         Integer currentRole = SecurityUtils.getTypeRole();
-        List<Surcharge> all =
-                surchargeRepository.findAll(
-                        Sort.by(Sort.Direction.DESC, "createdAt")
+        List<Surcharge> all = surchargeRepository.findAll(
+                Sort.by(Sort.Direction.DESC, "createdAt")
                 );
         if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(currentRole)) {
-            return all;
+            if (merchantUuid == null || merchantUuid.isBlank()) {
+                return List.of();
+            }
+            return all.stream()
+                    .filter(s ->
+                            merchantUuid.equals(s.getCreatedBy()) || Objects.equals(currentUuid, s.getCreatedBy())
+                    )
+                    .toList();
         }
         return all.stream()
                 .filter(s -> {

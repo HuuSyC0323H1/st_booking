@@ -75,7 +75,27 @@ public class ValidationUtils {
             throw new NVException(errorCode);
         }
     }
+    public static void validateCancelPolicy(
+            Integer status,
+            Enum<?> cancelUnit,
+            Integer cancelDuration,
+            ErrorCode errorUnit,
+            ErrorCode errorDuration
+    ) {
+        if (status != null && status > 0) {
+            if (cancelUnit == null) {
+                throw new NVException(errorUnit);
+            }
 
+            if (cancelDuration == null) {
+                throw new NVException(errorDuration);
+            }
+
+            if (cancelDuration < 1) {
+                throw new NVException(errorDuration);
+            }
+        }
+    }
 
     public static <T> void validate(Integer status, List<T> t, ErrorCode errors, Integer size, ErrorCode errorCodeSize) {
         if (status != null && status > 0 && (t == null || t.isEmpty())) {

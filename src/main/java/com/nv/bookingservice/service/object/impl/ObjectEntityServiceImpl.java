@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 public class ObjectEntityServiceImpl implements ObjectEntityService {
@@ -26,15 +27,23 @@ public class ObjectEntityServiceImpl implements ObjectEntityService {
     private UserProxy userProxy;
 
     @Override
-    public List<ObjectEntity> findAllObjectEntities() {
+    public List<ObjectEntity> findAllObjectEntities(String merchantUuid) {
         String currentUuid = SecurityUtils.getUuidKeycloak();
         Integer currentRole = SecurityUtils.getTypeRole();
         List<ObjectEntity> all =
                 objectEntityRepository.findAll(
                         Sort.by(Sort.Direction.DESC, "createdAt")
                 );
+
         if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(currentRole)) {
-            return all;
+            if (merchantUuid == null || merchantUuid.isBlank()) {
+                return List.of();
+            }
+            return all.stream()
+                    .filter(o ->
+                            merchantUuid.equals(o.getCreatedBy()) || Objects.equals(currentUuid, o.getCreatedBy())
+                    )
+                    .toList();
         }
         return all.stream()
                 .filter(o -> {

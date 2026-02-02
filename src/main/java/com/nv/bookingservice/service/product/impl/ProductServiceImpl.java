@@ -230,21 +230,32 @@ public class ProductServiceImpl implements ProductService {
                     }).toList();
             productImagesDescriptionRepository.saveAll(images);
         }
-
+        Boolean isTicketOrSpa = validateDto.getIsTicketOrSpa();
+        boolean needValidateBase = request.getStatus() != null && request.getStatus() != 0 && !Boolean.TRUE.equals(isTicketOrSpa);
         List<ProductPolicies> policies = request.getProductPolicies()
                 .stream()
                 .map(t -> {
-                    productTypePolicyRepository
+                    ProductTypePolicy policy = productTypePolicyRepository
                             .findById(t.getProductTypePolicyId())
-                            .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_TYPE_POLICY_NOT_FOUND));
-
+                            .orElseThrow(() ->
+                                    new NVException(ErrorCode.PRODUCT_TYPE_POLICY_NOT_FOUND)
+                            );
+                    if (needValidateBase && isCancelPolicy(policy)) {
+                        ValidationUtils.validateCancelPolicy(
+                                request.getStatus(),
+                                t.getCancelUnit(),
+                                t.getCancelDuration(),
+                                ErrorCode.CANCEL_UNIT_NOT_EMPTY,
+                                ErrorCode.CANCEL_DURATION_NOT_EMPTY
+                        );
+                    }
                     ProductPolicies p = modelMapper.map(t, ProductPolicies.class);
                     p.setProductId(productId);
                     p.setCreatedAt(now);
                     p.setCreatedBy(request.getCreatedBy());
                     return p;
-                }).toList();
-
+                })
+                .toList();
         productPoliciesRepository.saveAll(policies);
 
         List<ProductPackage> productPackageList = new ArrayList<>();
@@ -269,6 +280,10 @@ public class ProductServiceImpl implements ProductService {
             pushProductElk(1, productId);
         }
         return product;
+    }
+    private boolean isCancelPolicy(ProductTypePolicy policy) {
+        return PolicyName.CANCEL_POLICY
+                .equalsIgnoreCase(policy.getName());
     }
 
     private ValidateDto validateCreateProduct(ProductForm request, LocalDateTime now) {
@@ -329,6 +344,8 @@ public class ProductServiceImpl implements ProductService {
             }
         }
     }
+
+
 
     private boolean isTicketOrSpa(ProductType productType) {
         return List.of(
@@ -872,10 +889,29 @@ public class ProductServiceImpl implements ProductService {
     }
 
     private void updatePolicies(Long productId, UpdateProductForm request, LocalDateTime now) {
-
         if (request.getProductPolicies() == null) return;
-
+        Product product = productRepository.findById(productId)
+                .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
+        ProductType productType = product.getProductType();
+        if (productType == null) {
+            throw new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND);
+        }
+        boolean needValidateBase = request.getStatus() != null && request.getStatus() != 0 && !isTicketOrSpa(productType);
         for (ProductPoliciesForm f : request.getProductPolicies()) {
+            ProductTypePolicy policy = productTypePolicyRepository
+                    .findById(f.getProductTypePolicyId())
+                    .orElseThrow(() ->
+                            new NVException(ErrorCode.PRODUCT_TYPE_POLICY_NOT_FOUND)
+                    );
+            if (needValidateBase && isCancelPolicy(policy)) {
+                ValidationUtils.validateCancelPolicy(
+                        request.getStatus(),
+                        f.getCancelUnit(),
+                        f.getCancelDuration(),
+                        ErrorCode.CANCEL_UNIT_NOT_EMPTY,
+                        ErrorCode.CANCEL_DURATION_NOT_EMPTY
+                );
+            }
 
             if (f.getId() == null) {
                 ProductPolicies p = new ProductPolicies();
@@ -887,12 +923,12 @@ public class ProductServiceImpl implements ProductService {
                 productPoliciesRepository.save(p);
                 continue;
             }
-
             ProductPolicies p = productPoliciesRepository.findById(f.getId())
                     .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_POLICY_NOT_FOUND));
 
-            if (f.getValue() != null)
+            if (f.getValue() != null) {
                 p.setValue(f.getValue());
+            }
 
             p.setUpdatedAt(now);
             p.setUpdatedBy(request.getCreatedBy());
@@ -1331,7 +1367,8 @@ public class ProductServiceImpl implements ProductService {
         v.setId(e.getId());
         v.setProductTypePolicyId(e.getProductTypePolicyId());
         v.setValue(e.getValue());
-
+        v.setCancelDuration(e.getCancelDuration());
+        v.setCancelUnit(e.getCancelUnit());
         if (e.getProductTypePolicy() != null) {
             v.setName(e.getProductTypePolicy().getName());
         }
