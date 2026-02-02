@@ -14,9 +14,13 @@ public class SysSurchargeController {
     private SurchargeService surchargeService;
 
     @GetMapping
-    public ResponseObject getListSurcharge() {
-        return new ResponseObject(surchargeService.getList());
+    public ResponseObject getListSurcharge(
+            @RequestParam(required = false) String merchantUuid
+    ) {
+        return new ResponseObject(surchargeService.getList(merchantUuid)
+        );
     }
+
 
     @PostMapping("/create")
     public ResponseObject createSurcharge(@Valid @RequestBody SurchargeCreateForm form) {

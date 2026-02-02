@@ -1,5 +1,6 @@
 package com.nv.bookingservice.model.product;
 
+import com.nv.bookingservice.infrastructure.constants.CancelUnit;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -30,6 +31,13 @@ public class ProductPolicies {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "id_product", referencedColumnName = "id", insertable = false, updatable = false)
     private Product product;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "cancel_unit")
+    private CancelUnit cancelUnit;
+
+    @Column(name = "cancel_duration")
+    private Integer cancelDuration;
 
     @Column(columnDefinition = "text", nullable = false)
     private String value;

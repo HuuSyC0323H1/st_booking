@@ -17,9 +17,14 @@ public class ObjectController {
     private ObjectEntityService objectEntityService;
 
     @GetMapping
-    public ResponseObject getListObjectEntity() {
-        return new ResponseObject(objectEntityService.findAllObjectEntities());
+    public ResponseObject getListObjectEntity(
+            @RequestParam(required = false) String merchantUuid
+    ) {
+        return new ResponseObject(
+                objectEntityService.findAllObjectEntities(merchantUuid)
+        );
     }
+
 
 
     @PostMapping("/create")

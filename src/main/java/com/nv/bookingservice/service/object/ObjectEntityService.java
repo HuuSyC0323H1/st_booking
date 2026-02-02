@@ -6,7 +6,7 @@ import com.nv.bookingservice.model.product.ObjectEntity;
 import java.util.List;
 
 public interface ObjectEntityService {
-    List<ObjectEntity> findAllObjectEntities();
+    List<ObjectEntity> findAllObjectEntities(String merchantUuid);
 
     ObjectEntity create(ObjectEntityForm form);
 }
