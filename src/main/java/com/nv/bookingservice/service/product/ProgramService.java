@@ -3,6 +3,7 @@ package com.nv.bookingservice.service.product;
 import com.nv.bookingservice.api.forms.product.ProgramFormCreate;
 import com.nv.bookingservice.api.view.product.DayConfigView;
 import com.nv.bookingservice.api.view.product.ProductInfoViews;
+import com.nv.bookingservice.api.view.product.ProductStatusCountView;
 import com.nv.bookingservice.api.view.product.ProgramListItemSelect;
 import com.nv.bookingservice.api.view.sale_services.SaleOpenViewList;
 import jakarta.servlet.http.HttpServletRequest;
@@ -31,4 +32,6 @@ public interface ProgramService {
     void deleteProgram(Long id);
 
     List<String> getPackageDay(Long programId, Long packageId, LocalDate startDate, LocalDate endDate);
+
+    ProductStatusCountView countProgramStatus();
 }
