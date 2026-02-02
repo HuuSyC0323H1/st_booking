@@ -283,26 +283,42 @@ public class ProgramServiceImpl implements ProgramService {
     }
 
     private void validateNoOverlappingDates(List<DayTimeOfPackageForm> list, LocalDate startDate, LocalDate endDate) {
+        if (list.isEmpty()) return;
+
         List<DayTimeOfPackageForm> sortedList = new ArrayList<>(list);
         sortedList.sort(Comparator.comparing(DayTimeOfPackageForm::getStartDate));
+
         for (int i = 0; i < sortedList.size(); i++) {
             DayTimeOfPackageForm current = sortedList.get(i);
             LocalDate currentStart = current.getStartDate();
             LocalDate currentEnd = normalizeEndDate(current);
+
             if (currentStart.isAfter(currentEnd)) {
                 throw new NVException(ErrorCode.START_DATE_AFTER_END_DATE);
             }
             if (currentStart.isBefore(startDate) || currentEnd.isAfter(endDate)) {
                 throw new NVException(ErrorCode.PACKAGE_DATE_OUT_OF_RANGE);
             }
+
             if (i < sortedList.size() - 1) {
                 DayTimeOfPackageForm next = sortedList.get(i + 1);
+
                 if (isOverlapNew(current.getStartDate(), current.getEndDate(), next.getStartDate(), next.getEndDate())) {
-                    throw new NVException(ErrorCode.PACKAGE_DATE_OVERLAP);
-                }
-                boolean checkOverLoadHour = current.getHours().stream().anyMatch(hour -> next.getHours().contains(hour));
-                if (current.getStartDate().isEqual(next.getStartDate()) && checkOverLoadHour ) {
-                    throw new NVException(ErrorCode.TIME_DUPLICATE_IN_PACKAGE_OF_PROGRAM);
+
+                    List<String> h1 = current.getHours();
+                    List<String> h2 = next.getHours();
+
+                    boolean isHourOverlap;
+
+                    if (h1 == null || h1.isEmpty() || h2 == null || h2.isEmpty()) {
+                        isHourOverlap = true;
+                    } else {
+                        isHourOverlap = h1.stream().anyMatch(h2::contains);
+                    }
+
+                    if (isHourOverlap) {
+                        throw new NVException(ErrorCode.PACKAGE_DATE_OVERLAP);
+                    }
                 }
             }
         }
@@ -766,24 +782,40 @@ public class ProgramServiceImpl implements ProgramService {
 
     private Map<Long, List<DayTimeOfPackage>> mapDataDayTimeByPackageId(ProgramFormCreate form, List<Long> packageIds) {
         List<Integer> activeStatuses = List.of(1, 2, 3, 4);
+
         List<ProductPackageProgram> activePrograms = productPackageProgramRepository
                 .findByProductIdAndStatusIn(form.getProductId(), activeStatuses);
+
         if (form.getProgramId() != null) {
             activePrograms = activePrograms.stream()
                     .filter(p -> !p.getId().equals(form.getProgramId()))
                     .toList();
         }
-        boolean isProgramDateOverlap = activePrograms.stream()
-                .filter(ppp -> form.getProgramId() == null || !ppp.getId().equals(form.getProgramId()))
-                .anyMatch(ppp -> {
+
+        List<ProductPackageProgram> potentialConflictPrograms = activePrograms.stream()
+                .filter(ppp -> {
                     LocalDate pStart = ppp.getStartDate();
                     LocalDate pEnd = ppp.getEndDate() != null ? ppp.getEndDate() : pStart;
-
                     return !form.getStartDate().isAfter(pEnd) && !form.getEndDate().isBefore(pStart);
-                });
+                })
+                .toList();
 
-        if (isProgramDateOverlap) {
-            throw new NVException(ErrorCode.PACKAGE_PROGRAM_DATE_OVERLAP);
+        if (!potentialConflictPrograms.isEmpty()) {
+            List<DayTimeOfPackageForm> incomingDayTimes = form.getProgramForms().stream()
+                    .filter(Objects::nonNull)
+                    .flatMap(pf -> pf.getProductPackageProgramForms() != null ? pf.getProductPackageProgramForms().stream() : Stream.empty())
+                    .flatMap(ppf -> ppf.getDayTimeOfPackageForms() != null ? ppf.getDayTimeOfPackageForms().stream() : Stream.empty())
+                    .toList();
+
+            for (ProductPackageProgram dbProgram : potentialConflictPrograms) {
+                List<DayTimeOfPackage> dbDayTimes = dbProgram.getProductPackageProgramStageList().stream()
+                        .flatMap(s -> s.getDayTimeOfPackages().stream())
+                        .toList();
+
+                if (isDeepTimeOverlap(dbDayTimes, incomingDayTimes)) {
+                    throw new NVException(ErrorCode.PACKAGE_PROGRAM_DATE_OVERLAP);
+                }
+            }
         }
         return activePrograms.stream()
                 .flatMap(program -> program.getProductPackageProgramStageList().stream())
@@ -798,6 +830,41 @@ public class ProgramServiceImpl implements ProgramService {
                 ));
     }
 
+    private boolean isDeepTimeOverlap(List<DayTimeOfPackage> dbList, List<DayTimeOfPackageForm> formList) {
+        for (DayTimeOfPackage dbItem : dbList) {
+            LocalDate dbStart = dbItem.getStartDate();
+            LocalDate dbEnd = dbItem.getEndDate() != null ? dbItem.getEndDate() : dbStart;
+
+            for (DayTimeOfPackageForm formItem : formList) {
+                LocalDate formStart = formItem.getStartDate();
+                LocalDate formEnd = formItem.getEndDate() != null ? formItem.getEndDate() : formStart;
+
+                boolean isDateOverlap = !formStart.isAfter(dbEnd) && !formEnd.isBefore(dbStart);
+
+                if (isDateOverlap) {
+                    String dbHourStr = dbItem.getHour();
+
+                    List<String> formHours = formItem.getHours();
+
+                    if (dbHourStr == null || dbHourStr.isEmpty() || formHours == null || formHours.isEmpty()) {
+                        return true;
+                    }
+
+                    List<String> dbHourList = Arrays.stream(dbHourStr.split(","))
+                            .map(String::trim)
+                            .toList();
+
+                    boolean isHourOverlap = formHours.stream()
+                            .anyMatch(fh -> dbHourList.contains(fh.trim()));
+
+                    if (isHourOverlap) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
     private void updateProgramInfo(ProductPackageProgram program, ProgramFormCreate form, LocalDateTime now) {
         program.setStartDate(form.getStartDate());
         program.setEndDate(form.getEndDate());
