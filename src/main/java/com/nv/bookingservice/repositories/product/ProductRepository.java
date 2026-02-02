@@ -282,4 +282,13 @@ AND
             @Param("createdBy") String createdBy
     );
 
+    @Query("""
+                SELECT DISTINCT p
+                FROM Product p
+                WHERE p.id IN :productIds
+                ORDER BY FUNCTION('RAND')
+            """)
+    Page<Product> findByProductIds(@Param("productIds") List<Long> productIds, Pageable pageable);
+
+
 }
