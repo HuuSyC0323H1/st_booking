@@ -1,16 +1,23 @@
 package com.nv.bookingservice.repositories.impl;
 
+import com.nv.bookingservice.api.view.region.RegionView;
 import com.nv.bookingservice.model.document.Region;
 import com.nv.bookingservice.repositories.nosql.RegionCustomRepository;
 import jakarta.annotation.Resource;
 import org.bson.types.ObjectId;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Repository;
+import org.springframework.util.StringUtils;
 
 import java.text.Normalizer;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
 @Repository
 public class RegionCustomRepositoryImpl implements RegionCustomRepository {
@@ -66,5 +73,51 @@ public class RegionCustomRepositoryImpl implements RegionCustomRepository {
         );
 
         return mongoTemplate.find(query, Region.class);
+    }
+
+    @Override
+    public Page<RegionView> getPageRegion(String langCode, String keyword, Pageable pageable) {
+        List<Criteria> criteriaList = new ArrayList<>();
+        /* ===== lang_code ===== */
+        if (StringUtils.hasText(langCode)) {
+            criteriaList.add(Criteria.where("lang_code").is(langCode));
+        }
+        /* ===== deleted ===== */
+        criteriaList.add(
+                new Criteria().orOperator(
+                        Criteria.where(FIELD_DELETED).exists(false),
+                        Criteria.where(FIELD_DELETED).isNull()
+                )
+        );
+        /* ===== search by name ===== */
+        if (StringUtils.hasText(keyword)) {
+            criteriaList.add(
+                    Criteria.where("name")
+                            .regex(Pattern.compile(
+                                    Pattern.quote(keyword),
+                                    Pattern.CASE_INSENSITIVE
+                            ))
+            );
+        }
+        Criteria criteria = new Criteria().andOperator(
+                criteriaList.toArray(new Criteria[0])
+        );
+        Query query = new Query(criteria).with(pageable);
+        List<Region> regions = mongoTemplate.find(query, Region.class);
+        /* ===== total count ===== */
+        long total = mongoTemplate.count(
+                Query.of(query).limit(-1).skip(-1),
+                Region.class
+        );
+        List<RegionView> response = regions.stream()
+                .map(region -> {
+                    RegionView regionView = new RegionView();
+                    regionView.setId(region.getId());
+                    regionView.setName(region.getName());
+                    return regionView;
+                })
+                .toList();
+        return new PageImpl<>(response, pageable, total);
+
     }
 }

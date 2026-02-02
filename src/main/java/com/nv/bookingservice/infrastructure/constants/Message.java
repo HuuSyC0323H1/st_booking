@@ -47,4 +47,6 @@ public class Message {
     public static final String QUANTITY_IS_REQUIRED = "QUANTITY_IS_REQUIRED";
 
     public static final String ID_CLASSIFY_IS_REQUIRED = "ID_CLASSIFY_IS_REQUIRED";
+
+    public static final String NOT_FOUND = "NOT_FOUND";
 }

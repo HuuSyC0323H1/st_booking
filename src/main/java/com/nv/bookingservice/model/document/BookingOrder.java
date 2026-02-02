@@ -45,9 +45,14 @@ public class BookingOrder {
     @Field("order_status")
     private String orderStatus;         // trạng thái đơn hàng   0: chờ xác nhận     1: đã xác nhận     2: đã hủy
                                         //                       3: chưa xuất hóa đơn      4: đã xuất hóa đơn
-
     @Field("payment_status")
     private Integer paymentStatus;
+
+    @Field("service_status")
+    private Integer serviceStatus;
+
+    @Field("process")
+    private Integer process;
 
     @Field("booking_order")
     private String bookingOrder;
@@ -61,6 +66,9 @@ public class BookingOrder {
 
     @Field("partner_code")
     private String partnerCode;
+
+    @Field("files")
+    private List<FileBookingOrder> files;
 
     @Field("partner_order_code")
     private String partnerOrderCode;
