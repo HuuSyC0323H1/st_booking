@@ -1,6 +1,7 @@
 package com.nv.bookingservice.api.view.product;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.nv.bookingservice.infrastructure.constants.CancelUnit;
 import lombok.Data;
 
 import java.util.List;
@@ -21,7 +22,7 @@ public class ProductPackageView {
 
     private String regulationsCustomer;
 
-    private String cancelUnit;
+    private CancelUnit cancelUnit;
 
     private Integer cancelDuration;
 

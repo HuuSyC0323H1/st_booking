@@ -74,7 +74,7 @@ import java.util.stream.Collectors;
 
 @Service
 @Slf4j
-@SuppressWarnings({"java:S1135"})
+@SuppressWarnings({"java:S1135", "java:S3358"})
 public class ProductServiceImpl implements ProductService {
 
     @Resource
@@ -1873,7 +1873,7 @@ public class ProductServiceImpl implements ProductService {
         List<ProductTypePolicy> productTypePolicyList = productTypePolicyRepository.findAllById(productTypePolicy);
         Map<Long, ProductTypePolicy> mapProductTypePolicy = productTypePolicyList.stream().collect(
                 Collectors.toMap(ProductTypePolicy::getId, u -> u, (a, b) -> a));
-        String cancelUnit = "";
+        CancelUnit cancelUnit = CancelUnit.DAY;
         Integer cancelDuration = null;
         List<ProductPoliciesView> productPoliciesViews = new ArrayList<>();
         for (ProductPolicies pp : product.getProductPolicies()) {
@@ -1922,7 +1922,7 @@ public class ProductServiceImpl implements ProductService {
                 l.setLongitude(lonContent);
             }
         });
-        String finalCancelUnit = cancelUnit;
+        CancelUnit finalCancelUnit = cancelUnit;
         Integer finalCancelDuration = cancelDuration;
         detailProductViewApp.getProductPackages().forEach(pl -> {
             pl.setProductPolicies(productPoliciesViews);
@@ -2640,7 +2640,7 @@ public class ProductServiceImpl implements ProductService {
         } else {
             cardView.setThumbnailUrl(getLinkFullCdn(applicationConfig.getBucketService(), product.getThumbnail()));
             cardView.setCommentCount(product.getCommentCount() == null ? 0 : product.getCommentCount());
-            cardView.setRate(Objects.equals(product.getRate(), BigDecimal.valueOf(0)) || product.getRate() == null ? BigDecimal.valueOf(5) : product.getRate());
+            cardView.setRate(Objects.equals(product.getRate(), BigDecimal.valueOf(0)) || product.getRate() == null ? BigDecimal.valueOf(5) : product.getRate().divide(BigDecimal.valueOf(2), 2, RoundingMode.HALF_UP));
         }
         BigDecimal price = getMinPriceByProduct(product.getId());
 
