@@ -1498,11 +1498,15 @@ public class ProgramServiceImpl implements ProgramService {
     }
 
     @Override
-    public List<String> getPackageDay(Long programId, Long packageId, LocalDate programStart, LocalDate programEnd) {
+    public List<String> getPackageDay(Long programId, List<Long> packageIds, LocalDate programStart, LocalDate programEnd) {
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy");
         Set<LocalDate> runDates = new HashSet<>();
 
-        Long productId = productPackageRepository.findProductIdByPackageId(packageId);
+        if (packageIds == null || packageIds.isEmpty()) {
+            return new ArrayList<>();
+        }
+
+        Long productId = productPackageRepository.findProductIdByPackageId(packageIds.get(0));
 
         if (productId != null) {
             List<Integer> targetStatuses = List.of(1, 2, 3, 4);
@@ -1516,7 +1520,7 @@ public class ProgramServiceImpl implements ProgramService {
 
                 if (program.getProductPackageProgramStageList() != null) {
                     program.getProductPackageProgramStageList().stream()
-                            .filter(stage -> Objects.equals(stage.getProductPackageId(), packageId))
+                            .filter(stage -> stage.getProductPackageId() != null && packageIds.contains(stage.getProductPackageId()))
                             .forEach(stage -> {
 
                                 List<DayTimeOfPackage> dayTimes = stage.getDayTimeOfPackages();

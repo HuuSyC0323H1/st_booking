@@ -31,7 +31,7 @@ public interface ProgramService {
 
     void deleteProgram(Long id);
 
-    List<String> getPackageDay(Long programId, Long packageId, LocalDate startDate, LocalDate endDate);
+    List<String> getPackageDay(Long programId, List<Long> packageIds, LocalDate programStart, LocalDate programEnd);
 
     ProductStatusCountView countProgramStatus();
 }
