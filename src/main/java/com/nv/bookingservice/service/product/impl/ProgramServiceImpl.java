@@ -1453,6 +1453,62 @@ public class ProgramServiceImpl implements ProgramService {
         return convertSetToSortedList(runDates, formatter);
     }
 
+    @Override
+    public ProductStatusCountView countProgramStatus() {
+        try {
+            String uuidAccount = SecurityUtils.getUuidKeycloak();
+            Integer typeRole = SecurityUtils.getTypeRole();
+            boolean isAdmin = Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole);
+            String filterUser = isAdmin ? null : uuidAccount;
+            List<Object[]> results = productPackageProgramRepository.countTotalStatus(filterUser);
+            Map<Integer, Long> countMap = new HashMap<>();
+            if (results != null) {
+                for (Object[] row : results) {
+                    Integer status = (Integer) row[0];
+                    Long count = (Long) row[1];
+                    countMap.put(status, count);
+                }
+            }
+            List<ProductStatusItemView> items = new ArrayList<>();
+            long totalCount = 0L;
+            int[] statuses = {0, 1, 2, 3,4,5};
+
+            for (int status : statuses) {
+                Long count = countMap.getOrDefault(status, 0L);
+                String statusName = getStatusName(status);
+
+                items.add(ProductStatusItemView.builder()
+                        .status(status)
+                        .name(statusName)
+                        .countStatus(Math.toIntExact(count))
+                        .build());
+
+                totalCount += count;
+            }
+            return ProductStatusCountView.builder()
+                    .total(Math.toIntExact(totalCount))
+                    .items(items)
+                    .build();
+
+        } catch (Exception e) {
+            log.error("Error counting program status: ", e);
+            return new ProductStatusCountView(0, new ArrayList<>());
+        }
+    }
+
+    private String getStatusName(Integer status) {
+        if (status == null) return "Không xác định";
+        return switch (status) {
+            case 0 -> "Bản Nháp";
+            case 1 -> "Chờ Phê Duyệt";
+            case 2 -> "Đã Duyệt";
+            case 3 -> "Bị Từ Chối";
+            case 4 -> "Tạm dừng";
+            case 5 -> "Kết thúc";
+            default -> "Khác";
+        };
+    }
+
     private void addDatesToSet(Set<LocalDate> dateSet, LocalDate start, LocalDate end, LocalDate limitStart, LocalDate limitEnd) {
         if (start != null && end != null && !start.isAfter(end)) {
             start.datesUntil(end.plusDays(1)).forEach(date -> {

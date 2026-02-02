@@ -63,6 +63,7 @@ import org.springframework.util.CollectionUtils;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.math.BigDecimal;
+import java.math.MathContext;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -2259,46 +2260,147 @@ public class ProductServiceImpl implements ProductService {
 
     private List<ProductInspirationPlaces> resultProductInspirationPlaces(List<ProductElk> productElks) {
         try {
-
             List<ProductInspirationPlaces> view = new ArrayList<>();
             if (!productElks.isEmpty()) {
                 List<Long> productTypeId = productElks.stream().map(ProductElk::getProductTypeId).toList();
                 List<ProductType> productTypes = productTypeRepository.findAllById(productTypeId);
                 Map<Long, ProductType> mapProductType = productTypes.stream().collect(Collectors.toMap(ProductType::getId, u -> u));
+                List<Long> productIds = productElks.stream().map(ProductElk::getId).distinct().toList();
+                List<ProductPackageProgram> programs = productPackageProgramRepository.findByProductIdInAndStatus(productIds, 2);
+
+                Map<Long, List<ProductPackageProgram>> mapPrograms = programs.stream()
+                        .collect(Collectors.groupingBy(ProductPackageProgram::getProductId));
+
+                Set<Long> allPackageIds = programs.stream()
+                        .flatMap(p -> Arrays.stream(p.getProductPackageId().split(",")))
+                        .map(Long::valueOf)
+                        .collect(Collectors.toSet());
+
+                List<ProductPackageObject> allBaseObjects = productPackageObjectRepository.findByProductPackageId(new ArrayList<>(allPackageIds));
+                Map<Long, List<ProductPackageObject>> mapPackageObjects = allBaseObjects.stream()
+                        .collect(Collectors.groupingBy(ProductPackageObject::getProductPackageId));
+
+                Map<Long, ObjectEntity> mapObjectEntities = allBaseObjects.stream()
+                        .filter(obj -> obj.getObjectEntity() != null)
+                        .collect(Collectors.toMap(
+                                ProductPackageObject::getObjectId,
+                                ProductPackageObject::getObjectEntity,
+                                (existing, replacement) -> existing
+                        ));
+
                 view = productElks.stream().map(pe -> {
                     ProductInspirationPlaces productInspirationPlaces = modelMapper.map(pe, ProductInspirationPlaces.class);
 
                     ProductType productType = mapProductType.getOrDefault(pe.getProductTypeId(), null);
                     ProductTypeView productTypeView = modelMapper.map(productType, ProductTypeView.class);
                     productInspirationPlaces.setProductType(productTypeView);
-                    if (productType.getCode().equals("TICKET") || productType.getCode().equals("SPA")) {
+
+                    if (productType != null && (productType.getCode().equals("TICKET") || productType.getCode().equals("SPA"))) {
                         productInspirationPlaces.setImage(applicationConfig.getCdnUrl() + "/" + applicationConfig.getBucketCms() + "/" + pe.getImage());
                     } else {
                         productInspirationPlaces.setImage(applicationConfig.getCdnUrl() + "/" + applicationConfig.getBucketService() + "/" + pe.getImage());
                     }
-                    List<ProductPackageObject> prices = productRepository.findMinAdultPriceByProductId(pe.getId());
-                    BigDecimal minPrice = null;
-                    if (!prices.isEmpty()) {
-                        boolean isAdultPrice = prices.stream().anyMatch(pr ->
-                                pr.getObjectEntity() != null &&
-                                        Constant.ObjectEntity.ObjectCode.ADULT.equals(pr.getObjectEntity().getCode())
-                        );
-                        if (isAdultPrice) {
-                            minPrice = prices.stream()
-                                    .filter(pr -> pr.getObjectEntity() != null && Constant.ObjectEntity.ObjectCode.ADULT.equals(pr.getObjectEntity().getCode()))
-                                    .map(ProductPackageObject::getListPrice)
-                                    .filter(Objects::nonNull)
-                                    .min(BigDecimal::compareTo)
-                                    .orElse(null);
-                        } else {
-                            minPrice = prices.stream()
-                                    .map(ProductPackageObject::getListPrice)
-                                    .filter(Objects::nonNull)
-                                    .min(BigDecimal::compareTo)
-                                    .orElse(null);
+
+                    BigDecimal minPrice = BigDecimal.ZERO;
+                    List<ProductPackageProgram> productPrograms = mapPrograms.get(pe.getId());
+
+                    if (productPrograms != null && !productPrograms.isEmpty()) {
+                        class CalculatedPriceInfo {
+                            BigDecimal price;
+                            String objectCode;
+                            public CalculatedPriceInfo(BigDecimal price, String objectCode) {
+                                this.price = price;
+                                this.objectCode = objectCode;
+                            }
+                        }
+
+                        List<CalculatedPriceInfo> calculatedInfos = productPrograms.stream()
+                                .flatMap(prog -> prog.getProductPackageProgramStageList().stream())
+                                .flatMap(ppp -> {
+                                    Long targetPackageId = ppp.getProductPackageId();
+
+                                    List<ProductPackageObject> baseObjects = mapPackageObjects.getOrDefault(targetPackageId, new ArrayList<>());
+
+                                    Map<Long, ObjectPrice> mapAdjustments = ppp.getObjectPrices().stream()
+                                            .collect(Collectors.toMap(
+                                                    ObjectPrice::getObjectId,
+                                                    Function.identity(),
+                                                    (existing, replacement) -> existing
+                                            ));
+
+                                    return baseObjects.stream().map(baseObj -> {
+                                        BigDecimal basePrice = baseObj.getListPrice() != null ? baseObj.getListPrice() : BigDecimal.ZERO;
+
+                                        ObjectPrice op = mapAdjustments.get(baseObj.getObjectId());
+
+                                        BigDecimal finalPrice;
+
+                                        if (op == null) {
+                                            finalPrice = basePrice;
+                                        } else {
+                                            BigDecimal opPrice = op.getPrice() != null ? op.getPrice() : BigDecimal.ZERO;
+                                            int unit = op.getUnit() != null ? op.getUnit() : 0;
+                                            int method = op.getPricingMethod() != null ? op.getPricingMethod() : 1;
+                                            BigDecimal platformFee = op.getPlatformFee() != null ? op.getPlatformFee() : BigDecimal.ZERO;
+                                            int platformUnit = op.getPlatformUnit() != null ? op.getPlatformUnit() : 0;
+
+                                            if (unit == 0) {
+                                                if (method == 0) finalPrice = basePrice.add(opPrice);
+                                                else finalPrice = basePrice.subtract(opPrice);
+                                            } else {
+                                                BigDecimal percentageAmount = basePrice.multiply(opPrice)
+                                                        .divide(BigDecimal.valueOf(100), MathContext.DECIMAL128);
+                                                if (method == 0) finalPrice = basePrice.add(percentageAmount);
+                                                else finalPrice = basePrice.subtract(percentageAmount);
+                                            }
+
+                                            if (op.getPlatformFee() != null) {
+                                                if (platformUnit == 0) {
+                                                    finalPrice = finalPrice.add(platformFee);
+                                                } else {
+                                                    BigDecimal feeAmount = finalPrice.multiply(platformFee)
+                                                            .divide(BigDecimal.valueOf(100), MathContext.DECIMAL128);
+                                                    finalPrice = finalPrice.add(feeAmount);
+                                                }
+                                            }
+                                        }
+
+                                        if (finalPrice.compareTo(BigDecimal.ZERO) < 0) {
+                                            finalPrice = BigDecimal.ZERO;
+                                        }
+
+                                        String objCode = null;
+                                        ObjectEntity objEntity = mapObjectEntities.get(baseObj.getObjectId());
+                                        if(objEntity != null) {
+                                            objCode = objEntity.getCode();
+                                        }
+
+                                        return new CalculatedPriceInfo(finalPrice, objCode);
+                                    });
+                                })
+                                .toList();
+
+                        if (!calculatedInfos.isEmpty()) {
+                            boolean hasAdult = calculatedInfos.stream()
+                                    .anyMatch(info -> Constant.ObjectEntity.ObjectCode.ADULT.equals(info.objectCode));
+
+                            if (hasAdult) {
+                                minPrice = calculatedInfos.stream()
+                                        .filter(info -> Constant.ObjectEntity.ObjectCode.ADULT.equals(info.objectCode))
+                                        .map(info -> info.price)
+                                        .min(BigDecimal::compareTo)
+                                        .orElse(BigDecimal.ZERO);
+                            } else {
+                                minPrice = calculatedInfos.stream()
+                                        .map(info -> info.price)
+                                        .min(BigDecimal::compareTo)
+                                        .orElse(BigDecimal.ZERO);
+                            }
                         }
                     }
-                    productInspirationPlaces.setListPrice(minPrice != null ? minPrice : BigDecimal.ZERO);
+
+                    productInspirationPlaces.setListPrice(minPrice);
+
                     pe.getLocations().stream().filter(lo -> StringUtils.isNotBlank(lo.getAddress())).findFirst()
                             .ifPresent(location -> {
                                 productInspirationPlaces.setLocationId(location.getId());
@@ -2313,7 +2415,6 @@ public class ProductServiceImpl implements ProductService {
             log.error("getInspirationPlaces error: {}", e.getMessage());
             return new ArrayList<>();
         }
-
     }
 
     @Override

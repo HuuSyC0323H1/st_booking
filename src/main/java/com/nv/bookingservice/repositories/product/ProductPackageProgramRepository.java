@@ -151,4 +151,14 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
 
     List<ProductPackageProgram> findByProductIdAndStatus(Long productId, int i);
     List<ProductPackageProgram> findByProductIdAndStatusIn(Long productId, Collection<Integer> statuses);
+
+    List<ProductPackageProgram> findByProductIdInAndStatus(List<Long> productIds, int i);
+
+    // Trong ProductPackageProgramRepository.java
+
+    @Query("SELECT p.status, COUNT(p) " +
+            "FROM ProductPackageProgram p " +
+            "WHERE (:createdBy IS NULL OR p.createdBy = :createdBy) " +
+            "GROUP BY p.status")
+    List<Object[]> countTotalStatus(@Param("createdBy") String createdBy);
 }

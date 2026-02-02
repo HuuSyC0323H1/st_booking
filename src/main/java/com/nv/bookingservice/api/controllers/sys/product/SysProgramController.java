@@ -87,4 +87,10 @@ public class SysProgramController {
                                             @RequestParam(value = "endDate", required = false) LocalDate endDate) {
         return new ResponseObject(programService.getPackageDay(programId, packageId, startDate, endDate));
     }
+
+    @GetMapping("/count-status")
+    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE_PRO)")
+    public ResponseObject countProductStatus() {
+        return new ResponseObject(programService.countProgramStatus());
+    }
 }
