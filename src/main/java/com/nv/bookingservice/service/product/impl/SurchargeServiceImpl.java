@@ -38,8 +38,7 @@ public class SurchargeServiceImpl implements SurchargeService {
             }
             return all.stream()
                     .filter(s ->
-                            merchantUuid.equals(s.getCreatedBy()) || Objects.equals(currentUuid, s.getCreatedBy())
-                    )
+                            merchantUuid.equals(s.getCreatedBy()) || Objects.equals(currentUuid, s.getCreatedBy()))
                     .toList();
         }
         return all.stream()
