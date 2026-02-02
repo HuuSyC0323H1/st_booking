@@ -1372,7 +1372,6 @@ public class ProductServiceImpl implements ProductService {
         if (e.getProductTypePolicy() != null) {
             v.setName(e.getProductTypePolicy().getName());
         }
-
         return v;
     }
 
