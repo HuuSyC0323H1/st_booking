@@ -12,7 +12,7 @@ public enum BookingOrderStatus {
     AWAIT_CONFIRM("AWAIT_CONFIRM"),
     CONFIRM("CONFIRM"),
     CANCELED("CANCELED"),
-    NOT_INVOICED("NOT_INVOICED"),
+    WAIT_EXPORT_INVOICED("WAIT_EXPORT_INVOICED"),
     INVOICED("INVOICED");
 
     private String value;
@@ -26,7 +26,7 @@ public enum BookingOrderStatus {
             case AWAIT_CONFIRM -> "Chờ xác nhận";
             case CONFIRM -> "Đã xác nhận";
             case CANCELED -> "Đã hủy";
-            case NOT_INVOICED -> "Chưa xuất hóa đơn";
+            case WAIT_EXPORT_INVOICED -> "Chờ xuất hóa đơn";
             case INVOICED -> "Đã xuất hóa đơn";
         };
     }

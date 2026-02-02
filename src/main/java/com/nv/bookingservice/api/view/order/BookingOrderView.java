@@ -1,0 +1,69 @@
+package com.nv.bookingservice.api.view.order;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class BookingOrderView {
+
+    private String id;
+
+    private String orderName;
+
+    private Long userId;
+
+    private String orderCode;
+
+    private String orderType;
+
+    private String orderStatus;
+
+    private Integer paymentStatus;
+
+    private String nameMerchant;
+
+    private String requestTime;
+
+    private Double totalPrice;
+
+    private String partnerCode;
+
+    private String partnerOrderCode;
+
+    private List<FileBookingOrderView> files;
+
+    private List<BookingOrderItemView> items;
+
+    private Map<String, Object> moreInfo;
+
+    private String channel;
+
+    private String paymentMethod;
+
+    private String paymentGateway;
+
+    private Double paymentAmount;
+
+    private String paymentDate;
+
+    private String paymentTransactionNo;
+
+    private String paymentDeadline;
+
+    private String cancelAvailableAt;
+
+    private String group;
+
+    private LocalDateTime createdAt;
+
+    private LocalDateTime updatedAt;
+}

@@ -1,0 +1,66 @@
+package com.nv.bookingservice.infrastructure.schedule;
+
+import com.mongodb.client.result.UpdateResult;
+import com.nv.bookingservice.infrastructure.constants.BookingOrderServiceStatus;
+import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
+import com.nv.bookingservice.infrastructure.constants.ProcessEnum;
+import com.nv.bookingservice.model.document.BookingOrder;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class BookingOrderScan {
+
+    private final MongoTemplate mongoTemplate;
+
+//    @Scheduled(cron = "${cron.order.ticket.tour}")
+    public void scanOrderTicket() {
+        Query query = new Query();
+        query.addCriteria(
+                Criteria.where("process").is(ProcessEnum.WAIT_PROCESS_TICKET.getValue())
+        );
+
+        Update update = new Update()
+                .set("service_status", BookingOrderServiceStatus.TICKET_ISSUED.getValue())
+                .set("order_status", BookingOrderStatus.WAIT_EXPORT_INVOICED.getValue());
+        UpdateResult result = mongoTemplate.updateMulti(
+                query,
+                update,
+                BookingOrder.class
+        );
+        log.info("[PROCESS_SCAN_ORDER_TICKET] {} records", result.getModifiedCount());
+    }
+
+//    @Scheduled(cron = "${cron.order.ticket.tour}")
+    public void scanOrderTour() {
+        String today = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE);
+        Query query = new Query();
+        query.addCriteria(
+                Criteria.where("process").is(ProcessEnum.WAIT_PROCESS_TOUR.getValue())
+                        .and("more_info.orders.checkInDate").is(today)
+        );
+        Update update = new Update()
+                .set("service_status", BookingOrderServiceStatus.DEPARTED.getValue())
+                .set("order_status", BookingOrderStatus.WAIT_EXPORT_INVOICED.getValue());
+        UpdateResult result = mongoTemplate.updateMulti(
+                query,
+                update,
+                BookingOrder.class
+        );
+        log.info("[PROCESS_SCAN_ORDER_TOUR] {} records", result.getModifiedCount());
+    }
+
+
+}
+
