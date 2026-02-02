@@ -5,6 +5,7 @@ import com.nv.bookingservice.api.forms.DeleteCartTicketItemForm;
 import com.nv.bookingservice.api.forms.UpdateCartForm;
 import com.nv.bookingservice.api.view.CartDetailItemView;
 import com.nv.bookingservice.api.view.CartView;
+import com.nv.bookingservice.api.view.product.ProductCard;
 import com.nv.bookingservice.api.view.product.ProductCardView;
 import com.nv.bookingservice.model.document.Cart;
 import org.springframework.data.domain.Page;
@@ -32,7 +33,7 @@ public interface CartService {
 
     void updateExpiredTickets();
 
-    Page<ProductCardView> getProductCategory(Pageable pageable);
+    Page<ProductCard> getProductCategory(Pageable pageable);
 
 
 }

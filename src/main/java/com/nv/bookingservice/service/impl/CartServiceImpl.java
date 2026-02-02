@@ -1,18 +1,19 @@
 package com.nv.bookingservice.service.impl;
-
+import com.nv.bookingservice.model.product.*;
+import com.nv.bookingservice.repositories.elk.ProductServiceElkRepository;
+import com.nv.bookingservice.repositories.product.ObjectRepository;
+import com.nv.bookingservice.api.view.product.ProductCard;
 import com.nv.bookingservice.api.view.product.ProductTypeView;
 import com.nv.bookingservice.model.document.Content;
 import com.nv.bookingservice.model.document.Region;
 import com.nv.bookingservice.model.elk.ContentElk;
+import com.nv.bookingservice.model.elk.ProductElk;
 import com.nv.bookingservice.service.product.impl.ProductServiceImpl;
 import com.nv.bookingservice.repositories.product.ProductPackageRepository;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.repositories.elk.ContentElkRepository;
-import com.nv.bookingservice.model.product.ProductPackage;
-import com.nv.bookingservice.model.product.ProductPackageObject;
 import com.nv.bookingservice.repositories.product.ContentRepository;
 import com.nv.bookingservice.repositories.nosql.RegionRepository;
-import com.nv.bookingservice.model.product.ProductLocation;
 import com.nv.bookingservice.repositories.product.ProductRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
@@ -28,7 +29,6 @@ import com.nv.bookingservice.infrastructure.vntrip.constants.BookingType;
 import com.nv.bookingservice.model.PartnerMapping;
 import com.nv.bookingservice.model.TicketSite;
 import com.nv.bookingservice.model.document.Cart;
-import com.nv.bookingservice.model.product.Product;
 import com.nv.bookingservice.repositories.CartRepository;
 import com.nv.bookingservice.repositories.PartnerMappingRepository;
 import com.nv.bookingservice.repositories.TicketSiteRepository;
@@ -68,11 +68,14 @@ public class CartServiceImpl implements CartService {
     private final TicketSiteRepository ticketSiteRepository;
     private final PartnerMappingRepository partnerMappingRepository;
     private final ProductRepository productRepository;
+    private final ProductServiceElkRepository productServiceElkRepository;
+
     private final ContentRepository contentRepository;
     private final RegionRepository regionRepository;
     private final ProductServiceImpl productServiceImpl;
     private final ProductPackageRepository productPackageRepository;
     private final ApplicationConfig applicationConfig;
+    private final ObjectRepository objectRepository;
     private final ContentElkRepository contentElkRepository;
     private static final String TICKET_LIST = "tickets";
     private static final String SITE_ID = "siteId";
@@ -469,7 +472,7 @@ public class CartServiceImpl implements CartService {
 
 
     @Override
-    public Page<ProductCardView> getProductCategory(Pageable pageable) {
+    public Page<ProductCard> getProductCategory(Pageable pageable) {
         try {
             Long userId = getCurrentUserId();
             Cart cart = cartRepository.findByUserId(userId);
@@ -560,38 +563,37 @@ public class CartServiceImpl implements CartService {
     }
 
 
-    private ProductCardView mapToProductCardView(Product p) {
-        ProductCardView dto = new ProductCardView();
+    private ProductCard mapToProductCardView(Product p) {
+        ProductCard dto = new ProductCard();
         List<ProductPackage> productPackages = productPackageRepository.findByProductId(p.getId());
         List<ProductPackageObject> productPackageObjects = productPackages.stream().flatMap(pkg -> pkg.getProductPackageObjects().stream()).toList();
-        BigDecimal minPrice = productPackageObjects.stream().map(ProductPackageObject::getListPrice).filter(Objects::nonNull).min(Comparator.naturalOrder()).orElse(null);
+        List<String> objectCodes = objectRepository.findAllById(productPackageObjects.stream().map(ProductPackageObject::getObjectId).filter(Objects::nonNull).distinct().toList()).stream().map(ObjectEntity::getCode).toList();
+        BigDecimal minPrice;
+        if (objectCodes.contains("ADULT")) {
+            minPrice = productPackageObjects.stream().filter(ppo -> ppo.getObjectEntity() != null && "ADULT".equals(ppo.getObjectEntity().getCode())).map(ProductPackageObject::getListPrice).filter(Objects::nonNull).min(Comparator.naturalOrder()).orElse(BigDecimal.ZERO);
+            log.info("trả ra người lớn");
+        } else {
+            minPrice = productPackageObjects.stream().map(ProductPackageObject::getListPrice).filter(Objects::nonNull).min(Comparator.naturalOrder()).orElse(BigDecimal.ZERO);
+            log.info("không trả ra người lớn");
+        }
+        ProductElk productElk = productServiceElkRepository.findById(p.getId()).orElseThrow(() -> new NVException(ErrorCode.PRODUCTELK_NOT_FOUND));
+        int discountPercent = Optional.ofNullable(productElk.getDiscountPercent()).orElse(0);
+        BigDecimal safeMinPrice = Optional.ofNullable(minPrice).orElse(BigDecimal.ZERO);
+        BigDecimal discountAmount = safeMinPrice.multiply(BigDecimal.valueOf(discountPercent)).divide(BigDecimal.valueOf(100));
+        BigDecimal priceAfterDiscount = safeMinPrice.subtract(discountAmount);
+        dto.setBookedCount(Optional.ofNullable(p.getBookingCount()).orElse(0));
+        dto.setDiscountPercent(discountPercent);
+        dto.setDiscountedPrice(discountAmount);
+        dto.setListPrice(discountPercent == 0 ? safeMinPrice : priceAfterDiscount);
         dto.setId(p.getId());
         dto.setName(p.getName());
-        dto.setBookedCount(80000);
-        dto.setDiscountPercent(20);
-        BigDecimal discountAmount = minPrice.multiply(BigDecimal.valueOf(0.2));
-        dto.setDiscountedPrice(discountAmount);
-        BigDecimal priceAfterDiscount = minPrice.subtract(discountAmount);
-        dto.setListPrice(priceAfterDiscount);
-        ProductTypeView productTypeView = modelMapper.map(p.getProductType(), ProductTypeView.class);
-        dto.setProductType(productTypeView);
-        dto.setIsTrend(p.getIsTrend());
-        Content content = contentRepository.findContentById(p.getLocations().getFirst().getIdLocation());
-        log.info("CONTENT {}", content);
-        if (!p.getLocations().isEmpty()) {
-            if (content != null) {
-                dto.setThumbnailUrl(productServiceImpl.getLinkFullCdn(applicationConfig.getBucketService(), p.getThumbnail()));
-                dto.setCommentCount(p.getCommentCount() == null ? 0 : p.getCommentCount());
-                dto.setRate(Objects.equals(p.getRate(), BigDecimal.valueOf(0)) || p.getRate() == null ? BigDecimal.valueOf(5) : p.getRate());
-                String langCode = "vn";
-                dto.setDetailLink(productServiceImpl.getDetailLink(p.getId(), langCode, productTypeView.getCode()));
-                ContentElk contentElk = contentElkRepository.findById(p.getLocations().getFirst().getIdLocation()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_LOCATION_NOT_FOUND));
-                dto.setAddress(contentElk.getMetaData().getAddress());
-                dto.setDistance(contentElk.getMetaData().getDistanceToCenter());
-                dto.setDistanceText("Cách Trung Tâm TP");
-            }
-        }
+        dto.setProductType(modelMapper.map(p.getProductType(), ProductTypeView.class));
+        dto.setThumbnailUrl(productServiceImpl.getLinkFullCdn(applicationConfig.getBucketService(), p.getThumbnail()));
+        dto.setCommentCount(Optional.ofNullable(p.getCommentCount()).orElse(0L));
+        dto.setRate((p.getRate() == null || Objects.equals(p.getRate(), BigDecimal.ZERO)) ? BigDecimal.valueOf(5) : p.getRate());
+        dto.setDetailLink(productServiceImpl.getDetailLink(p.getId(), "v", dto.getProductType().getCode()));
         return dto;
+
     }
 
 }
