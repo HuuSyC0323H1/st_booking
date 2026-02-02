@@ -79,10 +79,9 @@ public class WebProductController {
             summary = "API danh sách các dịch vụ tại các điểm theo địa điểm",
             description = "API danh sách các dịch vụ tại các điểm theo địa điểm"
     )
-    public ResponseObject getInspirationPlaces(@RequestParam(value = "address", required = false) String address,
-                                               Pageable pageable){
-        pageable = PageRequest.of(0, 12);
-        return new ResponseObject(productService.getInspirationPlaces(address, pageable));
+    public ResponseObject getInspirationPlaces(@RequestParam(value = "address", required = false) String address, HttpServletRequest request){
+        Pageable pageable = PageRequest.of(0, 12);
+        return new ResponseObject(productService.getInspirationPlaces(address, pageable, request));
     }
 
     @GetMapping("/home/top10")
@@ -90,9 +89,9 @@ public class WebProductController {
             summary = "API danh sách top 10 trải nghiệm hot nhất",
             description = "API danh sách top 10 trải nghiệm hot nhất"
     )
-    public ResponseObject getTopExperience(Pageable pageable) {
+    public ResponseObject getTopExperience(Pageable pageable, HttpServletRequest request) {
         pageable = PageRequest.of(0, 10);
-        return new ResponseObject(productService.getTopExperience(pageable));
+        return new ResponseObject(productService.getTopExperience(pageable, request));
     }
 
     @GetMapping("/home/get-view-history")

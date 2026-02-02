@@ -54,6 +54,12 @@ public class TicketBookingController {
         return new ResponseObject(ticketBookingService.createBooking(form, false, request));
     }
 
+    @Operation(summary = "API tạo lại mã thanh toán")
+    @PostMapping("/payments/regenerate-code/{orderCode}")
+    public ResponseObject regeneratePaymentCode(@RequestBody @Valid CreateBookingForm form, @PathVariable String orderCode) {
+        return new ResponseObject(ticketBookingService.regeneratePaymentCode(form, orderCode));
+    }
+
     @Operation(summary = "API xem chi tiết đơn mua vé.")
     @ApiResponse(
             responseCode = "200",

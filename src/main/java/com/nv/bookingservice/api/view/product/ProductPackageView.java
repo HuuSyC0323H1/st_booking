@@ -21,6 +21,10 @@ public class ProductPackageView {
 
     private String regulationsCustomer;
 
+    private String cancelUnit;
+
+    private Integer cancelDuration;
+
     private List<PackageSurchargeView> packageSurcharges;
 
     private List<PackageUpPointView> upPoints;
@@ -29,4 +33,5 @@ public class ProductPackageView {
 
     private List<PackageObjectView> packageObjectForms;
 
+    private List<ProductPoliciesView> productPolicies;
 }

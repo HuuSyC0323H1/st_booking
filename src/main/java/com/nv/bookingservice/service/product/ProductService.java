@@ -67,9 +67,9 @@ public interface ProductService {
 
     void updateInfoProduct(UpdateRateMessage message);
 
-    List<ProductInspirationPlaces> getInspirationPlaces(String address, Pageable pageable);
+    List<ProductInspirationPlaces> getInspirationPlaces(String address, Pageable pageable, HttpServletRequest request);
 
-    List<ProductInspirationPlaces> getTopExperience(Pageable pageable);
+    List<ProductInspirationPlaces> getTopExperience(Pageable pageable, HttpServletRequest request);
 
     List<ProductInspirationPlaces> getHistoryProduct(HttpServletRequest header, Pageable pageable);
 

@@ -35,5 +35,7 @@ public interface TicketBookingService {
 
     CartView addToCart(AddTicketCartForm request);
 
+    String regeneratePaymentCode(CreateBookingForm form, String orderCode);
+
     List<String> createPdfBookingOrder(BookingOrder bookingOrder, List<CreateBookingForm.Order> orderList, BookingTicketMailInfo mailInfo);
 }

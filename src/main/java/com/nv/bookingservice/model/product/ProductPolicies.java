@@ -34,6 +34,12 @@ public class ProductPolicies {
     @Column(columnDefinition = "text", nullable = false)
     private String value;
 
+    @Column(name = "cancel_unit")
+    private String cancelUnit;
+
+    @Column(name = "cancel_duration")
+    private Integer cancelDuration;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
