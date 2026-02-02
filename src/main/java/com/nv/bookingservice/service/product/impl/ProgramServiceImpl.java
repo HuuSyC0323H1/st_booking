@@ -799,21 +799,36 @@ public class ProgramServiceImpl implements ProgramService {
                     return !form.getStartDate().isAfter(pEnd) && !form.getEndDate().isBefore(pStart);
                 })
                 .toList();
+        Map<Long, List<DayTimeOfPackage>> dbDataByPackage = potentialConflictPrograms.stream()
+                .flatMap(prog -> prog.getProductPackageProgramStageList().stream())
+                .filter(stage -> stage.getProductPackageId() != null)
+                .collect(Collectors.groupingBy(
+                        ProductPackageProgramStages::getProductPackageId,
+                        Collectors.flatMapping(
+                                stage -> stage.getDayTimeOfPackages().stream(),
+                                Collectors.toList()
+                        )
+                ));
 
         if (!potentialConflictPrograms.isEmpty()) {
-            List<DayTimeOfPackageForm> incomingDayTimes = form.getProgramForms().stream()
-                    .filter(Objects::nonNull)
-                    .flatMap(pf -> pf.getProductPackageProgramForms() != null ? pf.getProductPackageProgramForms().stream() : Stream.empty())
-                    .flatMap(ppf -> ppf.getDayTimeOfPackageForms() != null ? ppf.getDayTimeOfPackageForms().stream() : Stream.empty())
-                    .toList();
+            for (ProgramForm programForm : form.getProgramForms()) {
+                Long packageId = programForm.getPackageId();
+                if (packageId == null) continue;
 
-            for (ProductPackageProgram dbProgram : potentialConflictPrograms) {
-                List<DayTimeOfPackage> dbDayTimes = dbProgram.getProductPackageProgramStageList().stream()
-                        .flatMap(s -> s.getDayTimeOfPackages().stream())
-                        .toList();
+                List<DayTimeOfPackageForm> incomingDayTimes = new ArrayList<>();
+                if (programForm.getProductPackageProgramForms() != null) {
+                    incomingDayTimes = programForm.getProductPackageProgramForms().stream()
+                            .flatMap(ppf -> ppf.getDayTimeOfPackageForms() != null ? ppf.getDayTimeOfPackageForms().stream() : Stream.empty())
+                            .toList();
+                }
 
-                if (isDeepTimeOverlap(dbDayTimes, incomingDayTimes)) {
-                    throw new NVException(ErrorCode.PACKAGE_PROGRAM_DATE_OVERLAP);
+                List<DayTimeOfPackage> dbDayTimes = dbDataByPackage.get(packageId);
+
+                if (dbDayTimes != null && !dbDayTimes.isEmpty() && !incomingDayTimes.isEmpty()) {
+                    if (isDeepTimeOverlap(dbDayTimes, incomingDayTimes)) {
+                        log.error("Conflict found for Package ID: {}", packageId);
+                        throw new NVException(ErrorCode.PACKAGE_PROGRAM_DATE_OVERLAP);
+                    }
                 }
             }
         }
@@ -1501,9 +1516,9 @@ public class ProgramServiceImpl implements ProgramService {
 
                 if (program.getProductPackageProgramStageList() != null) {
                     program.getProductPackageProgramStageList().stream()
-                            .filter(stage -> Objects.equals(stage.getProductPackageId(), packageId)) // Chỉ lấy stage của package này
-                            .findFirst()
-                            .ifPresent(stage -> {
+                            .filter(stage -> Objects.equals(stage.getProductPackageId(), packageId))
+                            .forEach(stage -> { // Thay findFirst().ifPresent() bằng forEach()
+
                                 List<DayTimeOfPackage> dayTimes = stage.getDayTimeOfPackages();
 
                                 if (!ObjectUtils.isEmpty(dayTimes)) {
@@ -1512,8 +1527,7 @@ public class ProgramServiceImpl implements ProgramService {
                                         LocalDate dtEnd = dt.getEndDate() != null ? dt.getEndDate() : dtStart;
                                         addDatesToSet(runDates, dtStart, dtEnd, programStart, programEnd);
                                     }
-                                }
-                                else {
+                                } else {
                                     LocalDate pStart = program.getStartDate();
                                     LocalDate pEnd = program.getEndDate() != null ? program.getEndDate() : pStart;
                                     addDatesToSet(runDates, pStart, pEnd, programStart, programEnd);
