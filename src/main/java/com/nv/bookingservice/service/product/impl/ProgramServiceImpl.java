@@ -691,11 +691,6 @@ public class ProgramServiceImpl implements ProgramService {
             Integer oldStatus = program.getStatus();
             LocalDateTime now = LocalDateTime.now();
             updateProgramInfo(program, form, now);
-            Set<Long> currentPackageIds = form.getProgramForms().stream()
-                    .filter(Objects::nonNull)
-                    .map(ProgramForm::getPackageId) // Lấy packageId từ ProgramForm
-                    .filter(Objects::nonNull)
-                    .collect(Collectors.toSet());
             boolean isChanged = hasProgramChanged(program, form);
             List<Long> stageIds = form.getProgramForms().stream()
                     .flatMap(p -> p.getProductPackageProgramForms().stream())
@@ -772,7 +767,13 @@ public class ProgramServiceImpl implements ProgramService {
         List<Integer> activeStatuses = List.of(1, 2, 3, 4);
         List<ProductPackageProgram> activePrograms = productPackageProgramRepository
                 .findByProductIdAndStatusIn(form.getProductId(), activeStatuses);
+        if (form.getProgramId() != null) {
+            activePrograms = activePrograms.stream()
+                    .filter(p -> !p.getId().equals(form.getProgramId()))
+                    .toList();
+        }
         boolean isProgramDateOverlap = activePrograms.stream()
+                .filter(ppp -> form.getProgramId() == null || !ppp.getId().equals(form.getProgramId()))
                 .anyMatch(ppp -> {
                     LocalDate pStart = ppp.getStartDate();
                     LocalDate pEnd = ppp.getEndDate() != null ? ppp.getEndDate() : pStart;
@@ -784,11 +785,11 @@ public class ProgramServiceImpl implements ProgramService {
             throw new NVException(ErrorCode.PACKAGE_PROGRAM_DATE_OVERLAP);
         }
         return activePrograms.stream()
-                .flatMap(program -> program.getProductPackageProgramStageList().stream()) // Lấy Stages
-                .filter(stage -> packageIds.contains(stage.getProductPackageId()))         // Chỉ lấy PackageId có trong form
+                .flatMap(program -> program.getProductPackageProgramStageList().stream())
+                .filter(stage -> packageIds.contains(stage.getProductPackageId()))
                 .flatMap(stage ->
                         stage.getDayTimeOfPackages().stream()
-                                .map(d -> Map.entry(stage.getProductPackageId(), d)) // Map <PackageId, DayTime>
+                                .map(d -> Map.entry(stage.getProductPackageId(), d))
                 )
                 .collect(Collectors.groupingBy(
                         Map.Entry::getKey,
@@ -857,6 +858,9 @@ public class ProgramServiceImpl implements ProgramService {
             List<ProductPackageProgramConfig> newConfigs = new ArrayList<>();
 
             for (var data : form.getProgramForms()) {
+                List<DayTimeOfPackageForm> currentPackageDayTimes = data.getProductPackageProgramForms().stream()
+                        .flatMap(ppf -> ppf.getDayTimeOfPackageForms() != null ? ppf.getDayTimeOfPackageForms().stream() : Stream.empty())
+                        .toList();
                 overLoadWithMoreProgram(map, allDayTimesInPackage, data);
                 for (var f : data.getProductPackageProgramForms()) {
 
