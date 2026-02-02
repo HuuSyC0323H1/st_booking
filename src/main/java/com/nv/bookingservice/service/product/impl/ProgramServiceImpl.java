@@ -1517,7 +1517,7 @@ public class ProgramServiceImpl implements ProgramService {
                 if (program.getProductPackageProgramStageList() != null) {
                     program.getProductPackageProgramStageList().stream()
                             .filter(stage -> Objects.equals(stage.getProductPackageId(), packageId))
-                            .forEach(stage -> { // Thay findFirst().ifPresent() bằng forEach()
+                            .forEach(stage -> {
 
                                 List<DayTimeOfPackage> dayTimes = stage.getDayTimeOfPackages();
 
