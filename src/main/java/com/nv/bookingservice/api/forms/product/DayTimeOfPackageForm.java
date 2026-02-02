@@ -29,4 +29,6 @@ public class DayTimeOfPackageForm {
 
     @NotNull(message = "Khoảng thời gian không được để trống")
     private List<String> hours;
+
+    private List<String> availableTimes;
 }
