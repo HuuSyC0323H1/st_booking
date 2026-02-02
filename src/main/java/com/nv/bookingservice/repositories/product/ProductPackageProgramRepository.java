@@ -121,7 +121,6 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
         FROM ProductPackageProgram p
         WHERE p.productId = :productId
           AND p.status = :activeStatus
-          AND p.startDate <= :today
           AND p.endDate >= :today
     """)
     boolean existsActualRunningProgram(
