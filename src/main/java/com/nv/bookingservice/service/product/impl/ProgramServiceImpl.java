@@ -700,19 +700,20 @@ public class ProgramServiceImpl implements ProgramService {
 
             List<Long> packageIds = form.getProgramForms().stream().map(ProgramForm::getPackageId).toList();
             Map<Long, List<DayTimeOfPackage>> map = mapDataDayTimeByPackageId(form, packageIds);
+            for (ProgramForm pf : form.getProgramForms()) {
+                if (pf.getProductPackageProgramForms() == null) continue;
 
-            List<DayTimeOfPackageForm> allDayTimesInPackage = form.getProgramForms().stream()
-                    .flatMap(pf -> pf.getProductPackageProgramForms() != null ? pf.getProductPackageProgramForms().stream() : Stream.empty())
-                    .flatMap(ppf -> ppf.getDayTimeOfPackageForms() != null ? ppf.getDayTimeOfPackageForms().stream() : Stream.empty())
-                    .toList();
-            if (allDayTimesInPackage.size() > 1) {
-                validateNoOverlappingDates(allDayTimesInPackage, form.getStartDate(), form.getEndDate());
-
+                List<DayTimeOfPackageForm> dayTimesOfCurrentPackage = pf.getProductPackageProgramForms().stream()
+                        .flatMap(ppf -> ppf.getDayTimeOfPackageForms() != null ? ppf.getDayTimeOfPackageForms().stream() : Stream.empty())
+                        .toList();
+                if (!dayTimesOfCurrentPackage.isEmpty()) {
+                    validateNoOverlappingDates(dayTimesOfCurrentPackage, form.getStartDate(), form.getEndDate());
+                }
             }
             Map<Long, ProductPackageProgramStages> stageMap =
                     loadStages(stageIds);
 
-            processProgramForms(form, program, stageMap, now, stageIds, typeRole, map, allDayTimesInPackage);
+            processProgramForms(form, program, stageMap, now, stageIds, typeRole, map);
 
             //Nếu là admin nội bộ thì duyệt luôn
             if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole) && form.getStatus() != 0) {
@@ -823,7 +824,7 @@ public class ProgramServiceImpl implements ProgramService {
     }
 
     private void processProgramForms(ProgramFormCreate form, ProductPackageProgram program, Map<Long, ProductPackageProgramStages> stageMap,
-                                     LocalDateTime now, List<Long> stageIds, Integer typeRole, Map<Long, List<DayTimeOfPackage>> map, List<DayTimeOfPackageForm> allDayTimesInPackage) {
+                                     LocalDateTime now, List<Long> stageIds, Integer typeRole, Map<Long, List<DayTimeOfPackage>> map) {
         try {
             List<Long> formStageIds = form.getProgramForms().stream()
                     .filter(Objects::nonNull)
@@ -861,7 +862,8 @@ public class ProgramServiceImpl implements ProgramService {
                 List<DayTimeOfPackageForm> currentPackageDayTimes = data.getProductPackageProgramForms().stream()
                         .flatMap(ppf -> ppf.getDayTimeOfPackageForms() != null ? ppf.getDayTimeOfPackageForms().stream() : Stream.empty())
                         .toList();
-                overLoadWithMoreProgram(map, allDayTimesInPackage, data);
+
+                overLoadWithMoreProgram(map, currentPackageDayTimes, data);
                 for (var f : data.getProductPackageProgramForms()) {
 
                     ProductPackageProgramStages stage =
@@ -1505,8 +1507,8 @@ public class ProgramServiceImpl implements ProgramService {
         return switch (status) {
             case 0 -> "Bản Nháp";
             case 1 -> "Chờ Phê Duyệt";
-            case 2 -> "Đã Duyệt";
-            case 3 -> "Bị Từ Chối";
+            case 2 -> "Đang chạy";
+            case 3 -> "Từ Chối";
             case 4 -> "Tạm dừng";
             case 5 -> "Kết thúc";
             default -> "Khác";
