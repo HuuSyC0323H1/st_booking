@@ -16,7 +16,7 @@ public interface LikeRepository extends MongoRepository<Like, String> {
 
     Like findByUserIdAndContentId(Long userId, String contentId);
 
-    List<Like> findByStatusAndContentIdInAndUserId(Integer status, List<String> contentId, Long userId);
+    List<Like> findByStatusAndContentIdInAndUserIdAndType(Integer status, List<String> contentId, Long userId, String type);
 
     List<Like> findByUserIdAndType(Long userId, String type);
 }

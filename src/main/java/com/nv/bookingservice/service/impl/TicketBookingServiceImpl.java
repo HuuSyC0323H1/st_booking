@@ -138,7 +138,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         JwtUser user = jwtUserService.getUser();
         String orderCode = generateOrderCode();
         if (!form.getType().equals(Constant.ProductType.TICKET)) {
-            return createBookProduct(form, isFromCart, orderCode);
+            return createBookProduct(user, form, isFromCart, orderCode);
         }
         ticketItemValidatorService.validateTicketRequest(form.getSiteId(),
                 form.getCheckInDate(), form.getTickets(), form.getTotalAmount(), form.getPaymentAmount());
@@ -180,7 +180,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
 
         if (Boolean.FALSE.equals(isFromCart)) {
             createBookingView.setPaymentData(createPaymentInfo(form, orderCode, user.getId(),
-                    user.getUsername()));
+                    user.getUsername(), false));
         }
         createBookingView.setOrderCode(bookingOrder.getOrderCode());
         createBookingView.setBookingCode(response.getBookingCode());
@@ -197,12 +197,11 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         return createBookingView;
     }
 
-    private CreateBookingView createBookProduct(CreateBookingForm form, Boolean isFromCart, String orderCode) {
+    private CreateBookingView createBookProduct(JwtUser user, CreateBookingForm form, Boolean isFromCart, String orderCode) {
         if (Boolean.FALSE.equals(form.getIsConfirm())) {
             throw new NVException(ErrorCode.IS_CONFIRM_REQUIRED);
         }
         CreateBookingView createBookingView = new CreateBookingView();
-        JwtUser user = jwtUserService.getUser();
 
         BookingOrder bookingOrder = createBookingOrder(user.getId(), orderCode, "SENTRIP", form);
 
@@ -213,7 +212,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
 
         if (Boolean.FALSE.equals(isFromCart)) {
             createBookingView.setPaymentData(createPaymentInfo(form, orderCode, user.getId(),
-                    user.getUsername()));
+                    user.getUsername(), false));
         }
 
         //gửi mail tới user
@@ -568,7 +567,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     }
 
     private String createPaymentInfo(CreateBookingForm form, String orderCode, Long userId,
-                                     String username) {
+                                     String username, Boolean isRegenerate) {
         CreatePaymentForm createPaymentForm = new CreatePaymentForm();
         createPaymentForm.setUsername(username);
         createPaymentForm.setUserId(userId);
@@ -588,13 +587,15 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         createPaymentForm.setOrderCode(orderCode);
         createPaymentForm.setChannel(form.getChannel());
 
-        PaymentLog paymentLog = new PaymentLog();
-        paymentLog.setOrderCode(orderCode);
-        paymentLog.setStatus(PaymentStatus.PENDING.getValue());
-        paymentLog.setUserId(userId);
-        paymentLog.setTotalPrice(form.getPaymentAmount());
-        paymentLog.setOrders(List.of(orderCode));
-        paymentLogRepository.save(paymentLog);
+        if (Boolean.FALSE.equals(isRegenerate)) {
+            PaymentLog paymentLog = new PaymentLog();
+            paymentLog.setOrderCode(orderCode);
+            paymentLog.setStatus(PaymentStatus.PENDING.getValue());
+            paymentLog.setUserId(userId);
+            paymentLog.setTotalPrice(form.getPaymentAmount());
+            paymentLog.setOrders(List.of(orderCode));
+            paymentLogRepository.save(paymentLog);
+        }
 
         return paymentProxy.createPayment(createPaymentForm);
     }
@@ -1129,4 +1130,9 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         return null;
     }
 
+    @Override
+    public String regeneratePaymentCode(CreateBookingForm form, String orderCode) {
+        JwtUser user = jwtUserService.getUser();
+        return createPaymentInfo(form, orderCode, user.getId(), user.getUsername(), true);
+    }
 }

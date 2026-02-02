@@ -19,4 +19,5 @@ public class ProductInspirationPlaces {
     private String locationId;
     private Integer discountPercent;
     private ProductTypeView productType;
+    private Boolean isLike;
 }

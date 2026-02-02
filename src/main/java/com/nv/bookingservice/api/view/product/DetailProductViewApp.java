@@ -67,8 +67,6 @@ public class DetailProductViewApp {
 
     private List<ProductImagesView> productImages;
 
-    private List<ProductPoliciesView> productPolicies;
-
     private List<ProductPackageView> productPackages;
 
     private List<ProductPackageUpPointView> productUpPoints;

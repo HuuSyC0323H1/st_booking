@@ -17,6 +17,7 @@ public interface ProductPackageProgramStagesRepository extends JpaRepository<Pro
     SELECT DISTINCT ppps
     FROM ProductPackageProgramStages ppps
     JOIN ppps.productPackage pp
+    LEFT JOIN FETCH ppps.objectPrices op
     WHERE ppps.id IN :programStageIds
       AND pp.isShow = true
 """)

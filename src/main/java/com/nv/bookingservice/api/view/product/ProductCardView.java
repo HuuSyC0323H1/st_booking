@@ -38,4 +38,6 @@ public class ProductCardView {
     private String address;
 
     private Boolean isTrend;
+
+    private Boolean isLike;
 }

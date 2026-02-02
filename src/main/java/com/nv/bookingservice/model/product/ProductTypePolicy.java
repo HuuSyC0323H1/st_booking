@@ -26,6 +26,9 @@ public class ProductTypePolicy {
     @Column(length = 100, nullable = false)
     private String name;
 
+    @Column(name = "code")
+    private String code;
+
     @Column(name = "is_require", nullable = false)
     private Boolean isRequire;
 

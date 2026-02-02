@@ -92,6 +92,8 @@ public class CreateBookingForm {
         private List<Ticket> tickets;
         private String note;
         private Boolean isRate;               // true: Cho phép đánh giá dịch vụ sau khi hoàn thành
+        private String cancelUnit;
+        private Integer cancelDuration;
 
         public Boolean getRate() {
             return isRate != null && isRate;
