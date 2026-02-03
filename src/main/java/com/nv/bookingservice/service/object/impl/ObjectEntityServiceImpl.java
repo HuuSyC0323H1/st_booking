@@ -37,7 +37,7 @@ public class ObjectEntityServiceImpl implements ObjectEntityService {
 
         if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(currentRole)) {
             if (merchantUuid == null || merchantUuid.isBlank()) {
-                return List.of();
+                return all;
             }
             return all.stream()
                     .filter(o ->
