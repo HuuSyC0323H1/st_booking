@@ -81,5 +81,9 @@ public class Constant {
     public interface ProductType {
         String TICKET = "TICKET";
         String SPA = "SPA";
+        String MULTI_DAY_TOUR = "MULTI_DAY_TOUR";
+        String OVERNIGHT_CRUISE = "OVERNIGHT_CRUISE";
+        String DAY_CRUISE = "DAY_CRUISE";
+        String TOUR = "TOUR";
     }
 }

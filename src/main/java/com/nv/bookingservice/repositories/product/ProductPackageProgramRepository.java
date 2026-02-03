@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
@@ -160,4 +161,64 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
             "AND p.status <> 6 " +
             "GROUP BY p.status")
     List<Object[]> countTotalStatus(@Param("createdBy") String createdBy);
+
+    @Query(value = """
+        WITH RawData AS (
+            SELECT 
+                ppo.list_price AS base_price,
+                oe.code AS object_code,
+                op.price AS adj_value,      
+                op.unit AS adj_unit,        
+                op.pricing_method,          
+                op.platform_fee,
+                op.platform_unit            
+            FROM product_package_program ppp
+            JOIN product_package_program_stages ppps ON ppp.id = ppps.id_product_package_program 
+            JOIN product_package_object ppo ON ppps.id_product_package = ppo.id_product_package 
+            LEFT JOIN `object` oe ON ppo.id_object = oe.id
+            LEFT JOIN object_price op 
+                ON ppps.id = op.id_product_package_program_stage  
+                AND ppo.id_object = op.id_object 
+            WHERE 
+                ppp.id_product = :productId 
+                AND ppp.status = 2 
+        ),
+        CalculatedStep1 AS (
+            SELECT 
+                object_code,
+                platform_fee,
+                platform_unit,
+                CASE 
+                    WHEN pricing_method IS NULL THEN COALESCE(base_price, 0)
+                    WHEN adj_unit = 0 AND pricing_method = 0 THEN 
+                        COALESCE(base_price, 0) + COALESCE(adj_value, 0)
+                    WHEN adj_unit = 0 AND pricing_method <> 0 THEN 
+                        COALESCE(base_price, 0) - COALESCE(adj_value, 0)
+                    WHEN adj_unit = 1 AND pricing_method = 0 THEN 
+                        COALESCE(base_price, 0) + (COALESCE(base_price, 0) * COALESCE(adj_value, 0) / 100)
+                    ELSE 
+                        COALESCE(base_price, 0) - (COALESCE(base_price, 0) * COALESCE(adj_value, 0) / 100)
+                END AS price_after_adj
+            FROM RawData
+        ),
+        CalculatedStep2 AS (
+            SELECT 
+                object_code,
+                CASE 
+                    WHEN platform_fee IS NULL THEN price_after_adj
+                    WHEN platform_unit = 0 THEN price_after_adj + platform_fee
+                    ELSE price_after_adj + (price_after_adj * platform_fee / 100)
+                END AS final_price
+            FROM CalculatedStep1
+        )
+        SELECT 
+            COALESCE(
+                MIN(CASE WHEN object_code = 'ADULT' THEN final_price END),
+                MIN(final_price),
+                0
+            )
+        FROM CalculatedStep2
+        WHERE final_price >= 0
+    """, nativeQuery = true)
+    BigDecimal calculateMinPriceByProductId(@Param("productId") Long productId);
 }
