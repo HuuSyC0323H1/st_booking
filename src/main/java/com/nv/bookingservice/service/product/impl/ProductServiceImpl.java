@@ -725,6 +725,12 @@ public class ProductServiceImpl implements ProductService {
             if (product.getProductPackages() != null) {
                 product.getProductPackages().forEach(pkg -> pkg.setIsShow(true));
             }
+            productServiceElkRepository
+                    .findById(product.getId())
+                    .ifPresent(elk -> {
+                        elk.setIsShow(true);
+                        productServiceElkRepository.save(elk);
+                    });
             sendNotificationSubmitForApproval(product, null);
         } else {
             notificationService.sendNotification(product, null, httpServletRequest, MailType.APPROVE_SERVICE.getCode());
@@ -2044,6 +2050,13 @@ public class ProductServiceImpl implements ProductService {
             if (product.getProductPackages() != null) {
                 product.getProductPackages().forEach(pkg -> pkg.setIsShow(true));
             }
+            productServiceElkRepository
+                    .findById(product.getId())
+                    .ifPresent(elk -> {
+                        elk.setIsShow(true);
+                        productServiceElkRepository.save(elk);
+                    });
+
         }
         product.setStatus(newStatus.getStatus());
         product.setCreatedAt(LocalDateTime.now());
