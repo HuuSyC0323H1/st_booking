@@ -1641,7 +1641,7 @@ public class ProductServiceImpl implements ProductService {
         String code;
         switch (codeTypeProduct) {
             case Constant.ProductType.TICKET -> code = generateAutoCode(local, isPackage, "TI");
-            case "DAY_TOUR", "MULTI_DAY_TOUR" -> code = generateAutoCode(local, isPackage, "TO");
+            case "TOUR", "MULTI_DAY_TOUR" -> code = generateAutoCode(local, isPackage, "TO");
             case "DAY_CRUISE", "OVERNIGHT_CRUISE" -> code = generateAutoCode(local, isPackage, "CR");
             default -> code = generateAutoCode(local, isPackage, "ON");
         }
@@ -1662,7 +1662,7 @@ public class ProductServiceImpl implements ProductService {
     }
 
     private Map<Integer, List<String>> codeProductType() {
-        return Map.of(1, List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA), 2, List.of("DAY_TOUR", "MULTI_DAY_TOUR"), 3, List.of("DAY_CRUISE", "OVERNIGHT_CRUISE"));
+        return Map.of(1, List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA), 2, List.of("TOUR", "MULTI_DAY_TOUR"), 3, List.of("DAY_CRUISE", "OVERNIGHT_CRUISE"));
     }
 
     private String generateAutoCode(LocalDateTime local, Boolean isPackage, String key) {
