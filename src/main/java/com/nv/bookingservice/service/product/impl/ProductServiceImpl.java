@@ -240,15 +240,15 @@ public class ProductServiceImpl implements ProductService {
                             .orElseThrow(() ->
                                     new NVException(ErrorCode.PRODUCT_TYPE_POLICY_NOT_FOUND)
                             );
-                    if (needValidateBase && isCancelPolicy(policy)) {
-                        ValidationUtils.validateCancelPolicy(
-                                request.getStatus(),
-                                t.getCancelUnit(),
-                                t.getCancelDuration(),
-                                ErrorCode.CANCEL_UNIT_NOT_EMPTY,
-                                ErrorCode.CANCEL_DURATION_NOT_EMPTY
-                        );
-                    }
+//                    if (needValidateBase && isCancelPolicy(policy)) {
+//                        ValidationUtils.validateCancelPolicy(
+//                                request.getStatus(),
+//                                t.getCancelUnit(),
+//                                t.getCancelDuration(),
+//                                ErrorCode.CANCEL_UNIT_NOT_EMPTY,
+//                                ErrorCode.CANCEL_DURATION_NOT_EMPTY
+//                        );
+//                    }
                     ProductPolicies p = modelMapper.map(t, ProductPolicies.class);
                     p.setProductId(productId);
                     p.setCreatedAt(now);
@@ -903,15 +903,15 @@ public class ProductServiceImpl implements ProductService {
                     .orElseThrow(() ->
                             new NVException(ErrorCode.PRODUCT_TYPE_POLICY_NOT_FOUND)
                     );
-            if (needValidateBase && isCancelPolicy(policy)) {
-                ValidationUtils.validateCancelPolicy(
-                        request.getStatus(),
-                        f.getCancelUnit(),
-                        f.getCancelDuration(),
-                        ErrorCode.CANCEL_UNIT_NOT_EMPTY,
-                        ErrorCode.CANCEL_DURATION_NOT_EMPTY
-                );
-            }
+//            if (needValidateBase && isCancelPolicy(policy)) {
+//                ValidationUtils.validateCancelPolicy(
+//                        request.getStatus(),
+//                        f.getCancelUnit(),
+//                        f.getCancelDuration(),
+//                        ErrorCode.CANCEL_UNIT_NOT_EMPTY,
+//                        ErrorCode.CANCEL_DURATION_NOT_EMPTY
+//                );
+//            }
 
             if (f.getId() == null) {
                 ProductPolicies p = new ProductPolicies();

@@ -21,6 +21,6 @@ public class MessageTemplateServiceImpl implements MessageTemplateService {
     public String getMessageTemplate(String code, String languageCode) {
         return messageTemplateRepository.findByCodeAndLanguage(code, languageCode)
                 .map(MessageTemplate::getMessage)
-                .orElse("The system is busy, please come back later!");
+                .orElse("Hiện tại hệ thống đang bận, vui lòng quay lại sau!");
     }
 }
