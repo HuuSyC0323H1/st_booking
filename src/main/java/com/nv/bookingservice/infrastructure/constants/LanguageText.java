@@ -2,7 +2,7 @@ package com.nv.bookingservice.infrastructure.constants;
 
 import java.util.Map;
 
-public interface ScoreLanguageText {
+public interface LanguageText {
     Map<String, String> getTranslations();
 
     default String getTextByLang(String langCode) {

@@ -1,10 +1,12 @@
 package com.nv.bookingservice.repositories.product;
 
 import com.nv.bookingservice.model.document.Content;
+import org.bson.types.ObjectId;
 import org.springframework.data.mongodb.repository.MongoRepository;
 import org.springframework.data.mongodb.repository.Query;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 
 @Repository
@@ -42,4 +44,6 @@ public interface ContentRepository extends MongoRepository<Content, String> {
     @Query(value = "{ 'tags': { $in: ?0  } }", fields = "{ '_id': 1 }")
     List<String> findIdByTags(List<String> tags);
 
+    @Query(value = "{'parent_id': { $in: ?0 }, 'lang_code': ?1}")
+    List<Content> findContentByParentIdInAndLangCode(List<ObjectId> parentIds, String langCode);
 }

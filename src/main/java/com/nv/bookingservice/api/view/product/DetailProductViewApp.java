@@ -2,7 +2,6 @@ package com.nv.bookingservice.api.view.product;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 
 import java.math.BigDecimal;
@@ -29,6 +28,8 @@ public class DetailProductViewApp {
     private List<String> urlImage;
 
     private List<Map<String, Object>> openHours;
+
+    private String tourDuration;
 
     private String linkShare;
 
@@ -70,8 +71,6 @@ public class DetailProductViewApp {
     private List<ProductPackageView> productPackages;
 
     private List<ProductPackageUpPointView> productUpPoints;
-
-    private List<PackageScheduleView> productSchedules;
 
     public Long getCommentCount() {
         return commentCount == null ? 0L : commentCount;

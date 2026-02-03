@@ -5,7 +5,7 @@ import lombok.Getter;
 import java.util.Map;
 
 @Getter
-public enum LanguageTypeOpenEnum implements ScoreLanguageText {
+public enum LanguageTypeOpenEnum implements LanguageText {
     CLOSE(Map.of(
             "vi", "Đóng cửa",
             "en", "Closes",
@@ -28,11 +28,11 @@ public enum LanguageTypeOpenEnum implements ScoreLanguageText {
         this.translations = translations;
     }
 
-    public static String getTextByScore(ScoreLanguageText text, String langCode) {
+    public static String getTextByScore(LanguageText text, String langCode) {
         return text.getTextByLang(langCode);
     }
 
-    public static String getColor(ScoreLanguageText text, String type) {
+    public static String getColor(LanguageText text, String type) {
         return text.getTranslations().get(type);
     }
 }
