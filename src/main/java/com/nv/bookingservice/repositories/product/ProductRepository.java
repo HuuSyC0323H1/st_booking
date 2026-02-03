@@ -157,26 +157,6 @@ AND
             """)
     List<ProductPackageObject> findMinAdultPriceByProductId(@Param("productId") Long productId);
 
-    @Query("""
-                SELECT MIN(ppo.listPrice)
-                FROM Product p
-                JOIN p.productPackages pp
-                JOIN pp.productPackageObjects ppo
-                WHERE p.id = :productId
-            """)
-    BigDecimal findMinAnyPrice(@Param("productId") Long productId);
-
-    @Query("""
-                SELECT MIN(ppo.listPrice)
-                FROM Product p
-                JOIN p.productPackages pp
-                JOIN pp.productPackageObjects ppo
-                JOIN ObjectEntity o ON o.id = ppo.objectId
-                WHERE p.id = :productId
-                  AND LOWER(o.name) = 'người lớn'
-            """)
-    BigDecimal findMinAdultPrice(@Param("productId") Long productId);
-
     @Modifying
     @Query("""
             UPDATE Product p

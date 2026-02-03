@@ -231,25 +231,14 @@ public class ProductServiceImpl implements ProductService {
                     }).toList();
             productImagesDescriptionRepository.saveAll(images);
         }
-        Boolean isTicketOrSpa = validateDto.getIsTicketOrSpa();
-        boolean needValidateBase = request.getStatus() != null && request.getStatus() != 0 && !Boolean.TRUE.equals(isTicketOrSpa);
         List<ProductPolicies> policies = request.getProductPolicies()
                 .stream()
                 .map(t -> {
-                    ProductTypePolicy policy = productTypePolicyRepository
+                     productTypePolicyRepository
                             .findById(t.getProductTypePolicyId())
                             .orElseThrow(() ->
                                     new NVException(ErrorCode.PRODUCT_TYPE_POLICY_NOT_FOUND)
                             );
-//                    if (needValidateBase && isCancelPolicy(policy)) {
-//                        ValidationUtils.validateCancelPolicy(
-//                                request.getStatus(),
-//                                t.getCancelUnit(),
-//                                t.getCancelDuration(),
-//                                ErrorCode.CANCEL_UNIT_NOT_EMPTY,
-//                                ErrorCode.CANCEL_DURATION_NOT_EMPTY
-//                        );
-//                    }
                     ProductPolicies p = modelMapper.map(t, ProductPolicies.class);
                     p.setProductId(productId);
                     p.setCreatedAt(now);
@@ -281,10 +270,6 @@ public class ProductServiceImpl implements ProductService {
             pushProductElk(1, productId);
         }
         return product;
-    }
-    private boolean isCancelPolicy(ProductTypePolicy policy) {
-        return PolicyName.CANCEL_POLICY
-                .equalsIgnoreCase(policy.getName());
     }
 
     private ValidateDto validateCreateProduct(ProductForm request, LocalDateTime now) {
@@ -648,7 +633,7 @@ public class ProductServiceImpl implements ProductService {
             return;
         }
 
-        BigDecimal minAdultPrice = getMinPriceByProduct(productElk.getId());
+        BigDecimal minAdultPrice = productPackageProgramRepository.calculateMinPriceByProductId(productElk.getId());
 
         productElk.setListPrice(minAdultPrice);
     }
@@ -898,22 +883,12 @@ public class ProductServiceImpl implements ProductService {
         if (productType == null) {
             throw new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND);
         }
-        boolean needValidateBase = request.getStatus() != null && request.getStatus() != 0 && !isTicketOrSpa(productType);
         for (ProductPoliciesForm f : request.getProductPolicies()) {
-            ProductTypePolicy policy = productTypePolicyRepository
+            productTypePolicyRepository
                     .findById(f.getProductTypePolicyId())
                     .orElseThrow(() ->
                             new NVException(ErrorCode.PRODUCT_TYPE_POLICY_NOT_FOUND)
                     );
-//            if (needValidateBase && isCancelPolicy(policy)) {
-//                ValidationUtils.validateCancelPolicy(
-//                        request.getStatus(),
-//                        f.getCancelUnit(),
-//                        f.getCancelDuration(),
-//                        ErrorCode.CANCEL_UNIT_NOT_EMPTY,
-//                        ErrorCode.CANCEL_DURATION_NOT_EMPTY
-//                );
-//            }
 
             if (f.getId() == null) {
                 ProductPolicies p = new ProductPolicies();
@@ -1289,7 +1264,7 @@ public class ProductServiceImpl implements ProductService {
                 view.setProductTypeCode(productType.getCode());
             }
         }
-        BigDecimal minAdultPrice = getMinPriceByProduct(product.getId());
+        BigDecimal minAdultPrice = productPackageProgramRepository.calculateMinPriceByProductId(product.getId());
         view.setPrice(minAdultPrice != null ? minAdultPrice : BigDecimal.ZERO);
         if (Objects.equals(product.getStatus(), ProductStatus.REJECTED.getStatus())) {
             approvalReasonRepository
@@ -1555,7 +1530,7 @@ public class ProductServiceImpl implements ProductService {
             if (product.getProductType() != null) {
                 view.setProductTypeName(product.getProductType().getName());
             }
-            BigDecimal minPrice =getMinPriceByProduct(product.getId());
+            BigDecimal minPrice =productPackageProgramRepository.calculateMinPriceByProductId(product.getId());
             view.setPrice(minPrice != null ? minPrice : BigDecimal.ZERO);
 
             if (isAdmin) {
@@ -1566,17 +1541,6 @@ public class ProductServiceImpl implements ProductService {
 
         return new PageImpl<>(views, sortedPageable, productPage.getTotalElements());
     }
-    public BigDecimal getMinPriceByProduct(Long productId) {
-        BigDecimal adultPrice =
-                productRepository.findMinAdultPrice(productId);
-
-        if (adultPrice != null) {
-            return adultPrice;
-        }
-
-        return  productRepository.findMinAnyPrice(productId);
-    }
-
 
     @Override
     public ProductStatusCountView countProductStatus(String type) {
@@ -1641,8 +1605,8 @@ public class ProductServiceImpl implements ProductService {
         String code;
         switch (codeTypeProduct) {
             case Constant.ProductType.TICKET -> code = generateAutoCode(local, isPackage, "TI");
-            case "TOUR", "MULTI_DAY_TOUR" -> code = generateAutoCode(local, isPackage, "TO");
-            case "DAY_CRUISE", "OVERNIGHT_CRUISE" -> code = generateAutoCode(local, isPackage, "CR");
+            case Constant.ProductType.TOUR, Constant.ProductType.MULTI_DAY_TOUR -> code = generateAutoCode(local, isPackage, "TO");
+            case Constant.ProductType.DAY_CRUISE, Constant.ProductType.OVERNIGHT_CRUISE -> code = generateAutoCode(local, isPackage, "CR");
             default -> code = generateAutoCode(local, isPackage, "ON");
         }
         return code;
@@ -1662,7 +1626,9 @@ public class ProductServiceImpl implements ProductService {
     }
 
     private Map<Integer, List<String>> codeProductType() {
-        return Map.of(1, List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA), 2, List.of("TOUR", "MULTI_DAY_TOUR"), 3, List.of("DAY_CRUISE", "OVERNIGHT_CRUISE"));
+        return Map.of(1, List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA),
+                      2, List.of(Constant.ProductType.TOUR, Constant.ProductType.MULTI_DAY_TOUR),
+                      3, List.of(Constant.ProductType.DAY_CRUISE, Constant.ProductType.OVERNIGHT_CRUISE));
     }
 
     private String generateAutoCode(LocalDateTime local, Boolean isPackage, String key) {
@@ -1816,7 +1782,7 @@ public class ProductServiceImpl implements ProductService {
                 })
                 .toList();
 
-        BigDecimal minAdultPrice = getMinPriceByProduct(product.getId());
+        BigDecimal minAdultPrice = productPackageProgramRepository.calculateMinPriceByProductId(product.getId()).divide(new BigDecimal(1), 0, RoundingMode.HALF_UP);
 
         List<Long> productTypePolicy = product.getProductPolicies().stream().map(ProductPolicies::getProductTypePolicyId).toList();
         List<ProductTypePolicy> productTypePolicyList = productTypePolicyRepository.findAllById(productTypePolicy);
@@ -1843,7 +1809,6 @@ public class ProductServiceImpl implements ProductService {
                         .findFirst()
                         .orElse(null);
 
-        detailProductViewApp.setLinkShare("");
         detailProductViewApp.setDateSearch(resolveNearestDate(nearest, now));
         detailProductViewApp.setProductImages(imagesViews);
         detailProductViewApp.setListPrice(minAdultPrice);
@@ -1959,6 +1924,7 @@ public class ProductServiceImpl implements ProductService {
 
     private Map<Long, List<PackageScheduleView>> specificInformationForEachType(Product product, DetailProductViewApp detailProductViewApp, String langCode) {
         Map<Long, List<PackageScheduleView>> map = new HashMap<>();
+        String contentTypeProduct = "tour";
         if (List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(product.getProductType().getCode())) {
             ContentElk contentElk = contentElkRepository.findById(product.getLocations().getFirst().getIdLocation()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_LOCATION_NOT_FOUND));
             detailProductViewApp.setDescription(contentElk.getDescription());
@@ -1981,6 +1947,7 @@ public class ProductServiceImpl implements ProductService {
                     .map(st -> getLinkFullCdn(applicationConfig.getBucketCms(), st))
                     .toList()
             );
+            contentTypeProduct = "ticket";
         } else {
             List<ProductPackageUpPointView> upPointViews = product.getProductPackages()
                     .stream()
@@ -1997,7 +1964,7 @@ public class ProductServiceImpl implements ProductService {
             detailProductViewApp.setProductUpPoints(upPointViews);
             detailProductViewApp.setOpenHours(null);
             String tourDuration = LanguageTourDurationEnum.IN_DAY.getTextByLang(langCode);
-            if (List.of("MULTI_DAY_TOUR", "OVERNIGHT_CRUISE").contains(product.getProductType().getCode())) {
+            if (List.of(Constant.ProductType.MULTI_DAY_TOUR, Constant.ProductType.OVERNIGHT_CRUISE).contains(product.getProductType().getCode())) {
                 tourDuration = LanguageTourDurationEnum.LONG_DAYS.getTextByLang(langCode).formatted(product.getTimeDay(), product.getTimeNight());
             }
             detailProductViewApp.setTourDuration(tourDuration);
@@ -2030,6 +1997,7 @@ public class ProductServiceImpl implements ProductService {
                     .toList()
             );
         }
+        detailProductViewApp.setLinkShare("/share?content_type=%s&content_id=%s".formatted(contentTypeProduct, product.getId()));
         return map;
     }
 
@@ -2688,7 +2656,7 @@ public class ProductServiceImpl implements ProductService {
             cardView.setCommentCount(product.getCommentCount() == null ? 0 : product.getCommentCount());
             cardView.setRate(Objects.equals(product.getRate(), BigDecimal.valueOf(0)) || product.getRate() == null ? BigDecimal.valueOf(5.0) : product.getRate().divide(BigDecimal.valueOf(2), 1, RoundingMode.HALF_UP));
         }
-        BigDecimal price = getMinPriceByProduct(product.getId());
+        BigDecimal price = productPackageProgramRepository.calculateMinPriceByProductId(product.getId());
 
         cardView.setDiscountPercent(20);
         cardView.setListPrice(price);
@@ -2805,7 +2773,6 @@ public class ProductServiceImpl implements ProductService {
                             ppo -> ppo.getObjectEntity().getId(),
                             Function.identity()
                     ));
-            log.info(programStages.getId() + "");
             List<PackageInfoInDetailProduct.ObjectPricesView> objectPricesViews = programStages.getObjectPrices().stream().map(op -> {
                 BigDecimal price;
                 ProductPackageObject basePrice = objectMap.getOrDefault(op.getObjectId(), null);
@@ -2816,17 +2783,16 @@ public class ProductServiceImpl implements ProductService {
                 if (basePrice != null) {
                     if (isFixed) {
                         price = isMinus
-                                ? basePrice.getListPrice().subtract(opPrice)
-                                : basePrice.getListPrice().add(opPrice);
+                                ? basePrice.getListPrice().subtract(opPrice).subtract(op.getPlatformFee())
+                                : basePrice.getListPrice().add(opPrice).add(op.getPlatformFee());
                     } else {
                         price = isMinus
-                                ? basePrice.getListPrice().divide(opPrice, 2, RoundingMode.HALF_UP)
-                                : basePrice.getListPrice().multiply(opPrice);
+                                ? basePrice.getListPrice().divide(opPrice, 2, RoundingMode.HALF_UP).divide(op.getPlatformFee(), 2, RoundingMode.HALF_UP)
+                                : basePrice.getListPrice().multiply(opPrice).multiply(op.getPlatformFee());
                     }
                 } else {
                     price = opPrice;
                 }
-                price = op.getPlatformFee() != null ? price.add(op.getPlatformFee()) : price;
                 return PackageInfoInDetailProduct.ObjectPricesView.builder().id(op.getId())
                         .price(price)
                         .objectEntity(op.getObjectEntity())
