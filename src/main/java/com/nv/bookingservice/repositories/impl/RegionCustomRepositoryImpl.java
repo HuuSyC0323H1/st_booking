@@ -56,10 +56,24 @@ public class RegionCustomRepositoryImpl implements RegionCustomRepository {
 
     @Override
     public Region getRegionSingle(String id, String langCode) {
-        Criteria langCodeCriteria = Criteria.where("lang_code").is(langCode);
-        Criteria idCriteria = Criteria.where("_id").is(new ObjectId(id));
-        Query query =  new Query(new Criteria().andOperator(langCodeCriteria, idCriteria));
-        return mongoTemplate.findOne(query, Region.class);
+        Query query = null;
+        Region region = null;
+        if ("vi".equals(langCode)) {
+            Criteria langCodeCriteria = Criteria.where("lang_code").is(langCode);
+            Criteria idCriteria = Criteria.where("_id").is(new ObjectId(id));
+            query = new Query(new Criteria().andOperator(langCodeCriteria, idCriteria));
+            region = mongoTemplate.findOne(query, Region.class);
+        } else {
+            Criteria langCodeCriteria = Criteria.where("lang_code").is("vi");
+            Criteria idCriteria = Criteria.where("_id").is(new ObjectId(id));
+            query = new Query(new Criteria().andOperator(langCodeCriteria, idCriteria));
+            region = mongoTemplate.findOne(query, Region.class);
+            Criteria langCodeCriterias = Criteria.where("lang_code").is(langCode);
+            Criteria idCriterias = Criteria.where("code_name").is(region.getCodeName());
+            query = new Query(new Criteria().andOperator(langCodeCriterias, idCriterias));
+            region = mongoTemplate.findOne(query, Region.class);
+        }
+        return region;
     }
 
     @Override

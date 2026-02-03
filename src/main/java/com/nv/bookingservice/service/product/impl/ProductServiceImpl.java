@@ -50,6 +50,7 @@ import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.bson.types.ObjectId;
 import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.*;
 import org.springframework.data.jpa.domain.Specification;
@@ -554,18 +555,13 @@ public class ProductServiceImpl implements ProductService {
             elk.setIsShow(true);
         }
         elk.setProductTypeId(product.getProductTypeId());
+        elk.setImage(product.getThumbnail());
         if (List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(productType.getCode())) {
-            if (Boolean.TRUE.equals(locationList.getFirst().getIsPlace())) {
-                if (region != null) {
-                    elk.setImage(region.getLogo());
-                }
-            } else {
-                if (contentElk != null) {
-                    elk.setImage(contentElk.getLogo());
-                }
+            if (Boolean.TRUE.equals(locationList.getFirst().getIsPlace()) && region != null) {
+                elk.setImage(region.getLogo());
+            } else if (contentElk != null) {
+                elk.setImage(contentElk.getLogo());
             }
-        } else {
-            elk.setImage(product.getThumbnail());
         }
         elk.setRun(0);
         elk.setTimeDay(product.getTimeDay());
@@ -1782,6 +1778,10 @@ public class ProductServiceImpl implements ProductService {
     @Override
     public DetailProductViewApp getDetailProduct(Long id, String langCode, HttpServletRequest header) {
         Product product = productRepository.findById(id).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
+        Boolean checkProductActive = product.getStatus() == 2 && product.getProductPackages()
+                .stream()
+                .anyMatch(pkg -> Boolean.TRUE.equals(pkg.getIsShow()));
+        if (Boolean.FALSE.equals(checkProductActive)) throw new NVException(ErrorCode.PRODUCT_TEMPORARILY_STOPPED_OPERATING);
         Boolean checkProductActiveSale = productPackageProgramRepository.existsProductPackageProgramsByProductIdAndStatus(id, 2);
         if (Boolean.FALSE.equals(checkProductActiveSale)) throw new NVException(ErrorCode.PRODUCT_NOT_ACTIVE_SALE);
         String requestTokenHeader = header.getHeader("NVTRAVEL-TOKEN");
@@ -1803,65 +1803,9 @@ public class ProductServiceImpl implements ProductService {
 
         }
         DetailProductViewApp detailProductViewApp = modelMapper.map(product, DetailProductViewApp.class);
+        // Lấy thông tin riêng theo từng loại dịch vụ
+        Map<Long, List<PackageScheduleView>> map = specificInformationForEachType(product, detailProductViewApp, langCode);
 
-        if (List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(product.getProductType().getCode())) {
-            ContentElk contentElk = contentElkRepository.findById(product.getLocations().getFirst().getIdLocation()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_LOCATION_NOT_FOUND));
-            detailProductViewApp.setDescription(contentElk.getDescription());
-            detailProductViewApp.setShortDescription(contentElk.getShortDescription());
-            if (contentElk.getMetaData() != null) {
-                detailProductViewApp.setAddress(contentElk.getMetaData().getAddress());
-                detailProductViewApp.setDescription(contentElk.getDescription().replaceAll(
-                        "<img([^>]+)src=\"(?!http)([^\"]+)\"",
-                        "<img$1src=\"" + applicationConfig.getCdnUrl() + "$2\""
-                ));
-                detailProductViewApp.setDistanceToCenter(contentElk.getMetaData().getDistanceToCenter());
-                detailProductViewApp.setOpenHours(null);
-                if (contentElk.getMetaData().getOpenHours() != null) {
-                    getRanceTimeForDetail(contentElk.getMetaData().getOpenHours(), detailProductViewApp, langCode);
-                }
-            }
-            detailProductViewApp.setDistanceText("Cách Trung Tâm tp");
-            detailProductViewApp.setUrlImage(contentElk.getThumbnails()
-                    .stream()
-                    .map(st -> getLinkFullCdn(applicationConfig.getBucketCms(), st))
-                    .toList()
-            );
-        } else {
-            List<ProductPackageUpPointView> upPointViews = product.getProductPackages()
-                    .stream()
-                    .flatMap(productPackage -> productPackage.getUpPoints()
-                            .stream())
-                    .map(upPoint -> {
-                        ProductPackageUpPointView productPackageUpPointView = modelMapper.map(upPoint, ProductPackageUpPointView.class);
-                        Province province = provinceRepository.findById(upPoint.getCity().longValue()).orElse(null);
-                        Ward ward = wardRepository.findById(upPoint.getWard().longValue()).orElse(null);
-                        productPackageUpPointView.setCity(province);
-                        productPackageUpPointView.setWard(ward);
-                        return productPackageUpPointView;
-                    }).toList();
-            detailProductViewApp.setProductUpPoints(upPointViews);
-            detailProductViewApp.setOpenHours(null);
-
-            List<PackageScheduleView> scheduleViews = product.getProductPackages()
-                    .stream()
-                    .flatMap(productPackage -> productPackage.getGroupPackageSchedules()
-                            .stream())
-                    .map(schedule -> {
-                        PackageScheduleView scheduleView = modelMapper.map(schedule, PackageScheduleView.class);
-                        List<PackageInfoScheduleView> packageInfoScheduleForms = schedule.getInfoSchedules()
-                                .stream()
-                                .map(info -> modelMapper.map(info, PackageInfoScheduleView.class))
-                                .toList();
-                        scheduleView.setPackageInfoScheduleForms(packageInfoScheduleForms);
-                        return scheduleView;
-                    }).toList();
-
-            detailProductViewApp.setProductSchedules(scheduleViews);
-            detailProductViewApp.setUrlImage(Arrays.stream(product.getThumbnail().split(","))
-                    .map(st -> getLinkFullCdn(applicationConfig.getBucketService(), st))
-                    .toList()
-            );
-        }
         List<ProductImagesDescription> imagesDescriptions = productImagesDescriptionRepository.findAByProductId(id);
         List<ProductImagesView> imagesViews = imagesDescriptions.
                 stream()
@@ -1908,32 +1852,17 @@ public class ProductServiceImpl implements ProductService {
         detailProductViewApp.setEvaluateText(languageEvaluateEnum.getOrDefault("text", "").toString());
         detailProductViewApp.setIcon(getLinkFullCdn(applicationConfig.getBucketCms(), languageEvaluateEnum.getOrDefault("icon", "").toString()));
 
-        List<String> idContent = detailProductViewApp.getLocations()
-                .stream()
-                .filter(l -> Boolean.FALSE.equals(l.getIsPlace()))
-                .map(ProductLocationView::getIdLocation)
-                .toList();
-        List<Content> contentList = contentRepository.findAllById(idContent);
-        Map<String, Content> contentMap = contentList.stream().collect(Collectors.toMap(Content::getId, c -> c));
-        detailProductViewApp.getLocations().forEach(l -> {
-            Content content = contentMap.get(l.getIdLocation());
-            if (content != null) {
-                Region region = regionCustomRepository.getRegionSingle(content.getRegion().getFirst(), langCode);
-                l.setRegionName(region.getName());
-                l.setRegionId(region.getId());
-                Double latContent = content.getMetaData().getLoc().getCoordinates().getLast();
-                Double lonContent = content.getMetaData().getLoc().getCoordinates().getFirst();
-                l.setLatitude(latContent);
-                l.setLongitude(lonContent);
-            }
-        });
+        mapInfoLotion(detailProductViewApp, langCode);
+
         CancelUnit finalCancelUnit = cancelUnit;
         Integer finalCancelDuration = cancelDuration;
-        detailProductViewApp.getProductPackages().forEach(pl -> {
+        for (ProductPackageView pl : detailProductViewApp.getProductPackages()) {
             pl.setProductPolicies(productPoliciesViews);
             pl.setCancelUnit(finalCancelUnit);
             pl.setCancelDuration(finalCancelDuration);
-        });
+            List<PackageScheduleView> packageScheduleViews = map.getOrDefault(pl.getId(), new ArrayList<>());
+            pl.setGroupPackageScheduleForms(packageScheduleViews);
+        }
         return detailProductViewApp;
     }
 
@@ -2026,6 +1955,111 @@ public class ProductServiceImpl implements ProductService {
         }
 
         return null;
+    }
+
+    private Map<Long, List<PackageScheduleView>> specificInformationForEachType(Product product, DetailProductViewApp detailProductViewApp, String langCode) {
+        Map<Long, List<PackageScheduleView>> map = new HashMap<>();
+        if (List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(product.getProductType().getCode())) {
+            ContentElk contentElk = contentElkRepository.findById(product.getLocations().getFirst().getIdLocation()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_LOCATION_NOT_FOUND));
+            detailProductViewApp.setDescription(contentElk.getDescription());
+            detailProductViewApp.setShortDescription(contentElk.getShortDescription());
+            if (contentElk.getMetaData() != null) {
+                detailProductViewApp.setAddress(contentElk.getMetaData().getAddress());
+                detailProductViewApp.setDescription(contentElk.getDescription().replaceAll(
+                        "<img([^>]+)src=\"(?!http)([^\"]+)\"",
+                        "<img$1src=\"" + applicationConfig.getCdnUrl() + "$2\""
+                ));
+                detailProductViewApp.setDistanceToCenter(contentElk.getMetaData().getDistanceToCenter());
+                detailProductViewApp.setOpenHours(null);
+                if (contentElk.getMetaData().getOpenHours() != null) {
+                    getRanceTimeForDetail(contentElk.getMetaData().getOpenHours(), detailProductViewApp, langCode);
+                }
+            }
+            detailProductViewApp.setDistanceText("Cách Trung Tâm tp");
+            detailProductViewApp.setUrlImage(contentElk.getThumbnails()
+                    .stream()
+                    .map(st -> getLinkFullCdn(applicationConfig.getBucketCms(), st))
+                    .toList()
+            );
+        } else {
+            List<ProductPackageUpPointView> upPointViews = product.getProductPackages()
+                    .stream()
+                    .flatMap(productPackage -> productPackage.getUpPoints()
+                            .stream())
+                    .map(upPoint -> {
+                        ProductPackageUpPointView productPackageUpPointView = modelMapper.map(upPoint, ProductPackageUpPointView.class);
+                        Province province = provinceRepository.findById(upPoint.getCity().longValue()).orElse(null);
+                        Ward ward = wardRepository.findById(upPoint.getWard().longValue()).orElse(null);
+                        productPackageUpPointView.setCity(province);
+                        productPackageUpPointView.setWard(ward);
+                        return productPackageUpPointView;
+                    }).sorted(Comparator.comparing(ProductPackageUpPointView::getCheckInTime)).toList();
+            detailProductViewApp.setProductUpPoints(upPointViews);
+            detailProductViewApp.setOpenHours(null);
+            String tourDuration = LanguageTourDurationEnum.IN_DAY.getTextByLang(langCode);
+            if (List.of("MULTI_DAY_TOUR", "OVERNIGHT_CRUISE").contains(product.getProductType().getCode())) {
+                tourDuration = LanguageTourDurationEnum.LONG_DAYS.getTextByLang(langCode).formatted(product.getTimeDay(), product.getTimeNight());
+            }
+            detailProductViewApp.setTourDuration(tourDuration);
+
+            map = product.getProductPackages()
+                    .stream()
+                    .collect(Collectors.groupingBy(ProductPackage::getId,
+                            Collectors.flatMapping(productPackage ->
+                                            productPackage.getGroupPackageSchedules().stream()
+                                                    .map(schedule -> {
+                                                        PackageScheduleView scheduleView =
+                                                                modelMapper.map(schedule, PackageScheduleView.class);
+
+                                                        List<PackageInfoScheduleView> infoViews =
+                                                                schedule.getInfoSchedules()
+                                                                        .stream()
+                                                                        .map(info ->
+                                                                                modelMapper.map(info, PackageInfoScheduleView.class))
+                                                                        .toList();
+
+                                                        scheduleView.setPackageInfoScheduleForms(infoViews);
+                                                        return scheduleView;
+                                                    }),
+                                    Collectors.toList()
+                            )
+                    ));
+
+            detailProductViewApp.setUrlImage(Arrays.stream(product.getThumbnail().split(","))
+                    .map(st -> getLinkFullCdn(applicationConfig.getBucketService(), st))
+                    .toList()
+            );
+        }
+        return map;
+    }
+
+    private void mapInfoLotion(DetailProductViewApp detailProductViewApp, String langCode) {
+        List<String> idContent = detailProductViewApp.getLocations()
+                .stream()
+                .filter(l -> Boolean.FALSE.equals(l.getIsPlace()))
+                .map(ProductLocationView::getIdLocation)
+                .toList();
+        Map<String, Content> contentMap;
+        if ("vi".equals(langCode)) {
+            List<Content> contentList = contentRepository.findAllById(idContent);
+            contentMap = contentList.stream().collect(Collectors.toMap(Content::getId, c -> c));
+        } else {
+            List<Content> contentList = contentRepository.findContentByParentIdInAndLangCode(idContent.stream().map(ObjectId::new).toList(), langCode);
+            contentMap = contentList.stream().collect(Collectors.toMap(Content::getParentId, c -> c));
+        }
+        for (ProductLocationView l : detailProductViewApp.getLocations()) {
+            Content content = contentMap.get(l.getIdLocation());
+            if (content != null) {
+                Region region = regionCustomRepository.getRegionSingle(content.getRegion().getFirst(), langCode);
+                l.setRegionName(region.getName());
+                l.setRegionId(content.getRegion().getFirst());
+                Double latContent = content.getMetaData().getLoc().getCoordinates().getLast();
+                Double lonContent = content.getMetaData().getLoc().getCoordinates().getFirst();
+                l.setLatitude(latContent);
+                l.setLongitude(lonContent);
+                l.setNameLocation(content.getName());
+            }
+        }
     }
 
     @Override
@@ -2652,7 +2686,7 @@ public class ProductServiceImpl implements ProductService {
         } else {
             cardView.setThumbnailUrl(getLinkFullCdn(applicationConfig.getBucketService(), product.getThumbnail()));
             cardView.setCommentCount(product.getCommentCount() == null ? 0 : product.getCommentCount());
-            cardView.setRate(Objects.equals(product.getRate(), BigDecimal.valueOf(0)) || product.getRate() == null ? BigDecimal.valueOf(5) : product.getRate().divide(BigDecimal.valueOf(2), 2, RoundingMode.HALF_UP));
+            cardView.setRate(Objects.equals(product.getRate(), BigDecimal.valueOf(0)) || product.getRate() == null ? BigDecimal.valueOf(5.0) : product.getRate().divide(BigDecimal.valueOf(2), 1, RoundingMode.HALF_UP));
         }
         BigDecimal price = getMinPriceByProduct(product.getId());
 
@@ -3002,7 +3036,7 @@ public class ProductServiceImpl implements ProductService {
             dto.setProductType(modelMapper.map(p.getProductType(), ProductTypeView.class));
             dto.setThumbnailUrl(getLinkFullCdn(applicationConfig.getBucketService(), p.getThumbnail()));
             dto.setCommentCount(Optional.ofNullable(p.getCommentCount()).orElse(0L));
-            dto.setRate((p.getRate() == null || Objects.equals(p.getRate(), BigDecimal.ZERO)) ? BigDecimal.valueOf(5) : p.getRate());
+            dto.setRate((p.getRate() == null || Objects.equals(p.getRate(), BigDecimal.ZERO)) ? BigDecimal.valueOf(5) : p.getRate().divide(BigDecimal.valueOf(2), 1, RoundingMode.HALF_UP));
             dto.setDetailLink(getDetailLink(p.getId(), "v", dto.getProductType().getCode()));
             return dto;
         });
