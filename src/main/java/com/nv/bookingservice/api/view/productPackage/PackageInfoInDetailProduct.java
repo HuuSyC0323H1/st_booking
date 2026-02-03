@@ -93,6 +93,8 @@ public class PackageInfoInDetailProduct {
 
         private BigDecimal price;
 
+        private Integer quantity;
+
         @JsonIgnore
         private ObjectEntity objectEntity;
 
@@ -116,13 +118,14 @@ public class PackageInfoInDetailProduct {
             return objectEntity.getDescription();
         }
 
-        public ObjectPricesView(Long id, Long objectId, String objectName, String objectCode, String objectDescription, BigDecimal price, ObjectEntity objectEntity) {
+        public ObjectPricesView(Long id, Long objectId, String objectName, String objectCode, String objectDescription, BigDecimal price, Integer quantity, ObjectEntity objectEntity) {
             this.id = id;
             this.objectId = objectId;
             this.objectName = objectName;
             this.objectCode = objectCode;
             this.objectDescription = objectDescription;
             this.price = price;
+            this.quantity = quantity;
             this.objectEntity = objectEntity;
         }
     }

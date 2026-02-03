@@ -1877,10 +1877,8 @@ public class ProductServiceImpl implements ProductService {
         Map<String, Object> dataOpen = new HashMap<>();
         long start = 0;
         long end = 0;
-        boolean showHour = false;
         String hour = "";
         if (StringUtils.isNotBlank(time.getStart()) && StringUtils.isNotBlank(time.getEnd())) {
-            showHour = true;
             hour = "(" + time.getStart() + "-" + time.getEnd() + ")";
             LocalTime timeStartConvert = LocalTime.parse(time.getStart(), formatter);
             LocalTime timeEndConvert = LocalTime.parse(time.getEnd(), formatter);
@@ -1889,9 +1887,8 @@ public class ProductServiceImpl implements ProductService {
             end = (long) timeEndConvert.getHour() * 60 + timeEndConvert.getMinute();
         }
         dataOpen.put("isToday", isToday);
-        dataOpen.put(LanguageDayEnum.getLanguageDay(lang, langCode),
-                Boolean.TRUE.equals(showHour) ? hour  : ""
-        );
+        dataOpen.put("day", LanguageDayEnum.getLanguageDay(lang, langCode));
+        dataOpen.put("hours", hour);
         getTypeOpen(dataOpen, langCode, currentMinutes, start, end);
         timeList.add(dataOpen);
     }
@@ -2774,27 +2771,49 @@ public class ProductServiceImpl implements ProductService {
                             Function.identity()
                     ));
             List<PackageInfoInDetailProduct.ObjectPricesView> objectPricesViews = programStages.getObjectPrices().stream().map(op -> {
-                BigDecimal price;
-                ProductPackageObject basePrice = objectMap.getOrDefault(op.getObjectId(), null);
-                BigDecimal opPrice = op.getPrice();
+                ProductPackageObject basePrice = objectMap.get(op.getObjectId());
 
-                boolean isMinus = op.getPricingMethod() == 0;
-                boolean isFixed = op.getUnit() == 0;
-                if (basePrice != null) {
-                    if (isFixed) {
-                        price = isMinus
-                                ? basePrice.getListPrice().subtract(opPrice).subtract(op.getPlatformFee())
-                                : basePrice.getListPrice().add(opPrice).add(op.getPlatformFee());
-                    } else {
-                        price = isMinus
-                                ? basePrice.getListPrice().divide(opPrice, 2, RoundingMode.HALF_UP).divide(op.getPlatformFee(), 2, RoundingMode.HALF_UP)
-                                : basePrice.getListPrice().multiply(opPrice).multiply(op.getPlatformFee());
-                    }
+                BigDecimal priceAfterAdj;
+                BigDecimal finalPrice;
+
+                BigDecimal base = basePrice != null? basePrice.getListPrice(): BigDecimal.ZERO;
+
+                if (op.getPricingMethod() == null) {
+                    priceAfterAdj = base;
                 } else {
-                    price = opPrice;
+                    boolean isPlus = op.getPricingMethod() == 0;
+                    boolean isFixed = op.getUnit() == 0;
+
+                    if (isFixed) {
+                        priceAfterAdj = isPlus
+                                ? base.add(op.getPrice())
+                                : base.subtract(op.getPrice());
+                    } else {
+                        BigDecimal percentValue = base
+                                .multiply(op.getPrice())
+                                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+
+                        priceAfterAdj = isPlus
+                                ? base.add(percentValue)
+                                : base.subtract(percentValue);
+                    }
                 }
+
+                if (op.getPlatformFee() == null) {
+                    finalPrice = priceAfterAdj;
+                } else if (op.getPlatformUnit() == 0) {
+                    finalPrice = priceAfterAdj.add(op.getPlatformFee());
+                } else {
+                    BigDecimal platformFeeValue = priceAfterAdj
+                            .multiply(op.getPlatformFee())
+                            .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+
+                    finalPrice = priceAfterAdj.add(platformFeeValue);
+                }
+
                 return PackageInfoInDetailProduct.ObjectPricesView.builder().id(op.getId())
-                        .price(price)
+                        .price(finalPrice)
+                        .quantity(op.getQuantity())
                         .objectEntity(op.getObjectEntity())
                         .build();
             }).toList();
@@ -2944,23 +2963,24 @@ public class ProductServiceImpl implements ProductService {
                         Comparator.nullsLast(BigDecimal::compareTo)
                 )
         );
-
-        Long programPackageIdHaveMinPrice = (Long) data.getFirst().get(Constant.KeyAvailable.PROGRAM_PACKAGE_ID);
-        List<Map<String, Object>> dataFilter = data.stream().filter(Objects::nonNull)
-                .filter(st -> st.get(Constant.KeyAvailable.PROGRAM_PACKAGE_ID) == programPackageIdHaveMinPrice).toList();
         List<Map<String, Object>> days = new ArrayList<>();
+        if (!data.isEmpty()) {
+            Long programPackageIdHaveMinPrice = (Long) data.getFirst().get(Constant.KeyAvailable.PROGRAM_PACKAGE_ID);
+            List<Map<String, Object>> dataFilter = data.stream().filter(Objects::nonNull)
+                    .filter(st -> st.get(Constant.KeyAvailable.PROGRAM_PACKAGE_ID) == programPackageIdHaveMinPrice).toList();
 
-        dataFilter.forEach(df -> {
-            DayTimeOfPackage dayTimeOfPackage = (DayTimeOfPackage) df.get("dtop");
-            LocalDate cur = dayTimeOfPackage.getStartDate();
-            while (!cur.isAfter(dayTimeOfPackage.getEndDate())) {
-                Map<String, Object> day = new HashMap<>();
-                day.put("date", cur.toString());
-                day.put("minPrice", df.get(Constant.KeyAvailable.PRICE));
-                days.add(day);
-                cur = cur.plusDays(1);
-            }
-        });
+            dataFilter.forEach(df -> {
+                DayTimeOfPackage dayTimeOfPackage = (DayTimeOfPackage) df.get("dtop");
+                LocalDate cur = dayTimeOfPackage.getStartDate();
+                while (!cur.isAfter(dayTimeOfPackage.getEndDate())) {
+                    Map<String, Object> day = new HashMap<>();
+                    day.put("date", cur.toString());
+                    day.put("minPrice", df.get(Constant.KeyAvailable.PRICE));
+                    days.add(day);
+                    cur = cur.plusDays(1);
+                }
+            });
+        }
         return days;
     }
 
