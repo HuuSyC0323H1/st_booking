@@ -16,6 +16,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
+import java.util.List;
 
 /**
  * @author Synh
@@ -44,8 +45,8 @@ public class WebProductController {
                                           @RequestParam(value = "minPrice", required = false) Long minPrice,
                                       @Parameter(description = "Lọc dịch vụ theo giá tối đa (VNĐ)", example = "5000000")
                                           @RequestParam(value = "maxPrice", required = false) Long maxPrice,
-                                      @Parameter(description = "Lọc dịch vụ theo hạng đánh giá (1: 1 sao, 2: 2 sao, 3: 3 sao, 4: 4 sao, 5: 5 sao)", example = "1")
-                                          @RequestParam(value = "rate", required = false) Double rate,
+                                      @Parameter(description = "Lọc dịch vụ theo hạng đánh giá (1: 1 sao, 2: 2 sao, 3: 3 sao, 4: 4 sao, 5: 5 sao)", example = "[1,2]")
+                                          @RequestParam(value = "rate", required = false) List<Double> rate,
                                       @Parameter(description = "Lọc dịch vụ địa điểm", example = "Hà Nội")
                                           @RequestParam(value = "locationName", required = false) String locationName,
                                       @Parameter(description = "Sắp xếp dịch vụ (1: dược ưu chuộng, 2: giá thấp nhất trước, 3: xếp hạng cao nhất trước)", example = "1")

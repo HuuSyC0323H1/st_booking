@@ -22,8 +22,4 @@ public enum LanguageTourDurationEnum implements LanguageText {
     LanguageTourDurationEnum(Map<String, String> translations) {
         this.translations = translations;
     }
-
-    public static String getText(LanguageText text, String langCode) {
-        return text.getTextByLang(langCode);
-    }
 }

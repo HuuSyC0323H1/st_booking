@@ -1690,7 +1690,7 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
-    public Page<ProductCardView> getPageProduct(String keyword, String productType, Long minPrice, Long maxPrice, Double rate,
+    public Page<ProductCardView> getPageProduct(String keyword, String productType, Long minPrice, Long maxPrice, List<Double> rate,
                                                 String locationName, Integer filterSort, Boolean isFavorite, String langCode,
                                                 Pageable pageable, HttpServletRequest request) {
         String requestTokenHeader = request.getHeader(applicationConfig.getTokenKey());
@@ -1740,9 +1740,10 @@ public class ProductServiceImpl implements ProductService {
                 buildProductCardComparator(filterSort), pageable);
     }
 
-    private Page<Product> findPageProductBy(Boolean isFavorite, String keyword, List<String> productTypes, Double rate, String locationName, Pageable pageable) {
+    private Page<Product> findPageProductBy(Boolean isFavorite, String keyword, List<String> productTypes, List<Double> rate, String locationName, Pageable pageable) {
         Page<Product> productPage;
         if (Boolean.FALSE.equals(isFavorite)) {
+            if (rate.isEmpty()) rate = null;
             List<String> idLocationList = new ArrayList<>();
             if (StringUtils.isNotBlank(keyword)) {
                 List<Region> regionList = regionCustomRepository.getRegionCustom(keyword, "vi");
@@ -1778,6 +1779,8 @@ public class ProductServiceImpl implements ProductService {
     @Override
     public DetailProductViewApp getDetailProduct(Long id, String langCode, HttpServletRequest header) {
         Product product = productRepository.findById(id).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
+        product.setViewCount(product.getViewCount() != null ? product.getViewCount() + 1 : 1);
+        productRepository.save(product);
         Boolean checkProductActive = product.getStatus() == 2 && product.getProductPackages()
                 .stream()
                 .anyMatch(pkg -> Boolean.TRUE.equals(pkg.getIsShow()));
@@ -1998,6 +2001,8 @@ public class ProductServiceImpl implements ProductService {
                 tourDuration = LanguageTourDurationEnum.LONG_DAYS.getTextByLang(langCode).formatted(product.getTimeDay(), product.getTimeNight());
             }
             detailProductViewApp.setTourDuration(tourDuration);
+            detailProductViewApp.setTimeDay(product.getTimeDay());
+            detailProductViewApp.setTimeNight(product.getTimeNight());
 
             map = product.getProductPackages()
                     .stream()
@@ -2792,15 +2797,16 @@ public class ProductServiceImpl implements ProductService {
 
         dayTimeOfPackages.forEach(dtop -> {
             ProductPackageProgramStages programStages = programStagesMap.get(dtop.getProductPackageProgramStageId());
+            log.info("{}", programStages.getId());
             if (programStages == null) return;
 
             String[] hourArr = dtop.getHour().split(",");
-
+            log.info("{}", programStages.getProductPackage().getId());
             Map<Long, ProductPackageObject> objectMap = programStages.getProductPackage().getProductPackageObjects()
                     .stream()
-                    .filter(ppo -> ppo.getObjectEntity() != null)
+//                    .filter(ppo -> ppo.getObjectEntity() != null)
                     .collect(Collectors.toMap(
-                            ppo -> ppo.getObjectEntity().getId(),
+                            ProductPackageObject::getObjectId,
                             Function.identity()
                     ));
             List<PackageInfoInDetailProduct.ObjectPricesView> objectPricesViews = programStages.getObjectPrices().stream().map(op -> {
@@ -2809,7 +2815,10 @@ public class ProductServiceImpl implements ProductService {
                 BigDecimal priceAfterAdj;
                 BigDecimal finalPrice;
 
-                BigDecimal base = basePrice != null? basePrice.getListPrice(): BigDecimal.ZERO;
+                if (basePrice == null) {
+                    return null;
+                }
+                BigDecimal base = basePrice.getListPrice() != null ? basePrice.getListPrice(): BigDecimal.ZERO;
 
                 if (op.getPricingMethod() == null) {
                     priceAfterAdj = base;
@@ -2848,6 +2857,8 @@ public class ProductServiceImpl implements ProductService {
                         .price(finalPrice)
                         .quantity(op.getQuantity())
                         .objectEntity(op.getObjectEntity())
+                        .multiples(basePrice.getMultiples())
+                        .minimumQuantity(basePrice.getMinimumQuantity())
                         .build();
             }).toList();
 
@@ -2903,11 +2914,62 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
-    public Page<ProductCardView> getPageAttractionsTop(Long id, String locationName, String langCode, Pageable pageable, HttpServletRequest header) {
-        List<String> productTypes = new ArrayList<>();
-        productTypes.addAll(codeProductType().getOrDefault(2, List.of()));
-        productTypes.addAll(codeProductType().getOrDefault(3, List.of()));
-        Page<Product> productPage = findPageProductBy(false, locationName, productTypes, null, locationName, pageable);
+    public Page<ProductCardView> getPageAttractionsTop(Long id, String regionId, String langCode, Pageable pageable, HttpServletRequest header) {
+        pageable = PageRequest.of(0, 15);
+//        List<String> idLocationList = new ArrayList<>();
+//        if (StringUtils.isNotBlank(regionId)) {
+//            List<ContentElk> contentElkList = elkContentRepo.getListContentByRegionId(regionId, langCode);
+//            idLocationList = new ArrayList<>(contentElkList.stream().map(ContentElk::getId).toList());
+//        }
+//        Page<Product> productPage = productRepository.getProductByRegionOrderByBookingCountDesc(idLocationList.isEmpty() ? null : idLocationList, pageable);
+//        int size = productPage.getTotalPages() - 15;
+//        if (size > 0) {
+//            Page<Product> productAdditional = productRepository.getProductByRegionOrderByViewCountOrCreatedDesc(idLocationList.isEmpty() ? null : idLocationList, pageable);
+//            List<Product> result = new ArrayList<>();
+//            result.addAll(productAdditional.getContent());
+//            result.addAll(productPage.getContent());
+//
+//            int startPage = (int) pageable.getOffset();
+//            int endPage = Math.min(startPage + pageable.getPageSize(), result.size());
+//            if (startPage >= result.size()) {
+//                return new PageImpl<>(List.of(), pageable, productAdditional.getTotalElements() + productPage.getNumberOfElements());
+//            }
+//            productPage = new PageImpl<>(result.subList(startPage, endPage), pageable, productAdditional.getTotalElements() + productPage.getNumberOfElements());
+//        }
+
+        List<String> idLocationList = new ArrayList<>();
+        if (StringUtils.isNotBlank(regionId)) {
+            List<ContentElk> contentElkList =
+                    elkContentRepo.getListContentByRegionId(regionId, langCode);
+            idLocationList = contentElkList.stream()
+                    .map(ContentElk::getId)
+                    .toList();
+        }
+
+        Page<Product> productPage =
+                productRepository.getProductByRegionOrderByBookingCountDesc(
+                        id, idLocationList.isEmpty() ? null : idLocationList,
+                        pageable
+                );
+
+        List<Product> result = new ArrayList<>(productPage.getContent());
+
+        int missing = 15 - result.size();
+        long total = productPage.getTotalElements();
+
+        if (missing > 0) {
+            Pageable extraPageable = PageRequest.of(0, missing);
+
+            Page<Product> additionalPage =
+                    productRepository.getProductByRegionOrderByViewCountOrCreatedDesc(
+                            id, idLocationList.isEmpty() ? null : idLocationList,
+                            extraPageable
+                    );
+
+            result.addAll(additionalPage.getContent());
+            total += additionalPage.getTotalElements();
+            productPage =  new PageImpl<>(result, pageable, total);
+        }
 
         String requestTokenHeader = header.getHeader(applicationConfig.getTokenKey());
         JwtUser jwtUser = null;
@@ -2931,7 +2993,7 @@ public class ProductServiceImpl implements ProductService {
                         ));
         return entityPageIntoDtoPage.mapFilterEntityPageIntoDtoPages(productPage, p -> !p.getId().equals(id),
                 product -> mapProductCardViewFormProduct(langCode, product, mapLike, null, null, null, null),
-                buildProductCardComparator(0), pageable);
+                buildProductCardComparator(null), pageable);
     }
 
     @Override

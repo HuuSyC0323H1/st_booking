@@ -30,24 +30,29 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
                 JOIN ProductPackageProgram ppp on ppp.productId = p.id
                 LEFT JOIN ProductLocation pl on pl.productId = p.id
                 WHERE p.status = 2
-                AND (
-                    :keyword IS NULL
+                AND (:keyword IS NULL
                     OR LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
                     OR LOWER(pl.nameLocation) LIKE LOWER(CONCAT('%', :keyword, '%'))
                 )
-                AND (
-                    :locationIds IS NULL
-                    OR pl.idLocation IN :locationIds
-                )
-                AND (
-                    :productTypes IS NULL
-                    OR (pt.code IS NOT NULL AND pt.code IN :productTypes)
-                )
-                AND (
-                    :rate IS NULL
-                    OR (p.rate IS NOT NULL AND p.rate >= :rate)
-                )
+                AND (:locationIds IS NULL OR pl.idLocation IN :locationIds)
+                AND (:productTypes IS NULL OR (pt.code IS NOT NULL AND pt.code IN :productTypes))
+                AND (:rate IS NULL OR (p.rate IN :rate))
                 AND ppp.status = 2 AND p.isShow = true
+            ORDER BY
+                CASE
+                    WHEN (p.count1 + p.count2 + p.count3 + p.count4 + p.count5) > 0 THEN 0
+                    ELSE 1
+                END,
+                (
+                    (p.count1 * 1 + p.count2 * 2 + p.count3 * 3 + p.count4 * 4 + p.count5 * 5) * 1.0
+                    / CASE
+                        WHEN (p.count1 + p.count2 + p.count3 + p.count4 + p.count5) = 0
+                           THEN 1
+                        ELSE (p.count1 + p.count2 + p.count3 + p.count4 + p.count5)
+                    END
+                ) DESC,
+                COALESCE(p.viewCount, 0) DESC,
+                p.createdAt DESC
             """, countQuery = """
                 SELECT COUNT(DISTINCT p.id)
                 FROM Product p
@@ -66,7 +71,67 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             @Param("keyword") String keyword,
             @Param("productTypes") List<String> productTypes,
             @Param("locationIds") List<String> locationIds,
-            @Param("rate") Double rate,
+            @Param("rate") List<Double> rate,
+            Pageable pageable
+    );
+
+    @Query(value = """
+                SELECT DISTINCT p
+                FROM Product p
+                JOIN ProductPackageProgram ppp on ppp.productId = p.id
+                LEFT JOIN ProductLocation pl on pl.productId = p.id
+                WHERE p.status = 2
+                AND (:locationIds IS NULL OR pl.idLocation IN :locationIds)
+                AND ppp.status = 2 AND p.isShow = true
+                AND p.id <> :productId
+            ORDER BY p.bookingCount DESC
+            """, countQuery = """
+                SELECT COUNT(DISTINCT p.id)
+                FROM Product p
+                JOIN ProductPackageProgram ppp ON ppp.productId = p.id
+                LEFT JOIN ProductLocation pl ON pl.productId = p.id
+                WHERE p.status = 2
+                  AND p.isShow = true
+                  AND ppp.status = 2
+                  AND ( :locationIds IS NULL OR pl.idLocation IN :locationIds )
+                  AND p.id <> :productId
+            """)
+    Page<Product> getProductByRegionOrderByBookingCountDesc(
+            Long productId,
+            @Param("locationIds") List<String> locationIds,
+            Pageable pageable
+    );
+
+    @Query(value = """
+                SELECT DISTINCT p
+                FROM Product p
+                JOIN ProductPackageProgram ppp on ppp.productId = p.id
+                LEFT JOIN ProductLocation pl on pl.productId = p.id
+                WHERE p.status = 2
+                AND (:locationIds IS NULL OR pl.idLocation IN :locationIds)
+                AND ppp.status = 2 AND p.isShow = true
+                AND p.id <> :productId
+            ORDER BY
+                CASE
+                      WHEN p.viewCount IS NULL OR p.viewCount = 0 THEN 1
+                      ELSE 0
+                END,
+                p.viewCount DESC,
+                p.createdAt DESC
+            """, countQuery = """
+                SELECT COUNT(DISTINCT p.id)
+                FROM Product p
+                JOIN ProductPackageProgram ppp ON ppp.productId = p.id
+                LEFT JOIN ProductLocation pl ON pl.productId = p.id
+                WHERE p.status = 2
+                  AND p.isShow = true
+                  AND ppp.status = 2
+                  AND ( :locationIds IS NULL OR pl.idLocation IN :locationIds )
+                  AND p.id <> :productId
+            """)
+    Page<Product> getProductByRegionOrderByViewCountOrCreatedDesc(
+            Long productId,
+            @Param("locationIds") List<String> locationIds,
             Pageable pageable
     );
 

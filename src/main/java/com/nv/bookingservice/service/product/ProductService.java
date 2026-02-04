@@ -57,7 +57,7 @@ public interface ProductService {
 
     ProductStatusCountView countProductStatus(String type);
 
-    Page<ProductCardView> getPageProduct(String keyword, String productType, Long minPrice, Long maxPrice, Double rate, String locationName,
+    Page<ProductCardView> getPageProduct(String keyword, String productType, Long minPrice, Long maxPrice, List<Double> rate, String locationName,
                                          Integer filterSort, Boolean isFavorite, String langCode, Pageable pageable, HttpServletRequest request);
 
     DetailProductViewApp getDetailProduct(Long id, String langCode, HttpServletRequest header);

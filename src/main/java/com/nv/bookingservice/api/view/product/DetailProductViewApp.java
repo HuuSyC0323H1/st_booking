@@ -31,6 +31,10 @@ public class DetailProductViewApp {
 
     private String tourDuration;
 
+    private Integer timeDay;
+
+    private Integer timeNight;
+
     private String linkShare;
 
     private ProductTypeView productType;
