@@ -3,9 +3,13 @@ package com.nv.bookingservice.service.impl;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.itextpdf.text.*;
-import com.itextpdf.text.pdf.*;
+import com.itextpdf.text.pdf.BaseFont;
+import com.itextpdf.text.pdf.PdfPCell;
+import com.itextpdf.text.pdf.PdfPTable;
+import com.itextpdf.text.pdf.PdfWriter;
 import com.itextpdf.text.pdf.draw.LineSeparator;
 import com.nv.bookingservice.api.forms.CreatePaymentForm;
+import com.nv.bookingservice.api.forms.dto.ObjectPriceDto;
 import com.nv.bookingservice.api.forms.ticket.*;
 import com.nv.bookingservice.api.view.CartView;
 import com.nv.bookingservice.api.view.PaymentGatewayView;
@@ -31,15 +35,19 @@ import com.nv.bookingservice.infrastructure.proxy.PaymentProxy;
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.RabbitMqProducer;
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.SendFileTransferProducer;
 import com.nv.bookingservice.model.MailTemplate;
+import com.nv.bookingservice.model.MessageTemplate;
 import com.nv.bookingservice.model.PartnerMapping;
 import com.nv.bookingservice.model.TicketSite;
-import com.nv.bookingservice.model.document.*;
+import com.nv.bookingservice.model.document.BookingOrder;
+import com.nv.bookingservice.model.document.Cart;
+import com.nv.bookingservice.model.document.PaymentLog;
 import com.nv.bookingservice.model.product.Product;
 import com.nv.bookingservice.model.product.ProductPolicies;
 import com.nv.bookingservice.repositories.*;
 import com.nv.bookingservice.repositories.nosql.BookingOrderRepository;
 import com.nv.bookingservice.repositories.nosql.RegionRepository;
 import com.nv.bookingservice.repositories.product.ContentRepository;
+import com.nv.bookingservice.repositories.product.ProductPackageProgramRepository;
 import com.nv.bookingservice.repositories.product.ProductRepository;
 import com.nv.bookingservice.service.*;
 import com.nv.bookingservice.service.ezcloud.TicketItemValidatorService;
@@ -118,6 +126,8 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     private final NotificationService notificationService;
     private final ContentRepository contentRepository;
     private final RegionRepository regionRepository;
+    private final ProductPackageProgramRepository productPackageProgramRepository;
+    private final MessageTemplateRepository messageTemplateRepository;
 
     @Value("${ezcloud.markup.price.percent}")
     private String ezMarkupPricePercent;
@@ -134,11 +144,12 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     @Override
     @Transactional
     public CreateBookingView createBooking(CreateBookingForm form, Boolean isFromCart, HttpServletRequest servletRequest) {
+        String langCode = servletRequest.getHeader("langCode");
         CreateBookingView createBookingView = new CreateBookingView();
         JwtUser user = jwtUserService.getUser();
         String orderCode = generateOrderCode();
         if (!form.getType().equals(Constant.ProductType.TICKET)) {
-            return createBookProduct(user, form, isFromCart, orderCode);
+            return createBookProduct(user, form, isFromCart, orderCode, langCode);
         }
         ticketItemValidatorService.validateTicketRequest(form.getSiteId(),
                 form.getCheckInDate(), form.getTickets(), form.getTotalAmount(), form.getPaymentAmount());
@@ -197,12 +208,13 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         return createBookingView;
     }
 
-    private CreateBookingView createBookProduct(JwtUser user, CreateBookingForm form, Boolean isFromCart, String orderCode) {
+    private CreateBookingView createBookProduct(JwtUser user, CreateBookingForm form, Boolean isFromCart, String orderCode, String langCode) {
         if (Boolean.FALSE.equals(form.getIsConfirm())) {
             throw new NVException(ErrorCode.IS_CONFIRM_REQUIRED);
         }
         CreateBookingView createBookingView = new CreateBookingView();
 
+        validCreateOrder(form, langCode);
         BookingOrder bookingOrder = createBookingOrder(user.getId(), orderCode, "SENTRIP", form);
 
         bookingOrderRepository.save(bookingOrder);
@@ -221,6 +233,27 @@ public class TicketBookingServiceImpl implements TicketBookingService {
 
         createBookingView.setOrderCode(orderCode);
         return createBookingView;
+    }
+
+    private void validCreateOrder(CreateBookingForm form, String langCode) {
+        form.getOrders().forEach(order -> {
+            List<ObjectPriceDto> objectPrices = productPackageProgramRepository.findByProductIdAndProductPackageIdContainingAndStatus(426L, 582L, 2);
+            if (objectPrices.isEmpty()) {
+                throw new NVException(ErrorCode.PRODUCT_DATA_CHANGED.toString());
+            }
+            Map<Long, ObjectPriceDto> objectPriceMap = objectPrices.stream().collect(Collectors.toMap(ObjectPriceDto::getId, o -> o));
+            order.getTickets().forEach(ticket -> {
+                ObjectPriceDto objectPrice = objectPriceMap.getOrDefault(ticket.getIdClassify(), null);
+                if (objectPrice == null) throw new NVException(ErrorCode.OBJECT_PRICE_NOT_FOUND.toString());
+                if (objectPrice.getQuantity() < 0 || ticket.getQuantity() - objectPrice.getQuantity() <= 0) {
+                    String message = messageTemplateRepository.findByCodeAndLanguage(ErrorCode.QUANTITY_TICKET_NOT_ENOUGH.toString(), langCode)
+                            .map(MessageTemplate::getMessage)
+                            .orElse("Hiện tại hệ thống đang bận, vui lòng quay lại sau!");
+                    message = message.formatted(objectPrice.getObjectName()).toLowerCase(Locale.ROOT);
+                    throw new NVException(message, true);
+                }
+            });
+        });
     }
 
     private Map<String, Object> createInfoTicket(CreateBookingForm request, BookingOrder bookingOrder) {

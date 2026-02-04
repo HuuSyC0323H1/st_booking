@@ -1,5 +1,6 @@
 package com.nv.bookingservice.repositories.product;
 
+import com.nv.bookingservice.api.forms.dto.ObjectPriceDto;
 import com.nv.bookingservice.model.product.DayTimeOfPackage;
 import com.nv.bookingservice.model.product.ProductPackageProgram;
 import org.springframework.data.domain.Page;
@@ -221,4 +222,15 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
         WHERE final_price >= 0
     """, nativeQuery = true)
     BigDecimal calculateMinPriceByProductId(@Param("productId") Long productId);
+
+    @Query(value = """
+    SELECT new com.nv.bookingservice.api.forms.dto.ObjectPriceDto(op.id, op.productPackageProgramStageId, op.objectId, oe.name,
+        op.price, op.platformFee, op.quantity, op.unit, op.platformUnit, op.pricingMethod, op.isEdit) from ProductPackageProgram ppp
+    join ProductPackageProgramStages ppps on ppp.id = ppps.productPackageProgramId
+    JOIN ProductPackage pp on pp.id = ppps.productPackageId
+    JOIN ObjectPrice op on op.productPackageProgramStageId = ppps.id
+    JOIN ObjectEntity oe on oe.id = op.objectId
+    where ppps.productPackageId = :productPackageId and ppp.status = :status and ppp.productId  = :productId and pp.isShow = true
+    """)
+    List<ObjectPriceDto> findByProductIdAndProductPackageIdContainingAndStatus(Long productId, Long productPackageId, Integer status);
 }

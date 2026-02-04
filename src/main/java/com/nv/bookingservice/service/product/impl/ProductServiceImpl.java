@@ -2986,6 +2986,7 @@ public class ProductServiceImpl implements ProductService {
                 price = op.getPlatformFee() != null ? price.add(op.getPlatformFee()) : price;
                 dataMap.put(Constant.KeyAvailable.PROGRAM_PACKAGE_ID, programStages.getProductPackageId());
                 dataMap.put(Constant.KeyAvailable.PRICE, price);
+                dataMap.put("quantity", op.getQuantity());
             });
             data.add(dataMap);
         });
@@ -3009,6 +3010,7 @@ public class ProductServiceImpl implements ProductService {
                     Map<String, Object> day = new HashMap<>();
                     day.put("date", cur.toString());
                     day.put("minPrice", df.get(Constant.KeyAvailable.PRICE));
+                    day.put("isShow", df.get("quantity") instanceof Integer && (Integer) df.get("quantity") > 0);
                     days.add(day);
                     cur = cur.plusDays(1);
                 }
