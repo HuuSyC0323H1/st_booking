@@ -47,4 +47,6 @@ public class ProductForm {
     private List<ProductPackageForm> packages = List.of();
 
     private String createdBy;
+
+    private String supplier;
 }

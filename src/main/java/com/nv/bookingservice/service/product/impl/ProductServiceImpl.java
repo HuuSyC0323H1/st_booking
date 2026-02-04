@@ -231,14 +231,25 @@ public class ProductServiceImpl implements ProductService {
                     }).toList();
             productImagesDescriptionRepository.saveAll(images);
         }
+        Boolean isTicketOrSpa = validateDto.getIsTicketOrSpa();
+        boolean needValidateBase = request.getStatus() != null && request.getStatus() != 0 && !Boolean.TRUE.equals(isTicketOrSpa);
         List<ProductPolicies> policies = request.getProductPolicies()
                 .stream()
                 .map(t -> {
-                     productTypePolicyRepository
+                    ProductTypePolicy policy = productTypePolicyRepository
                             .findById(t.getProductTypePolicyId())
                             .orElseThrow(() ->
                                     new NVException(ErrorCode.PRODUCT_TYPE_POLICY_NOT_FOUND)
                             );
+//                    if (needValidateBase && isCancelPolicy(policy)) {
+//                        ValidationUtils.validateCancelPolicy(
+//                                request.getStatus(),
+//                                t.getCancelUnit(),
+//                                t.getCancelDuration(),
+//                                ErrorCode.CANCEL_UNIT_NOT_EMPTY,
+//                                ErrorCode.CANCEL_DURATION_NOT_EMPTY
+//                        );
+//                    }
                     ProductPolicies p = modelMapper.map(t, ProductPolicies.class);
                     p.setProductId(productId);
                     p.setCreatedAt(now);
@@ -270,6 +281,10 @@ public class ProductServiceImpl implements ProductService {
             pushProductElk(1, productId);
         }
         return product;
+    }
+    private boolean isCancelPolicy(ProductTypePolicy policy) {
+        return PolicyName.CANCEL_POLICY
+                .equalsIgnoreCase(policy.getName());
     }
 
     private ValidateDto validateCreateProduct(ProductForm request, LocalDateTime now) {
@@ -632,9 +647,7 @@ public class ProductServiceImpl implements ProductService {
         if (productElk == null || productElk.getId() == null) {
             return;
         }
-
-        BigDecimal minAdultPrice = productPackageProgramRepository.calculateMinPriceByProductId(productElk.getId());
-
+        BigDecimal minAdultPrice = productPackageProgramRepository.calculateMinPriceByProductId(productElk.getId()).divide(new BigDecimal(1), 0, RoundingMode.HALF_UP);
         productElk.setListPrice(minAdultPrice);
     }
 
@@ -883,12 +896,22 @@ public class ProductServiceImpl implements ProductService {
         if (productType == null) {
             throw new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND);
         }
+        boolean needValidateBase = request.getStatus() != null && request.getStatus() != 0 && !isTicketOrSpa(productType);
         for (ProductPoliciesForm f : request.getProductPolicies()) {
-            productTypePolicyRepository
+            ProductTypePolicy policy = productTypePolicyRepository
                     .findById(f.getProductTypePolicyId())
                     .orElseThrow(() ->
                             new NVException(ErrorCode.PRODUCT_TYPE_POLICY_NOT_FOUND)
                     );
+//            if (needValidateBase && isCancelPolicy(policy)) {
+//                ValidationUtils.validateCancelPolicy(
+//                        request.getStatus(),
+//                        f.getCancelUnit(),
+//                        f.getCancelDuration(),
+//                        ErrorCode.CANCEL_UNIT_NOT_EMPTY,
+//                        ErrorCode.CANCEL_DURATION_NOT_EMPTY
+//                );
+//            }
 
             if (f.getId() == null) {
                 ProductPolicies p = new ProductPolicies();
@@ -1264,8 +1287,8 @@ public class ProductServiceImpl implements ProductService {
                 view.setProductTypeCode(productType.getCode());
             }
         }
-        BigDecimal minAdultPrice = productPackageProgramRepository.calculateMinPriceByProductId(product.getId());
-        view.setPrice(minAdultPrice != null ? minAdultPrice : BigDecimal.ZERO);
+        BigDecimal minPrice =getMinPriceByProduct(product.getId());
+        view.setPrice(minPrice != null ? minPrice : BigDecimal.ZERO);
         if (Objects.equals(product.getStatus(), ProductStatus.REJECTED.getStatus())) {
             approvalReasonRepository
                     .findTopByTargetTypeAndTargetIdAndStatusOrderByCreatedAtDesc(
@@ -1530,7 +1553,7 @@ public class ProductServiceImpl implements ProductService {
             if (product.getProductType() != null) {
                 view.setProductTypeName(product.getProductType().getName());
             }
-            BigDecimal minPrice =productPackageProgramRepository.calculateMinPriceByProductId(product.getId());
+            BigDecimal minPrice =getMinPriceByProduct(product.getId());
             view.setPrice(minPrice != null ? minPrice : BigDecimal.ZERO);
 
             if (isAdmin) {
@@ -1599,6 +1622,17 @@ public class ProductServiceImpl implements ProductService {
         }
         product.setStatus(ProductStatus.DELETED.getStatus());
         productRepository.save(product);
+    }
+
+    public BigDecimal getMinPriceByProduct(Long productId) {
+        BigDecimal adultPrice =
+                productRepository.findMinAdultPrice(productId);
+
+        if (adultPrice != null) {
+            return adultPrice;
+        }
+
+        return  productRepository.findMinAnyPrice(productId);
     }
 
     private String generateCode(LocalDateTime local, String codeTypeProduct, Boolean isPackage) {
@@ -1944,7 +1978,6 @@ public class ProductServiceImpl implements ProductService {
                     .map(st -> getLinkFullCdn(applicationConfig.getBucketCms(), st))
                     .toList()
             );
-            contentTypeProduct = "ticket";
         } else {
             List<ProductPackageUpPointView> upPointViews = product.getProductPackages()
                     .stream()
