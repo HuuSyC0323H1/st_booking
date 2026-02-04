@@ -54,6 +54,7 @@ public class Constant {
         String FIELD_IS_SHOW="isShow";
         String FIELD_LOCATIONS = "locations";
         String FIELD_LANG_CODE = "lang_code";
+        String FIELD_REGION = "region";
         String FIELD_LOCATIONS_ID = "locations.id";
         String FIELD_LOCATIONS_ADDRESS = "locations.address";
         String FIELD_METADATA_ADDRESS = "meta_data.address";

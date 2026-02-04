@@ -242,6 +242,8 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                 throw new NVException(ErrorCode.PRODUCT_DATA_CHANGED.toString());
             }
             Map<Long, ObjectPriceDto> objectPriceMap = objectPrices.stream().collect(Collectors.toMap(ObjectPriceDto::getId, o -> o));
+            int quantityTicketCheck = order.getTickets().stream().mapToInt(CreateBookingForm.Ticket::getQuantity).sum();
+            if (quantityTicketCheck > 9) throw new NVException(ErrorCode.QUANTITY_TICKET_EXCEEDED);
             order.getTickets().forEach(ticket -> {
                 ObjectPriceDto objectPrice = objectPriceMap.getOrDefault(ticket.getIdClassify(), null);
                 if (objectPrice == null) throw new NVException(ErrorCode.OBJECT_PRICE_NOT_FOUND.toString());

@@ -79,6 +79,8 @@ public class PackageInfoInDetailProduct {
 
     @Data
     @Builder
+    @AllArgsConstructor
+    @NoArgsConstructor
     @JsonInclude(JsonInclude.Include.ALWAYS)
     public static class ObjectPricesView {
         private Long id;
@@ -94,6 +96,10 @@ public class PackageInfoInDetailProduct {
         private BigDecimal price;
 
         private Integer quantity;
+
+        private Integer minimumQuantity;
+
+        private Integer multiples;
 
         @JsonIgnore
         private ObjectEntity objectEntity;

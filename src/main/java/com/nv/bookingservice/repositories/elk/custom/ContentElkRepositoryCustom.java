@@ -2,6 +2,7 @@ package com.nv.bookingservice.repositories.elk.custom;
 
 import co.elastic.clients.elasticsearch.ElasticsearchClient;
 import co.elastic.clients.elasticsearch._types.ElasticsearchException;
+import co.elastic.clients.elasticsearch._types.FieldValue;
 import co.elastic.clients.elasticsearch._types.query_dsl.BoolQuery;
 import co.elastic.clients.elasticsearch._types.query_dsl.Operator;
 import co.elastic.clients.elasticsearch._types.query_dsl.Query;
@@ -19,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Component
 @Slf4j
@@ -100,6 +102,27 @@ public class ContentElkRepositoryCustom {
                 .field(Constant.KeyAvailable.FIELD_LANG_CODE)
                 .value("vi")
         ));
+
+        return queryElkRandomWithQuery(boolQuery.build(), pageable);
+    }
+
+    public List<ContentElk> getListContentByRegionId(String regionId, String langCode) {
+        Pageable pageable = PageRequest.of(0, 8000);
+        BoolQuery.Builder boolQuery = new BoolQuery.Builder();
+        boolQuery.filter(f -> f.term(t -> t
+                .field(Constant.KeyAvailable.FIELD_STATUS)
+                .value(2)
+        ));
+
+        boolQuery.filter(f -> f.term(t -> t
+                .field(Constant.KeyAvailable.FIELD_LANG_CODE)
+                .value("vi")
+        ));
+        List<FieldValue> regions = Stream.of(regionId)
+                .map(FieldValue::of)
+                .toList();
+        boolQuery.filter(f -> f.terms(t -> t.field(Constant.KeyAvailable.FIELD_REGION)
+                .terms(terms -> terms.value(regions))));
 
         return queryElkRandomWithQuery(boolQuery.build(), pageable);
     }
