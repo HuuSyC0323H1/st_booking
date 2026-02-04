@@ -78,6 +78,10 @@ public class WebRestControllerAdvice {
         String langCode = getLangCode(webRequest);
 
         ResponseObject result = new ResponseObject();
+        if (ex.isResolvedMessage()) {
+            result.setMessage(ex.getMessage());
+            return new ResponseEntity<>(result, HttpStatus.BAD_REQUEST);
+        }
         result.setErrorCode(ex.getMessage());
         String message = messageTemplateService.getMessageTemplate(ex.getMessage(), langCode);
         result.setMessage(message);
