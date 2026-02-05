@@ -1,27 +1,15 @@
 package com.nv.bookingservice.service.impl;
-import com.nv.bookingservice.model.product.*;
-import com.nv.bookingservice.repositories.elk.ProductServiceElkRepository;
-import com.nv.bookingservice.repositories.product.ObjectRepository;
-import com.nv.bookingservice.api.view.product.ProductCard;
-import com.nv.bookingservice.api.view.product.ProductTypeView;
-import com.nv.bookingservice.model.document.Content;
-import com.nv.bookingservice.model.document.Region;
-import com.nv.bookingservice.model.elk.ContentElk;
-import com.nv.bookingservice.model.elk.ProductElk;
-import com.nv.bookingservice.service.product.impl.ProductServiceImpl;
-import com.nv.bookingservice.repositories.product.ProductPackageRepository;
-import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
-import com.nv.bookingservice.repositories.elk.ContentElkRepository;
-import com.nv.bookingservice.repositories.product.ContentRepository;
-import com.nv.bookingservice.repositories.nosql.RegionRepository;
-import com.nv.bookingservice.repositories.product.ProductRepository;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import com.nv.bookingservice.api.forms.DeleteCartTicketItemForm;
 import com.nv.bookingservice.api.forms.UpdateCartForm;
+import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import com.nv.bookingservice.api.view.CartDetailItemView;
 import com.nv.bookingservice.api.view.CartView;
-import com.nv.bookingservice.api.view.product.ProductCardView;
+import com.nv.bookingservice.api.view.product.ProductCard;
+import com.nv.bookingservice.api.view.product.ProductTypeView;
+import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
+import com.nv.bookingservice.infrastructure.constants.Constant;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import com.nv.bookingservice.infrastructure.exception.NVException;
 import com.nv.bookingservice.infrastructure.object.JwtUser;
@@ -29,15 +17,27 @@ import com.nv.bookingservice.infrastructure.vntrip.constants.BookingType;
 import com.nv.bookingservice.model.PartnerMapping;
 import com.nv.bookingservice.model.TicketSite;
 import com.nv.bookingservice.model.document.Cart;
+import com.nv.bookingservice.model.document.Content;
+import com.nv.bookingservice.model.document.Region;
+import com.nv.bookingservice.model.elk.ProductElk;
+import com.nv.bookingservice.model.product.*;
 import com.nv.bookingservice.repositories.CartRepository;
 import com.nv.bookingservice.repositories.PartnerMappingRepository;
 import com.nv.bookingservice.repositories.TicketSiteRepository;
+import com.nv.bookingservice.repositories.elk.ProductServiceElkRepository;
+import com.nv.bookingservice.repositories.nosql.RegionRepository;
+import com.nv.bookingservice.repositories.product.ContentRepository;
+import com.nv.bookingservice.repositories.product.ObjectRepository;
+import com.nv.bookingservice.repositories.product.ProductPackageRepository;
+import com.nv.bookingservice.repositories.product.ProductRepository;
 import com.nv.bookingservice.service.CartService;
 import com.nv.bookingservice.service.JwtUserService;
+import com.nv.bookingservice.service.product.impl.ProductServiceImpl;
 import com.nv.bookingservice.utils.Convert;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.bson.types.ObjectId;
 import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.Page;
@@ -45,8 +45,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
-import javax.swing.text.html.Option;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -76,7 +76,6 @@ public class CartServiceImpl implements CartService {
     private final ProductPackageRepository productPackageRepository;
     private final ApplicationConfig applicationConfig;
     private final ObjectRepository objectRepository;
-    private final ContentElkRepository contentElkRepository;
     private static final String TICKET_LIST = "tickets";
     private static final String SITE_ID = "siteId";
     private static final String CHECK_IN_DATE = "checkInDate";
@@ -104,7 +103,6 @@ public class CartServiceImpl implements CartService {
 
         cart.setItems(itemList);
 
-//        recalcTotal(cart);
         cartRepository.save(cart);
 
         return modelMapper.map(cart, CartView.class);
@@ -112,9 +110,11 @@ public class CartServiceImpl implements CartService {
 
     @Override
     public CartView getCart(String itemType, String langCode) {
-        Cart cart = cartRepository.findByUserId(getCurrentUserId());
+        Long userId = getCurrentUserId();
+        Cart cart = cartRepository.findByUserId(userId);
+        CartView cartView;
         if (cart != null) {
-            CartView cartView = modelMapper.map(cart, CartView.class);
+            cartView = modelMapper.map(cart, CartView.class);
             if (!CollectionUtils.isEmpty(cartView.getItems())) {
                 List<Cart.Item> filtered = cartView.getItems().stream().filter(item -> itemType == null || itemType.equalsIgnoreCase(item.getType())).sorted(Comparator.comparing(Cart.Item::getUpdatedAt, Comparator.nullsLast(Comparator.naturalOrder())).reversed()).toList();
                 cartView.setItems(filtered);
@@ -173,7 +173,10 @@ public class CartServiceImpl implements CartService {
             }
             return cartView;
         }
-        return null;
+        cartView = new CartView();
+        cartView.setUserId(userId);
+        cartView.setItems(new ArrayList<>());
+        return cartView;
     }
 
     @Override
@@ -194,7 +197,6 @@ public class CartServiceImpl implements CartService {
             }
         }
 
-        recalcTotal(cart);
         cartRepository.save(cart);
         return modelMapper.map(cart, CartView.class);
     }
@@ -206,7 +208,6 @@ public class CartServiceImpl implements CartService {
         for (String itemId : itemIdList) {
             cart.getItems().removeIf(i -> Objects.equals(itemId, i.getItemId()));
         }
-        recalcTotal(cart);
         cartRepository.save(cart);
         return modelMapper.map(cart, CartView.class);
     }
@@ -216,13 +217,14 @@ public class CartServiceImpl implements CartService {
         Cart cart = cartRepository.findByUserId(getCurrentUserId());
         if (cart == null) throw new NVException(ErrorCode.CART_NOT_FOUND);
 
-        return cart.getItems().stream().filter(i -> Objects.equals(i.getItemId(), new ObjectId(itemId))).findFirst().map(item -> {
-            PartnerMapping mapping = partnerMappingRepository.findByPartnerEntityIdAndLocalEntityType(Long.valueOf(item.getItemId()), "TICKET_SITE");
+        return cart.getItems().stream().filter(i -> Objects.equals(i.getItemId(), itemId)).findFirst().map(item -> {
+            if (Constant.ProductType.TICKET.equals(item.getType())) {
+                PartnerMapping mapping = partnerMappingRepository.findByPartnerEntityIdAndLocalEntityType(Long.valueOf(item.getItemId()), "TICKET_SITE");
 
-            Long localEntityId = Optional.ofNullable(mapping).map(PartnerMapping::getLocalEntityId).orElse(null);
-
-            if (localEntityId != null) {
-                ticketSiteRepository.findById(localEntityId).ifPresent(ticketSite -> item.setImage(ticketSite.getThumbList().getFirst()));
+                Optional.ofNullable(mapping)
+                        .map(PartnerMapping::getLocalEntityId)
+                        .flatMap(ticketSiteRepository::findById)
+                        .ifPresent(ticketSite -> item.setImage(ticketSite.getThumbList().getFirst()));
             }
             return modelMapper.map(item, CartDetailItemView.class);
         }).orElseThrow(() -> new RuntimeException("Item not found in cart"));
@@ -235,11 +237,18 @@ public class CartServiceImpl implements CartService {
         if (cart == null) {
             throw new NVException(ErrorCode.CART_NOT_FOUND);
         }
-
-        Map<String, List<String>> deleteMap = list.stream().collect(Collectors.groupingBy(DeleteCartTicketItemForm::getItemId, Collectors.mapping(DeleteCartTicketItemForm::getServiceGroupId, Collectors.toList())));
-
         List<Cart.Item> items = cart.getItems();
         List<Cart.Item> itemsToRemove = new ArrayList<>();
+        boolean isDeleteProduct = list.stream().allMatch(i -> StringUtils.isBlank(i.getServiceGroupId()));
+        if (Boolean.TRUE.equals(isDeleteProduct)) {
+            List<String> itemIdList = list.stream().map(DeleteCartTicketItemForm::getItemId).toList();
+            itemsToRemove = items.stream().filter(i -> itemIdList.contains(i.getItemId())).collect(Collectors.toList());
+            items.removeAll(itemsToRemove);
+            cartRepository.save(cart);
+            return modelMapper.map(cart, CartView.class);
+        }
+
+        Map<String, List<String>> deleteMap = list.stream().collect(Collectors.groupingBy(DeleteCartTicketItemForm::getItemId, Collectors.mapping(DeleteCartTicketItemForm::getServiceGroupId, Collectors.toList())));
 
         for (Cart.Item item : items) {
 
@@ -266,8 +275,6 @@ public class CartServiceImpl implements CartService {
         }
 
         items.removeAll(itemsToRemove);
-
-        recalcTotal(cart);
 
         cartRepository.save(cart);
         return modelMapper.map(cart, CartView.class);
@@ -439,6 +446,13 @@ public class CartServiceImpl implements CartService {
 
     private boolean markExpiredIfNeeded(Cart.Item item, LocalDate today) {
         if (!BookingType.TICKET.getValue().equals(item.getType())) {
+            CreateBookingForm.Order order = objectMapper.convertValue(item.getMoreInfo().get("orders"), CreateBookingForm.Order.class);
+            if (order.getCheckInDate() != null && order.getTicketBookingDeadline() != null) {
+                LocalDate checkInDate = LocalDate.parse(order.getCheckInDate());
+                LocalDate deadline = checkInDate.minusDays(order.getTicketBookingDeadline());
+                item.setExpired(today.isAfter(deadline));
+                return true;
+            }
             return false;
         }
 
@@ -468,8 +482,6 @@ public class CartServiceImpl implements CartService {
             throw new NVException(ErrorCode.CART_ITEM_TICKET_LIMIT_EXCEEDED);
         }
     }
-
-
 
     @Override
     public Page<ProductCard> getProductCategory(Pageable pageable) {
@@ -524,29 +536,27 @@ public class CartServiceImpl implements CartService {
 
             // goi y theo address
             List<String> addresses = Optional.ofNullable(contentRepository.findAddressByIds(arrays)).orElse(Collections.emptyList()).stream().map(ContentRepository.contentProjection::getMetaData).filter(Objects::nonNull).map(Content.MetaData::getAddress).filter(Objects::nonNull).distinct().toList();
-            List<String> postIdsByAddress = addresses.isEmpty() ? Collections.emptyList() : contentRepository.findPostIdByAddress(addresses).stream().flatMap(raw -> Convert.extractAnyOid(String.valueOf(raw)).stream()).collect(Collectors.toList());
+            List<String> postIdsByAddress = addresses.isEmpty() ? Collections.emptyList() : contentRepository.findPostIdByAddress(addresses).stream().flatMap(raw -> Convert.extractAnyOid(String.valueOf(raw)).stream()).toList();
 
 
             //goi y theo region
             List<String> regionIdsFromPost = Optional.ofNullable(contentRepository.findRegionByIds(arrays)).map(raw -> Convert.extractAnyOid(String.valueOf(raw))).orElse(Collections.emptyList());
-//            List<ObjectId> regionObjectIds = regionIdsFromPost.stream().map(ObjectId::new).toList();
-            List<String> postIdsFromRegion = Optional.ofNullable(regionRepository.findPostIdsFromHeaderHomeByRegionId(regionIdsFromPost)).orElse(Collections.emptyList()).stream().map(Convert::extractAnyOid).flatMap(List::stream).collect(Collectors.toList());
-//            log.info("regionObjectIds {}", regionObjectIds);
+            List<String> postIdsFromRegion = Optional.ofNullable(regionRepository.findPostIdsFromHeaderHomeByRegionId(regionIdsFromPost)).orElse(Collections.emptyList()).stream().map(Convert::extractAnyOid).flatMap(List::stream).toList();
 
             //vietnamDelta_code
             List<String> vietnamDeltaCodeFromRegion = Optional.ofNullable(regionRepository.findVietnamDeltaCode(arrays)).orElse(Collections.emptyList()).stream().map(RegionRepository.VietnamDeltaCode::getVietnamDeltaCode).filter(Objects::nonNull).toList();
-            List<String> regionIdsByvietnamDeltaCode = vietnamDeltaCodeFromRegion.isEmpty() ? Collections.emptyList() : regionRepository.findRegionIdByvietnamDeltaCode(vietnamDeltaCodeFromRegion).stream().flatMap(raw -> Convert.extractAnyOid(String.valueOf(raw)).stream()).collect(Collectors.toList());
+            List<String> regionIdsByVietnamDeltaCode = vietnamDeltaCodeFromRegion.isEmpty() ? Collections.emptyList() : regionRepository.findRegionIdByvietnamDeltaCode(vietnamDeltaCodeFromRegion).stream().flatMap(raw -> Convert.extractAnyOid(String.valueOf(raw)).stream()).toList();
 
             //goi y theo tag
             List<String> tags = Optional.ofNullable(contentRepository.findTagsByIdIn(arrays)).orElse(Collections.emptyList()).stream().map(ContentRepository.contentProjection::getTags).filter(Objects::nonNull).flatMap(List::stream).distinct().toList();
-            List<String> postIdsByTag = tags.isEmpty() ? Collections.emptyList() : Optional.ofNullable(contentRepository.findIdByTags(tags)).orElse(Collections.emptyList()).stream().flatMap(raw -> Convert.extractAnyOid(raw).stream()).collect(Collectors.toList());
+            List<String> postIdsByTag = tags.isEmpty() ? Collections.emptyList() : Optional.ofNullable(contentRepository.findIdByTags(tags)).orElse(Collections.emptyList()).stream().flatMap(raw -> Convert.extractAnyOid(raw).stream()).toList();
 
             Set<String> locationIds = new HashSet<>();
             locationIds.addAll(postIdsByAddress);
             locationIds.addAll(regionIdsFromPost);
             locationIds.addAll(postIdsFromRegion);
             locationIds.addAll(postIdsByTag);
-            locationIds.addAll(regionIdsByvietnamDeltaCode);
+            locationIds.addAll(regionIdsByVietnamDeltaCode);
             if (locationIds.isEmpty()) {
                 return Page.empty(pageable);
             }
@@ -578,8 +588,8 @@ public class CartServiceImpl implements CartService {
         }
         ProductElk productElk = productServiceElkRepository.findById(p.getId()).orElseThrow(() -> new NVException(ErrorCode.PRODUCTELK_NOT_FOUND));
         int discountPercent = Optional.ofNullable(productElk.getDiscountPercent()).orElse(0);
-        BigDecimal safeMinPrice = Optional.ofNullable(minPrice).orElse(BigDecimal.ZERO);
-        BigDecimal discountAmount = safeMinPrice.multiply(BigDecimal.valueOf(discountPercent)).divide(BigDecimal.valueOf(100));
+        BigDecimal safeMinPrice = Optional.of(minPrice).orElse(BigDecimal.ZERO);
+        BigDecimal discountAmount = safeMinPrice.multiply(BigDecimal.valueOf(discountPercent)).divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP);
         BigDecimal priceAfterDiscount = safeMinPrice.subtract(discountAmount);
         dto.setBookedCount(Optional.ofNullable(p.getBookingCount()).orElse(0));
         dto.setDiscountPercent(discountPercent);

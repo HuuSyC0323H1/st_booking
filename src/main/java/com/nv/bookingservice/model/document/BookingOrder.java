@@ -70,6 +70,9 @@ public class BookingOrder {
     @Field("files")
     private List<FileBookingOrder> files;
 
+    @Field("attach_file_urls")
+    private List<String> attachFileUrls;
+
     @Field("partner_order_code")
     private String partnerOrderCode;
 

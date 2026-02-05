@@ -33,7 +33,7 @@ public interface TicketBookingService {
 
     void handleResult(HandleResultRequest request);
 
-    CartView addToCart(AddTicketCartForm request);
+    CartView addToCart(AddTicketCartForm request, HttpServletRequest httpRequest);
 
     String regeneratePaymentCode(CreateBookingForm form, String orderCode);
 

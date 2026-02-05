@@ -83,7 +83,14 @@ public class WebRestControllerAdvice {
             return new ResponseEntity<>(result, HttpStatus.BAD_REQUEST);
         }
         result.setErrorCode(ex.getMessage());
-        String message = messageTemplateService.getMessageTemplate(ex.getMessage(), langCode);
+        String message;
+        if (List.of("EXPIRED_JWT", "SC_UNAUTHORIZED").contains(ex.getMessage())) {
+            message = messageTemplateService.getMessageTemplate(ex.getMessage(), langCode);
+            result.setMessage(message);
+            logError(ex, message);
+            return new ResponseEntity<>(result, HttpStatus.UNAUTHORIZED);
+        }
+        message = messageTemplateService.getMessageTemplate(ex.getMessage(), langCode);
         result.setMessage(message);
         logError(ex, message);
         return new ResponseEntity<>(result, HttpStatus.BAD_REQUEST);

@@ -83,7 +83,7 @@ public interface ProductService {
 
     PackageInfoInDetailProduct getPackageInfo(Long id, LocalDate date, HttpServletRequest header);
 
-    Page<ProductCardView> getPageAttractionsTop(Long id, String locationName, String langCode, Pageable pageable, HttpServletRequest header);
+    Page<ProductCardView> getPageAttractionsTop(Long id, String locationName, String langCode, HttpServletRequest header);
 
     List<Map<String, Object>> getMonthPriceProduct(MonthPriceForm monthPriceForm, HttpServletRequest header);
 

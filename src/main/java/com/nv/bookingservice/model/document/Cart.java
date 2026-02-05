@@ -32,7 +32,7 @@ public class Cart {
     private Long userId;
 
     @Field(name = "status")
-    private String status;
+    private String status;          // ACTIVE: hoạt động thường xuyên      // ABANDONED: lâu chưa hoạt động
 
     @Field(name = "total_price")
     private Double totalPrice;

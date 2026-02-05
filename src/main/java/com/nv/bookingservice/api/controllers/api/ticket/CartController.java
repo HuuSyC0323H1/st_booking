@@ -86,6 +86,16 @@ public class CartController {
         return new ResponseObject(checkoutService.checkoutCart(checkoutCartForm, request));
     }
 
+    @Operation(summary = "API thanh toán giỏ hàng")
+    @ApiResponse(
+            responseCode = "200",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE)
+    )
+    @PostMapping("/{cartId}/payments")
+    public ResponseObject paymentCarts(@PathVariable String cartId, @RequestBody CheckoutCartForm checkoutCartForm, HttpServletRequest request) {
+        return new ResponseObject(checkoutService.paymentCarts(cartId, checkoutCartForm, request));
+    }
+
     @Operation(summary = "API xoá item TICKET trong giỏ hàng")
     @ApiResponse(
             responseCode = "200",
@@ -98,10 +108,9 @@ public class CartController {
 
     @GetMapping ("/get-product-category")
     public ResponseObject getProductCategory ( @RequestParam( defaultValue = "0") int page, // trang
-                                               @RequestParam (defaultValue =  "5") int size // kích thước trang
+                                               @RequestParam (defaultValue =  "10") int size // kích thước trang
     ) {
         Pageable pageable = PageRequest.of(page, size);
         return new ResponseObject((cartService.getProductCategory(pageable)));
     }
-
 }

@@ -139,9 +139,8 @@ public class WebProductController {
                                                 @Parameter(description = "Lọc dịch vụ địa điểm", example = "Hà Nội")
                                                 @RequestParam(value = "locationName", required = false) String locationName,
                                                 @RequestParam(value = "langCode", required = false, defaultValue = "vi") String langCode,
-                                                Pageable pageable,
                                                 HttpServletRequest header){
-        return new ResponseObject(productService.getPageAttractionsTop(id, locationName, langCode, pageable, header));
+        return new ResponseObject(productService.getPageAttractionsTop(id, locationName, langCode, header));
     }
 
     @PostMapping("/month-price")

@@ -15,7 +15,7 @@ import java.util.Map;
 @Data
 public class CartDetailItemView {
     private String type;
-    private Long itemId;
+    private String itemId;
     private String title;
     private Integer quantity;
     private Double price;

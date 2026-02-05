@@ -172,7 +172,6 @@ public class ProductServiceImpl implements ProductService {
     @Override
     @Transactional
     public Product createProduct(ProductForm request, HttpServletRequest httpServletRequest) {
-        log.info("Create product {}", request);
         LocalDateTime now = LocalDateTime.now();
         List<String> urlFile = new ArrayList<>();
 
@@ -231,25 +230,14 @@ public class ProductServiceImpl implements ProductService {
                     }).toList();
             productImagesDescriptionRepository.saveAll(images);
         }
-        Boolean isTicketOrSpa = validateDto.getIsTicketOrSpa();
-        boolean needValidateBase = request.getStatus() != null && request.getStatus() != 0 && !Boolean.TRUE.equals(isTicketOrSpa);
         List<ProductPolicies> policies = request.getProductPolicies()
                 .stream()
                 .map(t -> {
-                    ProductTypePolicy policy = productTypePolicyRepository
+                    productTypePolicyRepository
                             .findById(t.getProductTypePolicyId())
                             .orElseThrow(() ->
                                     new NVException(ErrorCode.PRODUCT_TYPE_POLICY_NOT_FOUND)
                             );
-//                    if (needValidateBase && isCancelPolicy(policy)) {
-//                        ValidationUtils.validateCancelPolicy(
-//                                request.getStatus(),
-//                                t.getCancelUnit(),
-//                                t.getCancelDuration(),
-//                                ErrorCode.CANCEL_UNIT_NOT_EMPTY,
-//                                ErrorCode.CANCEL_DURATION_NOT_EMPTY
-//                        );
-//                    }
                     ProductPolicies p = modelMapper.map(t, ProductPolicies.class);
                     p.setProductId(productId);
                     p.setCreatedAt(now);
@@ -267,24 +255,8 @@ public class ProductServiceImpl implements ProductService {
         // Move files from tmp folder -> service
         urlFile.forEach(url -> sendFileTransferProducer.sendToQueue(url, url, applicationConfig.getBucketTmp(), applicationConfig.getBucketService()));
         //Gửi thông báo đến admin, nếu là admin thì duyệt luôn
-        Integer typeRole = SecurityUtils.getTypeRole();
-        if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole) && !Objects.equals(request.getStatus(), ProductStatus.DRAFT.getStatus())) {
-            product.setStatus(ProductStatus.APPROVED.getStatus());
-            product.setIsShow(true);
-            if (product.getProductPackages() != null) {
-                product.getProductPackages().forEach(pkg -> pkg.setIsShow(true));
-            }
-        } else {
-            notificationService.sendNotification(product, null, httpServletRequest, MailType.APPROVE_SERVICE.getCode());
-        }
-        if (!Objects.equals(request.getStatus(), ProductStatus.DRAFT.getStatus())) {
-            pushProductElk(1, productId);
-        }
+        productWithAdminAndCreateElk(product, request, httpServletRequest);
         return product;
-    }
-    private boolean isCancelPolicy(ProductTypePolicy policy) {
-        return PolicyName.CANCEL_POLICY
-                .equalsIgnoreCase(policy.getName());
     }
 
     private ValidateDto validateCreateProduct(ProductForm request, LocalDateTime now) {
@@ -346,7 +318,21 @@ public class ProductServiceImpl implements ProductService {
         }
     }
 
-
+    private void productWithAdminAndCreateElk( Product product, ProductForm request, HttpServletRequest httpServletRequest) {
+        Integer typeRole = SecurityUtils.getTypeRole();
+        if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole) && !Objects.equals(request.getStatus(), ProductStatus.DRAFT.getStatus())) {
+            product.setStatus(ProductStatus.APPROVED.getStatus());
+            product.setIsShow(true);
+            if (product.getProductPackages() != null) {
+                product.getProductPackages().forEach(pkg -> pkg.setIsShow(true));
+            }
+        } else {
+            notificationService.sendNotification(product, null, httpServletRequest, MailType.APPROVE_SERVICE.getCode());
+        }
+        if (!Objects.equals(request.getStatus(), ProductStatus.DRAFT.getStatus())) {
+            pushProductElk(1, product.getId());
+        }
+    }
 
     private boolean isTicketOrSpa(ProductType productType) {
         return List.of(
@@ -896,23 +882,12 @@ public class ProductServiceImpl implements ProductService {
         if (productType == null) {
             throw new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND);
         }
-        boolean needValidateBase = request.getStatus() != null && request.getStatus() != 0 && !isTicketOrSpa(productType);
         for (ProductPoliciesForm f : request.getProductPolicies()) {
-            ProductTypePolicy policy = productTypePolicyRepository
+            productTypePolicyRepository
                     .findById(f.getProductTypePolicyId())
                     .orElseThrow(() ->
                             new NVException(ErrorCode.PRODUCT_TYPE_POLICY_NOT_FOUND)
                     );
-//            if (needValidateBase && isCancelPolicy(policy)) {
-//                ValidationUtils.validateCancelPolicy(
-//                        request.getStatus(),
-//                        f.getCancelUnit(),
-//                        f.getCancelDuration(),
-//                        ErrorCode.CANCEL_UNIT_NOT_EMPTY,
-//                        ErrorCode.CANCEL_DURATION_NOT_EMPTY
-//                );
-//            }
-
             if (f.getId() == null) {
                 ProductPolicies p = new ProductPolicies();
                 p.setProductId(productId);
@@ -2656,56 +2631,61 @@ public class ProductServiceImpl implements ProductService {
         cardView.setProductType(productTypeView);
         Integer type = groupProductType(productTypeView.getCode());
         if (type != null && type == 1) {
-            Content content = contentRepository.findContentById(product.getLocations().getFirst().getIdLocation());
-            if (content == null) {
-                return null;
-            }
-            cardView.setThumbnailUrl(getLinkFullCdn(applicationConfig.getBucketCms(), content.getLogo()));
-            cardView.setCommentCount(content.getCommentData().getCommentCount());
-            cardView.setRate(BigDecimal.valueOf(content.getCommentData().getEvaluatePoint() > 5 ? content.getCommentData().getEvaluatePoint() / 2 : content.getCommentData().getEvaluatePoint() == 0 ? 5 : content.getCommentData().getEvaluatePoint()));
-            String distanceText;
-            int distance = 0;
-            Double latitudeContent = (double) 0;
-            Double longitudeContent = (double) 0;
-            if (content.getMetaData() != null && content.getMetaData().getLoc() != null) {
-                Content.Loc loc = content.getMetaData().getLoc();
-                if (loc.getCoordinates() != null && !CollectionUtils.isEmpty(loc.getCoordinates())) {
-                    latitudeContent = loc.getCoordinates().getLast();
-                    longitudeContent = loc.getCoordinates().getFirst();
-                }
-            }
-
-            if (latitude == null || longitude == null) {
-                latitude = applicationConfig.getLatRegionDefault();
-                longitude = applicationConfig.getLonRegionDefault();
-                distance = Utils.distance(latitude, longitude, latitudeContent, longitudeContent);
-                distanceText = Utils.getDistanceTextByLangCode(langCode, DistanceType.AWAY_THE_CENTER);
-            } else {
-                distanceText = Utils.getDistanceTextByLangCode(langCode, DistanceType.YOUR_WAY);
-            }
-            cardView.setDistance(distance);
-            cardView.setDistanceText(distanceText);
-            cardView.setAddress(content.getMetaData().getAddress());
+            mapInfoWithContent(product, cardView, latitude, longitude, langCode);
         } else {
             cardView.setThumbnailUrl(getLinkFullCdn(applicationConfig.getBucketService(), product.getThumbnail()));
-            cardView.setCommentCount(product.getCommentCount() == null ? 0 : product.getCommentCount());
+            cardView.setCommentCount(Optional.ofNullable(product.getCommentCount()).orElse(0L));
             cardView.setRate(Objects.equals(product.getRate(), BigDecimal.valueOf(0)) || product.getRate() == null ? BigDecimal.valueOf(5.0) : product.getRate().divide(BigDecimal.valueOf(2), 1, RoundingMode.HALF_UP));
         }
         BigDecimal price = productPackageProgramRepository.calculateMinPriceByProductId(product.getId());
 
+        price = price.stripTrailingZeros().scale() <= 0 ? price.setScale(0, RoundingMode.HALF_UP) : price.setScale(2, RoundingMode.HALF_UP);
+
         cardView.setDiscountPercent(20);
         cardView.setListPrice(price);
-        cardView.setBookedCount(product.getBookingCount() != null ? product.getBookingCount() : 0);
+        cardView.setBookedCount(Optional.ofNullable(product.getBookingCount()).orElse(0));
         cardView.setDetailLink(getDetailLink(product.getId(), langCode, productTypeView.getCode()));
         Like like = mapLike.getOrDefault(product.getId(), null);
         cardView.setIsLike(like != null && like.getStatus() == 1);
         if (minPrice != null && maxPrice != null) {
-            if (price != null && price.compareTo(BigDecimal.valueOf(minPrice)) >= 0 && price.compareTo(BigDecimal.valueOf(maxPrice)) <= 0) {
-                return cardView;
-            }
-            return null;
+            return (price.compareTo(BigDecimal.valueOf(minPrice)) >= 0 && price.compareTo(BigDecimal.valueOf(maxPrice)) <= 0)
+                    ? cardView
+                    : null;
         }
         return cardView;
+    }
+
+    private void mapInfoWithContent(Product product, ProductCardView cardView, Double latitude, Double longitude, String langCode) {
+        Content content = contentRepository.findContentById(product.getLocations().getFirst().getIdLocation());
+        if (content == null) {
+            return;
+        }
+        cardView.setThumbnailUrl(getLinkFullCdn(applicationConfig.getBucketCms(), content.getLogo()));
+        cardView.setCommentCount(content.getCommentData().getCommentCount());
+        cardView.setRate(BigDecimal.valueOf(content.getCommentData().getEvaluatePoint() > 5 ? content.getCommentData().getEvaluatePoint() / 2 : content.getCommentData().getEvaluatePoint() == 0 ? 5 : content.getCommentData().getEvaluatePoint()));
+        String distanceText;
+        int distance = 0;
+        Double latitudeContent = (double) 0;
+        Double longitudeContent = (double) 0;
+        if (content.getMetaData() != null && content.getMetaData().getLoc() != null) {
+            Content.Loc loc = content.getMetaData().getLoc();
+            if (loc.getCoordinates() != null && !CollectionUtils.isEmpty(loc.getCoordinates())) {
+                latitudeContent = loc.getCoordinates().getLast();
+                longitudeContent = loc.getCoordinates().getFirst();
+            }
+        }
+
+        if (latitude == null || longitude == null) {
+            latitude = applicationConfig.getLatRegionDefault();
+            longitude = applicationConfig.getLonRegionDefault();
+            distance = Utils.distance(latitude, longitude, latitudeContent, longitudeContent);
+            distanceText = Utils.getDistanceTextByLangCode(langCode, DistanceType.AWAY_THE_CENTER);
+        } else {
+            distanceText = Utils.getDistanceTextByLangCode(langCode, DistanceType.YOUR_WAY);
+        }
+        cardView.setDistance(distance);
+        cardView.setDistanceText(distanceText);
+        cardView.setAddress(content.getMetaData().getAddress());
     }
 
     @Override
@@ -2796,15 +2776,14 @@ public class ProductServiceImpl implements ProductService {
         Map<String, PackageInfoInDetailProduct.PackageTime> packageTimeMap = new HashMap<>();
 
         dayTimeOfPackages.forEach(dtop -> {
-            ProductPackageProgramStages programStages = programStagesMap.get(dtop.getProductPackageProgramStageId());
-            log.info("{}", programStages.getId());
+            ProductPackageProgramStages programStages = programStagesMap.getOrDefault(dtop.getProductPackageProgramStageId(), null);
             if (programStages == null) return;
 
             String[] hourArr = dtop.getHour().split(",");
             log.info("{}", programStages.getProductPackage().getId());
             Map<Long, ProductPackageObject> objectMap = programStages.getProductPackage().getProductPackageObjects()
                     .stream()
-//                    .filter(ppo -> ppo.getObjectEntity() != null)
+                    .filter(ppo -> ppo.getObjectEntity() != null)
                     .collect(Collectors.toMap(
                             ProductPackageObject::getObjectId,
                             Function.identity()
@@ -2812,46 +2791,7 @@ public class ProductServiceImpl implements ProductService {
             List<PackageInfoInDetailProduct.ObjectPricesView> objectPricesViews = programStages.getObjectPrices().stream().map(op -> {
                 ProductPackageObject basePrice = objectMap.get(op.getObjectId());
 
-                BigDecimal priceAfterAdj;
-                BigDecimal finalPrice;
-
-                if (basePrice == null) {
-                    return null;
-                }
-                BigDecimal base = basePrice.getListPrice() != null ? basePrice.getListPrice(): BigDecimal.ZERO;
-
-                if (op.getPricingMethod() == null) {
-                    priceAfterAdj = base;
-                } else {
-                    boolean isPlus = op.getPricingMethod() == 0;
-                    boolean isFixed = op.getUnit() == 0;
-
-                    if (isFixed) {
-                        priceAfterAdj = isPlus
-                                ? base.add(op.getPrice())
-                                : base.subtract(op.getPrice());
-                    } else {
-                        BigDecimal percentValue = base
-                                .multiply(op.getPrice())
-                                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-
-                        priceAfterAdj = isPlus
-                                ? base.add(percentValue)
-                                : base.subtract(percentValue);
-                    }
-                }
-
-                if (op.getPlatformFee() == null) {
-                    finalPrice = priceAfterAdj;
-                } else if (op.getPlatformUnit() == 0) {
-                    finalPrice = priceAfterAdj.add(op.getPlatformFee());
-                } else {
-                    BigDecimal platformFeeValue = priceAfterAdj
-                            .multiply(op.getPlatformFee())
-                            .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-
-                    finalPrice = priceAfterAdj.add(platformFeeValue);
-                }
+                BigDecimal finalPrice = calculateMinPriceInPackage(basePrice, op);
 
                 return PackageInfoInDetailProduct.ObjectPricesView.builder().id(op.getId())
                         .price(finalPrice)
@@ -2859,6 +2799,9 @@ public class ProductServiceImpl implements ProductService {
                         .objectEntity(op.getObjectEntity())
                         .multiples(basePrice.getMultiples())
                         .minimumQuantity(basePrice.getMinimumQuantity())
+                        .platformFee(op.getPlatformFee())
+                        .platformUnit(op.getPlatformUnit())
+                        .pricingMethod(op.getPricingMethod())
                         .build();
             }).toList();
 
@@ -2914,29 +2857,8 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
-    public Page<ProductCardView> getPageAttractionsTop(Long id, String regionId, String langCode, Pageable pageable, HttpServletRequest header) {
-        pageable = PageRequest.of(0, 15);
-//        List<String> idLocationList = new ArrayList<>();
-//        if (StringUtils.isNotBlank(regionId)) {
-//            List<ContentElk> contentElkList = elkContentRepo.getListContentByRegionId(regionId, langCode);
-//            idLocationList = new ArrayList<>(contentElkList.stream().map(ContentElk::getId).toList());
-//        }
-//        Page<Product> productPage = productRepository.getProductByRegionOrderByBookingCountDesc(idLocationList.isEmpty() ? null : idLocationList, pageable);
-//        int size = productPage.getTotalPages() - 15;
-//        if (size > 0) {
-//            Page<Product> productAdditional = productRepository.getProductByRegionOrderByViewCountOrCreatedDesc(idLocationList.isEmpty() ? null : idLocationList, pageable);
-//            List<Product> result = new ArrayList<>();
-//            result.addAll(productAdditional.getContent());
-//            result.addAll(productPage.getContent());
-//
-//            int startPage = (int) pageable.getOffset();
-//            int endPage = Math.min(startPage + pageable.getPageSize(), result.size());
-//            if (startPage >= result.size()) {
-//                return new PageImpl<>(List.of(), pageable, productAdditional.getTotalElements() + productPage.getNumberOfElements());
-//            }
-//            productPage = new PageImpl<>(result.subList(startPage, endPage), pageable, productAdditional.getTotalElements() + productPage.getNumberOfElements());
-//        }
-
+    public Page<ProductCardView> getPageAttractionsTop(Long id, String regionId, String langCode, HttpServletRequest header) {
+        Pageable pageable = PageRequest.of(0, 15);
         List<String> idLocationList = new ArrayList<>();
         if (StringUtils.isNotBlank(regionId)) {
             List<ContentElk> contentElkList =
@@ -3027,27 +2949,12 @@ public class ProductServiceImpl implements ProductService {
                     ));
 
             programStages.getObjectPrices().stream().filter(op -> op.getObjectEntity().getCode().equals(ADULT)).forEach(op -> {
-                ProductPackageObject basePrice = objectMap.getOrDefault(op.getObjectId(), null);
-                BigDecimal opPrice = op.getPrice();
-                BigDecimal price;
-                boolean isMinus = op.getPricingMethod() == 0;
-                boolean isFixed = op.getUnit() == 0;
-                if (basePrice != null) {
-                    if (isFixed) {
-                        price = isMinus
-                                ? basePrice.getListPrice().subtract(opPrice)
-                                : basePrice.getListPrice().add(opPrice);
-                    } else {
-                        price = isMinus
-                                ? basePrice.getListPrice().divide(opPrice, 2, RoundingMode.HALF_UP)
-                                : basePrice.getListPrice().multiply(opPrice);
-                    }
-                } else {
-                    price = opPrice;
-                }
-                price = op.getPlatformFee() != null ? price.add(op.getPlatformFee()) : price;
+                ProductPackageObject basePrice = objectMap.get(op.getObjectId());
+
+                BigDecimal finalPrice = calculateMinPriceInPackage(basePrice, op);
+
                 dataMap.put(Constant.KeyAvailable.PROGRAM_PACKAGE_ID, programStages.getProductPackageId());
-                dataMap.put(Constant.KeyAvailable.PRICE, price);
+                dataMap.put(Constant.KeyAvailable.PRICE, finalPrice);
                 dataMap.put("quantity", op.getQuantity());
             });
             data.add(dataMap);
@@ -3072,13 +2979,52 @@ public class ProductServiceImpl implements ProductService {
                     Map<String, Object> day = new HashMap<>();
                     day.put("date", cur.toString());
                     day.put("minPrice", df.get(Constant.KeyAvailable.PRICE));
-                    day.put("isShow", df.get("quantity") instanceof Integer && (Integer) df.get("quantity") > 0);
+                    day.put("isShow", df.get("quantity") instanceof Integer quantity && quantity > 0);
                     days.add(day);
                     cur = cur.plusDays(1);
                 }
             });
         }
         return days;
+    }
+
+    private BigDecimal calculateMinPriceInPackage(ProductPackageObject basePrice, ObjectPrice op) {
+        BigDecimal priceAfterAdj;
+        BigDecimal finalPrice;
+
+        BigDecimal base = basePrice != null && basePrice.getListPrice() != null ? basePrice.getListPrice(): BigDecimal.ZERO;
+
+        if (op.getPricingMethod() == null) {
+            priceAfterAdj = base;
+        } else {
+            boolean isPlus = op.getPricingMethod() == 0;
+            boolean isFixed = op.getUnit() == 0;
+            priceAfterAdj = isPlus
+                    ? base.add(op.getPrice())
+                    : base.subtract(op.getPrice());
+            if (!isFixed) {
+                BigDecimal percentValue = base
+                        .multiply(op.getPrice())
+                        .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+
+                priceAfterAdj = isPlus
+                        ? base.add(percentValue)
+                        : base.subtract(percentValue);
+            }
+        }
+
+        if (op.getPlatformFee() == null) {
+            finalPrice = priceAfterAdj;
+        } else if (op.getPlatformUnit() == 0) {
+            finalPrice = priceAfterAdj.add(op.getPlatformFee());
+        } else {
+            BigDecimal platformFeeValue = priceAfterAdj
+                    .multiply(op.getPlatformFee())
+                    .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+
+            finalPrice = priceAfterAdj.add(platformFeeValue);
+        }
+        return finalPrice;
     }
 
     @Override

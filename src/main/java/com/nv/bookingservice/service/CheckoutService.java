@@ -12,4 +12,5 @@ import jakarta.servlet.http.HttpServletRequest;
  */
 public interface CheckoutService {
     PaymentCartView checkoutCart(CheckoutCartForm form, HttpServletRequest request);
+    PaymentCartView paymentCarts(String cartId, CheckoutCartForm checkoutCartForm, HttpServletRequest httpRequest);
 }
