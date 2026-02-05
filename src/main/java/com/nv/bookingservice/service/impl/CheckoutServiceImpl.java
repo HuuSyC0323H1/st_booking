@@ -157,4 +157,11 @@ public class CheckoutServiceImpl implements CheckoutService {
 
         return paymentProxy.createPayment(createPaymentForm);
     }
+
+    @Override
+    public PaymentCartView paymentCarts(String cartId, CheckoutCartForm form, HttpServletRequest httpRequest) {
+        PaymentCartView paymentCartView = new PaymentCartView();
+//        List<Cart.Item> items = form.getItems().stream().filter(i -> i.get);
+        return null;
+    }
 }

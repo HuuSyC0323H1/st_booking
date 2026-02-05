@@ -101,7 +101,7 @@ public class TicketBookingController {
             content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE)
     )
     @PostMapping("/add-to-cart")
-    public ResponseObject addBookingToCart(@RequestBody @Valid AddTicketCartForm request) {
-        return new ResponseObject(ticketBookingService.addToCart(request));
+    public ResponseObject addBookingToCart(@RequestBody @Valid AddTicketCartForm request, HttpServletRequest httpRequest) {
+        return new ResponseObject(ticketBookingService.addToCart(request, httpRequest));
     }
 }

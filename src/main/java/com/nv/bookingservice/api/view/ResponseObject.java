@@ -1,6 +1,7 @@
 package com.nv.bookingservice.api.view;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import lombok.Getter;
 import lombok.Setter;
@@ -8,6 +9,7 @@ import lombok.Setter;
 @Getter
 @Setter
 @JsonIgnoreProperties(ignoreUnknown = true)
+@JsonInclude(JsonInclude.Include.ALWAYS)
 public class ResponseObject {
     private boolean isSuccess = false;
     private Object data;

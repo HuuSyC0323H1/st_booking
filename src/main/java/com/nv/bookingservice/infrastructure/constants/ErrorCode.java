@@ -7,6 +7,7 @@ public enum ErrorCode implements Serializable {
     ERRORS,
     TOKEN_INVALID,
     CHECKSUM_INVALID,
+    CHECK_IN_DATE_EXPIRED,
     SYSTEM_ERROR,
     SC_UNAUTHORIZED,
     USER_NOT_FOUND,
@@ -144,5 +145,6 @@ public enum ErrorCode implements Serializable {
     PRODUCTELK_NOT_FOUND,
     START_DATE_CONFLICT,
     QUANTITY_TICKET_NOT_ENOUGH,
+    QUANTITY_TICKET_OBJECT_NOT_ENOUGH,
     QUANTITY_TICKET_EXCEEDED
 }

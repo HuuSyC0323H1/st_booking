@@ -145,6 +145,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     @Transactional
     public CreateBookingView createBooking(CreateBookingForm form, Boolean isFromCart, HttpServletRequest servletRequest) {
         String langCode = servletRequest.getHeader("langCode");
+        langCode = StringUtils.defaultIfBlank(langCode, "vi");
         CreateBookingView createBookingView = new CreateBookingView();
         JwtUser user = jwtUserService.getUser();
         String orderCode = generateOrderCode();
@@ -237,18 +238,28 @@ public class TicketBookingServiceImpl implements TicketBookingService {
 
     private void validCreateOrder(CreateBookingForm form, String langCode) {
         form.getOrders().forEach(order -> {
-            List<ObjectPriceDto> objectPrices = productPackageProgramRepository.findByProductIdAndProductPackageIdContainingAndStatus(426L, 582L, 2);
+            List<ObjectPriceDto> objectPrices = productPackageProgramRepository.findByProductIdAndProductPackageIdContainingAndStatus(order.getProductId(), order.getPackageId(), 2);
             if (objectPrices.isEmpty()) {
                 throw new NVException(ErrorCode.PRODUCT_DATA_CHANGED.toString());
             }
-            Map<Long, ObjectPriceDto> objectPriceMap = objectPrices.stream().collect(Collectors.toMap(ObjectPriceDto::getId, o -> o));
-            int quantityTicketCheck = order.getTickets().stream().mapToInt(CreateBookingForm.Ticket::getQuantity).sum();
-            if (quantityTicketCheck > 9) throw new NVException(ErrorCode.QUANTITY_TICKET_EXCEEDED);
+            Map<Long, ObjectPriceDto> objectPriceMap = objectPrices.stream().collect(Collectors.toMap(ObjectPriceDto::getObjectId, o -> o));
+            if (!List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(order.getProductType().getCode())) {
+                int quantityTicketCheck = order.getTickets().stream().mapToInt(CreateBookingForm.Ticket::getQuantity).sum();
+                if (quantityTicketCheck > 9) throw new NVException(ErrorCode.QUANTITY_TICKET_EXCEEDED);
+            }
             order.getTickets().forEach(ticket -> {
+                String message;
                 ObjectPriceDto objectPrice = objectPriceMap.getOrDefault(ticket.getIdClassify(), null);
                 if (objectPrice == null) throw new NVException(ErrorCode.OBJECT_PRICE_NOT_FOUND.toString());
-                if (objectPrice.getQuantity() < 0 || ticket.getQuantity() - objectPrice.getQuantity() <= 0) {
-                    String message = messageTemplateRepository.findByCodeAndLanguage(ErrorCode.QUANTITY_TICKET_NOT_ENOUGH.toString(), langCode)
+                if (objectPrice.getQuantity() <= 0) {
+                    message = messageTemplateRepository.findByCodeAndLanguage(ErrorCode.QUANTITY_TICKET_OBJECT_NOT_ENOUGH.toString(), langCode)
+                            .map(MessageTemplate::getMessage)
+                            .orElse("Hiện tại hệ thống đang bận, vui lòng quay lại sau!");
+                    message = message.formatted(objectPrice.getObjectName()).toLowerCase(Locale.ROOT);
+                    throw new NVException(message, true);
+                }
+                if (ticket.getQuantity() - objectPrice.getQuantity() <= 0) {
+                    message = messageTemplateRepository.findByCodeAndLanguage(ErrorCode.QUANTITY_TICKET_NOT_ENOUGH.toString(), langCode)
                             .map(MessageTemplate::getMessage)
                             .orElse("Hiện tại hệ thống đang bận, vui lòng quay lại sau!");
                     message = message.formatted(objectPrice.getObjectName()).toLowerCase(Locale.ROOT);
@@ -497,12 +508,14 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     }
 
     @Override
-    public CartView addToCart(AddTicketCartForm request) {
+    public CartView addToCart(AddTicketCartForm request, HttpServletRequest httpRequest) {
+        String langCode = httpRequest.getParameter("langCode");
+        LocalDate today = LocalDate.now();
         JwtUser user = jwtUserService.getUser();
         Cart cart = cartRepository.findByUserId(user.getId());
 
         if (!request.getType().equals(Constant.ProductType.TICKET)) {
-            return createCart(cart, request);
+            return createCart(cart, request, today, StringUtils.isBlank(langCode) ? "vi" : langCode);
         }
 
         if (cart == null) {
@@ -542,9 +555,9 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         return cartService.addCart(Collections.singletonList(existedItem));
     }
 
-    private CartView createCart(Cart cart, AddTicketCartForm request) {
+    private CartView createCart(Cart cart, AddTicketCartForm request, LocalDate today, String langCode) {
         if (cart == null) {
-            Cart.Item newItem = createNewItemProduct(request);
+            Cart.Item newItem = createNewItemProduct(request, today, langCode);
 
             newItem.setUpdatedAt(LocalDateTime.now());
 
@@ -568,7 +581,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                 .orElse(null);
 
         if (existedItem == null) {
-            Cart.Item newItem = createNewItemProduct(request);
+            Cart.Item newItem = createNewItemProduct(request, today, langCode);
 
             newItem.setUpdatedAt(LocalDateTime.now());
 
@@ -683,7 +696,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         return item;
     }
 
-    private Cart.Item createNewItemProduct(AddTicketCartForm request) {
+    private Cart.Item createNewItemProduct(AddTicketCartForm request, LocalDate today, String langCode) {
 
         if (request.getOrders().isEmpty()) {
             throw new NVException(ErrorCode.CART_EMPTY_NOT_ALLOWED);
@@ -699,12 +712,29 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         item.setQuantity(1);
 
         Map<String, Object> more = new HashMap<>();
-        more.put(CHECK_IN_DATE, request.getOrders().getFirst().getCheckInDate());
-        more.put(ORDERS, request.getOrders().getFirst());
+        CreateBookingForm.Order order = request.getOrders().getFirst();
+        if (order.getCheckInDate() != null && order.getTicketBookingDeadline() != null) {
+            LocalDate checkInDate = LocalDate.parse(order.getCheckInDate());
+            LocalDate deadline = checkInDate.minusDays(order.getTicketBookingDeadline());
+            Boolean isExpired = today.isAfter(deadline);
+            if (Boolean.TRUE.equals(isExpired)) {
+                String message = messageTemplateRepository.findByCodeAndLanguage(ErrorCode.CHECK_IN_DATE_EXPIRED.toString(), langCode)
+                        .map(MessageTemplate::getMessage)
+                        .orElse("Hiện tại hệ thống đang bận, vui lòng quay lại sau!");
+                message = message.formatted(order.getTicketBookingDeadline());
+                throw new NVException(message, true);
+            }
+            item.setExpired(today.isAfter(deadline));
+        }
+        more.put(CHECK_IN_DATE, order.getCheckInDate());
+        more.put(ORDERS, order);
 
         item.setMoreInfo(more);
 
-        List<Cart.Coupon> coupons = request.getCoupons().stream().map(coupon -> modelMapper.map(coupon, Cart.Coupon.class)).toList();
+        List<Cart.Coupon> coupons = Optional.ofNullable(request.getCoupons()).orElse(List.of())
+                .stream()
+                .map(coupon -> modelMapper.map(coupon, Cart.Coupon.class))
+                .toList();
         item.setCoupons(coupons);
 
         item.setPrice(request.getTotalAmount());
@@ -1015,7 +1045,10 @@ public class TicketBookingServiceImpl implements TicketBookingService {
             writer.close();
         } catch (Exception e) {
             log.info(e.getMessage());
-            e.printStackTrace();
+        }
+        if (!attachFileUrls.isEmpty()) {
+            bookingOrder.setAttachFileUrls(attachFileUrls);
+            bookingOrderRepository.save(bookingOrder);
         }
         return attachFileUrls;
     }

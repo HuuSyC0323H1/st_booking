@@ -101,6 +101,12 @@ public class PackageInfoInDetailProduct {
 
         private Integer multiples;
 
+        private BigDecimal platformFee;
+
+        private Integer platformUnit;
+
+        private Integer pricingMethod;
+
         @JsonIgnore
         private ObjectEntity objectEntity;
 

@@ -13,6 +13,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 /**
@@ -88,6 +89,7 @@ public class CreateBookingForm {
         private List<Location> locations;
         private Long packageId;                 // Đinh danh gói dịch vụ
         private String packageName;             // Tên gói dịch vụ
+        private Integer ticketBookingDeadline;  // Hạn tối đa để được đặt vé tính theo ngày
         private List<PackageSurchargeView.SurchargeChildView> surcharges;     // Thông tin phụ phí dịch vụ
         private List<Ticket> tickets;
         private String note;
@@ -116,6 +118,9 @@ public class CreateBookingForm {
         private Long idClassify;
         private String classify;
         private Double price;
+        private BigDecimal platformFee;
+        private Integer platformUnit;
+        private Integer pricingMethod;
         private Integer supplierId;
         private String note;
         private String firstName;
