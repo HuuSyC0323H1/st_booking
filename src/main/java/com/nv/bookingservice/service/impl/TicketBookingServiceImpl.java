@@ -258,7 +258,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                     message = message.formatted(objectPrice.getObjectName()).toLowerCase(Locale.ROOT);
                     throw new NVException(message, true);
                 }
-                if (ticket.getQuantity() - objectPrice.getQuantity() <= 0) {
+                if (ticket.getQuantity() - objectPrice.getQuantity() < 0) {
                     message = messageTemplateRepository.findByCodeAndLanguage(ErrorCode.QUANTITY_TICKET_NOT_ENOUGH.toString(), langCode)
                             .map(MessageTemplate::getMessage)
                             .orElse("Hiện tại hệ thống đang bận, vui lòng quay lại sau!");
