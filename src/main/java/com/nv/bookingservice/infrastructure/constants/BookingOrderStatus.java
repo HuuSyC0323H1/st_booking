@@ -21,6 +21,17 @@ public enum BookingOrderStatus {
         this.value = value;
     }
 
+    public static BookingOrderStatus fromValue(String value) {
+        if (value == null) return null;
+
+        for (BookingOrderStatus status : values()) {
+            if (status.value.equals(value)) {
+                return status;
+            }
+        }
+        return null;
+    }
+
     public String getVietnamese() {
         return switch (this) {
             case AWAIT_CONFIRM -> "Chờ xác nhận";

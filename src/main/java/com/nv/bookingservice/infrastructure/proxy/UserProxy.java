@@ -24,10 +24,7 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
 import java.io.IOException;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 @Repository
 @Slf4j
@@ -273,5 +270,31 @@ public class UserProxy implements UserRepository {
         }
 
         throw new NVException(ErrorCode.USER_NOT_FOUND);
+    }
+
+    public List<UsersInfoView> getUsers(Set<String> ids) {
+        HttpHeaders headers = new HttpHeaders();
+        HttpEntity<Set<String>> request = new HttpEntity<>(ids, headers);
+        try {
+            ResponseEntity<ResponseObject> responseEntity =
+                    restTemplate.exchange(
+                            applicationConfig.getInternalUrl() + GET_INFO_USER_SYSTEM,
+                            HttpMethod.POST,
+                            request,
+                            ResponseObject.class
+                    );
+
+
+            if (responseEntity.getStatusCode() == HttpStatus.OK) {
+                ResponseObject body = responseEntity.getBody();
+                if (body != null) {
+                    return mapper.convertValue(body.getData(), new TypeReference<>() {
+                    });
+                }
+            }
+        } catch (Exception e) {
+            throw new NVException(e.getMessage());
+        }
+        return Collections.emptyList();
     }
 }

@@ -17,4 +17,8 @@ public class ConfirmBookingOrderForm {
     private String id;
 
     private List<FileBookingOrderForm> files;
+
+    private String invoiceNumber;
+
+    private String uuidAccountStaff;
 }

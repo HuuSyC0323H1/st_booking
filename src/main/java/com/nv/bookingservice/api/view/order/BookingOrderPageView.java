@@ -36,6 +36,8 @@ public class BookingOrderPageView {
 
     private Integer paymentStatus;
 
+    private String userName;
+
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;

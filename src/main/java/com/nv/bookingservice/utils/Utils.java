@@ -10,14 +10,20 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.util.StringUtils;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * @author dupd
  */
 public class Utils {
     private static final int EARTH_RADIUS_KM = 6371000;
+
+    private static final String ALPHA_NUM = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 
     public static String convertMapToJson(HashMap<String, String> stringHashMap) {
         GsonBuilder gsonMapBuilder = new GsonBuilder();
@@ -170,4 +176,30 @@ public class Utils {
         }
         return mobile;
     }
+
+    public static String deletePrefixImagesOrVideo(String url) {
+        if (StringUtils.hasText(url)) {
+            return url.replaceFirst(Constant.Prefix.DELETE_PREFIX_SERVICE, "");
+        }
+        return "";
+    }
+
+    public static String generateTTNBCode() {
+        String datePart = LocalDate.now().format(DateTimeFormatter.ofPattern("ddMMyy"));
+        int random = ThreadLocalRandom.current().nextInt(0, 100000);
+        return String.format("TTNB_%s_%05d", datePart, random);
+    }
+
+    public static String generateTTKHCode(String orderCode) {
+        return "TTKH_" + orderCode + "_" + random2Chars();
+    }
+
+    private static String random2Chars() {
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        char c1 = ALPHA_NUM.charAt(random.nextInt(ALPHA_NUM.length()));
+        char c2 = ALPHA_NUM.charAt(random.nextInt(ALPHA_NUM.length()));
+        return "" + c1 + c2;
+    }
+
+
 }

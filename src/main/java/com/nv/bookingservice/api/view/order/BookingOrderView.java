@@ -39,6 +39,10 @@ public class BookingOrderView {
 
     private String partnerOrderCode;
 
+    private String invoiceNumber;
+
+    private String reasonCancel;
+
     private List<FileBookingOrderView> files;
 
     private List<BookingOrderItemView> items;

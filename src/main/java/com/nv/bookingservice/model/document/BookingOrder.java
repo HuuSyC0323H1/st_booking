@@ -54,6 +54,9 @@ public class BookingOrder {
     @Field("process")
     private Integer process;
 
+    @Field("invoice_number")
+    private String invoiceNumber;
+
     @Field("booking_order")
     private String bookingOrder;
 
@@ -67,6 +70,9 @@ public class BookingOrder {
     @Field("partner_code")
     private String partnerCode;
 
+    @Field("uuid_account_staff")
+    private String uuidAccountStaff;
+
     @Field("files")
     private List<FileBookingOrder> files;
 
@@ -78,6 +84,9 @@ public class BookingOrder {
 
     @Field("items")
     private List<BookingOrderItem> items;
+
+    @Field("reason_cancel")
+    private String reasonCancel;
 
     @Field("more_info")
     private Map<String, Object> moreInfo;

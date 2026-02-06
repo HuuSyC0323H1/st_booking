@@ -10,6 +10,12 @@ import java.util.List;
 public class UsersInfoView {
     private String uuid;
     private String name;
+    private String fullName;
     private Integer typeRole;
+    private String userName;
+    private String nameBank;
+    private String branchBank;
+    private String numberBank;
+    private String userNameBank;
     private List<Integer> tourType;
 }
