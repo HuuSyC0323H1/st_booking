@@ -2982,7 +2982,7 @@ public class ProductServiceImpl implements ProductService {
             Map<String, Object> result = results.getFirst();
             dataMap.put(Constant.KeyAvailable.PROGRAM_PACKAGE_ID, result.get(Constant.KeyAvailable.PROGRAM_PACKAGE_ID));
             dataMap.put(Constant.KeyAvailable.PRICE, result.get(Constant.KeyAvailable.PRICE));
-            dataMap.put("quantity", "quantity");
+            dataMap.put("quantity", result.get("quantity"));
             data.add(dataMap);
         });
 
