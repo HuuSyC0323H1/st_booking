@@ -1718,7 +1718,7 @@ public class ProductServiceImpl implements ProductService {
     private Page<Product> findPageProductBy(Boolean isFavorite, String keyword, List<String> productTypes, List<Double> rate, String locationName, Pageable pageable) {
         Page<Product> productPage;
         if (Boolean.FALSE.equals(isFavorite)) {
-            if (rate.isEmpty()) rate = null;
+            rate = CollectionUtils.isEmpty(rate) ? null : rate;
             List<String> idLocationList = new ArrayList<>();
             if (StringUtils.isNotBlank(keyword)) {
                 List<Region> regionList = regionCustomRepository.getRegionCustom(keyword, "vi");
@@ -2948,31 +2948,47 @@ public class ProductServiceImpl implements ProductService {
                             Function.identity()
                     ));
 
-            programStages.getObjectPrices().stream().filter(op -> op.getObjectEntity().getCode().equals(ADULT)).forEach(op -> {
-                ProductPackageObject basePrice = objectMap.get(op.getObjectId());
+            boolean checkObjectAdult = programStages.getObjectPrices().stream().anyMatch(op -> ADULT.equals(op.getObjectEntity().getCode()));
+            List<Map<String, Object>> results = new ArrayList<>();
+            if (Boolean.TRUE.equals(checkObjectAdult)) {
+                programStages.getObjectPrices().stream().filter(op -> op.getObjectEntity().getCode().equals(ADULT)).forEach(op -> {
+                    ProductPackageObject basePrice = objectMap.get(op.getObjectId());
 
-                BigDecimal finalPrice = calculateMinPriceInPackage(basePrice, op);
+                    BigDecimal finalPrice = calculateMinPriceInPackage(basePrice, op);
+                    Map<String, Object> dataPrice = new HashMap<>();
+                    dataPrice.put(Constant.KeyAvailable.PROGRAM_PACKAGE_ID, programStages.getProductPackageId());
+                    dataPrice.put(Constant.KeyAvailable.PRICE, finalPrice);
+                    dataPrice.put("quantity", op.getQuantity());
+                    results.add(dataPrice);
+                });
+            } else {
+                programStages.getObjectPrices().forEach(op -> {
+                    ProductPackageObject basePrice = objectMap.get(op.getObjectId());
 
-                dataMap.put(Constant.KeyAvailable.PROGRAM_PACKAGE_ID, programStages.getProductPackageId());
-                dataMap.put(Constant.KeyAvailable.PRICE, finalPrice);
-                dataMap.put("quantity", op.getQuantity());
-            });
+                    BigDecimal finalPrice = calculateMinPriceInPackage(basePrice, op);
+                    Map<String, Object> dataPrice = new HashMap<>();
+                    dataPrice.put(Constant.KeyAvailable.PROGRAM_PACKAGE_ID, programStages.getProductPackageId());
+                    dataPrice.put(Constant.KeyAvailable.PRICE, finalPrice);
+                    dataPrice.put("quantity", op.getQuantity());
+                    results.add(dataPrice);
+                });
+            }
+            results.sort(
+                    Comparator.comparing(
+                            m -> (BigDecimal) m.get(Constant.KeyAvailable.PRICE),
+                            Comparator.nullsLast(BigDecimal::compareTo)
+                    )
+            );
+            Map<String, Object> result = results.getFirst();
+            dataMap.put(Constant.KeyAvailable.PROGRAM_PACKAGE_ID, result.get(Constant.KeyAvailable.PROGRAM_PACKAGE_ID));
+            dataMap.put(Constant.KeyAvailable.PRICE, result.get(Constant.KeyAvailable.PRICE));
+            dataMap.put("quantity", "quantity");
             data.add(dataMap);
         });
 
-        data.sort(
-                Comparator.comparing(
-                        m -> (BigDecimal) m.get(Constant.KeyAvailable.PRICE),
-                        Comparator.nullsLast(BigDecimal::compareTo)
-                )
-        );
         List<Map<String, Object>> days = new ArrayList<>();
         if (!data.isEmpty()) {
-            Long programPackageIdHaveMinPrice = (Long) data.getFirst().get(Constant.KeyAvailable.PROGRAM_PACKAGE_ID);
-            List<Map<String, Object>> dataFilter = data.stream().filter(Objects::nonNull)
-                    .filter(st -> st.get(Constant.KeyAvailable.PROGRAM_PACKAGE_ID) == programPackageIdHaveMinPrice).toList();
-
-            dataFilter.forEach(df -> {
+            data.forEach(df -> {
                 DayTimeOfPackage dayTimeOfPackage = (DayTimeOfPackage) df.get("dtop");
                 LocalDate cur = dayTimeOfPackage.getStartDate();
                 while (!cur.isAfter(dayTimeOfPackage.getEndDate())) {
@@ -2985,6 +3001,10 @@ public class ProductServiceImpl implements ProductService {
                 }
             });
         }
+        days.sort(Comparator.comparing(
+                m -> LocalDate.parse((String) m.get("date"))
+        ));
+
         return days;
     }
 
