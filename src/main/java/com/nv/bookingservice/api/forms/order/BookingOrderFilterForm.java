@@ -1,0 +1,45 @@
+package com.nv.bookingservice.api.forms.order;
+
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.util.List;
+
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
+public class BookingOrderFilterForm {
+
+    private List<String> code;
+
+    private Integer provinceId;
+
+    private String startDate;
+
+    private String endDate;
+
+    private List<String> orderStatus;
+
+    private String nameProduct;
+
+    private Integer productPackageId;
+
+    private String peopleOrder;
+
+    private String phone;
+
+    private String email;
+
+    private List<Integer> productType;
+
+    private String channel;
+
+    private List<Integer> paymentStatus;
+
+    private Double minPrice;
+
+    private Double maxPrice;
+
+    private String nameMerchant;
+}

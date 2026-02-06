@@ -1,0 +1,41 @@
+package com.nv.bookingservice.api.controllers.sys.order;
+
+import com.nv.bookingservice.api.view.ResponseObject;
+import com.nv.bookingservice.api.view.order.BookingOrderCustomerPageView;
+import com.nv.bookingservice.api.view.order.BookingOrderCustomerView;
+import com.nv.bookingservice.infrastructure.exception.ResourceNotFound;
+import com.nv.bookingservice.service.order.SysBookingOrderCustomerService;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/sys/v1/booking/product/order-customer")
+@Tag(name = "Danh sách API thanh toán khách hàng")
+@RequiredArgsConstructor
+public class SysBookingOrderCustomerController {
+
+    private final SysBookingOrderCustomerService sysBookingOrderCustomerService;
+
+    @GetMapping("/search")
+    public ResponseObject searchBookingOrderCustomer(@RequestParam(required = false) String code,
+                                                     @RequestParam(required = false) String orderCode,
+                                                     @RequestParam(required = false) String updatedAt,
+                                                     @RequestParam(required = false) Integer status,
+                                                     Pageable pageable) {
+        Page<BookingOrderCustomerPageView> page = sysBookingOrderCustomerService.searchBookingOrderCustomer(code, orderCode, updatedAt, status, pageable);
+        return new ResponseObject(page);
+    }
+
+    @GetMapping("/{id}")
+    public ResponseObject detailBookingOrderCustomer(@PathVariable String id) throws ResourceNotFound {
+        BookingOrderCustomerView response = sysBookingOrderCustomerService.detailBookingOrderCustomer(id);
+        return new ResponseObject(response);
+    }
+
+//    @PostMapping("confirm-payment")
+
+
+}

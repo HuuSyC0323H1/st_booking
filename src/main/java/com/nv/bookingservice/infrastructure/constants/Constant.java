@@ -43,6 +43,8 @@ public class Constant {
         Integer ADMIN_INTERNAL_TOUR = 1;
         Integer ADMIN_MERCHANT = 2;
         Integer MERCHANT = 3;
+        Integer ACCOUNTANT_INTERNAL = 4;
+        Integer STAFF_INTERNAL = 5;
     }
 
     public interface KeyAvailable {
@@ -86,5 +88,9 @@ public class Constant {
         String OVERNIGHT_CRUISE = "OVERNIGHT_CRUISE";
         String DAY_CRUISE = "DAY_CRUISE";
         String TOUR = "TOUR";
+    }
+
+    public interface Prefix {
+        String DELETE_PREFIX_SERVICE = "^service/";
     }
 }

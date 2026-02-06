@@ -24,6 +24,7 @@ public class BookingOrderScan {
 
     private final MongoTemplate mongoTemplate;
 
+    // Job chạy các đơn hàng của loại Vé ở trạng thái Process là chờ chạy
 //    @Scheduled(cron = "${cron.order.ticket.tour}")
     public void scanOrderTicket() {
         Query query = new Query();
@@ -33,7 +34,8 @@ public class BookingOrderScan {
 
         Update update = new Update()
                 .set("service_status", BookingOrderServiceStatus.TICKET_ISSUED.getValue())
-                .set("order_status", BookingOrderStatus.WAIT_EXPORT_INVOICED.getValue());
+                .set("order_status", BookingOrderStatus.WAIT_EXPORT_INVOICED.getValue())
+                .set("process", ProcessEnum.PROCESSED_TICKET.getValue());
         UpdateResult result = mongoTemplate.updateMulti(
                 query,
                 update,
@@ -42,6 +44,8 @@ public class BookingOrderScan {
         log.info("[PROCESS_SCAN_ORDER_TICKET] {} records", result.getModifiedCount());
     }
 
+
+    // Job chạy các đơn hàng của loại Tour ở trạng thái Process là chờ chạy
 //    @Scheduled(cron = "${cron.order.ticket.tour}")
     public void scanOrderTour() {
         String today = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE);
@@ -52,7 +56,8 @@ public class BookingOrderScan {
         );
         Update update = new Update()
                 .set("service_status", BookingOrderServiceStatus.DEPARTED.getValue())
-                .set("order_status", BookingOrderStatus.WAIT_EXPORT_INVOICED.getValue());
+                .set("order_status", BookingOrderStatus.WAIT_EXPORT_INVOICED.getValue())
+                .set("process", ProcessEnum.PROCESSED_TOUR.getValue());
         UpdateResult result = mongoTemplate.updateMulti(
                 query,
                 update,
@@ -61,6 +66,8 @@ public class BookingOrderScan {
         log.info("[PROCESS_SCAN_ORDER_TOUR] {} records", result.getModifiedCount());
     }
 
+
+    // CronJob để xử lý Tour và Vé nếu quá thời hạn thì sẽ chuyển trạng thái dịch vụ thành kết thúc
 
 }
 

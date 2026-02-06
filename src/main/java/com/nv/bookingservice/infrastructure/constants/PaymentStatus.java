@@ -13,7 +13,8 @@ public enum PaymentStatus {
     SUCCESS(1),         // thánh toán thành công
     FAILED(2),          // thánh toán thất bại
     NO_REFUND(3),       // chưa hoàn tiền
-    REFUNDED(4);        // đã hoàn tiền
+    REFUNDED(4),        // đã hoàn tiền
+    CANCELED(5);
 
     private Integer value;
 
@@ -40,6 +41,7 @@ public enum PaymentStatus {
             case FAILED -> "Thánh toán thất bại";
             case NO_REFUND -> "Chưa hoàn tiền";
             case REFUNDED -> "Đã hoàn tiền";
+            case CANCELED -> "Huỷ";
         };
     }
 }

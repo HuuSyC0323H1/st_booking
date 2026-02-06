@@ -1,0 +1,35 @@
+package com.nv.bookingservice.api.view.order;
+
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.time.LocalDateTime;
+
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
+public class BookingOrderMerchantPageView {
+
+    private String id;
+
+    private String code;
+
+    private Double totalPrice;
+
+    private Double totalPriceMerchant;
+
+    private InfoMerchantBankView infoMerchantBank;
+
+    private String nameMerchant;
+
+    private String transactionCode;
+
+    private String transactionInfo;
+
+    private Integer status;
+
+    private LocalDateTime createdAt;
+
+    private LocalDateTime updatedAt;
+}

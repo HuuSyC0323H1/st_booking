@@ -1,17 +1,22 @@
 package com.nv.bookingservice.api.controllers.sys.order;
 
+import com.nv.bookingservice.api.forms.order.BookingOrderCancelForm;
+import com.nv.bookingservice.api.forms.order.BookingOrderExportForm;
+import com.nv.bookingservice.api.forms.order.ConfirmBookingOrderForm;
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.api.view.order.BookingOrderPageView;
 import com.nv.bookingservice.api.view.order.BookingOrderView;
-import com.nv.bookingservice.api.forms.order.ConfirmBookingOrderForm;
 import com.nv.bookingservice.infrastructure.exception.ResourceNotFound;
 import com.nv.bookingservice.service.order.SysBookingOrderService;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.web.bind.annotation.*;
 
+import java.io.IOException;
 import java.util.List;
 
 @RestController
@@ -23,7 +28,7 @@ public class SysBookingOrderController {
     private final SysBookingOrderService sysBookingOrderService;
 
     @GetMapping("/search")
-    public ResponseObject searchBookingOrder(@RequestParam(required = false) String code,
+    public ResponseObject searchBookingOrder(@RequestParam(required = false) List<String> code,
                                              @RequestParam(required = false) Integer provinceId,
                                              @RequestParam(required = false) String startDate,
                                              @RequestParam(required = false) String endDate,
@@ -33,13 +38,14 @@ public class SysBookingOrderController {
                                              @RequestParam(required = false) String peopleOrder,
                                              @RequestParam(required = false) String phone,
                                              @RequestParam(required = false) String email,
-                                             @RequestParam(required = false) Integer productType,
+                                             @RequestParam(required = false) List<Integer> productType,
                                              @RequestParam(required = false) String channel,
                                              @RequestParam(required = false) List<Integer> paymentStatus,
                                              @RequestParam(required = false) Double minPrice,
                                              @RequestParam(required = false) Double maxPrice,
+                                             @RequestParam(required = false) String nameMerchant,
                                              Pageable pageable) {
-        Page<BookingOrderPageView> page = sysBookingOrderService.searchBookingOrder(code, provinceId, startDate, endDate, orderStatus, nameProduct, productPackageId, peopleOrder, phone, email, productType, channel, paymentStatus, minPrice, maxPrice, pageable);
+        Page<BookingOrderPageView> page = sysBookingOrderService.searchBookingOrder(code, provinceId, startDate, endDate, orderStatus, nameProduct, productPackageId, peopleOrder, phone, email, productType, channel, paymentStatus, minPrice, maxPrice, nameMerchant, pageable);
         return new ResponseObject(page);
     }
 
@@ -50,8 +56,24 @@ public class SysBookingOrderController {
     }
 
     @PostMapping("/confirm")
-    public ResponseObject confirmBookingOrder(@RequestBody ConfirmBookingOrderForm bookingOrder) throws ResourceNotFound {
+    public ResponseObject confirmBookingOrder(@RequestBody @Valid ConfirmBookingOrderForm bookingOrder) throws ResourceNotFound {
         return sysBookingOrderService.confirmBookingOrder(bookingOrder);
+    }
+
+    @PostMapping("/export-excel")
+    public void exportExcel(@RequestBody @Valid BookingOrderExportForm request,
+                            HttpServletResponse response) throws IOException {
+        response.setContentType(
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.setHeader(
+                "Content-Disposition",
+                "attachment; filename=danh_sach_don_hang.xlsx");
+        sysBookingOrderService.exportExcel(request, response);
+    }
+
+    @PostMapping("/cancel")
+    public ResponseObject cancelBookingOrder(@RequestBody @Valid BookingOrderCancelForm request) throws ResourceNotFound {
+        return sysBookingOrderService.cancelBookingOrder(request);
     }
 
 }

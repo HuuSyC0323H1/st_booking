@@ -7,13 +7,15 @@ import java.util.Objects;
 
 public enum ProcessEnum {
 
-    WAIT_PROCESS_TICKET(0),
+    WAIT_PROCESS_TICKET(0), // Chưa chạy cronJob Vé
 
-    PROCESSED_TICKET(1),
+    PROCESSED_TICKET(1), // Đã chạy cronJob Vé
 
-    WAIT_PROCESS_TOUR(3),
+    WAIT_PROCESS_TOUR(3), // Chưa chạy cronJob Tour
 
-    PROCESSED_TOUR(4);
+    PROCESSED_TOUR(4), // Đã chạy cronJob Tour
+
+    END(5);
 
     private final Integer value;
 
