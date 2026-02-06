@@ -51,9 +51,11 @@ import com.nv.bookingservice.repositories.product.ProductPackageProgramRepositor
 import com.nv.bookingservice.repositories.product.ProductRepository;
 import com.nv.bookingservice.service.*;
 import com.nv.bookingservice.service.ezcloud.TicketItemValidatorService;
+import com.nv.bookingservice.service.mapper.OrderMapper;
 import com.nv.bookingservice.utils.PriceUtils;
 import com.nv.bookingservice.utils.StringUtilCustom;
 import com.nv.bookingservice.utils.Utils;
+import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -555,6 +557,9 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         return cartService.addCart(Collections.singletonList(existedItem));
     }
 
+    @Resource
+    private OrderMapper orderMapper;
+
     private CartView createCart(Cart cart, AddTicketCartForm request, LocalDate today, String langCode) {
         if (cart == null) {
             Cart.Item newItem = createNewItemProduct(request, today, langCode);
@@ -592,19 +597,36 @@ public class TicketBookingServiceImpl implements TicketBookingService {
 
         List<CreateBookingForm.Order> existedList = new ArrayList<>(Collections.singleton(rawList));
 
-        for (CreateBookingForm.Order newTicket : request.getOrders()) {
+        for (CreateBookingForm.Order newOrder : request.getOrders()) {
             CreateBookingForm.Order matched = existedList.stream()
-                    .filter(t -> Objects.equals(t.getProductId(), newTicket.getProductId())
-                            && Objects.equals(t.getPackageId(), newTicket.getPackageId())
-                            && Objects.equals(t.getCheckInDate(), newTicket.getCheckInDate()))
+                    .filter(t -> Objects.equals(t.getProductId(), newOrder.getProductId())
+                            && Objects.equals(t.getPackageId(), newOrder.getPackageId())
+                            && Objects.equals(t.getCheckInDate(), newOrder.getCheckInDate()))
                     .findFirst()
                     .orElse(null);
 
             if (matched != null) {
-                matched = modelMapper.map(newTicket, CreateBookingForm.Order.class);
+                List<CreateBookingForm.Ticket> newTickets = newOrder.getTickets();
+                List<CreateBookingForm.Ticket> matchedTickets = matched.getTickets();
+                List<CreateBookingForm.Ticket> data = new ArrayList<>();
+                orderMapper.updateOrder(newOrder, matched);
+                for (CreateBookingForm.Ticket newTicket : newTickets) {
+                    List<CreateBookingForm.Ticket> tickets = matchedTickets.stream().filter(t -> Objects.equals(t.getIdClassify(), newTicket.getIdClassify())).toList();
+                    if (!tickets.isEmpty()) {
+                        CreateBookingForm.Ticket ticket = tickets.getFirst();
+                        ticket.setQuantity(ticket.getQuantity() + newTicket.getQuantity());
+                        ticket.setClassify(newTicket.getClassify());
+                        ticket.setPrice(newTicket.getPrice());
+                        ticket.setNote(newTicket.getNote());
+                        data.add(ticket);
+                    } else {
+                        data.add(newTicket);
+                    }
+                }
+                matched.setTickets(data);
                 existedList = new ArrayList<>(Collections.singleton(matched));
             } else {
-                existedList.add(newTicket);
+                existedList.add(newOrder);
             }
         }
         existedItem.getMoreInfo().put(ORDERS, existedList.getFirst());

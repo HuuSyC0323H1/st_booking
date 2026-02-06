@@ -2,7 +2,9 @@ package com.nv.bookingservice.repositories.impl;
 
 import com.nv.bookingservice.api.forms.product.MonthPriceForm;
 import com.nv.bookingservice.model.product.DayTimeOfPackage;
+import jakarta.persistence.criteria.Fetch;
 import jakarta.persistence.criteria.Join;
+import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.jpa.domain.Specification;
 
@@ -20,7 +22,8 @@ public class DayTimeOfPackageSpec {
         return (root, query, cb) -> {
             Objects.requireNonNull(query).distinct(true);
 
-            Join<?, ?> ppps = root.join("productPackageProgramStage");
+            Fetch<?, ?> pppsFetch = root.fetch("productPackageProgramStage", JoinType.LEFT);
+            Join<?, ?> ppps = (Join<?, ?>) pppsFetch;
             Join<?, ?> ppp  = ppps.join("productPackageProgram");
             Join<?, ?> p    = ppp.join("product");
 

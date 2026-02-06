@@ -13,7 +13,8 @@ public enum BookingType {
     FLIGHT("flight"),
     COMBO("combo"),
     QUICKSTAY("quickstay"),
-    TICKET("TICKET");
+    TICKET("TICKET"),
+    PRODUCT("PRODUCT");
     private String value;
 
     BookingType(String value) {

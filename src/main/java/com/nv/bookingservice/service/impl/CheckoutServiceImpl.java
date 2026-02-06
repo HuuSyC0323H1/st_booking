@@ -32,6 +32,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * @author Tieppv
@@ -66,19 +67,13 @@ public class CheckoutServiceImpl implements CheckoutService {
         List<DeleteCartTicketItemForm> ticketItemsDelete = new ArrayList<>();
 
         for (Cart.Item item : form.getItems()) {
+            CreateBookingForm bookingForm = new CreateBookingForm();
             if (item.getType().equals(BookingType.TICKET.getValue())) {
-                CreateBookingForm bookingForm = new CreateBookingForm();
-                bookingForm.setCustomer(form.getCustomer());
-                bookingForm.setInvoice(form.getInvoice());
-                bookingForm.setRequestInvoice(form.getRequestInvoice());
                 Map<String, Object> data = item.getMoreInfo();
 
                 bookingForm.setBookingName(data.get("siteName").toString());
                 bookingForm.setCheckInDate(data.get("checkInDate").toString());
                 bookingForm.setSiteId(Integer.parseInt(data.get("siteId").toString()));
-                bookingForm.setRequestInvoice(form.getRequestInvoice());
-                bookingForm.setInvoice(form.getInvoice());
-                bookingForm.setChannel(form.getChannel());
 
                 List<CreateBookingForm.Ticket> tickets = mapper.convertValue(
                         data.get("tickets"),
@@ -86,8 +81,29 @@ public class CheckoutServiceImpl implements CheckoutService {
                         }
                 );
                 bookingForm.setTickets(tickets);
-                bookingForm.setTotalAmount(item.getPrice());
-                bookingForm.setPaymentAmount(item.getPrice());
+                for (CreateBookingForm.Ticket ticket : tickets) {
+                    DeleteCartTicketItemForm deleteCartTicketItemForm = new DeleteCartTicketItemForm();
+                    deleteCartTicketItemForm.setServiceGroupId(ticket.getServiceGroupId());
+                    deleteCartTicketItemForm.setItemId(item.getItemId());
+                    ticketItemsDelete.add(deleteCartTicketItemForm);
+                }
+                if (!CollectionUtils.isEmpty(item.getCoupons())) {
+                    List<CreateBookingForm.Coupon> couponList = item.getCoupons().stream()
+                            .map(coupon -> modelMapper.map(coupon, CreateBookingForm.Coupon.class))
+                            .toList();
+                    bookingForm.setCoupons(couponList);
+                }
+                totalAmount += item.getPrice();
+            }
+            if (BookingType.PRODUCT.getValue().equals(item.getType())) {
+                Map<String, Object> data = item.getMoreInfo();
+                bookingForm.setCheckInDate(data.get("checkInDate").toString());
+                List<CreateBookingForm.Order> orders = mapper.convertValue(data.get("orders"), new TypeReference<>() {});
+                bookingForm.setOrders(orders);
+
+                DeleteCartTicketItemForm deleteCartTicketItemForm = new DeleteCartTicketItemForm();
+                deleteCartTicketItemForm.setItemId(item.getItemId());
+                ticketItemsDelete.add(deleteCartTicketItemForm);
 
                 if (!CollectionUtils.isEmpty(item.getCoupons())) {
                     List<CreateBookingForm.Coupon> couponList = item.getCoupons().stream()
@@ -95,21 +111,26 @@ public class CheckoutServiceImpl implements CheckoutService {
                             .toList();
                     bookingForm.setCoupons(couponList);
                 }
-                bookingForm.setNote(form.getNote());
-                bookingForm.setCurrency(form.getCurrency());
-                bookingForm.setPaymentGatewayCode(form.getPaymentGatewayCode());
-                bookingForm.setPaymentMethod(form.getPaymentMethod());
-                bookingForm.setGroup(group);
-                CreateBookingView createBookingView = ticketBookingService.createBooking(bookingForm, true, request);
-                orderCodes.add(createBookingView.getOrderCode());
-                totalAmount += item.getPrice();
-                for (CreateBookingForm.Ticket ticket : tickets) {
-                    DeleteCartTicketItemForm deleteCartTicketItemForm = new DeleteCartTicketItemForm();
-                    deleteCartTicketItemForm.setServiceGroupId(ticket.getServiceGroupId());
-                    deleteCartTicketItemForm.setItemId(item.getItemId());
-                    ticketItemsDelete.add(deleteCartTicketItemForm);
-                }
+                totalAmount = orders.stream()
+                        .flatMap(order -> order.getTickets().stream())
+                        .toList()
+                        .stream()
+                        .mapToDouble(t -> t.getPrice() * t.getQuantity())
+                        .sum();
             }
+            bookingForm.setCustomer(form.getCustomer());
+            bookingForm.setInvoice(form.getInvoice());
+            bookingForm.setRequestInvoice(form.getRequestInvoice());
+            bookingForm.setChannel(form.getChannel());
+            bookingForm.setTotalAmount(item.getPrice());
+            bookingForm.setPaymentAmount(item.getPrice());
+            bookingForm.setNote(form.getNote());
+            bookingForm.setCurrency(form.getCurrency());
+            bookingForm.setPaymentGatewayCode(form.getPaymentGatewayCode());
+            bookingForm.setPaymentMethod(form.getPaymentMethod());
+            bookingForm.setGroup(group);
+            CreateBookingView createBookingView = ticketBookingService.createBooking(bookingForm, true, request);
+            orderCodes.add(createBookingView.getOrderCode());
         }
         form.setPaymentAmount(totalAmount);
         form.setTotalAmount(totalAmount);
@@ -161,7 +182,22 @@ public class CheckoutServiceImpl implements CheckoutService {
     @Override
     public PaymentCartView paymentCarts(String cartId, CheckoutCartForm form, HttpServletRequest httpRequest) {
         PaymentCartView paymentCartView = new PaymentCartView();
-//        List<Cart.Item> items = form.getItems().stream().filter(i -> i.get);
+        Map<String, List<Cart.Item>> groupedItems =
+                form.getItems().stream()
+                        .collect(Collectors.groupingBy(item -> {
+                            Map<String, Object> moreInfo = item.getMoreInfo();
+
+                            String checkinDate = moreInfo != null
+                                    ? String.valueOf(moreInfo.get("checkinDate"))
+                                    : "";
+
+                            String productId = moreInfo != null
+                                    ? String.valueOf(moreInfo.get("productId"))
+                                    : "";
+
+                            return productId + "_" + checkinDate;
+                        }));
+
         return null;
     }
 }
