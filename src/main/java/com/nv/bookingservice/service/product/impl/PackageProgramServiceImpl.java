@@ -207,8 +207,11 @@ public class PackageProgramServiceImpl implements PackageProgramService {
             account.put("uuid", merchant.getUuid());
             data.put("accounts", List.of(account));
             SentripNotifiMessage message = new SentripNotifiMessage();
+            String className = this.getClass().getSimpleName();
+            String methodName = Thread.currentThread().getStackTrace()[1].getMethodName();
             message.setNotificationType("SERVICE");
             message.setData(data);
+            message.setInfo(String.join(" - ", List.of(methodName, className)));
             notificationProducer.sendToQueue(message);
         }
     }

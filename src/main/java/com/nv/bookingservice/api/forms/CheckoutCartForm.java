@@ -30,4 +30,5 @@ public class CheckoutCartForm implements CreatePayment {
     private String paymentGatewayCode;
     private String lang;
     private String type;
+    private Boolean isConfirm;
 }

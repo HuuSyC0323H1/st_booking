@@ -231,12 +231,10 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         if (Boolean.FALSE.equals(isFromCart)) {
             createBookingView.setPaymentData(paymentService.createPaymentInfo(form, orderCode, user.getId(),
                     user.getUsername(), false));
+            //gửi mail tới user
+            MailTemplate mailTemplate = mailTemplateRepository.findByCode("PAYMENT_PENDING");
+            mailService.sendMailPaymentOrder(mailTemplate, buildEmailProduct(bookingOrder, form.getOrders()));
         }
-
-        //gửi mail tới user
-        MailTemplate mailTemplate = mailTemplateRepository.findByCode("PAYMENT_PENDING");
-        mailService.sendMailPaymentOrder(mailTemplate, buildEmailProduct(bookingOrder, form.getOrders()));
-
         createBookingView.setOrderCode(orderCode);
         return createBookingView;
     }
