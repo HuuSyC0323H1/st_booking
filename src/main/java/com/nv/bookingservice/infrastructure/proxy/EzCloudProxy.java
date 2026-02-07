@@ -34,6 +34,7 @@ public class EzCloudProxy {
     @Resource
     ApplicationConfig applicationConfig;
 
+    @Resource
     private RestTemplate restTemplate;
 
     ObjectMapper mapper = new ObjectMapper();

@@ -2,6 +2,7 @@ package com.nv.bookingservice.api.forms;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
+import com.nv.bookingservice.api.forms.ticket.CreatePayment;
 import com.nv.bookingservice.model.document.Cart;
 import lombok.Data;
 
@@ -15,7 +16,7 @@ import java.util.List;
 @Data
 @SuppressWarnings("java:S1068")
 @JsonIgnoreProperties(ignoreUnknown = true)
-public class CheckoutCartForm {
+public class CheckoutCartForm implements CreatePayment {
     private CreateBookingForm.Customer customer;
     private Boolean requestInvoice;
     private CreateBookingForm.Invoice invoice;
@@ -28,4 +29,5 @@ public class CheckoutCartForm {
     private String paymentMethod;
     private String paymentGatewayCode;
     private String lang;
+    private String type;
 }

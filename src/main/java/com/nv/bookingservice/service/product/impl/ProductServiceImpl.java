@@ -2920,6 +2920,7 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public List<Map<String, Object>> getMonthPriceProduct(MonthPriceForm monthPriceForm, HttpServletRequest header) {
+        LocalDate today = LocalDate.now();
         Specification<DayTimeOfPackage> spec = DayTimeOfPackageSpec.byProductAndMonths(monthPriceForm.getProductId(), monthPriceForm.getDates());
 
         List<DayTimeOfPackage> list = dayTimeOfPackageRepository.findAll(spec);
@@ -2934,7 +2935,7 @@ public class ProductServiceImpl implements ProductService {
                         .collect(Collectors.toMap(ProductPackageProgramStages::getId, p -> p));
         List<Map<String, Object>> data = new ArrayList<>();
 
-        list.forEach(dtop -> {
+        list.stream().filter(l -> l.getStartDate().isBefore(today) && l.getEndDate().isAfter(today)).forEach(dtop -> {
             Map<String, Object> dataMap = new HashMap<>();
             dataMap.put("id", dtop.getId());
             dataMap.put("dtop", dtop);

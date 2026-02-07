@@ -6,6 +6,7 @@ import com.nv.bookingservice.api.forms.ticket.BookingTicketMailInfo;
 import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import com.nv.bookingservice.api.view.CartView;
 import com.nv.bookingservice.api.view.PaymentGatewayView;
+import com.nv.bookingservice.api.view.ticket.BookingDetailView;
 import com.nv.bookingservice.api.view.ticket.CreateBookingView;
 import com.nv.bookingservice.api.view.ticket.TicketBookingDetailView;
 import com.nv.bookingservice.infrastructure.ezcloud.payload.request.CancelBookingRequest;
@@ -27,7 +28,9 @@ public interface TicketBookingService {
 
     TicketBookingDetailView getDetail(String bookingCode, String customerEmail, String orderCode, String langCode);
 
-    String cancelBooking(CancelBookingRequest request);
+    BookingDetailView getDetail(String code, String langCode);
+
+    void cancelBooking(CancelBookingRequest request);
 
     void confirmPayment(String orderCode, String transactionNo, String payDate, Integer status);
 
