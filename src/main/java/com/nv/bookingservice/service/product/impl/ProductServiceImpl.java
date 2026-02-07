@@ -327,7 +327,9 @@ public class ProductServiceImpl implements ProductService {
                 product.getProductPackages().forEach(pkg -> pkg.setIsShow(true));
             }
         } else {
-            notificationService.sendNotification(product, null, httpServletRequest, MailType.APPROVE_SERVICE.getCode());
+            String className = this.getClass().getSimpleName();
+            String methodName = Thread.currentThread().getStackTrace()[1].getMethodName();
+            notificationService.sendNotification(product, null, httpServletRequest, MailType.APPROVE_SERVICE.getCode(), String.join(" - ", List.of(methodName, className)));
         }
         if (!Objects.equals(request.getStatus(), ProductStatus.DRAFT.getStatus())) {
             pushProductElk(1, product.getId());
@@ -713,7 +715,9 @@ public class ProductServiceImpl implements ProductService {
                     });
             sendNotificationSubmitForApproval(product, null);
         } else {
-            notificationService.sendNotification(product, null, httpServletRequest, MailType.APPROVE_SERVICE.getCode());
+            String className = this.getClass().getSimpleName();
+            String methodName = Thread.currentThread().getStackTrace()[1].getMethodName();
+            notificationService.sendNotification(product, null, httpServletRequest, MailType.APPROVE_SERVICE.getCode(), String.join(" - ", List.of(methodName, className)));
         }
 
         if (!Objects.equals(request.getStatus(), ProductStatus.DRAFT.getStatus())) {

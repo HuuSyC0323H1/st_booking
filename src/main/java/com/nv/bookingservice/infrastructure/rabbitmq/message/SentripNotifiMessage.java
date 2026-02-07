@@ -13,6 +13,7 @@ import lombok.extern.slf4j.Slf4j;
 public class SentripNotifiMessage {
 
     private String notificationType;
+    private String info;
 
     private Object data;
     private static final ObjectMapper MAPPER = new ObjectMapper()

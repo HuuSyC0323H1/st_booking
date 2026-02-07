@@ -7,7 +7,9 @@ import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import com.nv.bookingservice.api.forms.DeleteCartTicketItemForm;
 import com.nv.bookingservice.api.view.ticket.CreateBookingView;
 import com.nv.bookingservice.api.view.PaymentCartView;
+import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import com.nv.bookingservice.infrastructure.constants.PaymentStatus;
+import com.nv.bookingservice.infrastructure.exception.NVException;
 import com.nv.bookingservice.infrastructure.object.JwtUser;
 import com.nv.bookingservice.infrastructure.vntrip.constants.BookingType;
 import com.nv.bookingservice.model.document.Cart;
@@ -44,6 +46,9 @@ public class CheckoutServiceImpl implements CheckoutService {
 
     @Override
     public PaymentCartView checkoutCart(CheckoutCartForm form, HttpServletRequest request) {
+        if (Boolean.FALSE.equals(form.getIsConfirm())) {
+            throw new NVException(ErrorCode.IS_CONFIRM_REQUIRED);
+        }
         JwtUser user = jwtUserService.getUser();
         PaymentCartView paymentCartView = new PaymentCartView();
         PaymentLog paymentLog = new PaymentLog();

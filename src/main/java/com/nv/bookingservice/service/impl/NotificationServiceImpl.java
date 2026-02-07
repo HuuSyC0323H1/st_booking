@@ -32,7 +32,7 @@ public class NotificationServiceImpl implements NotificationService {
     private UserProxy userProxy;
 
     @Override
-    public void sendNotification(Product product, ProductPackageProgram program, HttpServletRequest request, String typeMail) {
+    public void sendNotification(Product product, ProductPackageProgram program, HttpServletRequest request, String typeMail, String info) {
         String token = SecurityUtils.getTokenFormHttpServletRequest(request);
         List<UserInfo> userInfos = userProxy.getUserAdmin(token);
 
@@ -64,6 +64,7 @@ public class NotificationServiceImpl implements NotificationService {
         if (!accounts.isEmpty()) {
             SentripNotifiMessage sentripNotifiMessage = new SentripNotifiMessage();
             sentripNotifiMessage.setData(data);
+            sentripNotifiMessage.setInfo(info);
             sentripNotifiMessage.setNotificationType("SERVICE");
             notificationProducer.sendToQueue(sentripNotifiMessage);
         }
