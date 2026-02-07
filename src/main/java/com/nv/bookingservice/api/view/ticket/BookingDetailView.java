@@ -1,0 +1,40 @@
+package com.nv.bookingservice.api.view.ticket;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import lombok.*;
+
+import java.util.List;
+
+@SuppressWarnings("java:S1068")
+@Data
+public class BookingDetailView {
+    private List<OrderCard> orders;
+    private Double          paymentAmount;
+
+    @Getter
+    @Setter
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @AllArgsConstructor
+    @NoArgsConstructor
+    @Builder
+    public static class OrderCard {
+        private Long         productId;
+        private String       productName;
+        private String       orderCode;
+        private String       productPackageName;
+        private Long         productPackageId;
+        private String       checkInDate;
+        private List<Ticket> tickets;
+        private Double       discountAmount;
+        private Double       totalAmount;
+    }
+
+    @Getter
+    @Setter
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Ticket {
+        private Integer quantity;
+        private Long    idClassify;
+        private String  classify;
+    }
+}

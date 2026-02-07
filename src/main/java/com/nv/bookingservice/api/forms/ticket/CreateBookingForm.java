@@ -28,12 +28,12 @@ import java.util.List;
 @InvoiceRequired
 @OrderRequired
 @CustomerRequired
-public class CreateBookingForm {
+public class CreateBookingForm implements CreatePayment {
     private Integer siteId;
     @NotBlank(message = Message.NOT_EMPTY)
     private String type;              //  TICKET: đặt vé ezCloud theo siteId       PRODUCT:  đặt vé dịch vụ theo productId
     private String checkInDate;       // ngày sử dụng dịch vụ
-    private String langCode;
+    private String lang;
     private String currency;
     private String bookingName;
     private String note;

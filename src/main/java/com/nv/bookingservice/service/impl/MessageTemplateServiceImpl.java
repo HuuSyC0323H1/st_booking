@@ -1,5 +1,6 @@
 package com.nv.bookingservice.service.impl;
 
+import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import com.nv.bookingservice.model.MessageTemplate;
 import com.nv.bookingservice.repositories.MessageTemplateRepository;
 import com.nv.bookingservice.service.MessageTemplateService;
@@ -21,6 +22,7 @@ public class MessageTemplateServiceImpl implements MessageTemplateService {
     public String getMessageTemplate(String code, String languageCode) {
         return messageTemplateRepository.findByCodeAndLanguage(code, languageCode)
                 .map(MessageTemplate::getMessage)
-                .orElse("Hiện tại hệ thống đang bận, vui lòng quay lại sau!");
+                .orElse(messageTemplateRepository.findByCodeAndLanguage(ErrorCode.SYSTEM_BUSY.toString(), languageCode)
+                        .map(MessageTemplate::getMessage).orElse(null));
     }
 }

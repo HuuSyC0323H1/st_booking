@@ -229,8 +229,10 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
     join ProductPackageProgramStages ppps on ppp.id = ppps.productPackageProgramId
     JOIN ProductPackage pp on pp.id = ppps.productPackageId
     JOIN ObjectPrice op on op.productPackageProgramStageId = ppps.id
+    JOIN DayTimeOfPackage dtop on dtop.productPackageProgramStageId = ppps.id
     JOIN ObjectEntity oe on oe.id = op.objectId
     where ppps.productPackageId = :productPackageId and ppp.status = :status and ppp.productId  = :productId and pp.isShow = true
+        and :checkInDate between dtop.startDate and dtop.endDate
     """)
-    List<ObjectPriceDto> findByProductIdAndProductPackageIdContainingAndStatus(Long productId, Long productPackageId, Integer status);
+    List<ObjectPriceDto> findByProductIdAndProductPackageIdContainingAndStatus(Long productId, Long productPackageId, LocalDate checkInDate, Integer status);
 }

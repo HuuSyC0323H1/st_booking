@@ -8,12 +8,12 @@ import com.itextpdf.text.pdf.PdfPCell;
 import com.itextpdf.text.pdf.PdfPTable;
 import com.itextpdf.text.pdf.PdfWriter;
 import com.itextpdf.text.pdf.draw.LineSeparator;
-import com.nv.bookingservice.api.forms.CreatePaymentForm;
 import com.nv.bookingservice.api.forms.dto.ObjectPriceDto;
 import com.nv.bookingservice.api.forms.ticket.*;
 import com.nv.bookingservice.api.view.CartView;
 import com.nv.bookingservice.api.view.PaymentGatewayView;
 import com.nv.bookingservice.api.view.product.PackageSurchargeView;
+import com.nv.bookingservice.api.view.ticket.BookingDetailView;
 import com.nv.bookingservice.api.view.ticket.CreateBookingView;
 import com.nv.bookingservice.api.view.ticket.TicketBookingDetailView;
 import com.nv.bookingservice.api.view.ticket.TicketView;
@@ -45,8 +45,6 @@ import com.nv.bookingservice.model.product.Product;
 import com.nv.bookingservice.model.product.ProductPolicies;
 import com.nv.bookingservice.repositories.*;
 import com.nv.bookingservice.repositories.nosql.BookingOrderRepository;
-import com.nv.bookingservice.repositories.nosql.RegionRepository;
-import com.nv.bookingservice.repositories.product.ContentRepository;
 import com.nv.bookingservice.repositories.product.ProductPackageProgramRepository;
 import com.nv.bookingservice.repositories.product.ProductRepository;
 import com.nv.bookingservice.service.*;
@@ -121,13 +119,18 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     private static final String SITE_ID = "siteId";
     private static final String CHECK_IN_DATE = "checkInDate";
     private static final String TICKET_SITE = "TICKET_SITE";
+    private static final String YYYY_MM_DD = "yyyy-MM-dd";
+    private static final String DD_MM_YYYY = "dd-MM-yyyy";
     private static final DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm:ss");
     private static final DateTimeFormatter formatter2 = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
+    private static final DateTimeFormatter formatter3 = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
+    private static final DateTimeFormatter formatter4 = DateTimeFormatter.ofPattern("d/M/yyyy");
+    private static final DateTimeFormatter formatter5 = DateTimeFormatter.ofPattern("HH:mm - dd/MM/yyyy");
+    private static final DecimalFormat df = new DecimalFormat("#,###");
     private final ModelMapper modelMapper;
     private final ProductRepository productRepository;
     private final NotificationService notificationService;
-    private final ContentRepository contentRepository;
-    private final RegionRepository regionRepository;
+    private final PaymentService paymentService;
     private final ProductPackageProgramRepository productPackageProgramRepository;
     private final MessageTemplateRepository messageTemplateRepository;
 
@@ -193,7 +196,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         }
 
         if (Boolean.FALSE.equals(isFromCart)) {
-            createBookingView.setPaymentData(createPaymentInfo(form, orderCode, user.getId(),
+            createBookingView.setPaymentData(paymentService.createPaymentInfo(form, orderCode, user.getId(),
                     user.getUsername(), false));
         }
         createBookingView.setOrderCode(bookingOrder.getOrderCode());
@@ -226,7 +229,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         rabbitMqProducer.holdOrderPaymentToQueue(orderCode);
 
         if (Boolean.FALSE.equals(isFromCart)) {
-            createBookingView.setPaymentData(createPaymentInfo(form, orderCode, user.getId(),
+            createBookingView.setPaymentData(paymentService.createPaymentInfo(form, orderCode, user.getId(),
                     user.getUsername(), false));
         }
 
@@ -240,30 +243,29 @@ public class TicketBookingServiceImpl implements TicketBookingService {
 
     private void validCreateOrder(CreateBookingForm form, String langCode) {
         form.getOrders().forEach(order -> {
-            List<ObjectPriceDto> objectPrices = productPackageProgramRepository.findByProductIdAndProductPackageIdContainingAndStatus(order.getProductId(), order.getPackageId(), 2);
+            List<ObjectPriceDto> objectPrices = productPackageProgramRepository.findByProductIdAndProductPackageIdContainingAndStatus(order.getProductId(), order.getPackageId(), LocalDate.parse(order.getCheckInDate()), 2);
             if (objectPrices.isEmpty()) {
                 throw new NVException(ErrorCode.PRODUCT_DATA_CHANGED.toString());
             }
             Map<Long, ObjectPriceDto> objectPriceMap = objectPrices.stream().collect(Collectors.toMap(ObjectPriceDto::getObjectId, o -> o));
-            if (!List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(order.getProductType().getCode())) {
-                int quantityTicketCheck = order.getTickets().stream().mapToInt(CreateBookingForm.Ticket::getQuantity).sum();
-                if (quantityTicketCheck > 9) throw new NVException(ErrorCode.QUANTITY_TICKET_EXCEEDED);
-            }
+            int quantityTicketCheck = order.getTickets().stream().mapToInt(CreateBookingForm.Ticket::getQuantity).sum();
+            if (!List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(order.getProductType().getCode()) && quantityTicketCheck > 9)
+                throw new NVException(ErrorCode.QUANTITY_TICKET_EXCEEDED);
             order.getTickets().forEach(ticket -> {
                 String message;
                 ObjectPriceDto objectPrice = objectPriceMap.getOrDefault(ticket.getIdClassify(), null);
                 if (objectPrice == null) throw new NVException(ErrorCode.OBJECT_PRICE_NOT_FOUND.toString());
                 if (objectPrice.getQuantity() <= 0) {
-                    message = messageTemplateRepository.findByCodeAndLanguage(ErrorCode.QUANTITY_TICKET_OBJECT_NOT_ENOUGH.toString(), langCode)
+                    message = messageTemplateRepository.findByCodeAndLanguage(ErrorCode.QUANTITY_TICKET_NOT_ENOUGH.toString(), langCode)
                             .map(MessageTemplate::getMessage)
-                            .orElse("Hiện tại hệ thống đang bận, vui lòng quay lại sau!");
+                            .orElse(ErrorCode.SYSTEM_BUSY.toString());
                     message = message.formatted(objectPrice.getObjectName()).toLowerCase(Locale.ROOT);
                     throw new NVException(message, true);
                 }
                 if (ticket.getQuantity() - objectPrice.getQuantity() < 0) {
                     message = messageTemplateRepository.findByCodeAndLanguage(ErrorCode.QUANTITY_TICKET_NOT_ENOUGH.toString(), langCode)
                             .map(MessageTemplate::getMessage)
-                            .orElse("Hiện tại hệ thống đang bận, vui lòng quay lại sau!");
+                            .orElse(ErrorCode.SYSTEM_BUSY.toString());
                     message = message.formatted(objectPrice.getObjectName()).toLowerCase(Locale.ROOT);
                     throw new NVException(message, true);
                 }
@@ -394,9 +396,54 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     }
 
     @Override
-    public String cancelBooking(CancelBookingRequest request) {
+    public BookingDetailView getDetail(String code, String langCode) {
+        PaymentLog paymentLog = paymentLogRepository.findFirstByOrderCodeOrderByCreatedAtDesc(code);
+        if (paymentLog == null) {
+            throw new NVException(ErrorCode.PAYMENT_NOT_FOUND);
+        }
+        BookingDetailView bookingDetailView = new BookingDetailView();
+        bookingDetailView.setPaymentAmount(paymentLog.getTotalPrice());
+        List<BookingOrder> bookingOrders = bookingOrderRepository.findAllByOrderCodeIn(paymentLog.getOrders());
+        List<BookingDetailView.OrderCard> orderCards = bookingOrders.stream().map(bookingOrder -> {
+
+            List<CreateBookingForm.Order> orders = objectMapper.convertValue(bookingOrder.getMoreInfo().get(ORDERS), new TypeReference<>() {});
+            CreateBookingForm.Order order = orders.getFirst();
+            Map<Long, List<CreateBookingForm.Ticket>> ticketGroup = order.getTickets().stream().collect(Collectors.groupingBy(CreateBookingForm.Ticket::getIdClassify));
+
+            List<BookingDetailView.Ticket> tickets = ticketGroup.entrySet().stream().map(tg -> {
+                BookingDetailView.Ticket ticket = new BookingDetailView.Ticket();
+                ticket.setIdClassify(tg.getKey());
+                ticket.setQuantity(tg.getValue().stream().mapToInt(CreateBookingForm.Ticket::getQuantity).sum());
+                ticket.setClassify(tg.getValue().getFirst().getClassify());
+                return ticket;
+            }).toList();
+
+            double discountAmount = 0D;
+            List<CreateBookingForm.Coupon> coupons = objectMapper.convertValue(bookingOrder.getMoreInfo().get("coupons"), new TypeReference<>() {});
+            if (coupons != null && !coupons.isEmpty()) {
+                discountAmount = 0D;
+            }
+
+            return BookingDetailView.OrderCard.builder()
+                    .productId(order.getProductId())
+                    .productName(order.getProductName())
+                    .orderCode(bookingOrder.getOrderCode())
+                    .productPackageId(order.getPackageId())
+                    .productPackageName(order.getPackageName())
+                    .checkInDate(order.getCheckInDate())
+                    .tickets(tickets)
+                    .discountAmount(discountAmount)
+                    .totalAmount(bookingOrder.getTotalPrice())
+                    .build();
+        }).toList();
+        bookingDetailView.setOrders(orderCards);
+        return bookingDetailView;
+    }
+
+    @Override
+    public void cancelBooking(CancelBookingRequest request) {
         if (request.getType().equals(Constant.ProductType.TICKET)) {
-            return ezCloudProxy.cancelBooking(request);
+            ezCloudProxy.cancelBooking(request);
         } else {
             BookingOrder bookingOrder = bookingOrderRepository.findByOrderCode(request.getOrderCode());
             if (bookingOrder != null) {
@@ -408,7 +455,6 @@ public class TicketBookingServiceImpl implements TicketBookingService {
 
                 log.info("Đã cancel order {}, reason: user chưa thanh toán", request.getOrderCode());
             }
-            return "";
         }
     }
 
@@ -418,8 +464,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         if (bookingOrder != null) {
             if (Objects.equals(status, PaymentStatus.SUCCESS.getValue())) {
 //                bookingOrder.setOrderStatus(BookingOrderStatus.PAID.getValue());
-                DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
-                LocalDateTime dateTime = LocalDateTime.parse(payDate, formatter);
+                LocalDateTime dateTime = LocalDateTime.parse(payDate, formatter3);
                 bookingOrder.setPaymentDate(dateTime);
                 bookingOrder.setPaymentTransactionNo(transactionCode);
 
@@ -490,9 +535,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
 
                         LocalDateTime endTime = cancelTime.plusDays(5);
 
-                        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("d/M/yyyy");
-
-                        String timeRefund = "từ " + cancelTime.format(formatter) + " - " + endTime.format(formatter);
+                        String timeRefund = "từ " + cancelTime.format(formatter4) + " - " + endTime.format(formatter4);
 
                         bookingOrderRepository.save(bookingOrder);
 
@@ -636,40 +679,6 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         return cartService.addCart(Collections.singletonList(existedItem));
     }
 
-    private String createPaymentInfo(CreateBookingForm form, String orderCode, Long userId,
-                                     String username, Boolean isRegenerate) {
-        CreatePaymentForm createPaymentForm = new CreatePaymentForm();
-        createPaymentForm.setUsername(username);
-        createPaymentForm.setUserId(userId);
-        createPaymentForm.setPaymentGWCode(form.getPaymentGatewayCode());
-        if (form.getPaymentGatewayCode().equals("VNP")) {
-            createPaymentForm.setPaymentGWCode("VNPV2");
-        }
-        createPaymentForm.setPaymentMethodCode(form.getPaymentMethod());
-        createPaymentForm.setOrderType(form.getType());
-        createPaymentForm.setEmail(form.getCustomer().getEmail());
-        createPaymentForm.setAmount(form.getPaymentAmount().longValue());
-        createPaymentForm.setDiscount(0L);
-        createPaymentForm.setMobile(form.getCustomer().getPhone());
-        createPaymentForm.setFullname(form.getCustomer().getName());
-        createPaymentForm.setLangCode(form.getLangCode() == null ? "vi" : form.getLangCode());
-        createPaymentForm.setOrderInfo(form.getBookingName());
-        createPaymentForm.setOrderCode(orderCode);
-        createPaymentForm.setChannel(form.getChannel());
-
-        if (Boolean.FALSE.equals(isRegenerate)) {
-            PaymentLog paymentLog = new PaymentLog();
-            paymentLog.setOrderCode(orderCode);
-            paymentLog.setStatus(PaymentStatus.PENDING.getValue());
-            paymentLog.setUserId(userId);
-            paymentLog.setTotalPrice(form.getPaymentAmount());
-            paymentLog.setOrders(List.of(orderCode));
-            paymentLogRepository.save(paymentLog);
-        }
-
-        return paymentProxy.createPayment(createPaymentForm);
-    }
-
     private String generateOrderCode() {
         String orderCode;
         int maxAttempts = 100;
@@ -703,14 +712,9 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         PartnerMapping mapping = partnerMappingRepository
                 .findByPartnerEntityIdAndLocalEntityType(request.getSiteId().longValue(), TICKET_SITE);
 
-        Long localEntityId = Optional.ofNullable(mapping)
-                .map(PartnerMapping::getLocalEntityId)
-                .orElse(null);
-
-        if (localEntityId != null) {
-            ticketSiteRepository.findById(localEntityId)
-                    .ifPresent(ticketSite -> more.put("typeName", ticketSite.getTypeName()));
-        }
+        Optional.ofNullable(mapping).map(PartnerMapping::getLocalEntityId)
+                .flatMap(ticketSiteRepository::findById)
+                .ifPresent(ticketSite -> more.put("typeName", ticketSite.getTypeName()));
 
         item.setMoreInfo(more);
 
@@ -742,7 +746,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
             if (Boolean.TRUE.equals(isExpired)) {
                 String message = messageTemplateRepository.findByCodeAndLanguage(ErrorCode.CHECK_IN_DATE_EXPIRED.toString(), langCode)
                         .map(MessageTemplate::getMessage)
-                        .orElse("Hiện tại hệ thống đang bận, vui lòng quay lại sau!");
+                        .orElse(ErrorCode.SYSTEM_BUSY.toString());
                 message = message.formatted(order.getTicketBookingDeadline());
                 throw new NVException(message, true);
             }
@@ -807,12 +811,11 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         mailInfo.setOrderCode(bookingOrder.getOrderCode());
         mailInfo.setEmail(customer.getEmail());
         LocalDate date = LocalDate.parse(bookingOrder.getMoreInfo().get(CHECK_IN_DATE).toString(),
-                DateTimeFormatter.ofPattern("yyyy-MM-dd"));
-        String checkInDate = date.format(DateTimeFormatter.ofPattern("dd-MM-yyyy"));
+                DateTimeFormatter.ofPattern(YYYY_MM_DD));
+        String checkInDate = date.format(DateTimeFormatter.ofPattern(DD_MM_YYYY));
         mailInfo.setCheckInDate(checkInDate);
 
-        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("HH:mm - dd/MM/yyyy");
-        String paymentDeadLine = bookingOrder.getCreatedAt().plusDays(1).format(formatter);
+        String paymentDeadLine = bookingOrder.getCreatedAt().plusDays(1).format(formatter5);
         mailInfo.setPaymentDeadline(paymentDeadLine);
 
         String ticketDetail = tickets.stream()
@@ -821,7 +824,6 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         mailInfo.setTicketDetail(ticketDetail);
         mailInfo.setServiceName(tickets.getFirst().getServiceGroupTitle());
 
-        DecimalFormat df = new DecimalFormat("#,###");
         String formattedPrice = df.format(bookingOrder.getPaymentAmount()).replace(",", ".");
 
         mailInfo.setTotalPrice(formattedPrice);
@@ -839,11 +841,10 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         mailInfo.setFullName(customer.getFirstName() + " " + customer.getLastName());
 
         LocalDate date = LocalDate.parse(orderList.getFirst().getCheckInDate(),
-                DateTimeFormatter.ofPattern("yyyy-MM-dd"));
-        String checkInDate = date.format(DateTimeFormatter.ofPattern("dd-MM-yyyy"));
+                DateTimeFormatter.ofPattern(YYYY_MM_DD));
+        String checkInDate = date.format(DateTimeFormatter.ofPattern(DD_MM_YYYY));
         mailInfo.setCheckInDate(checkInDate);
 
-        DecimalFormat df = new DecimalFormat("#,###");
         String formattedPrice = df.format(bookingOrder.getPaymentAmount()).replace(",", ".");
 
         mailInfo.setTotalPrice(formattedPrice);
@@ -1069,7 +1070,11 @@ public class TicketBookingServiceImpl implements TicketBookingService {
             log.info(e.getMessage());
         }
         if (!attachFileUrls.isEmpty()) {
-            bookingOrder.setAttachFileUrls(attachFileUrls);
+            bookingOrder.setAttachFileUrls(
+                    attachFileUrls.stream()
+                            .map(url -> url.replace(applicationConfig.getCdnUrl(), ""))
+                            .toList()
+            );
             bookingOrderRepository.save(bookingOrder);
         }
         return attachFileUrls;
@@ -1104,12 +1109,10 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         successMailInfo.setCustomerName(customer.getName());
         successMailInfo.setTransactionNo(bookingOrder.getPaymentTransactionNo());
 
-        DecimalFormat df = new DecimalFormat("#,###");
         String formattedPrice = df.format(bookingOrder.getPaymentAmount()).replace(",", ".");
         successMailInfo.setPaymentAmount(formattedPrice);
 
-        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("HH:mm - dd/MM/yyyy");
-        String paymentDate = bookingOrder.getPaymentDate().format(formatter);
+        String paymentDate = bookingOrder.getPaymentDate().format(formatter5);
         successMailInfo.setPaymentDate(paymentDate);
         successMailInfo.setPaymentMethod(bookingOrder.getPaymentMethod());
 
@@ -1130,22 +1133,17 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         successMailInfo.setTicketDetail(ticketDetail);
 
         LocalDate date = LocalDate.parse(bookingOrder.getMoreInfo().get(CHECK_IN_DATE).toString(),
-                DateTimeFormatter.ofPattern("yyyy-MM-dd"));
-        String checkInDate = date.format(DateTimeFormatter.ofPattern("dd-MM-yyyy"));
+                DateTimeFormatter.ofPattern(YYYY_MM_DD));
+        String checkInDate = date.format(DateTimeFormatter.ofPattern(DD_MM_YYYY));
         successMailInfo.setCheckInDate(checkInDate);
 
         successMailInfo.setSiteAddress(bookingInfo.get("address").toString());
         PartnerMapping mapping = partnerMappingRepository
                 .findByPartnerEntityIdAndLocalEntityType(((Number) bookingInfo.get(SITE_ID)).longValue(), TICKET_SITE);
 
-        Long localEntityId = Optional.ofNullable(mapping)
-                .map(PartnerMapping::getLocalEntityId)
-                .orElse(null);
-
-        if (localEntityId != null) {
-            ticketSiteRepository.findById(localEntityId)
-                    .ifPresent(ticketSite -> successMailInfo.setSiteTime(ticketSite.getOpeningTime() + " - " + ticketSite.getClosingTime()));
-        }
+        Optional.ofNullable(mapping).map(PartnerMapping::getLocalEntityId)
+                .flatMap(ticketSiteRepository::findById)
+                .ifPresent(ticketSite -> successMailInfo.setSiteTime(ticketSite.getOpeningTime() + " - " + ticketSite.getClosingTime()));
 
         successMailInfo.setHtmlTicket(createViewTicketInMail(successMailInfo.getBookingCode(), hashCode));
 
@@ -1223,6 +1221,6 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     @Override
     public String regeneratePaymentCode(CreateBookingForm form, String orderCode) {
         JwtUser user = jwtUserService.getUser();
-        return createPaymentInfo(form, orderCode, user.getId(), user.getUsername(), true);
+        return paymentService.createPaymentInfo(form, orderCode, user.getId(), user.getUsername(), true);
     }
 }

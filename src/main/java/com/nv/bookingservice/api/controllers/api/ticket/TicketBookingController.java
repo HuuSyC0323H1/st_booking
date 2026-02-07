@@ -14,6 +14,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
@@ -65,12 +66,11 @@ public class TicketBookingController {
             responseCode = "200",
             content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE)
     )
-    @GetMapping("/detail-booking")
-    public ResponseObject getDetail(@RequestParam(value = "bookingCode", required = false) String bookingCode,
-                                    @RequestParam(value = "customerEmail", required = false) String customerEmail,
-                                    @RequestParam(value = "orderCode", required = false) String orderCode,
+    @GetMapping("/detail-booking/{code}")
+    public ResponseObject getDetail(@PathVariable(value = "code") String code,
                                     @RequestParam(value = "langCode", required = false) String langCode) {
-        return new ResponseObject(ticketBookingService.getDetail(bookingCode, customerEmail, orderCode, langCode));
+        langCode = StringUtils.defaultIfBlank(langCode, "vi");
+        return new ResponseObject(ticketBookingService.getDetail(code, langCode));
     }
 
     //API WEBHOOK
