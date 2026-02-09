@@ -1519,7 +1519,7 @@ public class ProductServiceImpl implements ProductService {
         Map<String, String> merchantNameMap = Collections.emptyMap();
         if (isAdmin) {
             List<String> userIds = filtered.stream()
-                    .map(Product::getCreatedBy)
+                    .map(Product::getSupplier)
                     .filter(StringUtils::isNotBlank)
                     .distinct()
                     .toList();
