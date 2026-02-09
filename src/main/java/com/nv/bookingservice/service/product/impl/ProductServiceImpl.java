@@ -810,6 +810,7 @@ public class ProductServiceImpl implements ProductService {
             product.setCode(generateCode(now, productTypeCode, false));
         }
         product.setCreatedAt(now);
+        product.setSupplier(request.getSupplier());
         product.setIsShow(false);
         product.setUpdatedBy(request.getCreatedBy());
         productRepository.save(product);
@@ -1266,6 +1267,13 @@ public class ProductServiceImpl implements ProductService {
                 view.setProductTypeCode(productType.getCode());
             }
         }
+        String uuidMerchant = product.getSupplier();
+        UserMerchantInfoRes user = userProxy.getUserByUuid(uuidMerchant);
+        String supplierName = null;
+        if (user.getMerchant() != null) {
+            supplierName = user.getMerchant().getName();
+        }
+        view.setSupplier(supplierName);
         BigDecimal minPrice =getMinPriceByProduct(product.getId());
         view.setPrice(minPrice != null ? minPrice : BigDecimal.ZERO);
         if (Objects.equals(product.getStatus(), ProductStatus.REJECTED.getStatus())) {
@@ -1536,7 +1544,7 @@ public class ProductServiceImpl implements ProductService {
             view.setPrice(minPrice != null ? minPrice : BigDecimal.ZERO);
 
             if (isAdmin) {
-                view.setMerchantName(finalMerchantNameMap.get(product.getCreatedBy()));
+                view.setMerchantName(finalMerchantNameMap.get(product.getSupplier()));
             }
             return view;
         }).toList();
