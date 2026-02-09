@@ -48,5 +48,6 @@ public class ProductForm {
 
     private String createdBy;
 
-    private String supplier;
+    private SupplierForm supplier;
+
 }
