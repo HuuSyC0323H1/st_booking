@@ -183,6 +183,7 @@ public class ProductServiceImpl implements ProductService {
         product.setCreatedAt(now);
         product.setStatus(request.getStatus());
         product.setIsShow(false);
+        product.setSupplier(request.getSupplier().getId());
         for (String url : request.getThumbnail()) {
             if (url != null && !url.trim().isEmpty()) {
                 String urlImage = url.substring(applicationConfig.getBucketTmp().length() + 1);
@@ -810,7 +811,7 @@ public class ProductServiceImpl implements ProductService {
             product.setCode(generateCode(now, productTypeCode, false));
         }
         product.setCreatedAt(now);
-        product.setSupplier(request.getSupplier());
+        product.setSupplier(request.getSupplier().getId());
         product.setIsShow(false);
         product.setUpdatedBy(request.getCreatedBy());
         productRepository.save(product);

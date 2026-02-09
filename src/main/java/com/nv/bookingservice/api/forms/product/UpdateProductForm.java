@@ -20,7 +20,7 @@ public class UpdateProductForm {
     private Integer timeDay;
     private Integer timeNight;
     private Boolean isShow;
-    private String supplier;
+    private SupplierForm supplier;
     private Long productTypeId;
     private String productTypeCode;
     private String shortDescription;
