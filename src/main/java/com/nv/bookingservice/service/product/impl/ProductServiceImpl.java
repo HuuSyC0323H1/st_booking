@@ -1269,11 +1269,8 @@ public class ProductServiceImpl implements ProductService {
         }
         String uuidMerchant = product.getSupplier();
         UserMerchantInfoRes user = userProxy.getUserByUuid(uuidMerchant);
-        String supplierName = null;
-        if (user.getMerchant() != null) {
-            supplierName = user.getMerchant().getName();
-        }
-        view.setSupplier(supplierName);
+        String supplierName = user.getMerchant() != null ? user.getMerchant().getName() : null;
+        view.setSupplier(new SupplierView(uuidMerchant, supplierName));
         BigDecimal minPrice =getMinPriceByProduct(product.getId());
         view.setPrice(minPrice != null ? minPrice : BigDecimal.ZERO);
         if (Objects.equals(product.getStatus(), ProductStatus.REJECTED.getStatus())) {
