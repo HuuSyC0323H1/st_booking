@@ -18,6 +18,8 @@ public class DetailProductViewTool {
 
     private String name;
 
+    private String supplier;
+
     private String code;
 
     private Integer timeDay;

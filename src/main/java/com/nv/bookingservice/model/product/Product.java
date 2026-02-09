@@ -102,7 +102,7 @@ public class Product {
     @Column(name = "is_trend")
     private Boolean isTrend;
 
-    @Column(length = 100, nullable = false)
+    @Column(length = 50, nullable = false)
     private String supplier;
 
     @Column(name = "created_at", nullable = false)
