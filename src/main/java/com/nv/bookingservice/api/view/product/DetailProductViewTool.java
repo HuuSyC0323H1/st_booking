@@ -18,7 +18,7 @@ public class DetailProductViewTool {
 
     private String name;
 
-    private String supplier;
+    private SupplierView supplier;
 
     private String code;
 
