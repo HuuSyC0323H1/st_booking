@@ -1675,7 +1675,7 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
-    public Page<ProductCardView> getPageProduct(String keyword, String productType, Long minPrice, Long maxPrice, List<Double> rate,
+    public Page<ProductCardView> getPageProduct(String keyword, List<String> productType, Long minPrice, Long maxPrice, List<Double> rate,
                                                 String locationName, Integer filterSort, Boolean isFavorite, String langCode,
                                                 Pageable pageable, HttpServletRequest request) {
         String requestTokenHeader = request.getHeader(applicationConfig.getTokenKey());
@@ -1698,9 +1698,9 @@ public class ProductServiceImpl implements ProductService {
             }
         }
 
-        List<String> productTypes = null;
-        if (StringUtils.isNotBlank(productType)) {
-            productTypes = Arrays.asList(productType.split(","));
+        List<String> productTypes = productType;
+        if (ObjectUtils.isEmpty(productType)) {
+            productTypes = null;
         }
 
         Page<Product> productPage = findPageProductBy(isFavorite, keyword, productTypes, rate, locationName, pageable);

@@ -1,5 +1,6 @@
 package com.nv.bookingservice.api.controllers.sys.product;
 
+import com.nv.bookingservice.api.forms.product.CloneProgramForm;
 import com.nv.bookingservice.api.forms.product.ProgramFormCreate;
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.service.product.ProgramService;
@@ -62,10 +63,10 @@ public class SysProgramController {
         return new ResponseObject(programService.updateProgram(programFormCreate, request));
     }
 
-    @PostMapping("/clone/{id}")
+    @PostMapping("/clone")
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).CREATE_PRO)")
-    public ResponseObject updateProgram(@PathVariable Long id) {
-        return new ResponseObject(programService.cloneProgram(id));
+    public ResponseObject cloneProgram(@RequestBody CloneProgramForm cloneProgramForm) {
+        return new ResponseObject(programService.cloneProgram(cloneProgramForm));
     }
 
     @GetMapping("/side-info")
@@ -92,5 +93,11 @@ public class SysProgramController {
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE_PRO)")
     public ResponseObject countProductStatus() {
         return new ResponseObject(programService.countProgramStatus());
+    }
+
+    @GetMapping("/clone/package-option")
+    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE_PRO)")
+    public ResponseObject OptionPackageClone(@RequestParam(value = "programId") Long programId) {
+        return new ResponseObject(programService.packageOption(programId));
     }
 }

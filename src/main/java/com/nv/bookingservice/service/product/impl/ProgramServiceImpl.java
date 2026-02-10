@@ -27,6 +27,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.modelmapper.ModelMapper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -1357,14 +1358,17 @@ public class ProgramServiceImpl implements ProgramService {
 
     @Override
     @Transactional
-    public Boolean cloneProgram(Long id) {
-        ProductPackageProgram source = productPackageProgramRepository.findById(id)
+    public Boolean cloneProgram(CloneProgramForm cloneProgramForm) {
+        ProductPackageProgram source = productPackageProgramRepository.findById(cloneProgramForm.getProgramId())
                 .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
         String uuidAccount = SecurityUtils.getUuidKeycloak();
         LocalDateTime now = LocalDateTime.now();
 
+        String newProductPackageIds = cloneProgramForm.getPackageIds().stream()
+                .map(String::valueOf)
+                .collect(Collectors.joining(","));
         ProductPackageProgram clone = ProductPackageProgram.builder()
-                .productPackageId(source.getProductPackageId())
+                .productPackageId(newProductPackageIds)
                 .productId(source.getProductId())
                 .startDate(null)
                 .endDate(null)
@@ -1373,55 +1377,84 @@ public class ProgramServiceImpl implements ProgramService {
                 .status(0)
                 .createdAt(now)
                 .createdBy(uuidAccount)
+                .productPackageProgramStageList(new ArrayList<>())
                 .build();
 
-        source.getProductPackageProgramStageList().forEach(item -> {
-            ProductPackageProgramStages copy = new ProductPackageProgramStages();
-            copy.setProductPackage(item.getProductPackage());
-            copy.setProductPackageProgram(clone);
-            copy.setCreatedAt(now);
-            copy.setCreatedBy(source.getCreatedBy());
+        Map<Long, ProductPackageProgramStages> sourceStageMap = source.getProductPackageProgramStageList().stream()
+                .collect(Collectors.toMap(
+                        s -> s.getProductPackage().getId(),
+                        s -> s,
+                        (existing, replacement) -> existing
+                ));
 
-            item.getObjectPrices().forEach(op -> {
-                ObjectPrice objectPrice = new ObjectPrice();
-                objectPrice.setObjectId(op.getObjectId());
-                objectPrice.setPrice(op.getPrice());
-                objectPrice.setProductPackageProgramStage(copy);
-                objectPrice.setCreatedAt(now);
-                objectPrice.setCreatedBy(source.getCreatedBy());
-                objectPrice.setPricingMethod(op.getPricingMethod());
-                objectPrice.setQuantity(op.getQuantity());
-                objectPrice.setUnit(op.getUnit());
-                objectPrice.setPlatformUnit(op.getPlatformUnit());
-                objectPrice.setPlatformFee(op.getPlatformFee());
-                copy.getObjectPrices().add(objectPrice);
-            });
+        List<ProductPackageProgramStages> newStages = new ArrayList<>();
+        for (Long pkgId : cloneProgramForm.getPackageIds()) {
+            ProductPackageProgramStages newStage = new ProductPackageProgramStages();
+            newStage.setObjectPrices(new ArrayList<>());
+            newStage.setProductPackageProgramConfigs(new ArrayList<>());
+            newStage.setDayTimeOfPackages(new ArrayList<>());
+            if (sourceStageMap.containsKey(pkgId)) {
+                ProductPackageProgramStages sourceStage = sourceStageMap.get(pkgId);
+                newStage.setProductPackage(sourceStage.getProductPackage());
+                newStage.setProductPackageProgram(clone);
+                newStage.setCreatedAt(now);
+                newStage.setCreatedBy(uuidAccount);
+                if (sourceStage.getObjectPrices() != null) {
+                    sourceStage.getObjectPrices().forEach(op -> {
+                        ObjectPrice objectPrice = new ObjectPrice();
+                        objectPrice.setObjectId(op.getObjectId());
+                        objectPrice.setPrice(op.getPrice());
+                        objectPrice.setProductPackageProgramStage(newStage);
+                        objectPrice.setCreatedAt(now);
+                        objectPrice.setCreatedBy(uuidAccount);
+                        objectPrice.setPricingMethod(op.getPricingMethod());
+                        objectPrice.setQuantity(op.getQuantity());
+                        objectPrice.setUnit(op.getUnit());
+                        objectPrice.setPlatformUnit(op.getPlatformUnit());
+                        objectPrice.setPlatformFee(op.getPlatformFee());
+                        newStage.getObjectPrices().add(objectPrice);
+                    });
+                }
+                if (sourceStage.getProductPackageProgramConfigs() != null) {
+                    sourceStage.getProductPackageProgramConfigs().forEach(pPpC -> {
+                        ProductPackageProgramConfig config = new ProductPackageProgramConfig();
+                        config.setDate(null);
+                        config.setConfigName(pPpC.getConfigName());
+                        config.setName(pPpC.getName());
+                        config.setProductPackageProgramStage(newStage);
+                        config.setCreatedAt(now);
+                        config.setIsActive(pPpC.getIsActive());
+                        config.setType(pPpC.getType());
+                        newStage.getProductPackageProgramConfigs().add(config);
+                    });
+                }
 
-            item.getProductPackageProgramConfigs().forEach(pPpC -> {
-                ProductPackageProgramConfig productPackageProgramConfig = new ProductPackageProgramConfig();
-                productPackageProgramConfig.setDate(null);
-                productPackageProgramConfig.setConfigName(pPpC.getConfigName());
-                productPackageProgramConfig.setName(pPpC.getName());
-                productPackageProgramConfig.setProductPackageProgramStage(copy);
-                productPackageProgramConfig.setCreatedAt(now);
-                productPackageProgramConfig.setIsActive(pPpC.getIsActive());
-                productPackageProgramConfig.setType(pPpC.getType());
-                copy.getProductPackageProgramConfigs().add(productPackageProgramConfig);
-            });
+                if (sourceStage.getDayTimeOfPackages() != null) {
+                    sourceStage.getDayTimeOfPackages().stream().findFirst().ifPresent(dToP -> {
+                        DayTimeOfPackage dayTimeOfPackage = new DayTimeOfPackage();
+                        dayTimeOfPackage.setStartDate(null);
+                        dayTimeOfPackage.setEndDate(null);
+                        dayTimeOfPackage.setHour(null);
+                        dayTimeOfPackage.setProductPackageProgramStage(newStage);
+                        dayTimeOfPackage.setCreatedAt(now);
+                        dayTimeOfPackage.setCreatedBy(uuidAccount);
+                        newStage.getDayTimeOfPackages().add(dayTimeOfPackage);
+                    });
+                }
+            } else {
+                ProductPackage productPackage = productPackageRepository.findById(pkgId)
+                        .orElseThrow(() -> new NVException(ErrorCode.PACKAGE_NOT_FOUND));
 
-            item.getDayTimeOfPackages().stream().findFirst().ifPresent(dToP -> {
-                DayTimeOfPackage dayTimeOfPackage = new DayTimeOfPackage();
-                dayTimeOfPackage.setStartDate(null);
-                dayTimeOfPackage.setEndDate(null);
-                dayTimeOfPackage.setHour(null);
-                dayTimeOfPackage.setProductPackageProgramStage(copy);
-                dayTimeOfPackage.setCreatedAt(now);
-                dayTimeOfPackage.setCreatedBy(source.getCreatedBy());
-                copy.getDayTimeOfPackages().add(dayTimeOfPackage);
-            });
-            clone.getProductPackageProgramStageList().add(copy);
-        });
+                newStage.setProductPackage(productPackage);
+                newStage.setProductPackageProgram(clone);
+                newStage.setCreatedAt(now);
+                newStage.setCreatedBy(uuidAccount);
+            }
 
+            newStages.add(newStage);
+        }
+
+        clone.setProductPackageProgramStageList(newStages);
         productPackageProgramRepository.save(clone);
         return true;
     }
@@ -1506,12 +1539,19 @@ public class ProgramServiceImpl implements ProgramService {
     public List<String> getPackageDay(Long programId, List<Long> packageIds, LocalDate programStart, LocalDate programEnd) {
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy");
         Set<LocalDate> runDates = new HashSet<>();
-
+        LocalDate now = LocalDate.now();
+        addDatesToSet(runDates, now, now.plusDays(7), programStart, programEnd);
+        if (programStart != null) {
+            LocalDate maxDurationDate = programStart.plusDays(365);
+            if (programEnd != null && programEnd.isAfter(maxDurationDate)) {
+                addDatesToSet(runDates, maxDurationDate.plusDays(1), programEnd, programStart, programEnd);
+            }
+        }
         if (packageIds == null || packageIds.isEmpty()) {
-            return new ArrayList<>();
+            return convertSetToSortedList(runDates, formatter);
         }
 
-        Long productId = productPackageRepository.findProductIdByPackageId(packageIds.get(0));
+        Long productId = productPackageRepository.findProductIdByPackageId(packageIds.getFirst());
 
         if (productId != null) {
             List<Integer> targetStatuses = List.of(1, 2, 3, 4);
@@ -1590,6 +1630,11 @@ public class ProgramServiceImpl implements ProgramService {
             log.error("Error counting program status: ", e);
             return new ProductStatusCountView(0, new ArrayList<>());
         }
+    }
+
+    @Override
+    public Object packageOption(Long programId) {
+        return null;
     }
 
     private String getStatusName(Integer status) {
