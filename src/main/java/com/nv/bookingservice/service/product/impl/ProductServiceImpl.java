@@ -3116,6 +3116,7 @@ public class ProductServiceImpl implements ProductService {
             view.setId(product.getId());
             view.setName(product.getName());
             view.setImageUrl(getLinkFullCdn(applicationConfig.getBucketService(), product.getImage()));
+            view.setEndDate(product.getEndDate());
             return view;
         }).toList();
         return new PageImpl<>(finalView, pageable, finalView.size());
