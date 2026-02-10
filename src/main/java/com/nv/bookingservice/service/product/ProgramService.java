@@ -1,5 +1,6 @@
 package com.nv.bookingservice.service.product;
 
+import com.nv.bookingservice.api.forms.product.CloneProgramForm;
 import com.nv.bookingservice.api.forms.product.ProgramFormCreate;
 import com.nv.bookingservice.api.view.product.DayConfigView;
 import com.nv.bookingservice.api.view.product.ProductInfoViews;
@@ -25,7 +26,7 @@ public interface ProgramService {
 
     Boolean updateProgram(@Valid ProgramFormCreate programFormCreate, HttpServletRequest request);
 
-    Boolean cloneProgram(Long id);
+    Boolean cloneProgram(CloneProgramForm cloneProgramForm);
 
     ProductInfoViews getProgramOptionDetail(Long productId);
 
@@ -34,4 +35,6 @@ public interface ProgramService {
     List<String> getPackageDay(Long programId, List<Long> packageIds, LocalDate programStart, LocalDate programEnd);
 
     ProductStatusCountView countProgramStatus();
+
+    Object packageOption(Long programId);
 }

@@ -39,8 +39,8 @@ public class WebProductController {
     )
     public ResponseObject pageProduct(@Parameter(description = "Nội dung tìm kiếm tên dịch vụ hoặc địa điểm của dịch vụ", example = "Du lịch Nha Trang")
                                           @RequestParam(value = "keyword", required = false) String keyword,
-                                      @Parameter(description = "Loại dịch vụ", example = "TICKET,SPA")
-                                      @RequestParam(value = "productType", required = false) String productType,
+                                      @Parameter(description = "Loại dịch vụ", example = "[TICKET,SPA]")
+                                      @RequestParam(value = "productType", required = false) List<String> productType,
                                       @Parameter(description = "Lọc dịch vụ theo giá tối thiểu (VNĐ)", example = "0")
                                           @RequestParam(value = "minPrice", required = false) Long minPrice,
                                       @Parameter(description = "Lọc dịch vụ theo giá tối đa (VNĐ)", example = "5000000")
