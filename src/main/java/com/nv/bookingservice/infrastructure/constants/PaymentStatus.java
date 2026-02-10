@@ -10,8 +10,8 @@ import lombok.Getter;
 @Getter
 public enum PaymentStatus {
     PENDING(0),         // chờ thành toán
-    SUCCESS(1),         // thánh toán thành công
-    FAILED(2),          // thánh toán thất bại
+    SUCCESS(1),         // thanh toán thành công
+    FAILED(2),          // thanh toán thất bại
     NO_REFUND(3),       // chưa hoàn tiền
     REFUNDED(4),        // đã hoàn tiền
     CANCELED(5);
