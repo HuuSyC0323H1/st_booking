@@ -1,5 +1,6 @@
 package com.nv.bookingservice.service.impl;
 
+import com.nv.bookingservice.api.forms.NotificationForm;
 import com.nv.bookingservice.api.view.user.UserInfo;
 import com.nv.bookingservice.api.view.user.UserMerchantInfoRes;
 import com.nv.bookingservice.infrastructure.constants.Constant;
@@ -12,6 +13,7 @@ import com.nv.bookingservice.infrastructure.rabbitmq.producer.NotificationProduc
 import com.nv.bookingservice.model.product.Product;
 import com.nv.bookingservice.model.product.ProductPackageProgram;
 import com.nv.bookingservice.service.NotificationService;
+import com.nv.bookingservice.service.mapper.NotifyMapper;
 import com.nv.bookingservice.utils.SecurityUtils;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
@@ -30,9 +32,11 @@ public class NotificationServiceImpl implements NotificationService {
     private NotificationProducer notificationProducer;
     @Resource
     private UserProxy userProxy;
+    @Resource
+    private NotifyMapper notifyMapper;
 
     @Override
-    public void sendNotification(Product product, ProductPackageProgram program, HttpServletRequest request, String typeMail, String info) {
+    public void sendInternalNotification(Product product, ProductPackageProgram program, HttpServletRequest request, String typeMail, String info) {
         String token = SecurityUtils.getTokenFormHttpServletRequest(request);
         List<UserInfo> userInfos = userProxy.getUserAdmin(token);
 
@@ -80,7 +84,11 @@ public class NotificationServiceImpl implements NotificationService {
     }
 
     @Override
-    public void sendNotificationUpdateUIPayment(Long userId, String orderCode) {
-
+    public void sendExternalNotification(NotificationForm notificationForm) {
+        SentripNotifiMessage sentripNotifiMessage = new SentripNotifiMessage();
+        sentripNotifiMessage.setData(notifyMapper.mapDataNotification(notificationForm));
+        sentripNotifiMessage.setInfo(notificationForm.getInfo());
+        sentripNotifiMessage.setNotificationType("SERVICE");
+        notificationProducer.sendToQueue(sentripNotifiMessage);
     }
 }

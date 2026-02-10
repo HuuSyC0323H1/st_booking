@@ -20,6 +20,7 @@ public class BookingDetailView {
     public static class OrderCard {
         private Long         productId;
         private String       productName;
+        private String       thumbanil;
         private String       orderCode;
         private String       productPackageName;
         private Long         productPackageId;

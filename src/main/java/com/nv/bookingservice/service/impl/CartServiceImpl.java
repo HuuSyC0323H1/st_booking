@@ -133,7 +133,12 @@ public class CartServiceImpl implements CartService {
                 Map<Long, TicketSite> localIdToTicketSite = ticketSites.stream().collect(Collectors.toMap(TicketSite::getId, ts -> ts));
 
                 cartView.getItems().forEach(item -> {
-                    if (!BookingType.TICKET.getValue().equals(item.getType())) return;
+                    if (!BookingType.TICKET.getValue().equals(item.getType())) {
+                        CreateBookingForm.Order order = (CreateBookingForm.Order) item.getMoreInfo().get("orders");
+                        order.setThumbnail(applicationConfig.getCdnUrl() + order.getThumbnail());
+                        item.getMoreInfo().put("orders", order);
+                        return;
+                    }
                     Map<String, Object> moreInfo = item.getMoreInfo();
                     Object siteIdObj = moreInfo.get(SITE_ID);
                     if (siteIdObj == null) return;
@@ -189,7 +194,9 @@ public class CartServiceImpl implements CartService {
         if (optionalItem.isPresent()) {
             Cart.Item item = optionalItem.get();
             item.setType(item.getType().toUpperCase());
-
+            CreateBookingForm.Order order = (CreateBookingForm.Order) item.getMoreInfo().get("orders");
+            order.setThumbnail(order.getThumbnail().replace(applicationConfig.getCdnUrl(), ""));
+            item.getMoreInfo().put("orders", order);
             if (BookingType.TICKET.getValue().equals(item.getType())) {
                 updateTicketItem(cart, item, updateCartForm);
             } else {
@@ -225,6 +232,10 @@ public class CartServiceImpl implements CartService {
                         .map(PartnerMapping::getLocalEntityId)
                         .flatMap(ticketSiteRepository::findById)
                         .ifPresent(ticketSite -> item.setImage(ticketSite.getThumbList().getFirst()));
+            } else {
+                CreateBookingForm.Order order = (CreateBookingForm.Order) item.getMoreInfo().get("orders");
+                order.setThumbnail(applicationConfig.getCdnUrl() + order.getThumbnail());
+                item.getMoreInfo().put("orders", order);
             }
             return modelMapper.map(item, CartDetailItemView.class);
         }).orElseThrow(() -> new RuntimeException("Item not found in cart"));

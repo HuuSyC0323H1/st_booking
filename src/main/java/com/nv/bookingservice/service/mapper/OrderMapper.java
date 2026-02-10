@@ -1,10 +1,7 @@
 package com.nv.bookingservice.service.mapper;
 
 import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
-import org.mapstruct.Mapper;
-import org.mapstruct.Mapping;
-import org.mapstruct.MappingTarget;
-import org.mapstruct.ReportingPolicy;
+import org.mapstruct.*;
 
 
 @Mapper(
@@ -14,6 +11,13 @@ import org.mapstruct.ReportingPolicy;
 public interface OrderMapper {
 
     @Mapping(target = "tickets", ignore = true)
+    @Mapping(target = "thumbnail", source = "thumbnail", qualifiedByName = "removeHttps")
     void updateOrder(CreateBookingForm.Order source,
                      @MappingTarget CreateBookingForm.Order target);
+
+    @Named("removeHttps")
+    default String removeHttps(String url) {
+        if (url == null) return null;
+        return url.replaceFirst("^https://", "");
+    }
 }

@@ -254,7 +254,7 @@ public class ProgramServiceImpl implements ProgramService {
             if (programFormCreate.getStatus() != 0) {
                 String className = this.getClass().getSimpleName();
                 String methodName = Thread.currentThread().getStackTrace()[1].getMethodName();
-                notificationService.sendNotification(product, productPackageProgram, request, MailType.APPROVE_PROGRAM.getCode(), String.join(" - ", List.of(methodName, className)));
+                notificationService.sendInternalNotification(product, productPackageProgram, request, MailType.APPROVE_PROGRAM.getCode(), String.join(" - ", List.of(methodName, className)));
             }
             return true;
 
@@ -760,11 +760,11 @@ public class ProgramServiceImpl implements ProgramService {
                 String className = this.getClass().getSimpleName();
                 String methodName = Thread.currentThread().getStackTrace()[1].getMethodName();
                 String info = String.join(" - ", List.of(methodName, className));
-                notificationService.sendNotification(program.getProduct(), program, request, MailType.APPROVE_PROGRAM.getCode(), info);
+                notificationService.sendInternalNotification(program.getProduct(), program, request, MailType.APPROVE_PROGRAM.getCode(), info);
                 if (oldStatus == 4) {
                     if (isChanged) {
                         program.setStatus(1);
-                        notificationService.sendNotification(program.getProduct(), program, request, MailType.APPROVE_PROGRAM.getCode(), info);
+                        notificationService.sendInternalNotification(program.getProduct(), program, request, MailType.APPROVE_PROGRAM.getCode(), info);
                     } else {
                         program.setStatus(2);
                         LocalDate today = LocalDate.now();

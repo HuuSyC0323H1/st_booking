@@ -70,6 +70,8 @@ public class DetailProductViewApp {
 
     private String icon;
 
+    private Boolean isLike;
+
     private List<ProductImagesView> productImages;
 
     private List<ProductPackageView> productPackages;

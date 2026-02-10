@@ -93,4 +93,18 @@ public class Constant {
     public interface Prefix {
         String DELETE_PREFIX_SERVICE = "^service/";
     }
+
+    public interface NotificationCode {
+        String USER_CREATE_ORDER_SUCCESS = "USER_CREATE_ORDER_SUCCESS";
+        String USER_ORDER_EXPIRED = "USER_ORDER_EXPIRED";
+        String ORDER_EXPIRED_CANCEL = "ORDER_EXPIRED_CANCEL";
+        String USER_PAYMENT_ORDER_SUCCESS = "USER_PAYMENT_ORDER_SUCCESS";
+        String MERCHANT_ORDER_CONFIRM_REQUEST = "MERCHANT_ORDER_CONFIRM_REQUEST";
+        String ADMIN_ORDER_MERCHANT_CONFIRM = "ADMIN_ORDER_MERCHANT_CONFIRM";
+    }
+
+    public interface NotificationTypeSystem {
+        String ADMIN = "ADMIN_";
+        String CLIENT = "USER_";
+    }
 }

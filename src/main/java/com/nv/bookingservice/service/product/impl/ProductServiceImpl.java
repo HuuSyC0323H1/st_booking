@@ -330,7 +330,7 @@ public class ProductServiceImpl implements ProductService {
         } else {
             String className = this.getClass().getSimpleName();
             String methodName = Thread.currentThread().getStackTrace()[1].getMethodName();
-            notificationService.sendNotification(product, null, httpServletRequest, MailType.APPROVE_SERVICE.getCode(), String.join(" - ", List.of(methodName, className)));
+            notificationService.sendInternalNotification(product, null, httpServletRequest, MailType.APPROVE_SERVICE.getCode(), String.join(" - ", List.of(methodName, className)));
         }
         if (!Objects.equals(request.getStatus(), ProductStatus.DRAFT.getStatus())) {
             pushProductElk(1, product.getId());
@@ -718,7 +718,7 @@ public class ProductServiceImpl implements ProductService {
         } else {
             String className = this.getClass().getSimpleName();
             String methodName = Thread.currentThread().getStackTrace()[1].getMethodName();
-            notificationService.sendNotification(product, null, httpServletRequest, MailType.APPROVE_SERVICE.getCode(), String.join(" - ", List.of(methodName, className)));
+            notificationService.sendInternalNotification(product, null, httpServletRequest, MailType.APPROVE_SERVICE.getCode(), String.join(" - ", List.of(methodName, className)));
         }
 
         if (!Objects.equals(request.getStatus(), ProductStatus.DRAFT.getStatus())) {
@@ -1699,7 +1699,11 @@ public class ProductServiceImpl implements ProductService {
         }
 
         List<String> productTypes = productType;
+<<<<<<< Updated upstream
         if (ObjectUtils.isEmpty(productType)) {
+=======
+        if (productType == null || productType.isEmpty()) {
+>>>>>>> Stashed changes
             productTypes = null;
         }
 
@@ -1772,6 +1776,7 @@ public class ProductServiceImpl implements ProductService {
         if (Boolean.FALSE.equals(checkProductActive)) throw new NVException(ErrorCode.PRODUCT_TEMPORARILY_STOPPED_OPERATING);
         Boolean checkProductActiveSale = productPackageProgramRepository.existsProductPackageProgramsByProductIdAndStatus(id, 2);
         if (Boolean.FALSE.equals(checkProductActiveSale)) throw new NVException(ErrorCode.PRODUCT_NOT_ACTIVE_SALE);
+        Like like = null;
         String requestTokenHeader = header.getHeader("NVTRAVEL-TOKEN");
         if (!StringUtils.isBlank(requestTokenHeader)) {
             LocalDateTime timeCreateHistory = LocalDateTime.now();
@@ -1788,7 +1793,7 @@ public class ProductServiceImpl implements ProductService {
                 checkExist.setCreated(timeCreateHistory);
                 historyUserProductRepository.save(checkExist);
             }
-
+            like = likeRepository.findByStatusAndContentIdAndUserIdAndType(1, String.valueOf(id), jwtUser.getId(), CONTENT_TYPE);
         }
         DetailProductViewApp detailProductViewApp = modelMapper.map(product, DetailProductViewApp.class);
         // Lấy thông tin riêng theo từng loại dịch vụ
@@ -1838,7 +1843,7 @@ public class ProductServiceImpl implements ProductService {
         Map<String, Object> languageEvaluateEnum = LanguageEvaluateEnum.getLanguageEvaluate(product.getRate(), langCode);
         detailProductViewApp.setEvaluateText(languageEvaluateEnum.getOrDefault("text", "").toString());
         detailProductViewApp.setIcon(getLinkFullCdn(applicationConfig.getBucketCms(), languageEvaluateEnum.getOrDefault("icon", "").toString()));
-
+        detailProductViewApp.setIsLike(like != null && like.getStatus() == 1);
         mapInfoLotion(detailProductViewApp, langCode);
 
         CancelUnit finalCancelUnit = cancelUnit;

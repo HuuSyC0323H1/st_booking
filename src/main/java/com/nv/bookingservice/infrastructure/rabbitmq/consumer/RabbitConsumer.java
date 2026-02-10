@@ -28,7 +28,7 @@ public class RabbitConsumer {
     }
 
     @RabbitListener(queues = "${order.process.queue}")
-    public void takeOrderHolded(String orderCode) {
+    public void takeOrderHold(String orderCode) {
         log.info("Lấy order: {}", orderCode);
         if (StringUtils.isNotBlank(orderCode)) {
             ticketBookingService.cancelBooking(
