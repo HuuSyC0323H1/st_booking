@@ -105,4 +105,8 @@ public class BookingOrderRepositoryCustom {
                 })
                 .collect(Collectors.toList());
     }
+
+    public long countListPaidOrders(Long userId) {
+        return 0;
+    }
 }

@@ -97,7 +97,7 @@ public class SysProgramController {
 
     @GetMapping("/clone/package-option")
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE_PRO)")
-    public ResponseObject OptionPackageClone(@RequestParam(value = "programId") Long programId) {
+    public ResponseObject optionPackageClone(@RequestParam(value = "programId") Long programId) {
         return new ResponseObject(programService.packageOption(programId));
     }
 }
