@@ -3105,17 +3105,18 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
-    public List<UnratedProductView> getUnratedProduct(HttpServletRequest request, Pageable pageable) {
+    public Page<UnratedProductView> getUnratedProduct(HttpServletRequest request, Pageable pageable) {
         String requestTokenHeader = request.getHeader(applicationConfig.getTokenKey());
         JwtUser jwtUser = jwtTokenUtil.getJwUserFromToken(requestTokenHeader);
         List<Long> orders = bookingOrderRepositoryCustom.getListPaidOrders(jwtUser.getId(), pageable);
         List<ProductElk> productList = productServiceElkRepositoryCustom.getListProductByIds(orders, pageable);
-        return productList.stream().map(product -> {
+        List<UnratedProductView> finalView =productList.stream().map(product -> {
             UnratedProductView view = new UnratedProductView();
             view.setId(product.getId());
             view.setName(product.getName());
             view.setImageUrl(getLinkFullCdn(applicationConfig.getBucketService(), product.getImage()));
             return view;
         }).toList();
+        return new PageImpl<>(finalView, pageable, finalView.size());
     }
 }

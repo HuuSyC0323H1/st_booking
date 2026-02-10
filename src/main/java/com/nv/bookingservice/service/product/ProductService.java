@@ -89,5 +89,5 @@ public interface ProductService {
 
     Page<ProductCard> getFavoritesList(Pageable pageable, HttpServletRequest request);
 
-    List<UnratedProductView> getUnratedProduct(HttpServletRequest request, Pageable pageable);
+    Page<UnratedProductView> getUnratedProduct(HttpServletRequest request, Pageable pageable);
 }
