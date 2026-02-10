@@ -1699,11 +1699,7 @@ public class ProductServiceImpl implements ProductService {
         }
 
         List<String> productTypes = productType;
-<<<<<<< Updated upstream
         if (ObjectUtils.isEmpty(productType)) {
-=======
-        if (productType == null || productType.isEmpty()) {
->>>>>>> Stashed changes
             productTypes = null;
         }
 
