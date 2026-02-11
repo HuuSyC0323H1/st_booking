@@ -54,4 +54,15 @@ public class LocationController {
         if (StringUtils.isBlank(langCode)) langCode = "vi";
         return new ResponseObject(locationService.getAllRegion(langCode));
     }
+    @GetMapping("/countries")
+    @Operation(
+            summary = "API danh sách quốc gia có filter theo name",
+            description = "API trả về danh sách quốc gia, có thể search theo name và filter theo langCode"
+    )
+    public ResponseObject getCountryList(
+            @RequestParam(value = "name", required = false) String name,
+            @RequestParam(value = "langCode", required = false) String langCode,
+            Pageable pageable) {
+        return new ResponseObject(locationService.getCountry(name, langCode, pageable));
+    }
 }

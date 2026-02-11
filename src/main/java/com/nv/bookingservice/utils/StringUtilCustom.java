@@ -5,6 +5,7 @@ package com.nv.bookingservice.utils;
 
 import java.security.SecureRandom;
 import java.text.DecimalFormat;
+import java.text.Normalizer;
 import java.text.NumberFormat;
 
 /**
@@ -112,6 +113,33 @@ public class StringUtilCustom {
             sb.append(UPPERCASE.charAt(SEC_RAND.nextInt(UPPERCASE.length())));
         }
         return sb.toString();
+    }
+    public static String normalizeKeyword(String input) {
+        if (input == null) return "";
+        String result = input.trim();
+        result = result.toLowerCase();
+        result = result.replaceAll("[^a-z0-9\\s]", "");
+        result = result.replaceAll("\\s+", " ");
+        return result;
+    }
+    public static boolean isChinese(String text) {
+        if (text == null) return false;
+        return text.codePoints().anyMatch(code ->
+                (code >= 0x4E00 && code <= 0x9FFF) ||
+                        (code >= 0x3400 && code <= 0x4DBF)
+        );
+    }
+    public static boolean hasVietnameseAccent(String text) {
+        if (text == null) return false;
+        return !text.equals(removeAccent(text));
+    }
+    public static String removeAccent(String input) {
+        if (input == null) return null;
+        String normalized = Normalizer.normalize(input, Normalizer.Form.NFD);
+        String noAccent = normalized.replaceAll("\\p{M}", "");
+        noAccent = noAccent.replace("đ", "d")
+                .replace("Đ", "D");
+        return noAccent;
     }
 
 }
