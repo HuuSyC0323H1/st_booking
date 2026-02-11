@@ -1,5 +1,6 @@
 package com.nv.bookingservice.service;
 
+import com.nv.bookingservice.api.view.location.CountryListView;
 import com.nv.bookingservice.api.view.location.LocationListView;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Component;
@@ -18,4 +19,7 @@ public interface LocationService {
     List<Map<String, Object>> getAllRegion(String langCode);
 
     Boolean syncLocationSql();
+
+    List<CountryListView> getCountry(String name, String langCode, Pageable pageable);
+
 }

@@ -1,9 +1,11 @@
 package com.nv.bookingservice.service.location;
 
+import com.nv.bookingservice.api.view.location.CountryListView;
 import com.nv.bookingservice.api.view.location.LocationListView;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.model.Province;
 import com.nv.bookingservice.model.Ward;
+import com.nv.bookingservice.model.document.Country;
 import com.nv.bookingservice.model.document.Region;
 import com.nv.bookingservice.model.elk.ProvinceElk;
 import com.nv.bookingservice.model.elk.WardElk;
@@ -13,11 +15,16 @@ import com.nv.bookingservice.repositories.elk.ProvinceElkRepository;
 import com.nv.bookingservice.repositories.elk.WardElkRepository;
 import com.nv.bookingservice.repositories.nosql.RegionCustomRepository;
 import com.nv.bookingservice.service.LocationService;
+import com.nv.bookingservice.utils.StringUtilCustom;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
 
 import java.text.Normalizer;
 import java.util.ArrayList;
@@ -45,6 +52,8 @@ public class LocationServiceImpl implements LocationService {
     private ProvinceElkRepository provinceElkRepository;
     @Resource
     private WardElkRepository wardElkRepository;
+    @Resource
+    private MongoTemplate mongoTemplate;
 
     @Override
     public List<LocationListView> getProvinceList(String name, Pageable pageable) {
@@ -149,5 +158,37 @@ public class LocationServiceImpl implements LocationService {
             log.error(e.getMessage());
             return false;
         }
+    }
+    @Override
+    public List<CountryListView> getCountry(String name, String langCode, Pageable pageable) {
+        Query query = new Query();
+        if (!StringUtilCustom.isEmpty(langCode)) {
+            query.addCriteria(
+                    Criteria.where("langCode").is(langCode)
+            );
+        }
+        if (StringUtils.isNotBlank(name)) {
+            String keyword = name.trim();
+            if (StringUtilCustom.isChinese(keyword)) {
+                query.addCriteria(Criteria.where("name").regex(Pattern.quote(keyword)));
+            } else if (StringUtilCustom.hasVietnameseAccent(keyword)) {
+                String noAccent = StringUtilCustom.removeAccent(keyword);
+                query.addCriteria(Criteria.where("nameNoAccent").regex(Pattern.quote(noAccent), "i"));
+
+            } else {
+                String noAccent = StringUtilCustom.removeAccent(keyword);
+                query.addCriteria(
+                        new Criteria().orOperator(
+                                Criteria.where("name").regex(Pattern.quote(keyword), "i"),
+                                Criteria.where("nameNoAccent")
+                                        .regex(Pattern.quote(noAccent), "i"))
+                );
+            }
+    }
+        query.with(pageable);
+        List<Country> countryList = mongoTemplate.find(query, Country.class);
+        return countryList.stream()
+                .map(c -> modelMapper.map(c, CountryListView.class))
+                .toList();
     }
 }
