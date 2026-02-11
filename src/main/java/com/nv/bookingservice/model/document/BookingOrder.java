@@ -51,6 +51,9 @@ public class BookingOrder {
     @Field("service_status")
     private Integer serviceStatus;
 
+    @Field("create_booking_order_merchant")
+    private Boolean createBookingOrderMerchant;
+
     @Field("process")
     private Integer process;
 

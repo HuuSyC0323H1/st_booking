@@ -1,11 +1,14 @@
 package com.nv.bookingservice.api.controllers.sys.order;
 
+import com.nv.bookingservice.api.forms.order.BookingOrderMerchantConfirmForm;
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.api.view.order.BookingOrderMerchantPageView;
 import com.nv.bookingservice.api.view.order.BookingOrderMerchantView;
 import com.nv.bookingservice.infrastructure.exception.ResourceNotFound;
 import com.nv.bookingservice.service.order.SysBookingOrderMerchantService;
+import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -33,5 +36,10 @@ public class SysBookingOrderMerchantController {
     public ResponseObject detailBookingOrderMerchant(@PathVariable String id) throws ResourceNotFound {
         BookingOrderMerchantView response = sysBookingOrderMerchantService.detailBookingOrderMerchant(id);
         return new ResponseObject(response);
+    }
+
+    @PostMapping("/confirm-payment")
+    public ResponseObject confirmBookingOrderMerchant(@RequestBody @Valid BookingOrderMerchantConfirmForm request) throws ResourceNotFound {
+        return sysBookingOrderMerchantService.confirmBookingOrderMerchant(request);
     }
 }

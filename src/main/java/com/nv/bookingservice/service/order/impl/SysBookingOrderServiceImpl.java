@@ -461,6 +461,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
             } else {
                 bookingOrder.setServiceStatus(BookingOrderServiceStatus.WAITING_FOR_DEPARTURE.getValue()); // Chờ khởi hành Tour
                 bookingOrder.setProcess(ProcessEnum.WAIT_PROCESS_TOUR.getValue());
+                bookingOrder.setCreateBookingOrderMerchant(false);
             }
             if (StringUtils.hasText(request.getUuidAccountStaff())) {
                 bookingOrder.setUuidAccountStaff(request.getUuidAccountStaff());
@@ -537,8 +538,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                 .map(FileBookingOrder::getUuidAccount)
                 .filter(StringUtils::hasText)
                 .collect(Collectors.toSet());
-        List<String> uuidAccountList = new ArrayList<>(uuidAccounts);
-        List<UsersInfoView> response = userProxy.getUsers(uuidAccountList);
+        List<UsersInfoView> response = userProxy.getUsers(uuidAccounts);
         Map<String, String> nameMap = response.stream()
                 .filter(u -> StringUtils.hasText(u.getUuid()))
                 .collect(Collectors.toMap(
@@ -562,13 +562,15 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
     private void saveBookingOrderMerchant(BookingOrder bookingOrder) {
         boolean existedBookingOrderMerchant = bookingOrderMerchantRepository.existsByOrderCode(bookingOrder.getOrderCode());
         if (!existedBookingOrderMerchant) {
+            LocalDateTime now = LocalDateTime.now();
             BookingOrderMerchant bookingOrderMerchant = new BookingOrderMerchant();
             bookingOrderMerchant.setCode(Utils.generateTTNBCode());
             bookingOrderMerchant.setOrderCode(List.of(bookingOrder.getOrderCode()));
             bookingOrderMerchant.setPartnerCode(bookingOrder.getPartnerCode());
             bookingOrderMerchant.setTotalPrice(bookingOrder.getTotalPrice());
             bookingOrderMerchant.setStatus(BookingOrderMerchantStatus.WAIT_PAYMENT.getValue());
-            bookingOrderMerchant.setCreatedAt(LocalDateTime.now());
+            bookingOrderMerchant.setCreatedAt(now);
+            bookingOrderMerchant.setUpdatedAt(now);
             bookingOrderMerchantRepository.save(bookingOrderMerchant);
         }
     }
@@ -592,9 +594,11 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                                    String nameMerchant) {
         Query query = new Query();
         List<Criteria> rootCriteria = new ArrayList<>();
+        String uuid = SecurityUtils.getUuidKeycloak();
         if (Constant.Account.ADMIN_MERCHANT.equals(typeRole)) {
-            String uuid = SecurityUtils.getUuidKeycloak();
             rootCriteria.add(Criteria.where("partner_code").is(uuid));
+        } else if (Constant.Account.STAFF_INTERNAL.equals(typeRole)) {
+            rootCriteria.add(Criteria.where("uuid_account_staff").is(uuid));
         }
         this.buildRootCriteria(rootCriteria, code, orderStatus, peopleOrder, phone, email, channel, paymentStatus, minPrice, maxPrice, startDate, endDate, nameMerchant);
         this.buildElemCriteria(nameProduct, productPackageId, provinceId, productType, rootCriteria);
@@ -800,6 +804,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
     @Transactional
     public ResponseObject cancelBookingOrder(BookingOrderCancelForm request) throws ResourceNotFound {
         BookingOrder bookingOrder = this.findById(request.getId());
+        LocalDateTime now = LocalDateTime.now();
         bookingOrder.setReasonCancel(request.getReasonCancel());
         bookingOrder.setOrderStatus(BookingOrderStatus.CANCELED.getValue());
         if (PaymentStatus.SUCCESS.getValue().equals(bookingOrder.getPaymentStatus())) {
@@ -807,7 +812,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         } else {
             bookingOrder.setPaymentStatus(PaymentStatus.CANCELED.getValue());
         }
-        bookingOrder.setUpdatedAt(LocalDateTime.now());
+        bookingOrder.setUpdatedAt(now);
         bookingOrderRepository.save(bookingOrder);
         BookingOrderCustomer bookingOrderCustomer = new BookingOrderCustomer();
         bookingOrderCustomer.setCode(Utils.generateTTKHCode(bookingOrder.getOrderCode()));
@@ -815,10 +820,36 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         bookingOrderCustomer.setTotalPrice(bookingOrder.getTotalPrice());
         bookingOrderCustomer.setPaymentAmount(bookingOrder.getPaymentAmount());
         bookingOrderCustomer.setStatus(BookingOrderCustomerStatus.UPDATED.getValue());
-        bookingOrderCustomer.setCreatedAt(LocalDateTime.now());
+        bookingOrderCustomer.setCreatedAt(now);
+        bookingOrderCustomer.setUpdatedAt(now);
         bookingOrderCustomerRepository.save(bookingOrderCustomer);
         return new ResponseObject(ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), true);
     }
 
+    @Override
+    @Transactional
+    public ResponseObject requestPaymentBookingOrderForMerchant(List<String> ids) {
+        List<BookingOrder> bookingOrders = bookingOrderRepository.findByIdIn(ids);
+        if (bookingOrders != null && !bookingOrders.isEmpty()) {
+            bookingOrders.forEach(bookingOrder -> bookingOrder.setCreateBookingOrderMerchant(true));
+            bookingOrderRepository.saveAll(bookingOrders);
+            List<BookingOrderMerchant> bookingOrderMerchantTour = bookingOrders.stream()
+                    .map(bookingOrder -> {
+                        BookingOrderMerchant bookingOrderMerchant = new BookingOrderMerchant();
+                        LocalDateTime now = LocalDateTime.now();
+                        bookingOrderMerchant.setOrderCode(List.of(bookingOrder.getOrderCode()));
+                        bookingOrderMerchant.setCode(Utils.generateTTNBCode());
+                        bookingOrderMerchant.setPartnerCode(bookingOrder.getPartnerCode());
+                        bookingOrderMerchant.setTotalPrice(bookingOrder.getTotalPrice());
+                        bookingOrderMerchant.setStatus(BookingOrderMerchantStatus.WAIT_PAYMENT.getValue());
+                        bookingOrderMerchant.setCreatedAt(now);
+                        bookingOrderMerchant.setUpdatedAt(now);
+                        return bookingOrderMerchant;
+                    })
+                    .toList();
+            bookingOrderMerchantRepository.saveAll(bookingOrderMerchantTour);
+        }
+        return new ResponseObject(ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), true);
+    }
 
 }

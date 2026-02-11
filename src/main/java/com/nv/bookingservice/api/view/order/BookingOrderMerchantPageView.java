@@ -27,6 +27,8 @@ public class BookingOrderMerchantPageView {
 
     private String transactionInfo;
 
+    private String nameTransactionInfo;
+
     private Integer status;
 
     private LocalDateTime createdAt;

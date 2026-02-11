@@ -26,8 +26,12 @@ public interface BookingOrderRepository extends MongoRepository<BookingOrder, St
 
     BookingOrder findByPartnerOrderCode(String partnerOrderCode);
 
+    List<BookingOrder> findByOrderCodeIn(List<String> orderCodes);
+
     List<BookingOrder> findByOrderStatusAndPaymentDeadlineBefore(String orderStatus, LocalDateTime time);
 
     List<BookingOrder> findByOrderStatusAndCreatedAtBefore(String orderStatus, LocalDateTime time);
+
+    List<BookingOrder> findByIdIn(List<String> ids);
 
 }

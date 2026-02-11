@@ -1,5 +1,8 @@
 package com.nv.bookingservice.service.order;
 
+import com.nv.bookingservice.api.forms.order.BookingOrderCustomerConfirmForm;
+import com.nv.bookingservice.api.forms.order.BookingOrderCustomerUpdateForm;
+import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.api.view.order.BookingOrderCustomerPageView;
 import com.nv.bookingservice.api.view.order.BookingOrderCustomerView;
 import com.nv.bookingservice.infrastructure.exception.ResourceNotFound;
@@ -15,4 +18,8 @@ public interface SysBookingOrderCustomerService {
                                                                   Pageable pageable);
 
     BookingOrderCustomerView detailBookingOrderCustomer(String id) throws ResourceNotFound;
+
+    ResponseObject confirmBookingOrderCustomer(BookingOrderCustomerConfirmForm request) throws ResourceNotFound;
+
+    ResponseObject updateBookingOrderCustomer(BookingOrderCustomerUpdateForm request) throws ResourceNotFound;
 }

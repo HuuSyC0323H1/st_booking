@@ -11,6 +11,8 @@ import com.nv.bookingservice.service.order.SysBookingOrderService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -74,6 +76,11 @@ public class SysBookingOrderController {
     @PostMapping("/cancel")
     public ResponseObject cancelBookingOrder(@RequestBody @Valid BookingOrderCancelForm request) throws ResourceNotFound {
         return sysBookingOrderService.cancelBookingOrder(request);
+    }
+
+    @PostMapping("/request-payment")
+    public ResponseObject requestPaymentBookingOrderForMerchant(@RequestBody @Valid @NotEmpty List<@NotBlank String> ids) {
+        return sysBookingOrderService.requestPaymentBookingOrderForMerchant(ids);
     }
 
 }
