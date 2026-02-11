@@ -76,7 +76,6 @@ public class BookingOrderRepositoryCustom {
     public List<BookingOrder> getListPaidOrders(Long userId, Pageable pageable) {
         Criteria matchOrderCriteria = Criteria.where(ORDER_STATUS_FIELD)
                 .is(BookingOrderStatus.CONFIRM.getValue())
-                .and(BookingOrderStatus.CONFIRM.getValue())
                 .and("user_id").is(userId);
 
         Aggregation aggregation = Aggregation.newAggregation(
