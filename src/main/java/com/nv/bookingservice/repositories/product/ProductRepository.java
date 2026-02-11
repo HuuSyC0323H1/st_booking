@@ -355,5 +355,10 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             """)
     Page<Product> findByProductIds(@Param("productIds") List<Long> productIds, Pageable pageable);
 
-
+    @Query("""
+                SELECT p
+                FROM Product p
+                WHERE p.id IN :listId
+            """)
+    List<Product> findByIds(List<Long> listId);
 }

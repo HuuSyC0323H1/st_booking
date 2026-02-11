@@ -1,7 +1,10 @@
 package com.nv.bookingservice.service.product.impl;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nv.bookingservice.api.forms.dto.ValidateDto;
 import com.nv.bookingservice.api.forms.product.*;
+import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import com.nv.bookingservice.api.view.product.*;
 import com.nv.bookingservice.api.view.productPackage.PackageInfoInDetailProduct;
 import com.nv.bookingservice.api.view.user.UserMerchantInfoRes;
@@ -20,9 +23,7 @@ import com.nv.bookingservice.infrastructure.security.JwtTokenUtil;
 import com.nv.bookingservice.model.MailTemplate;
 import com.nv.bookingservice.model.Province;
 import com.nv.bookingservice.model.Ward;
-import com.nv.bookingservice.model.document.Content;
-import com.nv.bookingservice.model.document.Like;
-import com.nv.bookingservice.model.document.Region;
+import com.nv.bookingservice.model.document.*;
 import com.nv.bookingservice.model.elk.*;
 import com.nv.bookingservice.model.product.*;
 import com.nv.bookingservice.repositories.MailTemplateRepository;
@@ -33,9 +34,7 @@ import com.nv.bookingservice.repositories.elk.ProductServiceElkRepository;
 import com.nv.bookingservice.repositories.elk.custom.ContentElkRepositoryCustom;
 import com.nv.bookingservice.repositories.elk.custom.ProductServiceElkRepositoryCustom;
 import com.nv.bookingservice.repositories.impl.DayTimeOfPackageSpec;
-import com.nv.bookingservice.repositories.nosql.BookingOrderRepositoryCustom;
-import com.nv.bookingservice.repositories.nosql.LikeRepository;
-import com.nv.bookingservice.repositories.nosql.RegionCustomRepository;
+import com.nv.bookingservice.repositories.nosql.*;
 import com.nv.bookingservice.repositories.product.*;
 import com.nv.bookingservice.service.BookingCommandService;
 import com.nv.bookingservice.service.MailService;
@@ -66,6 +65,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
@@ -164,6 +164,14 @@ public class ProductServiceImpl implements ProductService {
     private LikeRepository likeRepository;
     @Resource
     private ApprovalReasonRepository approvalReasonRepository;
+    @Resource
+    private ObjectMapper objectMapper;
+    @Resource
+    private CommentRepository commentRepository;
+    @Resource
+    private BookingOrderRepository bookingOrderRepository;
+    @Resource
+    private CommentRepositoryCustom commentRepositoryCustom;
 
     private final Random random = new Random();
     private static final String CONTENT_TYPE = "services";
@@ -2295,6 +2303,16 @@ public class ProductServiceImpl implements ProductService {
                             product.setRate(BigDecimal.TEN);
                         }
                         productRepository.save(product);
+                        Comment comments = commentRepository.findById(message.getCommentId()).orElse(null);
+                        BookingOrder order = bookingOrderRepositoryCustom.findByUserIdAndProductId(comments.getUserId(), comments.getContentId());
+                        if (order != null) {
+                            CreateBookingForm.Order ordertest = objectMapper.convertValue(order.getMoreInfo().get("orders"), CreateBookingForm.Order.class);
+                            ordertest.setIsRate(false);
+                            Map<String, Object> moreInfo = new HashMap<>();
+                            moreInfo.put("orders", ordertest);
+                            order.setMoreInfo(moreInfo);
+                            bookingOrderRepository.save(order);
+                        }
                     },
                     () -> log.warn("Update info product error: {} - {} with comment: {} - {} - {}", message.getContentId(), message.getContentType(),
                             message.getCommentId(), message.getType(), message.getPostRate()));
@@ -3109,16 +3127,122 @@ public class ProductServiceImpl implements ProductService {
     public Page<UnratedProductView> getUnratedProduct(HttpServletRequest request, Pageable pageable) {
         String requestTokenHeader = request.getHeader(applicationConfig.getTokenKey());
         JwtUser jwtUser = jwtTokenUtil.getJwUserFromToken(requestTokenHeader);
-        List<Long> orders = bookingOrderRepositoryCustom.getListPaidOrders(jwtUser.getId(), pageable);
-        List<ProductElk> productList = productServiceElkRepositoryCustom.getListProductByIds(orders, pageable);
-        List<UnratedProductView> finalView =productList.stream().map(product -> {
+        List<BookingOrder> orders = bookingOrderRepositoryCustom.getListPaidOrders(jwtUser.getId(), pageable);
+        List<CreateBookingForm.Order> orderDtos = orders.stream().map(p -> {
+            return objectMapper.convertValue(p.getMoreInfo().get("orders"), CreateBookingForm.Order.class);
+        }).toList();
+        List<Long> productIds = orderDtos.stream().map(CreateBookingForm.Order::getProductId).distinct().toList();
+        List<ProductElk> productList = productServiceElkRepositoryCustom.getListProductByIds(productIds, pageable);
+        Map<Long, ProductElk> productMap = productList.stream()
+                .collect(Collectors.toMap(ProductElk::getId, p -> p, (p1, p2) -> p1));
+        List<UnratedProductView> finalView = orderDtos.stream().map(order -> {
             UnratedProductView view = new UnratedProductView();
-            view.setId(product.getId());
-            view.setName(product.getName());
-            view.setImageUrl(getLinkFullCdn(applicationConfig.getBucketService(), product.getImage()));
-            view.setEndDate(product.getEndDate());
+            ProductElk product = productMap.get(order.getProductId());
+            if (product != null) {
+                view.setId(product.getId());
+                view.setName(product.getName());
+                view.setImageUrl(order.getThumbnail());
+            } else {
+                view.setId(order.getProductId());
+                view.setName(order.getProductName());
+                view.setImageUrl(applicationConfig.getCdnUrl() + order.getThumbnail());
+            }
+
+            LocalDate calculatedEndDate = calculateEndDate(order.getCheckInDate(), order.getTimeDay(), order.getTimeNight());
+            view.setEndDate(calculatedEndDate);
+
             return view;
         }).toList();
+
         return new PageImpl<>(finalView, pageable, finalView.size());
     }
+
+    private LocalDate calculateEndDate(String checkInDateStr, Integer timeDay, Integer timeNight) {
+        if (checkInDateStr == null || checkInDateStr.isEmpty()) {
+            return null;
+        }
+        try {
+            LocalDate checkInDate = LocalDate.parse(checkInDateStr, DateTimeFormatter.ISO_LOCAL_DATE);
+            int d = (timeDay == null) ? 0 : timeDay;
+            int n = (timeNight == null) ? 0 : timeNight;
+            int duration = Math.max(d, n);
+            long daysToAdd = duration > 0 ? duration - 1 : 0;
+            return checkInDate.plusDays(daysToAdd);
+
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    @Override
+    public Page<RatedProductView> getRatedProduct(HttpServletRequest request, Pageable pageable) {
+        String requestTokenHeader = request.getHeader(applicationConfig.getTokenKey());
+        JwtUser jwtUser = jwtTokenUtil.getJwUserFromToken(requestTokenHeader);
+        Page<Comment> commentPage = commentRepositoryCustom.findRatedProduct(String.valueOf(jwtUser.getId()), pageable);
+        List<Comment> comments = commentPage.getContent();
+        if (comments.isEmpty()) {
+            return new PageImpl<>(Collections.emptyList(), pageable, 0);
+        }
+        List<Long> productIds = comments.stream()
+                .map(c -> Long.valueOf(c.getContentId()))
+                .distinct()
+                .toList();
+
+        List<Product> products = productRepository.findByIds(productIds);
+        Map<Long, Product> productMap = products.stream().collect(Collectors.toMap(Product::getId, p -> p));
+
+        Set<Long> typeIds = products.stream().map(Product::getProductTypeId).collect(Collectors.toSet());
+        Map<Long, ProductType> typeMap = productTypeRepository.findAllById(typeIds).stream()
+                .collect(Collectors.toMap(ProductType::getId, t -> t));
+        List<ProductLocation> allLocations = productLocationRepository.findAllByProductIds(productIds);
+        Map<Long, List<ProductLocation>> locationMap = allLocations.stream()
+                .collect(Collectors.groupingBy(ProductLocation::getProductId));
+        List<ProductImagesDescription> allImages = productImagesDescriptionRepository.findAllByProductIds(productIds);
+        Map<Long, List<ProductImagesDescription>> imageMap = allImages.stream()
+                .collect(Collectors.groupingBy(ProductImagesDescription::getProductId));
+        List<RatedProductView> views = comments.stream().map(comment -> {
+                    RatedProductView view = new RatedProductView();
+                    Long productId = Long.valueOf(comment.getContentId());
+                    Product product = productMap.get(productId);
+                    if (product == null) return null;
+
+                    view.setId(Long.valueOf(comment.getId()));
+                    view.setProductName(product.getName());
+                    view.setCommentContent(comment.getContent());
+                    view.setRating(comment.getPostRate());
+                    view.setUserName(jwtUser.getUsername());
+                    ProductType type = typeMap.get(product.getProductTypeId());
+                    List<ProductLocation> locs = locationMap.getOrDefault(productId, Collections.emptyList());
+                    List<String> finalImages;
+                    boolean isSpecialType = type != null &&
+                            (Constant.ProductType.TICKET.equals(type.getCode()) || Constant.ProductType.SPA.equals(type.getCode()));
+                    if (isSpecialType && !locs.isEmpty()) {
+                        ProductLocation firstLoc = locs.getFirst();
+                        if (Boolean.TRUE.equals(firstLoc.getIsPlace())) {
+                            Region region = regionCustomRepository.getRegionSingle(firstLoc.getIdLocation(), "vi");
+                            if (region != null) finalImages = region.getThumbnails();
+                            else {
+                                finalImages = new ArrayList<>();
+                            }
+                        } else {
+                            finalImages = new ArrayList<>();
+                            contentElkRepository.findById(firstLoc.getIdLocation())
+                                    .ifPresent(c -> finalImages.addAll(c.getThumbnails()));
+                        }
+                    } else {
+                        List<ProductImagesDescription> imgs = imageMap.getOrDefault(productId, Collections.emptyList());
+                        finalImages = imgs.stream().map(ProductImagesDescription::getUrl).toList();
+                    }
+                    view.setImages(finalImages.stream()
+                            .map(url -> getLinkFullCdn(isSpecialType ? applicationConfig.getBucketCms() : applicationConfig.getBucketService(), url))
+                            .toList());
+
+                    return view;
+                })
+                .filter(Objects::nonNull)
+                .toList();
+
+        return new PageImpl<>(views, pageable, commentPage.getTotalElements());
+    }
+
 }
