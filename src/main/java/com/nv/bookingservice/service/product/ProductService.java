@@ -92,4 +92,6 @@ public interface ProductService {
     Page<UnratedProductView> getUnratedProduct(HttpServletRequest request, Pageable pageable);
 
     Page<RatedProductView> getRatedProduct(HttpServletRequest request, Pageable pageable);
+
+    void findUserViewProduct(Long productId);
 }

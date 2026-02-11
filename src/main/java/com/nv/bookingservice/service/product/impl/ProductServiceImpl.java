@@ -1,7 +1,7 @@
 package com.nv.bookingservice.service.product.impl;
 
-import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.nv.bookingservice.api.forms.NotificationForm;
 import com.nv.bookingservice.api.forms.dto.ValidateDto;
 import com.nv.bookingservice.api.forms.product.*;
 import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
@@ -53,6 +53,7 @@ import org.bson.types.ObjectId;
 import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.*;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -62,10 +63,10 @@ import org.springframework.util.CollectionUtils;
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.math.RoundingMode;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
@@ -121,8 +122,6 @@ public class ProductServiceImpl implements ProductService {
     @Resource
     private UserProxy userProxy;
     @Resource
-    private NotificationProducer notificationProducer;
-    @Resource
     private UpdateRateProducer updateRateProducer;
     @Resource
     private SendFileTransferProducer sendFileTransferProducer;
@@ -172,6 +171,9 @@ public class ProductServiceImpl implements ProductService {
     private BookingOrderRepository bookingOrderRepository;
     @Resource
     private CommentRepositoryCustom commentRepositoryCustom;
+    @Resource
+    private RedisTemplate<String, Object> redisTemplate;
+
 
     private final Random random = new Random();
     private static final String CONTENT_TYPE = "services";
@@ -723,6 +725,7 @@ public class ProductServiceImpl implements ProductService {
                         productServiceElkRepository.save(elk);
                     });
             sendNotificationSubmitForApproval(product, null);
+            findUserViewProduct(id);
         } else {
             String className = this.getClass().getSimpleName();
             String methodName = Thread.currentThread().getStackTrace()[1].getMethodName();
@@ -1798,6 +1801,10 @@ public class ProductServiceImpl implements ProductService {
                 historyUserProductRepository.save(checkExist);
             }
             like = likeRepository.findByStatusAndContentIdAndUserIdAndType(1, String.valueOf(id), jwtUser.getId(), CONTENT_TYPE);
+
+            // cache info action user view detail
+            String key = "product:view:" + product.getId() + ":" + jwtUser.getId();
+            redisTemplate.opsForValue().set(key, "1", Duration.ofMinutes(10));
         }
         DetailProductViewApp detailProductViewApp = modelMapper.map(product, DetailProductViewApp.class);
         // Lấy thông tin riêng theo từng loại dịch vụ
@@ -2226,6 +2233,7 @@ public class ProductServiceImpl implements ProductService {
         product.setUpdatedAt(LocalDateTime.now());
         productRepository.saveAndFlush(product);
         pushProductElk(4, product.getId());
+        findUserViewProduct(productId);
         return Map.of(
                 "id", product.getId(),
                 "IsShow", product.getIsShow(),
@@ -2246,6 +2254,7 @@ public class ProductServiceImpl implements ProductService {
         if (Boolean.FALSE.equals(isPackageActive)) {
             productElk.setIsShow(false);
             productServiceElkRepository.save(productElk);
+            findUserViewProduct(productPackage.getProductId());
         } else {
             productElk.setIsShow(true);
             productServiceElkRepository.save(productElk);
@@ -3245,4 +3254,14 @@ public class ProductServiceImpl implements ProductService {
         return new PageImpl<>(views, pageable, commentPage.getTotalElements());
     }
 
+    @Override
+    public void findUserViewProduct(Long productId) {
+        Set<String> keys = redisTemplate.keys("product:view:" + productId + ":*");
+        List<Long> userIds = keys.stream().map(key -> key.split(":")).filter(parts -> parts.length == 4)
+                .map(parts -> Long.parseLong(parts[3]))
+                .toList();
+        notificationService.sendExternalNotification(NotificationForm.builder()
+                .userIds(userIds)
+                .code(Constant.NotificationCode.CHANGED_PRODUCT_DATA).build());
+    }
 }
