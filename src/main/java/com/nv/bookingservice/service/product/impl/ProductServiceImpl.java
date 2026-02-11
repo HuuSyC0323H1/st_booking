@@ -16,7 +16,6 @@ import com.nv.bookingservice.infrastructure.exception.NVException;
 import com.nv.bookingservice.infrastructure.object.JwtUser;
 import com.nv.bookingservice.infrastructure.proxy.UserProxy;
 import com.nv.bookingservice.infrastructure.rabbitmq.message.UpdateRateMessage;
-import com.nv.bookingservice.infrastructure.rabbitmq.producer.NotificationProducer;
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.SendFileTransferProducer;
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.UpdateRateProducer;
 import com.nv.bookingservice.infrastructure.security.JwtTokenUtil;
@@ -169,8 +168,6 @@ public class ProductServiceImpl implements ProductService {
     private CommentRepository commentRepository;
     @Resource
     private BookingOrderRepository bookingOrderRepository;
-    @Resource
-    private CommentRepositoryCustom commentRepositoryCustom;
     @Resource
     private RedisTemplate<String, Object> redisTemplate;
 
@@ -2313,14 +2310,16 @@ public class ProductServiceImpl implements ProductService {
                         }
                         productRepository.save(product);
                         Comment comments = commentRepository.findById(message.getCommentId()).orElse(null);
-                        BookingOrder order = bookingOrderRepositoryCustom.findByUserIdAndProductId(comments.getUserId(), comments.getContentId());
-                        if (order != null) {
-                            CreateBookingForm.Order ordertest = objectMapper.convertValue(order.getMoreInfo().get("orders"), CreateBookingForm.Order.class);
-                            ordertest.setIsRate(false);
-                            Map<String, Object> moreInfo = new HashMap<>();
-                            moreInfo.put("orders", ordertest);
-                            order.setMoreInfo(moreInfo);
-                            bookingOrderRepository.save(order);
+                        if (comments != null) {
+                            BookingOrder order = bookingOrderRepositoryCustom.findByUserIdAndProductId(comments.getUserId(), comments.getContentId());
+                            if (order != null) {
+                                CreateBookingForm.Order ordertest = objectMapper.convertValue(order.getMoreInfo().get("orders"), CreateBookingForm.Order.class);
+                                ordertest.setIsRate(false);
+                                Map<String, Object> moreInfo = new HashMap<>();
+                                moreInfo.put("orders", ordertest);
+                                order.setMoreInfo(moreInfo);
+                                bookingOrderRepository.save(order);
+                            }
                         }
                     },
                     () -> log.warn("Update info product error: {} - {} with comment: {} - {} - {}", message.getContentId(), message.getContentType(),
@@ -3137,9 +3136,8 @@ public class ProductServiceImpl implements ProductService {
         String requestTokenHeader = request.getHeader(applicationConfig.getTokenKey());
         JwtUser jwtUser = jwtTokenUtil.getJwUserFromToken(requestTokenHeader);
         List<BookingOrder> orders = bookingOrderRepositoryCustom.getListPaidOrders(jwtUser.getId(), pageable);
-        List<CreateBookingForm.Order> orderDtos = orders.stream().map(p -> {
-            return objectMapper.convertValue(p.getMoreInfo().get("orders"), CreateBookingForm.Order.class);
-        }).toList();
+        List<CreateBookingForm.Order> orderDtos = orders
+                .stream().map(p -> objectMapper.convertValue(p.getMoreInfo().get("orders"), CreateBookingForm.Order.class)).toList();
         List<Long> productIds = orderDtos.stream().map(CreateBookingForm.Order::getProductId).distinct().toList();
         List<ProductElk> productList = productServiceElkRepositoryCustom.getListProductByIds(productIds, pageable);
         Map<Long, ProductElk> productMap = productList.stream()
@@ -3187,7 +3185,7 @@ public class ProductServiceImpl implements ProductService {
     public Page<RatedProductView> getRatedProduct(HttpServletRequest request, Pageable pageable) {
         String requestTokenHeader = request.getHeader(applicationConfig.getTokenKey());
         JwtUser jwtUser = jwtTokenUtil.getJwUserFromToken(requestTokenHeader);
-        Page<Comment> commentPage = commentRepositoryCustom.findRatedProduct(String.valueOf(jwtUser.getId()), pageable);
+        Page<Comment> commentPage = commentRepository.findAllByUserIdAndContentType(jwtUser.getId().toString(), CONTENT_TYPE, pageable);
         List<Comment> comments = commentPage.getContent();
         if (comments.isEmpty()) {
             return new PageImpl<>(Collections.emptyList(), pageable, 0);
@@ -3200,52 +3198,19 @@ public class ProductServiceImpl implements ProductService {
         List<Product> products = productRepository.findByIds(productIds);
         Map<Long, Product> productMap = products.stream().collect(Collectors.toMap(Product::getId, p -> p));
 
-        Set<Long> typeIds = products.stream().map(Product::getProductTypeId).collect(Collectors.toSet());
-        Map<Long, ProductType> typeMap = productTypeRepository.findAllById(typeIds).stream()
-                .collect(Collectors.toMap(ProductType::getId, t -> t));
-        List<ProductLocation> allLocations = productLocationRepository.findAllByProductIds(productIds);
-        Map<Long, List<ProductLocation>> locationMap = allLocations.stream()
-                .collect(Collectors.groupingBy(ProductLocation::getProductId));
-        List<ProductImagesDescription> allImages = productImagesDescriptionRepository.findAllByProductIds(productIds);
-        Map<Long, List<ProductImagesDescription>> imageMap = allImages.stream()
-                .collect(Collectors.groupingBy(ProductImagesDescription::getProductId));
         List<RatedProductView> views = comments.stream().map(comment -> {
                     RatedProductView view = new RatedProductView();
                     Long productId = Long.valueOf(comment.getContentId());
                     Product product = productMap.get(productId);
                     if (product == null) return null;
-
-                    view.setId(Long.valueOf(comment.getId()));
+                    view.setCommentId(comment.getId());
                     view.setProductName(product.getName());
                     view.setCommentContent(comment.getContent());
                     view.setRating(comment.getPostRate());
                     view.setUserName(jwtUser.getUsername());
-                    ProductType type = typeMap.get(product.getProductTypeId());
-                    List<ProductLocation> locs = locationMap.getOrDefault(productId, Collections.emptyList());
-                    List<String> finalImages;
-                    boolean isSpecialType = type != null &&
-                            (Constant.ProductType.TICKET.equals(type.getCode()) || Constant.ProductType.SPA.equals(type.getCode()));
-                    if (isSpecialType && !locs.isEmpty()) {
-                        ProductLocation firstLoc = locs.getFirst();
-                        if (Boolean.TRUE.equals(firstLoc.getIsPlace())) {
-                            Region region = regionCustomRepository.getRegionSingle(firstLoc.getIdLocation(), "vi");
-                            if (region != null) finalImages = region.getThumbnails();
-                            else {
-                                finalImages = new ArrayList<>();
-                            }
-                        } else {
-                            finalImages = new ArrayList<>();
-                            contentElkRepository.findById(firstLoc.getIdLocation())
-                                    .ifPresent(c -> finalImages.addAll(c.getThumbnails()));
-                        }
-                    } else {
-                        List<ProductImagesDescription> imgs = imageMap.getOrDefault(productId, Collections.emptyList());
-                        finalImages = imgs.stream().map(ProductImagesDescription::getUrl).toList();
-                    }
-                    view.setImages(finalImages.stream()
-                            .map(url -> getLinkFullCdn(isSpecialType ? applicationConfig.getBucketCms() : applicationConfig.getBucketService(), url))
+                    view.setImages(comment.getGalleryUris().stream()
+                            .map(url -> getLinkFullCdn(applicationConfig.getBucketCms(), url))
                             .toList());
-
                     return view;
                 })
                 .filter(Objects::nonNull)
@@ -3257,11 +3222,13 @@ public class ProductServiceImpl implements ProductService {
     @Override
     public void findUserViewProduct(Long productId) {
         Set<String> keys = redisTemplate.keys("product:view:" + productId + ":*");
-        List<Long> userIds = keys.stream().map(key -> key.split(":")).filter(parts -> parts.length == 4)
-                .map(parts -> Long.parseLong(parts[3]))
-                .toList();
-        notificationService.sendExternalNotification(NotificationForm.builder()
-                .userIds(userIds)
-                .code(Constant.NotificationCode.CHANGED_PRODUCT_DATA).build());
+        if (keys != null && !keys.isEmpty()) {
+            List<Long> userIds = keys.stream().map(key -> key.split(":")).filter(parts -> parts.length == 4)
+                    .map(parts -> Long.parseLong(parts[3]))
+                    .toList();
+            notificationService.sendExternalNotification(NotificationForm.builder()
+                    .userIds(userIds)
+                    .code(Constant.NotificationCode.CHANGED_PRODUCT_DATA).build());
+        }
     }
 }

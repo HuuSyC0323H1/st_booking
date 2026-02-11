@@ -29,7 +29,7 @@ public class EntityPageIntoDtoPage {
         int startPage = (int) pageable.getOffset();
         int endPage = Math.min(startPage + pageable.getPageSize(), dtoList.size());
         if (startPage >= dtoList.size()) {
-            return new PageImpl<>(List.of(), pageable, entities.getTotalElements());
+            return new PageImpl<>(dtoList.subList(0, dtoList.size()), pageable, dtoList.size());
         }
         return new PageImpl<>(dtoList.subList(startPage, endPage), pageable, entities.getTotalElements());
     }
