@@ -3,6 +3,7 @@ package com.nv.bookingservice.model.document;
 import jakarta.persistence.Id;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import org.springframework.data.annotation.TypeAlias;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
 
@@ -13,6 +14,7 @@ import java.time.LocalDateTime;
 @Document(collection = "comments")
 @Data
 @EqualsAndHashCode(callSuper = false)
+@TypeAlias("com.sentrip.user.models.Comment")
 @SuppressWarnings("java:S2160")
 public class Comment implements Serializable{
     @Serial
