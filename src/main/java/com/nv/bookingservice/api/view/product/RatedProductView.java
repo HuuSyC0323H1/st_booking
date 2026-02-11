@@ -7,7 +7,7 @@ import java.util.List;
 
 @Data
 public class RatedProductView {
-    private Long id;
+    private String commentId;
     private String userName;
     private Integer rating;
     private String commentContent;

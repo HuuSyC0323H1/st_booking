@@ -3,18 +3,17 @@ package com.nv.bookingservice.model.document;
 import jakarta.persistence.Id;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
-import org.springframework.data.annotation.TypeAlias;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
 
 import java.io.Serial;
 import java.io.Serializable;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Document(collection = "comments")
 @Data
 @EqualsAndHashCode(callSuper = false)
-@TypeAlias("com.sentrip.user.models.Comment")
 @SuppressWarnings("java:S2160")
 public class Comment implements Serializable{
     @Serial
@@ -40,6 +39,9 @@ public class Comment implements Serializable{
 
     @Field(value = "raw_content")
     private String rawContent;
+
+    @Field(value = "galleryUris")
+    private List<String> galleryUris;
 
     @Field(value = "created")
     private LocalDateTime createdAt;
