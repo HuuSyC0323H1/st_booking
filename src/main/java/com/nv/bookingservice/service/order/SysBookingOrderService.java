@@ -41,4 +41,6 @@ public interface SysBookingOrderService {
     void exportExcel(BookingOrderExportForm request, HttpServletResponse response) throws IOException;
 
     ResponseObject cancelBookingOrder(BookingOrderCancelForm request) throws ResourceNotFound;
+
+    ResponseObject requestPaymentBookingOrderForMerchant(List<String> ids);
 }

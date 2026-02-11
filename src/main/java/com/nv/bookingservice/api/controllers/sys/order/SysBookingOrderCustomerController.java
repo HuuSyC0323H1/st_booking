@@ -1,11 +1,15 @@
 package com.nv.bookingservice.api.controllers.sys.order;
 
+import com.nv.bookingservice.api.forms.order.BookingOrderCustomerConfirmForm;
+import com.nv.bookingservice.api.forms.order.BookingOrderCustomerUpdateForm;
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.api.view.order.BookingOrderCustomerPageView;
 import com.nv.bookingservice.api.view.order.BookingOrderCustomerView;
 import com.nv.bookingservice.infrastructure.exception.ResourceNotFound;
 import com.nv.bookingservice.service.order.SysBookingOrderCustomerService;
+import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -35,7 +39,15 @@ public class SysBookingOrderCustomerController {
         return new ResponseObject(response);
     }
 
-//    @PostMapping("confirm-payment")
+    @PostMapping("/confirm-payment")
+    public ResponseObject confirmBookingOrderCustomer(@RequestBody @Valid BookingOrderCustomerConfirmForm request) throws ResourceNotFound {
+        return sysBookingOrderCustomerService.confirmBookingOrderCustomer(request);
+    }
+
+    @PostMapping("/update")
+    public ResponseObject updateBookingOrderCustomer(@RequestBody @Valid BookingOrderCustomerUpdateForm request) throws ResourceNotFound {
+        return sysBookingOrderCustomerService.updateBookingOrderCustomer(request);
+    }
 
 
 }

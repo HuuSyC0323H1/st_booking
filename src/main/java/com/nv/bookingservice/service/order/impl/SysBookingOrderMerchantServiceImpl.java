@@ -1,13 +1,18 @@
 package com.nv.bookingservice.service.order.impl;
 
+import com.nv.bookingservice.api.forms.order.BookingOrderMerchantConfirmForm;
+import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.api.view.order.BookingOrderMerchantPageView;
 import com.nv.bookingservice.api.view.order.BookingOrderMerchantView;
 import com.nv.bookingservice.api.view.order.InfoMerchantBankView;
 import com.nv.bookingservice.api.view.user.UsersInfoView;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
+import com.nv.bookingservice.infrastructure.constants.BookingOrderMerchantStatus;
+import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import com.nv.bookingservice.infrastructure.constants.Message;
 import com.nv.bookingservice.infrastructure.exception.ResourceNotFound;
 import com.nv.bookingservice.infrastructure.proxy.UserProxy;
+import com.nv.bookingservice.infrastructure.rabbitmq.producer.SendFileTransferProducer;
 import com.nv.bookingservice.model.document.BookingOrderMerchant;
 import com.nv.bookingservice.repositories.nosql.BookingOrderMerchantRepository;
 import com.nv.bookingservice.service.order.SysBookingOrderMerchantService;
@@ -39,6 +44,8 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
     private final ApplicationConfig applicationConfig;
 
     private final ModelMapper modelMapper;
+
+    private final SendFileTransferProducer sendFileTransferProducer;
 
     public BookingOrderMerchant findById(String orderId) throws ResourceNotFound {
         return bookingOrderMerchantRepository.findById(orderId).orElseThrow(() -> new ResourceNotFound(Message.NOT_FOUND));
@@ -95,7 +102,7 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
                 PageRequest.of(
                         pageable.getPageNumber(),
                         pageable.getPageSize(),
-                        Sort.by(Sort.Direction.DESC, "created_at")
+                        Sort.by(Sort.Direction.DESC, "updated_at")
                 )
         );
         List<BookingOrderMerchant> data = mongoTemplate.find(query, BookingOrderMerchant.class);
@@ -156,6 +163,37 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
         BookingOrderMerchantView bookingOrderMerchantView = modelMapper.map(bookingOrderMerchant, BookingOrderMerchantView.class);
         bookingOrderMerchantView.setTransactionInfo(StringUtils.hasText(bookingOrderMerchant.getTransactionInfo()) ? applicationConfig.getBucketService() + "/" + bookingOrderMerchant.getTransactionInfo() : null);
         return bookingOrderMerchantView;
+    }
+
+    @Override
+    public ResponseObject confirmBookingOrderMerchant(BookingOrderMerchantConfirmForm request) throws ResourceNotFound {
+        BookingOrderMerchant bookingOrderMerchant = this.findById(request.getId());
+        bookingOrderMerchant.setTransactionCode(request.getTransactionCode());
+        bookingOrderMerchant.setStatus(BookingOrderMerchantStatus.PAYMENT.getValue());
+        bookingOrderMerchant.setUpdatedAt(LocalDateTime.now());
+        if (StringUtils.hasText(request.getTransactionInfo())) {
+            String pathFile = this.transferFile(request.getTransactionInfo());
+            bookingOrderMerchant.setTransactionInfo(pathFile);
+            bookingOrderMerchant.setNameTransactionInfo(request.getNameTransactionInfo());
+        }
+        bookingOrderMerchantRepository.save(bookingOrderMerchant);
+        return new ResponseObject(ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), true);
+    }
+
+    private String transferFile(String url) {
+        String bucketTmp = applicationConfig.getBucketTmp();
+        String bucketService = applicationConfig.getBucketService();
+        String path = "";
+        if (url.startsWith(bucketTmp + "/")) {
+            path = url.substring(bucketTmp.length() + 1);
+            sendFileTransferProducer.sendToQueue(
+                    path,
+                    path,
+                    bucketTmp,
+                    bucketService
+            );
+        }
+        return path;
     }
 
 }

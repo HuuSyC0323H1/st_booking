@@ -1,12 +1,22 @@
 package com.nv.bookingservice.service.order.impl;
 
+import com.nv.bookingservice.api.forms.order.BookingOrderCustomerConfirmForm;
+import com.nv.bookingservice.api.forms.order.BookingOrderCustomerUpdateForm;
+import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.api.view.order.BookingOrderCustomerPageView;
 import com.nv.bookingservice.api.view.order.BookingOrderCustomerView;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
+import com.nv.bookingservice.infrastructure.constants.BookingOrderCustomerStatus;
+import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import com.nv.bookingservice.infrastructure.constants.Message;
+import com.nv.bookingservice.infrastructure.constants.PaymentStatus;
 import com.nv.bookingservice.infrastructure.exception.ResourceNotFound;
+import com.nv.bookingservice.infrastructure.rabbitmq.producer.SendFileTransferProducer;
+import com.nv.bookingservice.model.document.BookingOrder;
 import com.nv.bookingservice.model.document.BookingOrderCustomer;
+import com.nv.bookingservice.model.document.InfoCustomer;
 import com.nv.bookingservice.repositories.nosql.BookingOrderCustomerRepository;
+import com.nv.bookingservice.repositories.nosql.BookingOrderRepository;
 import com.nv.bookingservice.service.order.SysBookingOrderCustomerService;
 import com.nv.bookingservice.utils.DateUtils;
 import lombok.RequiredArgsConstructor;
@@ -16,6 +26,7 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
@@ -33,6 +44,10 @@ public class SysBookingOrderCustomerServiceImpl implements SysBookingOrderCustom
     private final BookingOrderCustomerRepository bookingOrderCustomerRepository;
 
     private final ApplicationConfig applicationConfig;
+
+    private final SendFileTransferProducer sendFileTransferProducer;
+
+    private final BookingOrderRepository bookingOrderRepository;
 
     public BookingOrderCustomer findById(String orderId) throws ResourceNotFound {
         return bookingOrderCustomerRepository.findById(orderId).orElseThrow(() -> new ResourceNotFound(Message.NOT_FOUND));
@@ -57,7 +72,7 @@ public class SysBookingOrderCustomerServiceImpl implements SysBookingOrderCustom
         if (StringUtils.hasText(orderCode)) {
             rootCriteria.add(
                     Criteria.where("order_code")
-                            .regex(code, "i")
+                            .regex(orderCode, "i")
             );
         }
 
@@ -89,7 +104,7 @@ public class SysBookingOrderCustomerServiceImpl implements SysBookingOrderCustom
                 PageRequest.of(
                         pageable.getPageNumber(),
                         pageable.getPageSize(),
-                        Sort.by(Sort.Direction.DESC, "created_at")
+                        Sort.by(Sort.Direction.DESC, "updated_at")
                 )
         );
         List<BookingOrderCustomer> data = mongoTemplate.find(query, BookingOrderCustomer.class);
@@ -113,5 +128,60 @@ public class SysBookingOrderCustomerServiceImpl implements SysBookingOrderCustom
         modelMapper.map(bookingOrderCustomer, bookingOrderCustomerView);
         bookingOrderCustomerView.setTransactionInfo(StringUtils.hasText(bookingOrderCustomer.getTransactionInfo()) ? applicationConfig.getBucketService() + "/" + bookingOrderCustomer.getTransactionInfo() : null);
         return bookingOrderCustomerView;
+    }
+
+    @Override
+    @Transactional
+    public ResponseObject confirmBookingOrderCustomer(BookingOrderCustomerConfirmForm request) throws ResourceNotFound {
+        BookingOrderCustomer bookingOrderCustomer = this.findById(request.getId());
+        bookingOrderCustomer.setTransactionCode(request.getTransactionCode());
+        bookingOrderCustomer.setStatus(BookingOrderCustomerStatus.PAYMENT.getValue());
+        bookingOrderCustomer.setUpdatedAt(LocalDateTime.now());
+        if (StringUtils.hasText(request.getTransactionInfo())) {
+            String pathFile = this.transferFile(bookingOrderCustomer.getTransactionInfo());
+            if (StringUtils.hasText(pathFile)) {
+                bookingOrderCustomer.setTransactionInfo(pathFile);
+                bookingOrderCustomer.setNameTransactionInfo(request.getNameTransactionInfo());
+            }
+        }
+        bookingOrderCustomerRepository.save(bookingOrderCustomer);
+        String orderCodes = bookingOrderCustomer.getOrderCode();
+        BookingOrder bookingOrders = bookingOrderRepository.findByOrderCode(orderCodes);
+        if (bookingOrders != null) {
+            bookingOrders.setPaymentStatus(PaymentStatus.REFUNDED.getValue());
+            bookingOrderRepository.save(bookingOrders);
+        }
+        return new ResponseObject(ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), true);
+    }
+
+    private String transferFile(String url) {
+        String path = "";
+        String bucketTmp = applicationConfig.getBucketTmp();
+        String bucketService = applicationConfig.getBucketService();
+        if (url.startsWith(bucketTmp + "/")) {
+            path = url.substring(bucketTmp.length() + 1);
+            sendFileTransferProducer.sendToQueue(
+                    path,
+                    path,
+                    bucketTmp,
+                    bucketService
+            );
+        }
+        return path;
+    }
+
+    @Override
+    public ResponseObject updateBookingOrderCustomer(BookingOrderCustomerUpdateForm request) throws ResourceNotFound {
+        BookingOrderCustomer bookingOrderCustomer = this.findById(request.getId());
+        InfoCustomer infoCustomer = new InfoCustomer();
+        infoCustomer.setNameBank(request.getNameBank());
+        infoCustomer.setBranchBank(request.getBranchBank());
+        infoCustomer.setNumberBank(request.getNumberBank());
+        infoCustomer.setUserNameBank(request.getUserNameBank());
+        bookingOrderCustomer.setInfoCustomer(infoCustomer);
+        bookingOrderCustomer.setStatus(BookingOrderCustomerStatus.WAIT_PAYMENT.getValue());
+        bookingOrderCustomer.setUpdatedAt(LocalDateTime.now());
+        bookingOrderCustomerRepository.save(bookingOrderCustomer);
+        return new ResponseObject(ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), true);
     }
 }
