@@ -2018,7 +2018,7 @@ public class ProductServiceImpl implements ProductService {
                     .toList()
             );
         }
-        detailProductViewApp.setLinkShare("/share?content_type=%s&content_id=%s".formatted(contentTypeProduct, product.getId()));
+        detailProductViewApp.setLinkShare(applicationConfig.getCdnUrl() + "/share?content_type=%s&content_id=%s".formatted(contentTypeProduct, product.getId()));
         return map;
     }
 
