@@ -8,6 +8,7 @@ import org.springframework.data.mongodb.core.mapping.Field;
 
 import java.io.Serial;
 import java.io.Serializable;
+import java.time.LocalDateTime;
 
 @Document(collection = "comments")
 @Data
@@ -31,4 +32,34 @@ public class Comment implements Serializable{
 
     @Field(value = "title")
     private String title;
+
+    @Field(value = "content")
+    private String content;
+
+    @Field(value = "raw_content")
+    private String rawContent;
+
+    @Field(value = "created")
+    private LocalDateTime createdAt;
+
+    @Field(value = "updated")
+    private LocalDateTime updatedAt;
+
+    @Field(value = "post_rate")
+    private Integer postRate;
+
+    @Field(value = "user")
+    private UserComment user;
+
+    @Data
+    public class UserComment {
+        @Field(value = "id")
+        private String id;
+
+        @Field(value = "fullname")
+        private String fullname;
+
+        @Field(value = "email")
+        private String email;
+    }
 }

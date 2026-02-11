@@ -169,4 +169,13 @@ public class WebProductController {
     public ResponseObject getUnratedProduct(Pageable pageable, HttpServletRequest request){
         return new ResponseObject(productService.getUnratedProduct(request,pageable));
     }
+
+    @GetMapping("/rated-product")
+    @Operation(
+            summary = "API danh sách dịch vụ đã đánh giá",
+            description = "API danh sách dịch vụ đã đánh giá"
+    )
+    public ResponseObject getRatedProduct(Pageable pageable, HttpServletRequest request){
+        return new ResponseObject(productService.getRatedProduct(request,pageable));
+    }
 }
