@@ -23,10 +23,12 @@ import com.nv.bookingservice.repositories.product.ProductPackageProgramRepositor
 import com.nv.bookingservice.repositories.product.ProductRepository;
 import com.nv.bookingservice.service.MailService;
 import com.nv.bookingservice.service.product.PackageProgramService;
+import com.nv.bookingservice.service.product.ProductService;
 import com.nv.bookingservice.utils.SecurityUtils;
 import io.micrometer.common.util.StringUtils;
 import jakarta.annotation.Resource;
 import jakarta.transaction.Transactional;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -35,8 +37,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-
-import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @Service
@@ -61,6 +61,8 @@ public class PackageProgramServiceImpl implements PackageProgramService {
     private NotificationProducer notificationProducer;
     @Resource
     private ApplicationConfig applicationConfig;
+    @Resource
+    private ProductService productService;
 
     @Override
     @Transactional
@@ -281,6 +283,7 @@ public class PackageProgramServiceImpl implements PackageProgramService {
         }
         productServiceElkRepository.save(productElk);
         sendNotificationSubmitForApproval(product, program, request);
+        productService.findUserViewProduct(product.getId());
         return true;
     }
 }

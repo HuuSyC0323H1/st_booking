@@ -16,6 +16,7 @@ public class NotificationForm {
 
     private String type;
     private Long userId;
+    private List<Long> userIds;
     private List<Map<String, Object>> accounts;
     private String code;
     private String orderCode;

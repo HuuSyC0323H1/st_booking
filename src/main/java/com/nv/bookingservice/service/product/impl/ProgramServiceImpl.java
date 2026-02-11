@@ -18,6 +18,7 @@ import com.nv.bookingservice.repositories.elk.custom.ContentElkRepositoryCustom;
 import com.nv.bookingservice.repositories.nosql.RegionCustomRepository;
 import com.nv.bookingservice.repositories.product.*;
 import com.nv.bookingservice.service.NotificationService;
+import com.nv.bookingservice.service.product.ProductService;
 import com.nv.bookingservice.service.product.ProgramService;
 import com.nv.bookingservice.utils.SecurityUtils;
 import com.nv.bookingservice.utils.ValidationUtils;
@@ -27,7 +28,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.modelmapper.ModelMapper;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -88,6 +88,8 @@ public class ProgramServiceImpl implements ProgramService {
     private ProductServiceElkRepository productServiceElkRepository;
     @Resource
     private RegionCustomRepository regionCustomRepository;
+    @Resource
+    private ProductService productService;
 
     @Override
     @Transactional
@@ -747,14 +749,7 @@ public class ProgramServiceImpl implements ProgramService {
                     productElk.setRun(1);
                     productServiceElkRepository.save(productElk);
                 }
-                List<Long> stageIdsFinal = program.getProductPackageProgramStageList()
-                        .stream()
-                        .map(ProductPackageProgramStages::getId)
-                        .toList();
-                Long objectPriceList = objectPriceRepository.countObjectPriceMissingPlatformFeeByProgramStageIds(stageIdsFinal);
-                if (objectPriceList > 0) {
-                    throw new NVException(ErrorCode.PLATFORM_FEE_REQUIRED);
-                }
+                productService.findUserViewProduct(program.getId());
             }
             if (Constant.Account.ADMIN_MERCHANT.equals(typeRole)) {
                 String className = this.getClass().getSimpleName();
