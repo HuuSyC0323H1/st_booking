@@ -65,5 +65,8 @@ public class Comment implements Serializable{
 
         @Field(value = "email")
         private String email;
+
+        @Field(value = "imageProfile")
+        private String imageProfile;
     }
 }
