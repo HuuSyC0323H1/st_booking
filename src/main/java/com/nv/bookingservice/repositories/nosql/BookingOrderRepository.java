@@ -34,4 +34,5 @@ public interface BookingOrderRepository extends MongoRepository<BookingOrder, St
 
     List<BookingOrder> findByIdIn(List<String> ids);
 
+    boolean existsByInvoiceNumber(String number);
 }

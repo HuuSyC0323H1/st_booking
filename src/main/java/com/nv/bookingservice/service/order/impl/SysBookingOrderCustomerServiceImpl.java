@@ -6,10 +6,7 @@ import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.api.view.order.BookingOrderCustomerPageView;
 import com.nv.bookingservice.api.view.order.BookingOrderCustomerView;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
-import com.nv.bookingservice.infrastructure.constants.BookingOrderCustomerStatus;
-import com.nv.bookingservice.infrastructure.constants.ErrorCode;
-import com.nv.bookingservice.infrastructure.constants.Message;
-import com.nv.bookingservice.infrastructure.constants.PaymentStatus;
+import com.nv.bookingservice.infrastructure.constants.*;
 import com.nv.bookingservice.infrastructure.exception.ResourceNotFound;
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.SendFileTransferProducer;
 import com.nv.bookingservice.model.document.BookingOrder;
@@ -32,6 +29,7 @@ import org.springframework.util.StringUtils;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -48,6 +46,10 @@ public class SysBookingOrderCustomerServiceImpl implements SysBookingOrderCustom
     private final SendFileTransferProducer sendFileTransferProducer;
 
     private final BookingOrderRepository bookingOrderRepository;
+
+    private final SysBookingOrderServiceImpl sysBookingOrderServiceImpl;
+
+
 
     public BookingOrderCustomer findById(String orderId) throws ResourceNotFound {
         return bookingOrderCustomerRepository.findById(orderId).orElseThrow(() -> new ResourceNotFound(Message.NOT_FOUND));
@@ -184,4 +186,10 @@ public class SysBookingOrderCustomerServiceImpl implements SysBookingOrderCustom
         bookingOrderCustomerRepository.save(bookingOrderCustomer);
         return new ResponseObject(ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), true);
     }
+
+    public Map<String, String> getMerchantNameMap(Query query) {
+        List<BookingOrder> data = mongoTemplate.find(query, BookingOrder.class);
+        return sysBookingOrderServiceImpl.getMerchantNameMap(data, TypeInfo.GET_NAME_MERCHANT.getValue());
+    }
+
 }

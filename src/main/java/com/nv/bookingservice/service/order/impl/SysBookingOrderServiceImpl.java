@@ -147,7 +147,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         return new PageImpl<>(bookingOrders, pageable, total);
     }
 
-    private Map<String, String> getMerchantNameMap(List<BookingOrder> bookingOrders, Integer typeInfo) {
+    public Map<String, String> getMerchantNameMap(List<BookingOrder> bookingOrders, Integer typeInfo) {
         List<UsersInfoView> users = this.getUsersByUuidAccount(bookingOrders, typeInfo);
         Map<String, String> result = HashMap.newHashMap(users.size());
         for (UsersInfoView user : users) {
