@@ -14,4 +14,5 @@ public class RatedProductView {
     private List<String> images;
     private String productName;
     private LocalDate created;
+    private String userAvatar;
 }

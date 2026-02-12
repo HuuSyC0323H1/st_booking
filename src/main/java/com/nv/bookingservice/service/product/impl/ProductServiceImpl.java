@@ -1,5 +1,6 @@
 package com.nv.bookingservice.service.product.impl;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nv.bookingservice.api.forms.NotificationForm;
 import com.nv.bookingservice.api.forms.dto.ValidateDto;
@@ -66,6 +67,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
@@ -3207,7 +3209,8 @@ public class ProductServiceImpl implements ProductService {
                     view.setProductName(product.getName());
                     view.setCommentContent(comment.getContent());
                     view.setRating(comment.getPostRate());
-                    view.setUserName(jwtUser.getUsername());
+                    view.setUserName(comment.getUser().getFullname());
+                    view.setUserAvatar(comment.getUser().getImageProfile());
                     view.setImages(comment.getGalleryUris().stream()
                             .map(url -> getLinkFullCdn(applicationConfig.getBucketCms(), url))
                             .toList());
@@ -3231,4 +3234,5 @@ public class ProductServiceImpl implements ProductService {
                     .code(Constant.NotificationCode.CHANGED_PRODUCT_DATA).build());
         }
     }
+
 }
