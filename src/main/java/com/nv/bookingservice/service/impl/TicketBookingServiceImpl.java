@@ -50,6 +50,7 @@ import com.nv.bookingservice.model.product.Product;
 import com.nv.bookingservice.model.product.ProductPolicies;
 import com.nv.bookingservice.repositories.*;
 import com.nv.bookingservice.repositories.nosql.BookingOrderRepository;
+import com.nv.bookingservice.repositories.product.ObjectPriceRepository;
 import com.nv.bookingservice.repositories.product.ProductPackageProgramRepository;
 import com.nv.bookingservice.repositories.product.ProductRepository;
 import com.nv.bookingservice.service.*;
@@ -68,6 +69,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.bson.types.ObjectId;
 import org.jsoup.Jsoup;
 import org.modelmapper.ModelMapper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
@@ -145,6 +147,8 @@ public class TicketBookingServiceImpl implements TicketBookingService {
 
     @Value("${cdn.url}")
     private String cdnUrl;
+    @Autowired
+    private ObjectPriceRepository objectPriceRepository;
 
     @Override
     public List<PaymentGatewayView> getPaymentMethods(String langCode) {
@@ -241,7 +245,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                     user.getUsername(), false));
             //gửi mail tới user
             MailTemplate mailTemplate = mailTemplateRepository.findByCode("PAYMENT_PENDING");
-            mailService.sendMailPaymentOrder(mailTemplate, buildEmailProduct(bookingOrder, form.getOrders()));
+            mailService.sendMailPaymentOrder(mailTemplate, buildEmailProduct(bookingOrder, form.getOrders(), true));
             notificationService.sendExternalNotification(NotificationForm.builder()
                             .type(Constant.NotificationTypeSystem.CLIENT)
                             .userId(user.getId())
@@ -259,15 +263,24 @@ public class TicketBookingServiceImpl implements TicketBookingService {
             if (StringUtils.isNotBlank(order.getThumbnail())) {
                 order.setThumbnail(order.getThumbnail().replace(applicationConfig.getCdnUrl(), ""));
             }
-            List<ObjectPriceDto> objectPrices = productPackageProgramRepository.findByProductIdAndProductPackageIdContainingAndStatus(order.getProductId(), order.getPackageId(), LocalDate.parse(order.getCheckInDate()), 2);
-            if (objectPrices.isEmpty()) {
-                throw new NVException(ErrorCode.PRODUCT_DATA_CHANGED.toString());
-            }
-            Map<Long, ObjectPriceDto> objectPriceMap = objectPrices.stream().collect(Collectors.toMap(ObjectPriceDto::getObjectId, o -> o));
-            int quantityTicketCheck = order.getTickets().stream().mapToInt(CreateBookingForm.Ticket::getQuantity).sum();
-            if (!List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(order.getProductType().getCode()) && quantityTicketCheck > 9)
+            checkAvailableQuantityOrder(null, order, langCode, true);
+        });
+    }
+
+    private void checkAvailableQuantityOrder(BookingOrder order, CreateBookingForm.Order orderBook, String langCode, Boolean isCreateOrder) {
+        List<ObjectPriceDto> objectPrices = productPackageProgramRepository.findByProductIdAndProductPackageIdContainingAndStatus(orderBook.getProductId(), orderBook.getPackageId(), LocalDate.parse(orderBook.getCheckInDate()), 2);
+        if (objectPrices.isEmpty()) {
+            throw new NVException(ErrorCode.PRODUCT_DATA_CHANGED.toString());
+        }
+        Map<Long, ObjectPriceDto> objectPriceMap = objectPrices.stream().collect(Collectors.toMap(ObjectPriceDto::getObjectId, o -> o));
+
+        // nếu tạo mới order thì check số lượng vé tối đa trong request đối với loại tour
+        // còn lại validate số lượng vé được đặt với số vé còn lại trong kho đối với mỗi loại đối tượng được áp dụng vào reqest
+        if (Boolean.TRUE.equals(isCreateOrder)) {
+            int quantityTicketCheck = orderBook.getTickets().stream().mapToInt(CreateBookingForm.Ticket::getQuantity).sum();
+            if (!List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(orderBook.getProductType().getCode()) && quantityTicketCheck > 9)
                 throw new NVException(ErrorCode.QUANTITY_TICKET_EXCEEDED);
-            order.getTickets().forEach(ticket -> {
+            orderBook.getTickets().forEach(ticket -> {
                 String message;
                 ObjectPriceDto objectPrice = objectPriceMap.getOrDefault(ticket.getIdClassify(), null);
                 if (objectPrice == null) throw new NVException(ErrorCode.OBJECT_PRICE_NOT_FOUND.toString());
@@ -286,7 +299,29 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                     throw new NVException(message, true);
                 }
             });
-        });
+        } else {
+            for (CreateBookingForm.Ticket ticket : orderBook.getTickets()) {
+                ObjectPriceDto objectPrice = objectPriceMap.getOrDefault(ticket.getIdClassify(), null);
+                if (objectPrice == null || objectPrice.getQuantity() <= 0 || ticket.getQuantity() - objectPrice.getQuantity() < 0) {
+                    MailTemplate mailTemplate = mailTemplateRepository.findByCode("ADMIN_CANCEL");
+                    order.setOrderStatus(BookingOrderStatus.CANCELED.getValue());
+                    mailService.sendMailPaymentOrder(mailTemplate, buildEmailProduct(order,
+                            objectMapper.convertValue(order.getMoreInfo().get(ORDERS), new TypeReference<>() {}), false));
+                    notificationService.sendExternalNotification(NotificationForm.builder()
+                            .type(Constant.NotificationTypeSystem.CLIENT)
+                            .code(Constant.NotificationCode.SENTRIP_USER_CANCELED)
+                            .userId(order.getUserId())
+                            .orderCode(order.getBookingOrder())
+                            .reason("Số lượng vé không đủ cho đơn hàng của bạn")
+                            .build());
+                } else {
+                    int update = objectPriceRepository.decreaseReserved(objectPrice.getId(), ticket.getQuantity(), ticket.getIdClassify());
+                    if (update > 0) {
+                        log.info("trừ đơn hàng thành công");
+                    }
+                }
+            }
+        }
     }
 
     private Map<String, Object> createInfoTicket(CreateBookingForm request, BookingOrder bookingOrder) {
@@ -495,20 +530,19 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     }
 
     @Override
-    public void confirmPayment(String orderCode, String transactionCode, String payDate, Integer status) {
-        BookingOrder bookingOrder = bookingOrderRepository.findByOrderCode(orderCode);
-        if (bookingOrder != null && Objects.equals(status, PaymentStatus.SUCCESS.getValue())) {
+    public void confirmPayment(BookingOrder order, String transactionCode, String payDate, Integer status) {
+        if (order != null && Objects.equals(status, PaymentStatus.SUCCESS.getValue())) {
             LocalDateTime dateTime = LocalDateTime.parse(payDate, formatter3);
-            bookingOrder.setPaymentDate(dateTime);
-            bookingOrder.setPaymentTransactionNo(transactionCode);
+            order.setPaymentDate(dateTime);
+            order.setPaymentTransactionNo(transactionCode);
 
-            if (bookingOrder.getOrderType().equals(BookingType.TICKET.getValue())) {
+            if (order.getOrderType().equals(BookingType.TICKET.getValue())) {
                 ConfirmPaymentRequest request = new ConfirmPaymentRequest();
-                request.setBookingCode(bookingOrder.getPartnerOrderCode());
-                request.setAmount(bookingOrder.getPaymentAmount());
+                request.setBookingCode(order.getPartnerOrderCode());
+                request.setAmount(order.getPaymentAmount());
                 request.setPaymentMethod("TRANSFER");
 
-                Map<String, Object> moreInfo = bookingOrder.getMoreInfo();
+                Map<String, Object> moreInfo = order.getMoreInfo();
                 CreateBookingForm.Customer customer = Optional.ofNullable(moreInfo.get(CUSTOMER_KEY))
                         .map(value -> objectMapper.convertValue(value, CreateBookingForm.Customer.class))
                         .orElse(null);
@@ -520,8 +554,11 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                     request.setAmount(PriceUtils.removeMakeupPrice(request.getAmount(), ezMarkupPricePercent));
                 }
                 ezCloudProxy.confirmPayment(request);
+            } else {
+                List<CreateBookingForm.Order> orderBook = objectMapper.convertValue(order.getMoreInfo().get(ORDERS), new TypeReference<>() {});
+                checkAvailableQuantityOrder(order, orderBook.getFirst(), "vi", false);
             }
-            bookingOrderRepository.save(bookingOrder);
+            bookingOrderRepository.save(order);
         }
     }
 
@@ -906,7 +943,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         return mailInfo;
     }
 
-    private BookingTicketMailInfo buildEmailProduct(BookingOrder bookingOrder, List<CreateBookingForm.Order> orderList) {
+    private BookingTicketMailInfo buildEmailProduct(BookingOrder bookingOrder, List<CreateBookingForm.Order> orderList, Boolean createFile) {
         BookingTicketMailInfo mailInfo = new BookingTicketMailInfo();
         CreateBookingForm.Customer customer = objectMapper.convertValue(bookingOrder.getMoreInfo().get(CUSTOMER_KEY), CreateBookingForm.Customer.class);
         mailInfo.setOrderCode(bookingOrder.getOrderCode());
@@ -961,7 +998,11 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         mailInfo.setItems(itemOrders);
         mailInfo.setMailReceiver(customer.getEmail());
         mailInfo.setAdvertises(new ArrayList<>());
-        mailInfo.setAttachedFiles(createPdfBookingOrder(bookingOrder, orderList, mailInfo));
+        mailInfo.setAttachedFiles(Boolean.TRUE.equals(createFile)
+                ? createPdfBookingOrder(bookingOrder, orderList, mailInfo)
+                : bookingOrder.getAttachFileUrls().stream()
+                .map(url -> applicationConfig.getCdnUrl() + url)
+                .toList());
         return mailInfo;
     }
 

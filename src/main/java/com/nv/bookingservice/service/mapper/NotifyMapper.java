@@ -2,8 +2,6 @@ package com.nv.bookingservice.service.mapper;
 
 import com.nv.bookingservice.api.forms.NotificationForm;
 import org.mapstruct.Mapper;
-import org.mapstruct.Mapping;
-import org.mapstruct.ObjectFactory;
 import org.mapstruct.ReportingPolicy;
 
 import java.util.HashMap;
@@ -15,11 +13,23 @@ import java.util.Map;
 )
 public interface NotifyMapper {
 
-    @Mapping(target = "info", ignore = true)
-    Map<String, Object> mapDataNotification(NotificationForm notificationForm);
+    default Map<String, Object> mapDataNotification(NotificationForm form) {
+        Map<String, Object> map = new HashMap<>();
 
-    @ObjectFactory
-    default Map<String, Object> createMap() {
-        return new HashMap<>();
+        putIfNotNull(map, "type", form.getType());
+        putIfNotNull(map, "userId", form.getUserId());
+        putIfNotNull(map, "accounts", form.getAccounts());
+        putIfNotNull(map, "code", form.getCode());
+        putIfNotNull(map, "orderCode", form.getOrderCode());
+        putIfNotNull(map, "langCode", form.getLangCode());
+        putIfNotNull(map, "reason", form.getReason());
+
+        return map;
+    }
+
+    private static void putIfNotNull(Map<String, Object> map, String key, Object value) {
+        if (value != null) {
+            map.put(key, value);
+        }
     }
 }

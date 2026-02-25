@@ -379,7 +379,8 @@ public class MailServiceImpl implements MailService {
                 .replace("${url}", applicationConfig.getCdnUrl())
                 .replace("${hotline}", mailTemplate.getPhone())
                 .replace("${emailSupport}", mailTemplate.getMailSupport())
-                .replace("${linkUrl}", "url");
+                .replace("${linkUrl}", "url")
+                .replace("${supplier}", "Sentrip");
 
 
         data.put("contentHtml", contentHtml);
