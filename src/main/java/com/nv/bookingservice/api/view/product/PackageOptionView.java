@@ -10,8 +10,9 @@ public class PackageOptionView {
     private String productName;
     private Long programId;
     private String programName;
+    private Long productTypeId;
+    private String productTypeName;
     private List<PackageOption> packageOptions;
-
     @Data
     public class PackageOption {
         private Long packageId;
