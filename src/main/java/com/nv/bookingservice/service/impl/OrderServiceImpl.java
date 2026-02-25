@@ -2,12 +2,10 @@ package com.nv.bookingservice.service.impl;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nv.bookingservice.api.forms.CreatePaymentForm;
-import com.nv.bookingservice.api.forms.NotificationForm;
 import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import com.nv.bookingservice.api.view.OrderView;
 import com.nv.bookingservice.api.view.PaymentInfoView;
 import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
-import com.nv.bookingservice.infrastructure.constants.Constant;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import com.nv.bookingservice.infrastructure.constants.PaymentStatus;
 import com.nv.bookingservice.infrastructure.exception.NVException;
@@ -24,7 +22,10 @@ import com.nv.bookingservice.repositories.PaymentLogRepository;
 import com.nv.bookingservice.repositories.TicketSiteRepository;
 import com.nv.bookingservice.repositories.nosql.BookingOrderRepository;
 import com.nv.bookingservice.repositories.nosql.BookingOrderRepositoryCustom;
-import com.nv.bookingservice.service.*;
+import com.nv.bookingservice.service.JwtUserService;
+import com.nv.bookingservice.service.MailService;
+import com.nv.bookingservice.service.OrderService;
+import com.nv.bookingservice.service.TicketBookingService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
@@ -39,7 +40,6 @@ import org.springframework.util.CollectionUtils;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
-import java.util.stream.Collectors;
 
 /**
  * @author Tieppv
@@ -62,7 +62,6 @@ public class OrderServiceImpl implements OrderService {
     private final MailService mailService;
     private final PartnerMappingRepository partnerMappingRepository;
     private final TicketSiteRepository ticketSiteRepository;
-    private final NotificationService notificationService;
 
     private static final String CUSTOMER_KEY = "customer";
     private static final String SITE_ID = "siteId";
@@ -90,14 +89,9 @@ public class OrderServiceImpl implements OrderService {
                         PartnerMapping mapping = partnerMappingRepository
                                 .findByPartnerEntityIdAndLocalEntityType(((Number) orderInfo.get(SITE_ID)).longValue(), "TICKET_SITE");
 
-                        Long localEntityId = Optional.ofNullable(mapping)
-                                .map(PartnerMapping::getLocalEntityId)
-                                .orElse(null);
+                        Optional.ofNullable(mapping)
+                                .map(PartnerMapping::getLocalEntityId).flatMap(ticketSiteRepository::findById).ifPresent(ticketSite -> moreInfo.put("typeName", ticketSite.getTypeName()));
 
-                        if (localEntityId != null) {
-                            ticketSiteRepository.findById(localEntityId)
-                                    .ifPresent(ticketSite -> moreInfo.put("typeName", ticketSite.getTypeName()));
-                        }
                         orderView.setMoreInfo(moreInfo);
                     }
                 }
@@ -121,14 +115,9 @@ public class OrderServiceImpl implements OrderService {
                 PartnerMapping mapping = partnerMappingRepository
                         .findByPartnerEntityIdAndLocalEntityType(((Number) orderInfo.get(SITE_ID)).longValue(), "TICKET_SITE");
 
-                Long localEntityId = Optional.ofNullable(mapping)
-                        .map(PartnerMapping::getLocalEntityId)
-                        .orElse(null);
+                Optional.ofNullable(mapping)
+                        .map(PartnerMapping::getLocalEntityId).flatMap(ticketSiteRepository::findById).ifPresent(ticketSite -> orderInfo.put("typeName", ticketSite.getTypeName()));
 
-                if (localEntityId != null) {
-                    ticketSiteRepository.findById(localEntityId)
-                            .ifPresent(ticketSite -> orderInfo.put("typeName", ticketSite.getTypeName()));
-                }
                 orderView.setMoreInfo(orderInfo);
             }
         }
@@ -192,10 +181,6 @@ public class OrderServiceImpl implements OrderService {
             throw new NVException(ErrorCode.PAYMENT_NOT_FOUND);
         }
 
-//        if (!bookingOrder.getOrderStatus().equals(BookingOrderStatus.AWAIT_PAYMENT.getValue())) {
-//            throw new NVException(ErrorCode.CANNOT_PAY_AGAIN_ORDER);
-//        }
-
         LocalDateTime now = LocalDateTime.now();
 
         if (bookingOrder.getCancelAvailableAt() != null && now.isBefore(bookingOrder.getCancelAvailableAt())) {
@@ -258,12 +243,6 @@ public class OrderServiceImpl implements OrderService {
             throw new NVException(ErrorCode.ORDER_IN_PAYMENT_SESSION);
         }
 
-        JwtUser user = jwtUserService.getUser();
-//        if (user == null || !Objects.equals(user.getId(), bookingOrder.getUserId())
-//                || !bookingOrder.getOrderStatus().equals(BookingOrderStatus.AWAIT_PAYMENT.getValue())) {
-//            throw new NVException(ErrorCode.CANNOT_CANCEL_ORDER);
-//        }
-
         bookingOrder.setOrderStatus(BookingOrderStatus.CANCELED.getValue());
         bookingOrder.setPaymentDeadline(null);
         Map<String, Object> moreInfo = bookingOrder.getMoreInfo();
@@ -325,20 +304,6 @@ public class OrderServiceImpl implements OrderService {
                     transactionCode, payDate, status));
         }
         paymentLogRepository.save(paymentLog);
-        orders.stream().map(BookingOrder::getUserId).findFirst().ifPresent(userId -> {
-            String className = this.getClass().getSimpleName();
-            String methodName = Thread.currentThread().getStackTrace()[1].getMethodName();
-            String orderCodeJoin = orders.stream().map(BookingOrder::getOrderCode).collect(Collectors.joining(", "));
-            notificationService.sendExternalNotification(NotificationForm.builder()
-                    .type(Constant.NotificationTypeSystem.CLIENT)
-                    .code(Constant.NotificationCode.USER_PAYMENT_ORDER_SUCCESS)
-                    .userId(userId)
-                    .orderCode(orderCodeJoin)
-                    .info(String.join(" - ", List.of(className, methodName)))
-                    .build());
-            ticketBookingService.findUserToolNotificationRecipient(orders, orderCodeJoin, className, methodName, false,
-                    Constant.NotificationCode.ADMIN_ORDER_MERCHANT_CONFIRM, Constant.NotificationCode.MERCHANT_ORDER_CONFIRM_REQUEST);
-        });
     }
 
 }

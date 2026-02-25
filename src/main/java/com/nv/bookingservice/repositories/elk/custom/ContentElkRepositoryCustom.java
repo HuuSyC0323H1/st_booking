@@ -34,7 +34,7 @@ public class ContentElkRepositoryCustom {
         if (locationNames != null && !locationNames.isEmpty()) {
             boolQuery.filter(f -> f.bool(b -> {
                 locationNames.forEach(location ->
-                        b.should(s -> s.match(m ->
+                        b.should(s -> s.matchPhrase(m ->
                                 m.field(Constant.KeyAvailable.FIELD_METADATA_ADDRESS)
                                         .query(location)
                                 )
