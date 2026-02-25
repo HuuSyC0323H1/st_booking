@@ -21,5 +21,6 @@ public class NotificationForm {
     private String code;
     private String orderCode;
     private String langCode;
+    private String reason;
     private String info;
 }

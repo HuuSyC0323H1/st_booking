@@ -102,6 +102,7 @@ public class Constant {
         String MERCHANT_ORDER_CONFIRM_REQUEST = "MERCHANT_ORDER_CONFIRM_REQUEST";
         String ADMIN_ORDER_MERCHANT_CONFIRM = "ADMIN_ORDER_MERCHANT_CONFIRM";
         String CHANGED_PRODUCT_DATA = "CHANGED_PRODUCT_DATA";
+        String SENTRIP_USER_CANCELED = "SENTRIP_USER_CANCELED";
     }
 
     public interface NotificationTypeSystem {

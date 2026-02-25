@@ -321,7 +321,7 @@ public class OrderServiceImpl implements OrderService {
 
         List<BookingOrder> orders = bookingOrderRepository.findAllByOrderCodeIn(paymentLog.getOrders());
         if (!CollectionUtils.isEmpty(orders)) {
-            orders.forEach(order -> ticketBookingService.confirmPayment(order.getOrderCode(),
+            orders.forEach(order -> ticketBookingService.confirmPayment(order,
                     transactionCode, payDate, status));
         }
         paymentLogRepository.save(paymentLog);

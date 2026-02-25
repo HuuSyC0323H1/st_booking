@@ -51,4 +51,9 @@ public interface ObjectPriceRepository extends JpaRepository<ObjectPrice, Long> 
     @Modifying
     @Query("DELETE FROM ObjectPrice e WHERE e.productPackageProgramStage.id IN :stagesToDelete")
     void deleteByProductPackageProgramStage_IdIn(List<Long> stagesToDelete);
+
+    @Transactional
+    @Modifying
+    @Query("UPDATE ObjectPrice e SET e.quantity = e.quantity - :count WHERE e.id = :id AND e.quantity >= :count AND e.objectId = :objectId")
+    int decreaseReserved(@Param("id") Long id, @Param("count") int count, @Param("objectId") Long objectId);
 }

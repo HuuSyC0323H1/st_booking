@@ -1,9 +1,16 @@
 package com.nv.bookingservice.infrastructure.rabbitmq.message;
 
+import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 @SuppressWarnings("java:S1068")
 @Data
+@AllArgsConstructor
+@NoArgsConstructor
 public class PaymentTransactionMessage {
     private Long userId;
 
@@ -32,4 +39,12 @@ public class PaymentTransactionMessage {
     private String paymentDate;
 
     private String transactionNo;
+
+    public PaymentTransactionMessage(String ord123456, String trans789, String now, Integer status, Long amount) {
+        this.orderCode = ord123456;
+        this.transactionNo = trans789;
+        this.paymentDate = now;
+        this.paymentStatus = status;
+        this.amount = amount;
+    }
 }
