@@ -15,10 +15,7 @@ import com.nv.bookingservice.infrastructure.exception.ResourceNotFound;
 import com.nv.bookingservice.infrastructure.proxy.UserProxy;
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.SendFileTransferProducer;
 import com.nv.bookingservice.model.document.*;
-import com.nv.bookingservice.repositories.nosql.BookingOrderCustomerRepository;
-import com.nv.bookingservice.repositories.nosql.BookingOrderInvoiceRepository;
-import com.nv.bookingservice.repositories.nosql.BookingOrderMerchantRepository;
-import com.nv.bookingservice.repositories.nosql.BookingOrderRepository;
+import com.nv.bookingservice.repositories.nosql.*;
 import com.nv.bookingservice.service.order.SysBookingOrderService;
 import com.nv.bookingservice.utils.DateUtils;
 import com.nv.bookingservice.utils.SecurityUtils;
@@ -68,6 +65,8 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
     private final BookingOrderInvoiceRepository bookingOrderInvoiceRepository;
 
     private final BookingOrderCustomerRepository bookingOrderCustomerRepository;
+
+    private final InvoiceRepository invoiceRepository;
 
     public BookingOrder findById(String orderId) throws ResourceNotFound {
         return bookingOrderRepository.findById(orderId).orElseThrow(() -> new ResourceNotFound(Message.NOT_FOUND));
@@ -789,15 +788,11 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
     }
 
     private void saveBookingOrderInvoice(BookingOrder bookingOrder) {
-        BookingOrderInvoice bookingOrderInvoice = new BookingOrderInvoice();
+        Invoice bookingOrderInvoice = new Invoice();
         bookingOrderInvoice.setOrderCode(bookingOrder.getOrderCode());
-        bookingOrderInvoice.setPartnerCode(bookingOrder.getPartnerCode());
-        bookingOrderInvoice.setInputInvoice(bookingOrder.getInvoiceNumber());
-        bookingOrderInvoice.setInfoOrder(bookingOrder.getAttachFileUrls());
-        bookingOrderInvoice.setTotalPrice(bookingOrder.getTotalPrice());
-        bookingOrderInvoice.setStatus(bookingOrder.getOrderStatus());
-        bookingOrderInvoice.setCreatedAt(LocalDateTime.now());
-        bookingOrderInvoiceRepository.save(bookingOrderInvoice);
+        bookingOrderInvoice.setInvoiceStatus(0);
+        bookingOrderInvoice.setUpdatedAt(LocalDateTime.now());
+        invoiceRepository.save(bookingOrderInvoice);
     }
 
     @Override
