@@ -2052,7 +2052,7 @@ public class ProductServiceImpl implements ProductService {
                     .toList()
             );
         }
-        detailProductViewApp.setLinkShare(applicationConfig.getCdnUrl() + "/share?content_type=%s&content_id=%s".formatted(contentTypeProduct, product.getId()));
+        detailProductViewApp.setLinkShare(applicationConfig.getWebUrl() + "/share?content_type=%s&content_id=%s".formatted(contentTypeProduct, product.getId()));
         return map;
     }
 
@@ -2536,19 +2536,21 @@ public class ProductServiceImpl implements ProductService {
                                     });
                                 })
                                 .toList();
-
-                        if (!calculatedInfos.isEmpty()) {
-                            boolean hasAdult = calculatedInfos.stream()
+                        List<CalculatedPriceInfo> validCalculatedInfos = calculatedInfos.stream()
+                                .filter(info -> info.price != null && info.price.compareTo(BigDecimal.ZERO) > 0)
+                                .toList();
+                        if (!validCalculatedInfos.isEmpty()) {
+                            boolean hasAdult = validCalculatedInfos.stream()
                                     .anyMatch(info -> Constant.ObjectEntity.ObjectCode.ADULT.equals(info.objectCode));
 
                             if (hasAdult) {
-                                minPrice = calculatedInfos.stream()
+                                minPrice = validCalculatedInfos.stream()
                                         .filter(info -> Constant.ObjectEntity.ObjectCode.ADULT.equals(info.objectCode))
                                         .map(info -> info.price)
                                         .min(BigDecimal::compareTo)
                                         .orElse(BigDecimal.ZERO);
                             } else {
-                                minPrice = calculatedInfos.stream()
+                                minPrice = validCalculatedInfos.stream()
                                         .map(info -> info.price)
                                         .min(BigDecimal::compareTo)
                                         .orElse(BigDecimal.ZERO);

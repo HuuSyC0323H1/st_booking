@@ -32,6 +32,9 @@ public class ApplicationConfig {
     @Value("${tool.url}")
     private String toolUrl;
 
+    @Value("${web.url}")
+    private String webUrl;
+
     @Value("${internal.gateway.url}")
     private String internalUrl;
 

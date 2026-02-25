@@ -219,7 +219,7 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
                 0
             )
         FROM CalculatedStep2
-        WHERE final_price >= 0
+        WHERE final_price > 0
     """, nativeQuery = true)
     BigDecimal calculateMinPriceByProductId(@Param("productId") Long productId);
 

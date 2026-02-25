@@ -69,7 +69,6 @@ import org.apache.commons.lang3.StringUtils;
 import org.bson.types.ObjectId;
 import org.jsoup.Jsoup;
 import org.modelmapper.ModelMapper;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
@@ -139,16 +138,16 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     private final ProductRepository productRepository;
     private final NotificationService notificationService;
     private final PaymentService paymentService;
+    private final TicketBookingService ticketBookingService;
     private final ProductPackageProgramRepository productPackageProgramRepository;
     private final MessageTemplateRepository messageTemplateRepository;
+    private final ObjectPriceRepository objectPriceRepository;
 
     @Value("${ezcloud.markup.price.percent}")
     private String ezMarkupPricePercent;
 
     @Value("${cdn.url}")
     private String cdnUrl;
-    @Autowired
-    private ObjectPriceRepository objectPriceRepository;
 
     @Override
     public List<PaymentGatewayView> getPaymentMethods(String langCode) {
@@ -300,26 +299,51 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                 }
             });
         } else {
+            boolean checkLimitQuantityTicket = false;
+            List<Map<String, Object>> data = new ArrayList<>();
             for (CreateBookingForm.Ticket ticket : orderBook.getTickets()) {
                 ObjectPriceDto objectPrice = objectPriceMap.getOrDefault(ticket.getIdClassify(), null);
                 if (objectPrice == null || objectPrice.getQuantity() <= 0 || ticket.getQuantity() - objectPrice.getQuantity() < 0) {
-                    MailTemplate mailTemplate = mailTemplateRepository.findByCode("ADMIN_CANCEL");
-                    order.setOrderStatus(BookingOrderStatus.CANCELED.getValue());
-                    mailService.sendMailPaymentOrder(mailTemplate, buildEmailProduct(order,
-                            objectMapper.convertValue(order.getMoreInfo().get(ORDERS), new TypeReference<>() {}), false));
-                    notificationService.sendExternalNotification(NotificationForm.builder()
-                            .type(Constant.NotificationTypeSystem.CLIENT)
-                            .code(Constant.NotificationCode.SENTRIP_USER_CANCELED)
-                            .userId(order.getUserId())
-                            .orderCode(order.getBookingOrder())
-                            .reason("Số lượng vé không đủ cho đơn hàng của bạn")
-                            .build());
-                } else {
-                    int update = objectPriceRepository.decreaseReserved(objectPrice.getId(), ticket.getQuantity(), ticket.getIdClassify());
+                    checkLimitQuantityTicket = true;
+                    continue;
+                }
+                Map<String, Object> dataMap = new HashMap<>();
+                dataMap.put("id", objectPrice.getId());
+                dataMap.put("quantity", ticket.getQuantity());
+                dataMap.put("objectId", ticket.getIdClassify());
+                data.add(dataMap);
+            }
+            if (Boolean.TRUE.equals(checkLimitQuantityTicket)) {
+                MailTemplate mailTemplate = mailTemplateRepository.findByCode("ADMIN_CANCEL");
+                order.setOrderStatus(BookingOrderStatus.CANCELED.getValue());
+                mailService.sendMailPaymentOrder(mailTemplate, buildEmailProduct(order,
+                        objectMapper.convertValue(order.getMoreInfo().get(ORDERS), new TypeReference<>() {}), false));
+                notificationService.sendExternalNotification(NotificationForm.builder()
+                        .type(Constant.NotificationTypeSystem.CLIENT)
+                        .code(Constant.NotificationCode.SENTRIP_USER_CANCELED)
+                        .userId(order.getUserId())
+                        .orderCode(order.getBookingOrder())
+                        .reason("Số lượng vé không đủ cho đơn hàng của bạn")
+                        .build());
+            } else {
+                bookingOrderRepository.save(order);
+                for (Map<String, Object> entry : data) {
+                    int update = objectPriceRepository.decreaseReserved((Long) entry.get("id"), (Integer) entry.get("quantity"), (Long) entry.get("objectId"));
                     if (update > 0) {
                         log.info("trừ đơn hàng thành công");
                     }
                 }
+                String className = this.getClass().getSimpleName();
+                String methodName = Thread.currentThread().getStackTrace()[1].getMethodName();
+                notificationService.sendExternalNotification(NotificationForm.builder()
+                        .type(Constant.NotificationTypeSystem.CLIENT)
+                        .code(Constant.NotificationCode.USER_PAYMENT_ORDER_SUCCESS)
+                        .userId(order.getUserId())
+                        .orderCode(order.getOrderCode())
+                        .info(String.join(" - ", List.of(className, methodName)))
+                        .build());
+                ticketBookingService.findUserToolNotificationRecipient(List.of(order), order.getOrderCode(), className, methodName, false,
+                        Constant.NotificationCode.ADMIN_ORDER_MERCHANT_CONFIRM, Constant.NotificationCode.MERCHANT_ORDER_CONFIRM_REQUEST);
             }
         }
     }
@@ -554,11 +578,11 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                     request.setAmount(PriceUtils.removeMakeupPrice(request.getAmount(), ezMarkupPricePercent));
                 }
                 ezCloudProxy.confirmPayment(request);
+                bookingOrderRepository.save(order);
             } else {
                 List<CreateBookingForm.Order> orderBook = objectMapper.convertValue(order.getMoreInfo().get(ORDERS), new TypeReference<>() {});
                 checkAvailableQuantityOrder(order, orderBook.getFirst(), "vi", false);
             }
-            bookingOrderRepository.save(order);
         }
     }
 
