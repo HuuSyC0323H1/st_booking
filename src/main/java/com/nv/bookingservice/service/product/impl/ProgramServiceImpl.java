@@ -1665,7 +1665,8 @@ public class ProgramServiceImpl implements ProgramService {
         }).toList();
 
         view.setPackageOptions(options);
-
+        view.setProductTypeId(product.getProductTypeId());
+        view.setProductTypeName(product.getProductType() != null ? product.getProductType().getName() : null);
         return view;
     }
 
