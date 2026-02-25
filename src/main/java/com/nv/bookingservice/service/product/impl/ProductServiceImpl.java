@@ -456,17 +456,37 @@ public class ProductServiceImpl implements ProductService {
 
                 productPackage.setGroupPackageSchedules(groups);
             }
+            List<PackageObjectForm> objectForms = packageForm.getPackageObjectForms();
+            if (!CollectionUtils.isEmpty(objectForms)) {
 
-            List<ProductPackageObject> objects = packageForm.getPackageObjectForms()
-                    .stream()
+                boolean hasValidPrice = false;
+
+                for (PackageObjectForm o : objectForms) {
+                    if (o.getListPrice() != null && o.getListPrice() > 0) {
+                        hasValidPrice = true;
+                        break;
+                    }
+                }
+
+                if (!hasValidPrice) {
+                    throw new NVException(
+                            objectForms.size() == 1
+                                    ? ErrorCode.OBJECT_PRICE_INVALID
+                                    : ErrorCode.AT_LEAST_ONE_OBJECT_MUST_HAVE_PRICE
+                    );
+                }
+            }
+            List<ProductPackageObject> objects = CollectionUtils.isEmpty(objectForms)
+                    ? Collections.emptyList()
+                    : objectForms.stream()
                     .map(p -> {
                         ProductPackageObject obj = modelMapper.map(p, ProductPackageObject.class);
                         obj.setProductPackage(productPackage);
                         obj.setCreatedAt(now);
                         obj.setCreatedBy(request.getCreatedBy());
                         return obj;
-                    }).toList();
-
+                    })
+                    .toList();
             productPackage.setProductPackageObjects(objects);
             if (!CollectionUtils.isEmpty(packageForm.getPackageSurcharges())) {
                 List<ProductPackageSurcharge> surcharges = new ArrayList<>();
