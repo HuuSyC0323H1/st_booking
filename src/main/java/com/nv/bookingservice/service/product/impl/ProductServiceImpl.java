@@ -3231,6 +3231,7 @@ public class ProductServiceImpl implements ProductService {
                     view.setRating(comment.getPostRate());
                     view.setUserName(comment.getUser().getFullname());
                     view.setUserAvatar(comment.getUser().getImageProfile());
+                    view.setCreated(comment.getCreatedAt().toLocalDate());
                     view.setImages(comment.getGalleryUris().stream()
                             .map(url -> getLinkFullCdn(applicationConfig.getBucketCms(), url))
                             .toList());

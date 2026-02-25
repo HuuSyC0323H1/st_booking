@@ -1628,8 +1628,45 @@ public class ProgramServiceImpl implements ProgramService {
     }
 
     @Override
-    public Object packageOption(Long programId) {
-        return null;
+    public PackageOptionView packageOption(Long programId) {
+        ProductPackageProgram program = productPackageProgramRepository.findById(programId)
+                .orElseThrow(() -> new NVException(ErrorCode.PROGRAM_NOT_FOUND));
+
+        Long productId = program.getProductId();
+
+        Product product = productRepository.findById(productId)
+                .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
+
+        List<ProductPackage> allPackages = productPackageRepository.findByProductId(productId);
+
+        Set<Long> selectedPackageIds = new HashSet<>();
+        if (StringUtils.isNotBlank(program.getProductPackageId())) {
+            selectedPackageIds = Arrays.stream(program.getProductPackageId().split(","))
+                    .map(String::trim)
+                    .map(Long::valueOf)
+                    .collect(Collectors.toSet());
+        }
+
+        PackageOptionView view = new PackageOptionView();
+        view.setProductId(productId);
+        view.setProductName(product.getName());
+        view.setProgramId(programId);
+
+        Set<Long> finalSelectedPackageIds = selectedPackageIds;
+        List<PackageOptionView.PackageOption> options = allPackages.stream().map(pkg -> {
+            PackageOptionView.PackageOption option = view.new PackageOption();
+
+            option.setPackageId(pkg.getId());
+            option.setPackageName(pkg.getName());
+
+            option.setIsSelected(finalSelectedPackageIds.contains(pkg.getId()));
+
+            return option;
+        }).toList();
+
+        view.setPackageOptions(options);
+
+        return view;
     }
 
     private String getStatusName(Integer status) {
