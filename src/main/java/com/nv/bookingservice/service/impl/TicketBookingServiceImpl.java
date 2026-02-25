@@ -138,7 +138,6 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     private final ProductRepository productRepository;
     private final NotificationService notificationService;
     private final PaymentService paymentService;
-    private final TicketBookingService ticketBookingService;
     private final ProductPackageProgramRepository productPackageProgramRepository;
     private final MessageTemplateRepository messageTemplateRepository;
     private final ObjectPriceRepository objectPriceRepository;
@@ -342,7 +341,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                         .orderCode(order.getOrderCode())
                         .info(String.join(" - ", List.of(className, methodName)))
                         .build());
-                ticketBookingService.findUserToolNotificationRecipient(List.of(order), order.getOrderCode(), className, methodName, false,
+                findUserToolNotificationRecipient(List.of(order), order.getOrderCode(), className, methodName, false,
                         Constant.NotificationCode.ADMIN_ORDER_MERCHANT_CONFIRM, Constant.NotificationCode.MERCHANT_ORDER_CONFIRM_REQUEST);
             }
         }
