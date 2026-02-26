@@ -24,6 +24,7 @@ public interface ProductService {
     Product createProduct(ProductForm request, HttpServletRequest httpServletRequest);
 
     DetailProductViewTool getDetailProductTool(Long id);
+    DetailProductViewTool getDetailInfoProduct(Long id);
 
     void hideAllProductByMerchant(String uuidAccount, Integer status);
 

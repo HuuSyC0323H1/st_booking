@@ -1360,6 +1360,28 @@ public class ProductServiceImpl implements ProductService {
         return view;
     }
 
+    @Override
+    public DetailProductViewTool getDetailInfoProduct(Long id) {
+        Product product = productRepository.findById(id).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
+        DetailProductViewTool view = modelMapper.map(product, DetailProductViewTool.class);
+        if (product.getProductTypeId() != null) {
+            ProductType productType = productTypeRepository
+                    .findById(product.getProductTypeId())
+                    .orElse(null);
+            if (productType != null) {
+                view.setProductTypeName(productType.getName());
+                view.setProductTypeCode(productType.getCode());
+            }
+        }
+        List<ProductLocationView> locationViews =
+                productLocationRepository.findByProduct_Id(id)
+                        .stream()
+                        .map(this::toLocationView)
+                        .toList();
+        view.setProductLocations(locationViews);
+        return view;
+    }
+
     private ProductLocationView toLocationView(ProductLocation e) {
         ProductLocationView v = new ProductLocationView();
         v.setId(e.getId());

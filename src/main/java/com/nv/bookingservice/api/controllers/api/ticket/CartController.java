@@ -96,6 +96,7 @@ public class CartController {
         return new ResponseObject(cartService.deleteTicketItem(request));
     }
 
+    // danh sách gợi ý dịch vụ thường đặt tại màn danh sách giỏ hàng
     @GetMapping ("/get-product-category")
     public ResponseObject getProductCategory ( @RequestParam( defaultValue = "0") int page, // trang
                                                @RequestParam (defaultValue =  "10") int size // kích thước trang
