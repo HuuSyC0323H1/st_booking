@@ -10,6 +10,7 @@ import java.time.LocalDate;
 public class UnratedProductView {
     private Long id;
     private String name;
+    private String orderCode;
     private String imageUrl;
     private LocalDate endDate;
 }

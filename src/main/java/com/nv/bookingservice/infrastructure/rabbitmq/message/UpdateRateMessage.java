@@ -9,5 +9,6 @@ public class UpdateRateMessage {
     private Integer postRate;
     private String commentId;
     private String countType;
+    private String orderCode;
     private Integer type;
 }
