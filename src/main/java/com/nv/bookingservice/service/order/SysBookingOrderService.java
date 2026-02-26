@@ -3,6 +3,7 @@ package com.nv.bookingservice.service.order;
 import com.nv.bookingservice.api.forms.order.BookingOrderCancelForm;
 import com.nv.bookingservice.api.forms.order.BookingOrderExportForm;
 import com.nv.bookingservice.api.view.ResponseObject;
+import com.nv.bookingservice.api.view.order.BookingOrderCountView;
 import com.nv.bookingservice.api.view.order.BookingOrderPageView;
 import com.nv.bookingservice.api.view.order.BookingOrderView;
 import com.nv.bookingservice.api.forms.order.ConfirmBookingOrderForm;
@@ -43,4 +44,6 @@ public interface SysBookingOrderService {
     ResponseObject cancelBookingOrder(BookingOrderCancelForm request) throws ResourceNotFound;
 
     ResponseObject requestPaymentBookingOrderForMerchant(List<String> ids);
+
+    BookingOrderCountView countBookingOrdersByOrderStatus();
 }

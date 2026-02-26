@@ -12,6 +12,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -23,6 +24,7 @@ public class SysBookingOrderMerchantController {
     private final SysBookingOrderMerchantService sysBookingOrderMerchantService;
 
     @GetMapping("/search")
+    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$BookingOrderMerchantManagement).PAGE_PAYMENT_MERCHANT)")
     public ResponseObject searchBookingOrderMerchant(@RequestParam(required = false) String code,
                                                      @RequestParam(required = false) String transactionCode,
                                                      @RequestParam(required = false) String updatedAt,
@@ -39,6 +41,7 @@ public class SysBookingOrderMerchantController {
     }
 
     @PostMapping("/confirm-payment")
+    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$BookingOrderMerchantManagement).CONFIRM_PAYMENT_MERCHANT)")
     public ResponseObject confirmBookingOrderMerchant(@RequestBody @Valid BookingOrderMerchantConfirmForm request) throws ResourceNotFound {
         return sysBookingOrderMerchantService.confirmBookingOrderMerchant(request);
     }

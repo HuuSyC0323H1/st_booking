@@ -3,10 +3,8 @@ package com.nv.bookingservice.service.order.impl;
 import com.nv.bookingservice.api.forms.order.*;
 import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import com.nv.bookingservice.api.view.ResponseObject;
-import com.nv.bookingservice.api.view.order.BookingOrderPageView;
-import com.nv.bookingservice.api.view.order.BookingOrderView;
-import com.nv.bookingservice.api.view.order.FileBookingOrderView;
-import com.nv.bookingservice.api.view.order.MapBookingOrderView;
+import com.nv.bookingservice.api.view.order.*;
+import com.nv.bookingservice.api.view.order.native_query.BookingOrderCountNativeQuery;
 import com.nv.bookingservice.api.view.user.UsersInfoView;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.constants.*;
@@ -15,7 +13,10 @@ import com.nv.bookingservice.infrastructure.exception.ResourceNotFound;
 import com.nv.bookingservice.infrastructure.proxy.UserProxy;
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.SendFileTransferProducer;
 import com.nv.bookingservice.model.document.*;
-import com.nv.bookingservice.repositories.nosql.*;
+import com.nv.bookingservice.repositories.nosql.BookingOrderCustomerRepository;
+import com.nv.bookingservice.repositories.nosql.BookingOrderMerchantRepository;
+import com.nv.bookingservice.repositories.nosql.BookingOrderRepository;
+import com.nv.bookingservice.repositories.nosql.InvoiceRepository;
 import com.nv.bookingservice.service.order.SysBookingOrderService;
 import com.nv.bookingservice.utils.DateUtils;
 import com.nv.bookingservice.utils.SecurityUtils;
@@ -61,8 +62,6 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
     private final SendFileTransferProducer sendFileTransferProducer;
 
     private final BookingOrderMerchantRepository bookingOrderMerchantRepository;
-
-    private final BookingOrderInvoiceRepository bookingOrderInvoiceRepository;
 
     private final BookingOrderCustomerRepository bookingOrderCustomerRepository;
 
@@ -845,6 +844,16 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
             bookingOrderMerchantRepository.saveAll(bookingOrderMerchantTour);
         }
         return new ResponseObject(ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), true);
+    }
+
+    @Override
+    public BookingOrderCountView countBookingOrdersByOrderStatus() {
+        BookingOrderCountNativeQuery bookingOrderCountNativeQuery = bookingOrderRepository.countBookingOrders();
+        BookingOrderCountView bookingOrderCountView = new BookingOrderCountView();
+        bookingOrderCountView.setTotal(bookingOrderCountNativeQuery.getTotal());
+        bookingOrderCountView.setAwaitConfirm(bookingOrderCountNativeQuery.getAwaitConfirm());
+        bookingOrderCountView.setConfirm(bookingOrderCountNativeQuery.getConfirm());
+        return bookingOrderCountView;
     }
 
 }

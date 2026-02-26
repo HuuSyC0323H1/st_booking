@@ -13,6 +13,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -24,6 +25,7 @@ public class SysBookingOrderCustomerController {
     private final SysBookingOrderCustomerService sysBookingOrderCustomerService;
 
     @GetMapping("/search")
+    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$BookingOrderCustomerManagement).PAGE_PAYMENT_CUSTOMER)")
     public ResponseObject searchBookingOrderCustomer(@RequestParam(required = false) String code,
                                                      @RequestParam(required = false) String orderCode,
                                                      @RequestParam(required = false) String updatedAt,
@@ -40,11 +42,13 @@ public class SysBookingOrderCustomerController {
     }
 
     @PostMapping("/confirm-payment")
+    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$BookingOrderCustomerManagement).CONFIRM_PAYMENT_CUSTOMER)")
     public ResponseObject confirmBookingOrderCustomer(@RequestBody @Valid BookingOrderCustomerConfirmForm request) throws ResourceNotFound {
         return sysBookingOrderCustomerService.confirmBookingOrderCustomer(request);
     }
 
     @PostMapping("/update")
+    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$BookingOrderCustomerManagement).UPDATE_PAYMENT_CUSTOMER)")
     public ResponseObject updateBookingOrderCustomer(@RequestBody @Valid BookingOrderCustomerUpdateForm request) throws ResourceNotFound {
         return sysBookingOrderCustomerService.updateBookingOrderCustomer(request);
     }
