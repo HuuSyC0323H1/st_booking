@@ -146,4 +146,8 @@ public class SysProductController {
     public ResponseObject deleteProduct(@RequestBody @NotEmpty List<String> contentIds) {
         return new ResponseObject(productService.findPriceLocation(contentIds));
     }
+    @GetMapping("/detail-info")
+    public ResponseObject getDetailInfoProduct(@RequestParam Long id) {
+        return new ResponseObject(productService.getDetailInfoProduct(id));
+    }
 }
