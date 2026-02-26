@@ -361,4 +361,11 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
                 WHERE p.id IN :listId
             """)
     List<Product> findByIds(List<Long> listId);
+
+    @Query("""
+    SELECT p FROM Product p
+    LEFT JOIN FETCH p.productType
+    WHERE p.id = :id
+""")
+    Optional<Product> findDetailById(Long id);
 }

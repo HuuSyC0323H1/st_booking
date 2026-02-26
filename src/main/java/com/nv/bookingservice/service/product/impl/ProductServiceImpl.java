@@ -51,8 +51,11 @@ import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.bson.types.ObjectId;
 import org.modelmapper.ModelMapper;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.data.domain.*;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.mapping.model.AbstractPersistentProperty;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -2323,10 +2326,23 @@ public class ProductServiceImpl implements ProductService {
                 .toList();
     }
 
+    @EventListener(ApplicationReadyEvent.class)
+    public void init() {
+        UpdateRateMessage message = new UpdateRateMessage();
+        message.setContentId("426");
+        message.setContentType("services");
+        message.setPostRate(3);
+        message.setCommentId(null);
+        message.setCountType("comment_count");
+        message.setOrderCode("1770430191463jt");
+        message.setType(1);
+        updateInfoProduct(message);
+    }
+
     @Override
     public void updateInfoProduct(UpdateRateMessage message) {
         try {
-            productRepository.findById(Long.valueOf(message.getContentId())).ifPresentOrElse(product -> {
+            productRepository.findDetailById(Long.valueOf(message.getContentId())).ifPresentOrElse(product -> {
                         if (List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(product.getProductType().getCode())) {
                             updateRateProducer.sendToQueue(message);
                             updateIsRateInOrder(message.getOrderCode());
@@ -2378,10 +2394,17 @@ public class ProductServiceImpl implements ProductService {
     private void updateIsRateInOrder(String orderCode) {
         BookingOrder bookingOrder = bookingOrderRepository.findByOrderCode(orderCode);
         if (bookingOrder != null) {
-            CreateBookingForm.Order order = objectMapper.convertValue(bookingOrder.getMoreInfo().get("orders"), CreateBookingForm.Order.class);
-            order.setIsRate(false);
+            Object ordersObj = bookingOrder.getMoreInfo().get("orders");
+            if (ordersObj == null) return;
+
+            List<CreateBookingForm.Order> orderList =
+                    objectMapper.convertValue(
+                            ordersObj,
+                            new TypeReference<List<CreateBookingForm.Order>>() {}
+                    );
+            orderList.forEach(o -> o.setIsRate(true));
             bookingOrder.getMoreInfo().remove("orders");
-            bookingOrder.getMoreInfo().put("orders", order);
+            bookingOrder.getMoreInfo().put("orders", orderList);
             bookingOrderRepository.save(bookingOrder);
         }
     }
