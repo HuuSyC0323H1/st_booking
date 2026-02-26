@@ -2329,6 +2329,7 @@ public class ProductServiceImpl implements ProductService {
             productRepository.findById(Long.valueOf(message.getContentId())).ifPresentOrElse(product -> {
                         if (List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(product.getProductType().getCode())) {
                             updateRateProducer.sendToQueue(message);
+                            updateIsRateInOrder(message.getOrderCode());
                             return;
                         }
                         long commentCount = Optional.ofNullable(product.getCommentCount()).orElse(0L);
@@ -2365,11 +2366,23 @@ public class ProductServiceImpl implements ProductService {
                                 bookingOrderRepository.save(order);
                             }
                         }
+                        updateIsRateInOrder(message.getOrderCode());
                     },
                     () -> log.warn("Update info product error: {} - {} with comment: {} - {} - {}", message.getContentId(), message.getContentType(),
                             message.getCommentId(), message.getType(), message.getPostRate()));
         } catch (Exception e) {
             log.warn(e.getMessage());
+        }
+    }
+
+    private void updateIsRateInOrder(String orderCode) {
+        BookingOrder bookingOrder = bookingOrderRepository.findByOrderCode(orderCode);
+        if (bookingOrder != null) {
+            CreateBookingForm.Order order = objectMapper.convertValue(bookingOrder.getMoreInfo().get("orders"), CreateBookingForm.Order.class);
+            order.setIsRate(false);
+            bookingOrder.getMoreInfo().remove("orders");
+            bookingOrder.getMoreInfo().put("orders", order);
+            bookingOrderRepository.save(bookingOrder);
         }
     }
 
@@ -3182,30 +3195,47 @@ public class ProductServiceImpl implements ProductService {
         String requestTokenHeader = request.getHeader(applicationConfig.getTokenKey());
         JwtUser jwtUser = jwtTokenUtil.getJwUserFromToken(requestTokenHeader);
         List<BookingOrder> orders = bookingOrderRepositoryCustom.getListPaidOrders(jwtUser.getId(), pageable);
-        List<CreateBookingForm.Order> orderDtos = orders
-                .stream().map(p -> objectMapper.convertValue(p.getMoreInfo().get("orders"), CreateBookingForm.Order.class)).toList();
-        List<Long> productIds = orderDtos.stream().map(CreateBookingForm.Order::getProductId).distinct().toList();
-        List<ProductElk> productList = productServiceElkRepositoryCustom.getListProductByIds(productIds, pageable);
-        Map<Long, ProductElk> productMap = productList.stream()
-                .collect(Collectors.toMap(ProductElk::getId, p -> p, (p1, p2) -> p1));
-        List<UnratedProductView> finalView = orderDtos.stream().map(order -> {
-            UnratedProductView view = new UnratedProductView();
-            ProductElk product = productMap.get(order.getProductId());
-            if (product != null) {
-                view.setId(product.getId());
-                view.setName(product.getName());
-                view.setImageUrl(order.getThumbnail());
-            } else {
-                view.setId(order.getProductId());
-                view.setName(order.getProductName());
-                view.setImageUrl(applicationConfig.getCdnUrl() + order.getThumbnail());
-            }
+        Map<String, List<CreateBookingForm.Order>> orderGroup =
+                orders.stream()
+                        .map(p -> Map.entry(
+                                p.getOrderCode(),
+                                objectMapper.convertValue(
+                                        p.getMoreInfo().get("orders"),
+                                        CreateBookingForm.Order.class
+                                )
+                        ))
+                        .collect(Collectors.groupingBy(
+                                Map.Entry::getKey,
+                                Collectors.mapping(Map.Entry::getValue, Collectors.toList())
+                        ));
+        List<UnratedProductView> finalView = new ArrayList<>();
+        for (Map.Entry<String, List<CreateBookingForm.Order>> entry : orderGroup.entrySet()) {
+            String orderCode = entry.getKey();
+            List<CreateBookingForm.Order> orderList = entry.getValue();
+            List<Long> productIds = orderList.stream().map(CreateBookingForm.Order::getProductId).distinct().toList();
+            List<ProductElk> productList = productServiceElkRepositoryCustom.getListProductByIds(productIds, pageable);
+            Map<Long, ProductElk> productMap = productList.stream()
+                    .collect(Collectors.toMap(ProductElk::getId, p -> p, (p1, p2) -> p1));
 
-            LocalDate calculatedEndDate = calculateEndDate(order.getCheckInDate(), order.getTimeDay(), order.getTimeNight());
-            view.setEndDate(calculatedEndDate);
+            finalView.addAll(orderList.stream().map(order -> {
+                UnratedProductView view = new UnratedProductView();
+                ProductElk product = productMap.get(order.getProductId());
+                if (product != null) {
+                    view.setId(product.getId());
+                    view.setName(product.getName());
+                    view.setImageUrl(order.getThumbnail());
+                } else {
+                    view.setId(order.getProductId());
+                    view.setName(order.getProductName());
+                    view.setImageUrl(applicationConfig.getCdnUrl() + order.getThumbnail());
+                }
+                view.setOrderCode(orderCode);
+                LocalDate calculatedEndDate = calculateEndDate(order.getCheckInDate(), order.getTimeDay(), order.getTimeNight());
+                view.setEndDate(calculatedEndDate);
 
-            return view;
-        }).toList();
+                return view;
+            }).toList());
+        }
 
         return new PageImpl<>(finalView, pageable, finalView.size());
     }
