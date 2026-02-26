@@ -4,6 +4,7 @@ import com.nv.bookingservice.api.forms.order.BookingOrderCancelForm;
 import com.nv.bookingservice.api.forms.order.BookingOrderExportForm;
 import com.nv.bookingservice.api.forms.order.ConfirmBookingOrderForm;
 import com.nv.bookingservice.api.view.ResponseObject;
+import com.nv.bookingservice.api.view.order.BookingOrderCountView;
 import com.nv.bookingservice.api.view.order.BookingOrderPageView;
 import com.nv.bookingservice.api.view.order.BookingOrderView;
 import com.nv.bookingservice.infrastructure.exception.ResourceNotFound;
@@ -16,6 +17,7 @@ import jakarta.validation.constraints.NotEmpty;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.io.IOException;
@@ -30,6 +32,7 @@ public class SysBookingOrderController {
     private final SysBookingOrderService sysBookingOrderService;
 
     @GetMapping("/search")
+    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$BookingOrderManagement).PAGE_ORDER_MANAGEMENT)")
     public ResponseObject searchBookingOrder(@RequestParam(required = false) List<String> code,
                                              @RequestParam(required = false) Integer provinceId,
                                              @RequestParam(required = false) String startDate,
@@ -58,11 +61,13 @@ public class SysBookingOrderController {
     }
 
     @PostMapping("/confirm")
+    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$BookingOrderManagement).CONFIRM_ORDER_MANAGEMENT)")
     public ResponseObject confirmBookingOrder(@RequestBody @Valid ConfirmBookingOrderForm bookingOrder) throws ResourceNotFound {
         return sysBookingOrderService.confirmBookingOrder(bookingOrder);
     }
 
     @PostMapping("/export-excel")
+    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$BookingOrderManagement).EXPORT_EXCEL_ORDER_MANAGEMENT)")
     public void exportExcel(@RequestBody @Valid BookingOrderExportForm request,
                             HttpServletResponse response) throws IOException {
         response.setContentType(
@@ -74,13 +79,21 @@ public class SysBookingOrderController {
     }
 
     @PostMapping("/cancel")
+    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$BookingOrderManagement).CANCEL_ORDER_MANAGEMENT)")
     public ResponseObject cancelBookingOrder(@RequestBody @Valid BookingOrderCancelForm request) throws ResourceNotFound {
         return sysBookingOrderService.cancelBookingOrder(request);
     }
 
     @PostMapping("/request-payment")
+    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$BookingOrderManagement).REQUEST_PAYMENT_ORDER_MANAGEMENT)")
     public ResponseObject requestPaymentBookingOrderForMerchant(@RequestBody @Valid @NotEmpty List<@NotBlank String> ids) {
         return sysBookingOrderService.requestPaymentBookingOrderForMerchant(ids);
+    }
+
+    @GetMapping("/count")
+    public ResponseObject countBookingOrdersByOrderStatus() {
+        BookingOrderCountView response = sysBookingOrderService.countBookingOrdersByOrderStatus();
+        return new ResponseObject(response);
     }
 
 }

@@ -109,4 +109,24 @@ public class Constant {
         String ADMIN = "ADMIN_";
         String CLIENT = "USER_";
     }
+
+    public interface BookingOrderManagement {
+        String ROUTER_ORDER_MANAGEMENT = "ROUTER/ORDER/MANAGEMENT";
+        String PAGE_ORDER_MANAGEMENT = "PAGE/ORDER/MANAGEMENT";
+        String EXPORT_EXCEL_ORDER_MANAGEMENT = "EXPORT/EXCEL/ORDER/MANAGEMENT";
+        String CANCEL_ORDER_MANAGEMENT = "CANCEL/ORDER/MANAGEMENT";
+        String CONFIRM_ORDER_MANAGEMENT = "CONFIRM/ORDER/MANAGEMENT";
+        String REQUEST_PAYMENT_ORDER_MANAGEMENT = "REQUEST/PAYMENT/ORDER/MANAGEMENT";
+    }
+
+    public interface BookingOrderMerchantManagement {
+        String CONFIRM_PAYMENT_MERCHANT = "CONFIRM/PAYMENT/MERCHANT";
+        String PAGE_PAYMENT_MERCHANT = "PAGE/PAYMENT/MERCHANT";
+    }
+
+    public interface BookingOrderCustomerManagement {
+        String PAGE_PAYMENT_CUSTOMER = "PAGE/PAYMENT/CUSTOMER";
+        String UPDATE_PAYMENT_CUSTOMER = "UPDATE/PAYMENT/CUSTOMER";
+        String CONFIRM_PAYMENT_CUSTOMER = "CONFIRM/PAYMENT/CUSTOMER";
+    }
 }
