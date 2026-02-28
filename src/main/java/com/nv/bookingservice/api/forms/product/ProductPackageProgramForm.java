@@ -36,6 +36,7 @@ public class ProductPackageProgramForm {
 
     @Data
     @JsonInclude(JsonInclude.Include.ALWAYS)
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class ProgramDayConfig {
         private Long id;
 

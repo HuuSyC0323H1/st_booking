@@ -81,7 +81,7 @@ public class BookingOrderRepositoryCustom {
         Aggregation aggregation = Aggregation.newAggregation(
                 Aggregation.match(matchOrderCriteria),
                 Aggregation.unwind("more_info.orders"),
-                Aggregation.match(Criteria.where("more_info.orders.isRate").ne(true)), // Lọc
+                Aggregation.match(Criteria.where("more_info.orders.isRate").ne(false)),
                 Aggregation.sort(Sort.Direction.DESC, "createdAt"),
 
                 Aggregation.facet()
