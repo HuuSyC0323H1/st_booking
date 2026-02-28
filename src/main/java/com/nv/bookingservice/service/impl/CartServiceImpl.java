@@ -501,7 +501,7 @@ public class CartServiceImpl implements CartService {
             Cart cart = cartRepository.findByUserId(userId);
             if (cart == null || cart.getItems().isEmpty()) {
                 Page<Product> randomTrendProducts = productRepository.findRandomTrendProducts(pageable);
-                return randomTrendProducts.map(this::mapToProductCardView);
+                return randomTrendProducts.map(productServiceImpl::mapToProductCardView);
             }
 
             List<Long> productIds = cart.getItems().stream().map(item -> {
@@ -522,7 +522,7 @@ public class CartServiceImpl implements CartService {
 
             if (products.isEmpty()) {
                 Page<Product> randomTrendProducts = productRepository.findRandomTrendProducts(pageable);
-                return randomTrendProducts.map(this::mapToProductCardView);
+                return randomTrendProducts.map(productServiceImpl::mapToProductCardView);
             }
 
             List<String> baseLocationIds = products.stream().flatMap(p -> p.getLocations().stream()).map(ProductLocation::getIdLocation).distinct().toList();
@@ -576,7 +576,7 @@ public class CartServiceImpl implements CartService {
                 return Page.empty(pageable);
             }
             Page<Product> productPage = productRepository.findByLocationId(locationIds, productTypeCodes, productIds, pageable);
-            return productPage.map(this::mapToProductCardView);
+            return productPage.map(productServiceImpl::mapToProductCardView);
         } catch (Exception e) {
             log.error(e.getMessage());
             throw new NVException(ErrorCode.ERROR_GET_PRODUCT_CATEGORY);
@@ -584,37 +584,5 @@ public class CartServiceImpl implements CartService {
     }
 
 
-    private ProductCard mapToProductCardView(Product p) {
-        ProductCard dto = new ProductCard();
-        List<ProductPackage> productPackages = productPackageRepository.findByProductId(p.getId());
-        List<ProductPackageObject> productPackageObjects = productPackages.stream().flatMap(pkg -> pkg.getProductPackageObjects().stream()).toList();
-        List<String> objectCodes = objectRepository.findAllById(productPackageObjects.stream().map(ProductPackageObject::getObjectId).filter(Objects::nonNull).distinct().toList()).stream().map(ObjectEntity::getCode).toList();
-        BigDecimal minPrice;
-        if (objectCodes.contains("ADULT")) {
-            minPrice = productPackageObjects.stream().filter(ppo -> ppo.getObjectEntity() != null && "ADULT".equals(ppo.getObjectEntity().getCode())).map(ProductPackageObject::getListPrice).filter(Objects::nonNull).min(Comparator.naturalOrder()).orElse(BigDecimal.ZERO);
-            log.info("trả ra người lớn");
-        } else {
-            minPrice = productPackageObjects.stream().map(ProductPackageObject::getListPrice).filter(Objects::nonNull).min(Comparator.naturalOrder()).orElse(BigDecimal.ZERO);
-            log.info("không trả ra người lớn");
-        }
-        ProductElk productElk = productServiceElkRepository.findById(p.getId()).orElseThrow(() -> new NVException(ErrorCode.PRODUCTELK_NOT_FOUND));
-        int discountPercent = Optional.ofNullable(productElk.getDiscountPercent()).orElse(0);
-        BigDecimal safeMinPrice = Optional.of(minPrice).orElse(BigDecimal.ZERO);
-        BigDecimal discountAmount = safeMinPrice.multiply(BigDecimal.valueOf(discountPercent)).divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP);
-        BigDecimal priceAfterDiscount = safeMinPrice.subtract(discountAmount);
-        dto.setBookedCount(Optional.ofNullable(p.getBookingCount()).orElse(0));
-        dto.setDiscountPercent(discountPercent);
-        dto.setDiscountedPrice(discountAmount);
-        dto.setListPrice(discountPercent == 0 ? safeMinPrice : priceAfterDiscount);
-        dto.setId(p.getId());
-        dto.setName(p.getName());
-        dto.setProductType(modelMapper.map(p.getProductType(), ProductTypeView.class));
-        dto.setThumbnailUrl(productServiceImpl.getLinkFullCdn(applicationConfig.getBucketService(), p.getThumbnail()));
-        dto.setCommentCount(Optional.ofNullable(p.getCommentCount()).orElse(0L));
-        dto.setRate((p.getRate() == null || Objects.equals(p.getRate(), BigDecimal.ZERO)) ? BigDecimal.valueOf(5) : p.getRate());
-        dto.setDetailLink(productServiceImpl.getDetailLink(p.getId(), "v", dto.getProductType().getCode()));
-        return dto;
-
-    }
 
 }
