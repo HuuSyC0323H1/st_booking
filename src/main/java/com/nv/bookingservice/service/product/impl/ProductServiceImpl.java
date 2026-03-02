@@ -2370,18 +2370,6 @@ public class ProductServiceImpl implements ProductService {
                             product.setRate(BigDecimal.TEN);
                         }
                         productRepository.save(product);
-                        Comment comments = commentRepository.findById(message.getCommentId()).orElse(null);
-                        if (comments != null) {
-                            BookingOrder order = bookingOrderRepositoryCustom.findByUserIdAndProductId(comments.getUserId(), comments.getContentId());
-                            if (order != null) {
-                                CreateBookingForm.Order ordertest = objectMapper.convertValue(order.getMoreInfo().get("orders"), CreateBookingForm.Order.class);
-                                ordertest.setIsRate(false);
-                                Map<String, Object> moreInfo = new HashMap<>();
-                                moreInfo.put("orders", ordertest);
-                                order.setMoreInfo(moreInfo);
-                                bookingOrderRepository.save(order);
-                            }
-                        }
                         updateIsRateInOrder(message.getOrderCode());
                     },
                     () -> log.warn("Update info product error: {} - {} with comment: {} - {} - {}", message.getContentId(), message.getContentType(),
