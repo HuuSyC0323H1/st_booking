@@ -2402,7 +2402,7 @@ public class ProductServiceImpl implements ProductService {
                             ordersObj,
                             new TypeReference<List<CreateBookingForm.Order>>() {}
                     );
-            orderList.forEach(o -> o.setIsRate(true));
+            orderList.forEach(o -> o.setIsRate(false));
             bookingOrder.getMoreInfo().remove("orders");
             bookingOrder.getMoreInfo().put("orders", orderList);
             bookingOrderRepository.save(bookingOrder);
