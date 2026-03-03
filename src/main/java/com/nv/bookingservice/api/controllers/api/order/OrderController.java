@@ -1,4 +1,4 @@
-package com.nv.bookingservice.api.controllers.api.ticket;
+package com.nv.bookingservice.api.controllers.api.order;
 
 import com.nv.bookingservice.api.forms.CancelOrderForm;
 import com.nv.bookingservice.api.view.ResponseObject;

@@ -1,5 +1,6 @@
 package com.nv.bookingservice.service.impl;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nv.bookingservice.api.forms.CreatePaymentForm;
 import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
@@ -65,6 +66,7 @@ public class OrderServiceImpl implements OrderService {
 
     private static final String CUSTOMER_KEY = "customer";
     private static final String SITE_ID = "siteId";
+    private static final String ORDERS = "orders";
 
     @Override
     public Page<OrderView> search(String orderName, List<String> orderStatus, String orderType, String langCode, Integer page, Integer size) {
@@ -72,28 +74,20 @@ public class OrderServiceImpl implements OrderService {
         Page<BookingOrder> result = bookingOrderRepositoryCustom.searchOrders(user.getId(), orderName, orderStatus, orderType, PageRequest.of(page, size));
         if (!CollectionUtils.isEmpty(result.getContent())) {
             List<OrderView> orderViews = new ArrayList<>();
-            result.getContent().forEach(order -> {
+            result.getContent().forEach(o -> {
                 OrderView orderView = new OrderView();
-                modelMapper.map(order, orderView);
-                if (orderView.getOrderType().equals(BookingType.TICKET.getValue())) {
-                    Map<String, Object> orderInfo = order.getMoreInfo();
-                    Map<String, Object> moreInfo = new HashMap<>();
-                    if (orderInfo != null) {
-                        moreInfo.put("address", orderInfo.get("address"));
-                        moreInfo.put("ticketQuantity", orderInfo.get("ticketQuantity"));
-                        moreInfo.put("issuedTicket", orderInfo.get("issuedTicket"));
-                        moreInfo.put("checkInDate", orderInfo.get("checkInDate"));
-                        moreInfo.put("image", orderInfo.get("image"));
-                        moreInfo.put(SITE_ID, orderInfo.get(SITE_ID));
-
-                        PartnerMapping mapping = partnerMappingRepository
-                                .findByPartnerEntityIdAndLocalEntityType(((Number) orderInfo.get(SITE_ID)).longValue(), "TICKET_SITE");
-
-                        Optional.ofNullable(mapping)
-                                .map(PartnerMapping::getLocalEntityId).flatMap(ticketSiteRepository::findById).ifPresent(ticketSite -> moreInfo.put("typeName", ticketSite.getTypeName()));
-
-                        orderView.setMoreInfo(moreInfo);
-                    }
+                modelMapper.map(o, orderView);
+                Map<String, Object> orderInfo = o.getMoreInfo();
+                Map<String, Object> moreInfo = new HashMap<>();
+                if (orderInfo != null) {
+                    List<CreateBookingForm.Order> orders = objectMapper.convertValue(orderInfo.get(ORDERS), new TypeReference<>() {});
+                    CreateBookingForm.Order order = orders.getFirst();
+                    orderView.setOrderName(order.getProductName());
+                    moreInfo.put("thumbnail", order.getThumbnail());
+                    moreInfo.put("checkInDate", order.getCheckInDate());
+                    moreInfo.put("ticketQuantity", orderInfo.get("ticketQuantity"));
+                    moreInfo.put("tickets", orderInfo.get("tickets"));
+                    orderView.setMoreInfo(moreInfo);
                 }
                 orderViews.add(orderView);
             });
