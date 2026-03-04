@@ -6,6 +6,8 @@ import com.nv.bookingservice.api.forms.CreatePaymentForm;
 import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import com.nv.bookingservice.api.view.OrderView;
 import com.nv.bookingservice.api.view.PaymentInfoView;
+import com.nv.bookingservice.api.view.product.ProductTypeView;
+import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import com.nv.bookingservice.infrastructure.constants.PaymentStatus;
@@ -63,6 +65,7 @@ public class OrderServiceImpl implements OrderService {
     private final MailService mailService;
     private final PartnerMappingRepository partnerMappingRepository;
     private final TicketSiteRepository ticketSiteRepository;
+    private final ApplicationConfig applicationConfig;
 
     private static final String CUSTOMER_KEY = "customer";
     private static final String SITE_ID = "siteId";
@@ -83,10 +86,12 @@ public class OrderServiceImpl implements OrderService {
                     List<CreateBookingForm.Order> orders = objectMapper.convertValue(orderInfo.get(ORDERS), new TypeReference<>() {});
                     CreateBookingForm.Order order = orders.getFirst();
                     orderView.setOrderName(order.getProductName());
-                    moreInfo.put("thumbnail", order.getThumbnail());
+                    moreInfo.put("productType", order.getProductType());
+                    moreInfo.put("thumbnail", applicationConfig.getCdnUrl() + order.getThumbnail());
                     moreInfo.put("checkInDate", order.getCheckInDate());
                     moreInfo.put("ticketQuantity", orderInfo.get("ticketQuantity"));
-                    moreInfo.put("tickets", orderInfo.get("tickets"));
+                    moreInfo.put("tickets", order.getTickets());
+                    moreInfo.put("surcharges", order.getSurcharges());
                     orderView.setMoreInfo(moreInfo);
                 }
                 orderViews.add(orderView);
