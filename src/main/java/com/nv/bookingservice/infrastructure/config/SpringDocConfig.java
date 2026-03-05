@@ -1,19 +1,22 @@
 package com.nv.bookingservice.infrastructure.config;
 
+import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.info.License;
+import io.swagger.v3.oas.models.security.SecurityRequirement;
+import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.servers.Server;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
- * Created by Huu Sy on 10/4/2024
+ * Created by Huu Sy on 24/12/2025
  *
  * @author : Huu Sy
- * @date : 10/4/2024
- * @project : travel_moment_service
+ * @date : 24/12/2025
+ * @project : booking_service
  */
 @Configuration
 public class SpringDocConfig implements WebMvcConfigurer {
@@ -21,18 +24,16 @@ public class SpringDocConfig implements WebMvcConfigurer {
     public OpenAPI customOpenAPI() {
         return new OpenAPI()
                 .info(getApiInfo())
+                .addSecurityItem(new SecurityRequirement().addList("NVTRAVEL-TOKEN"))
+                .components(new Components()
+                        .addSecuritySchemes("NVTRAVEL-TOKEN",
+                                new SecurityScheme()
+                                        .type(SecurityScheme.Type.APIKEY)
+                                        .in(SecurityScheme.In.HEADER)
+                                        .name("NVTRAVEL-TOKEN")))
                 .addServersItem(new Server()
-                        .url("https://business-dev.sentrip.vn")
-                        .description("Development Api server"))
-                .addServersItem(new Server()
-                        .url("http://st-business.local:32263")
-                        .description("Development Sys server"))
-                .addServersItem(new Server()
-                        .url("https://business-staging.sentrip.vn")
-                        .description("Staging Api server"))
-                .addServersItem(new Server()
-                        .url("http://st-business.local:32743")
-                        .description("Staging Sys server"));
+                        .url("/")
+                        .description("Api server"));
     }
 
     private Info getApiInfo() {
