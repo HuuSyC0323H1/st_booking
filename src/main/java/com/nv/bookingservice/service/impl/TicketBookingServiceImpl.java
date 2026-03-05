@@ -489,6 +489,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                 ticket.setIdClassify(tg.getKey());
                 ticket.setQuantity(tg.getValue().stream().mapToInt(CreateBookingForm.Ticket::getQuantity).sum());
                 ticket.setClassify(tg.getValue().getFirst().getClassify());
+                ticket.setPrice(tg.getValue().getFirst().getPrice());
                 return ticket;
             }).toList();
 
@@ -501,12 +502,13 @@ public class TicketBookingServiceImpl implements TicketBookingService {
             return BookingDetailView.OrderCard.builder()
                     .productId(order.getProductId())
                     .productName(order.getProductName())
-                    .thumbanil(applicationConfig.getCdnUrl() + order.getThumbnail())
+                    .thumbnail(applicationConfig.getCdnUrl() + order.getThumbnail())
                     .orderCode(bookingOrder.getOrderCode())
                     .productPackageId(order.getPackageId())
                     .productPackageName(order.getPackageName())
                     .checkInDate(order.getCheckInDate())
                     .tickets(tickets)
+                    .surcharges(order.getSurcharges())
                     .discountAmount(discountAmount)
                     .totalAmount(bookingOrder.getTotalPrice())
                     .build();
