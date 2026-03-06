@@ -108,18 +108,6 @@ public class OrderServiceImpl implements OrderService {
         if (orderCode == null) throw new NVException(ErrorCode.ORDER_NOT_FOUND);
         OrderView orderView = new OrderView();
         modelMapper.map(bookingOrder, orderView);
-        if (orderView.getOrderType().equals(BookingType.TICKET.getValue())) {
-            Map<String, Object> orderInfo = bookingOrder.getMoreInfo();
-            if (orderInfo != null) {
-                PartnerMapping mapping = partnerMappingRepository
-                        .findByPartnerEntityIdAndLocalEntityType(((Number) orderInfo.get(SITE_ID)).longValue(), "TICKET_SITE");
-
-                Optional.ofNullable(mapping)
-                        .map(PartnerMapping::getLocalEntityId).flatMap(ticketSiteRepository::findById).ifPresent(ticketSite -> orderInfo.put("typeName", ticketSite.getTypeName()));
-
-                orderView.setMoreInfo(orderInfo);
-            }
-        }
         return orderView;
     }
 
