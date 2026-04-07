@@ -2,6 +2,7 @@ package com.nv.bookingservice.repositories;
 
 import com.nv.bookingservice.model.document.PaymentLog;
 import org.springframework.data.mongodb.repository.MongoRepository;
+import org.springframework.data.mongodb.repository.Query;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -13,7 +14,8 @@ import org.springframework.stereotype.Repository;
 public interface PaymentLogRepository extends MongoRepository<PaymentLog, String> {
     PaymentLog findFirstByOrderCodeOrderByCreatedAtDesc(String orderCode);
 
-    PaymentLog findFirstByOrdersContaining(String orderCode);
+    @Query("{ 'orders': ?0 }")
+    PaymentLog findByOrders(String orderCode);
 
     PaymentLog findByOrderCode(String orderCode);
 }
