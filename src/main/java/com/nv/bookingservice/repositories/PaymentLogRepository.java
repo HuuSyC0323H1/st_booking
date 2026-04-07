@@ -13,5 +13,7 @@ import org.springframework.stereotype.Repository;
 public interface PaymentLogRepository extends MongoRepository<PaymentLog, String> {
     PaymentLog findFirstByOrderCodeOrderByCreatedAtDesc(String orderCode);
 
+    PaymentLog findFirstByOrdersContaining(String orderCode);
+
     PaymentLog findByOrderCode(String orderCode);
 }
