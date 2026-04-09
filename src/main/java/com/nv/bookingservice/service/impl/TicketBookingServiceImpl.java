@@ -525,7 +525,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
             ezCloudProxy.cancelBooking(request);
         } else {
             PaymentLog paymentLog = paymentLogRepository.findByOrders(request.getOrderCode());
-            if (paymentLog != null) {
+            if (paymentLog == null || !Objects.equals(paymentLog.getStatus(), PaymentStatus.PENDING.getValue())) {
                 return;
             }
             List<BookingOrder> bookingOrders = bookingOrderRepository.findAllByOrderCodeIn(paymentLog.getOrders());
