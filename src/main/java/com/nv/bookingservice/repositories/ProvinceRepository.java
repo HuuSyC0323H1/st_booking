@@ -18,4 +18,9 @@ public interface ProvinceRepository extends JpaRepository<Province, Long> {
             """, nativeQuery = true)
     List<Province> getListProvinces(@Param("name") String name, Pageable pageable);
 
+    @Query("""
+    SELECT p FROM Province p where p.code = :code
+    """)
+    Province findByCodeRegion(String code);
+
 }

@@ -6,7 +6,11 @@ import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.constants.MailType;
 import com.nv.bookingservice.infrastructure.proxy.UserProxy;
 import com.nv.bookingservice.model.MailTemplate;
+import com.nv.bookingservice.model.Province;
+import com.nv.bookingservice.model.document.Region;
 import com.nv.bookingservice.repositories.MailTemplateRepository;
+import com.nv.bookingservice.repositories.ProvinceRepository;
+import com.nv.bookingservice.repositories.nosql.RegionRepository;
 import com.nv.bookingservice.repositories.product.ProductPackageProgramRepository;
 import com.nv.bookingservice.repositories.product.ProductRepository;
 import com.nv.bookingservice.service.BankService;
@@ -14,6 +18,9 @@ import com.nv.bookingservice.service.CartService;
 import com.nv.bookingservice.service.MailService;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -39,6 +46,10 @@ public class BookingScan {
     private CartService cartService;
     @Resource
     private BankService bankService;
+    @Autowired
+    private RegionRepository regionRepository;
+    @Autowired
+    private ProvinceRepository provinceRepository;
 
     @Scheduled(cron = "${cron.schedule}")
 //    @EventListener(ApplicationReadyEvent.class)
@@ -90,5 +101,18 @@ public class BookingScan {
     @Scheduled(cron = "${sync.bank.schedule}")
     public void syncBank() {
         bankService.sync();
+    }
+
+//    @EventListener(ApplicationReadyEvent.class)
+    public void init() {
+        List<Region> regions = regionRepository.findByDeleteAtIsNullAndLangCodeIsVN();
+        for (Region region : regions) {
+            Province province = provinceRepository.findByCodeRegion(region.getCodeName());
+            if (province == null) continue;
+            log.info("province: {}", province);
+            region.setMappingLocation(province.getId());
+            regionRepository.save(region);
+        }
+        log.info("regions size: {}", regions.size());
     }
 }

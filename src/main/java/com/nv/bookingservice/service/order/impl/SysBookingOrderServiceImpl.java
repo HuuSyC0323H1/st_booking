@@ -1,5 +1,7 @@
 package com.nv.bookingservice.service.order.impl;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nv.bookingservice.api.forms.order.*;
 import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import com.nv.bookingservice.api.view.ResponseObject;
@@ -12,15 +14,19 @@ import com.nv.bookingservice.infrastructure.exception.NVException;
 import com.nv.bookingservice.infrastructure.exception.ResourceNotFound;
 import com.nv.bookingservice.infrastructure.proxy.UserProxy;
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.SendFileTransferProducer;
+import com.nv.bookingservice.model.Province;
 import com.nv.bookingservice.model.document.*;
-import com.nv.bookingservice.repositories.nosql.BookingOrderCustomerRepository;
-import com.nv.bookingservice.repositories.nosql.BookingOrderMerchantRepository;
-import com.nv.bookingservice.repositories.nosql.BookingOrderRepository;
-import com.nv.bookingservice.repositories.nosql.InvoiceRepository;
+import com.nv.bookingservice.model.product.Product;
+import com.nv.bookingservice.model.product.ProductLocation;
+import com.nv.bookingservice.repositories.ProvinceRepository;
+import com.nv.bookingservice.repositories.nosql.*;
+import com.nv.bookingservice.repositories.product.ContentRepository;
+import com.nv.bookingservice.repositories.product.ProductRepository;
 import com.nv.bookingservice.service.order.SysBookingOrderService;
 import com.nv.bookingservice.utils.DateUtils;
 import com.nv.bookingservice.utils.SecurityUtils;
 import com.nv.bookingservice.utils.Utils;
+import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.dhatim.fastexcel.Workbook;
@@ -28,6 +34,7 @@ import org.dhatim.fastexcel.Worksheet;
 import org.modelmapper.ModelMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.*;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -41,7 +48,9 @@ import java.io.IOException;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.*;
+import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Service
 @RequiredArgsConstructor
@@ -66,6 +75,14 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
     private final BookingOrderCustomerRepository bookingOrderCustomerRepository;
 
     private final InvoiceRepository invoiceRepository;
+    @Autowired
+    private ProductRepository productRepository;
+    @Autowired
+    private ContentRepository contentRepository;
+    @Autowired
+    private RegionRepository regionRepository;
+    @Autowired
+    private ProvinceRepository provinceRepository;
 
     public BookingOrder findById(String orderId) throws ResourceNotFound {
         return bookingOrderRepository.findById(orderId).orElseThrow(() -> new ResourceNotFound(Message.NOT_FOUND));
@@ -138,6 +155,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                         bookingOrderPageView.setPeopleOrder(mapBookingOrderView.getPeopleOrder());
                         bookingOrderPageView.setProductType(mapBookingOrderView.getProductType());
                         bookingOrderPageView.setPackageName(mapBookingOrderView.getPackageName());
+                        bookingOrderPageView.setProvinceName(mapBookingOrderView.getProvinceName().getFirst());
                     }
                     return bookingOrderPageView;
                 })
@@ -191,16 +209,137 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         return users;
     }
 
+    @Resource
+    private ObjectMapper objectMapper;
+
     private Map<String, MapBookingOrderView> getMapBookingOrder(List<BookingOrder> data) {
         Map<String, MapBookingOrderView> result = HashMap.newHashMap(data.size());
+        Map<String, List<CreateBookingForm.Order>> longListMap = new HashMap<>();
+
+        List<Long> productIds = extractProductIds(data, longListMap);
+        List<Product> products = productRepository.findByIds(productIds);
+
+        Set<String> locationIds = extractLocationIds(products);
+        List<Content> contents = contentRepository.findAllById(locationIds);
+
+        Set<String> regionIds = extractRegionIds(contents);
+        List<Region> regions = regionRepository.findAllById(regionIds);
+
+        Map<Long, Province> provinceMap = buildProvinceMap(regions);
+
+        Map<String, Content> contentMap = toContentMap(contents);
+        Map<String, Region> regionMap = toRegionMap(regions);
+
+        Map<Long, Province> provinceMaps = buildProductProvinceMap(products, contentMap, regionMap, provinceMap);
+
         for (BookingOrder bookingOrder : data) {
-            MapBookingOrderView view = this.handleBookingOrder(bookingOrder);
+            MapBookingOrderView view = this.handleBookingOrder(bookingOrder, longListMap, provinceMaps);
             result.put(bookingOrder.getOrderCode(), view);
         }
         return result;
     }
 
-    private MapBookingOrderView handleBookingOrder(BookingOrder bookingOrder) {
+    private List<Long> extractProductIds(List<BookingOrder> data, Map<String, List<CreateBookingForm.Order>> longListMap) {
+        Map<String, List<CreateBookingForm.Order>> map = data.stream()
+                .collect(Collectors.toMap(
+                        BookingOrder::getId,
+                        d -> {
+                            Object orders = d.getMoreInfo().get("orders");
+                            if (orders == null) return Collections.emptyList();
+
+                            return objectMapper.convertValue(orders, new TypeReference<>() {});
+                        }
+                ));
+
+        longListMap.putAll(map);
+        return data.stream()
+                .flatMap(d -> {
+                    Object orders = d.getMoreInfo().get("orders");
+                    if (orders == null) return Stream.empty();
+
+                    return objectMapper.convertValue(
+                            orders,
+                            new TypeReference<List<CreateBookingForm.Order>>() {}
+                    ).stream();
+                })
+                .map(CreateBookingForm.Order::getProductId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+    }
+
+    private Set<String> extractLocationIds(List<Product> products) {
+        return products.stream()
+                .filter(p -> p.getLocations() != null)
+                .flatMap(p -> p.getLocations().stream())
+                .filter(l -> Boolean.FALSE.equals(l.getIsPlace()))
+                .map(ProductLocation::getIdLocation)
+                .collect(Collectors.toSet());
+    }
+
+    private Set<String> extractRegionIds(List<Content> contents) {
+        return contents.stream()
+                .filter(c -> c.getRegion() != null)
+                .flatMap(c -> c.getRegion().stream())
+                .collect(Collectors.toSet());
+    }
+    private Map<Long, Province> buildProvinceMap(List<Region> regions) {
+        Set<Long> provinceIds = regions.stream()
+                .map(Region::getMappingLocation)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+
+        List<Province> provinces = provinceRepository.findAllById(provinceIds);
+
+        return provinces.stream()
+                .collect(Collectors.toMap(Province::getId, Function.identity()));
+    }
+
+    private Map<String, Content> toContentMap(List<Content> contents) {
+        return contents.stream()
+                .collect(Collectors.toMap(Content::getId, Function.identity()));
+    }
+
+    private Map<String, Region> toRegionMap(List<Region> regions) {
+        return regions.stream()
+                .collect(Collectors.toMap(Region::getId, Function.identity()));
+    }
+
+    private Map<Long, Province> buildProductProvinceMap(
+            List<Product> products,
+            Map<String, Content> contentMap,
+            Map<String, Region> regionMap,
+            Map<Long, Province> provinceMap
+    ) {
+
+        return products.stream()
+                .collect(Collectors.toMap(
+                        Product::getId,
+                        product -> resolveProvince(product, contentMap, regionMap, provinceMap)
+                ));
+    }
+
+    private Province resolveProvince(Product product, Map<String, Content> contentMap, Map<String, Region> regionMap, Map<Long, Province> provinceMap) {
+        if (product.getLocations() == null) return null;
+
+        for (ProductLocation loc : product.getLocations()) {
+            Content content = contentMap.get(loc.getIdLocation());
+            if (content == null || content.getRegion() == null || Boolean.TRUE.equals(loc.getIsPlace())) continue;
+
+            for (String regionId : content.getRegion()) {
+                Region region = regionMap.get(regionId);
+                if (region == null) continue;
+
+                Long provinceId = region.getMappingLocation();
+                if (provinceId != null) {
+                    return provinceMap.get(provinceId);
+                }
+            }
+        }
+        return null;
+    }
+
+    private MapBookingOrderView handleBookingOrder(BookingOrder bookingOrder, Map<String, List<CreateBookingForm.Order>> longListMap, Map<Long, Province> provinceMaps) {
         MapBookingOrderView view = new MapBookingOrderView();
         Map<String, Object> moreInfo = bookingOrder.getMoreInfo();
         if (moreInfo == null) {
@@ -214,40 +353,34 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
             );
         }
 
-        // orders
-        Object ordersObj = moreInfo.get("orders");
-        if (ordersObj instanceof List<?> ordersRaw && !ordersRaw.isEmpty() && ordersRaw.getFirst() instanceof CreateBookingForm.Order) {
-            List<CreateBookingForm.Order> orders = (List<CreateBookingForm.Order>) ordersRaw;
-            CreateBookingForm.Order first = orders.getFirst();
-            if (first.getProductType() != null) {
-                view.setProductType(first.getProductType().getName());
+        List<CreateBookingForm.Order> orders;
+        if (longListMap == null) {
+            orders = objectMapper.convertValue(moreInfo.get("orders"), new TypeReference<>() {});
+        } else {
+            orders = longListMap.get(bookingOrder.getId());
+        }
+        CreateBookingForm.Order first = orders.getFirst();
+        if (first.getProductType() != null) {
+            view.setProductType(first.getProductType().getName());
+        }
+        List<String> packageNames = new ArrayList<>();
+        for (CreateBookingForm.Order o : orders) {
+            if (o.getPackageName() != null) {
+                packageNames.add(o.getPackageName());
             }
-            List<String> packageNames = new ArrayList<>();
-            for (CreateBookingForm.Order o : orders) {
-                if (o.getPackageName() != null) {
-                    packageNames.add(o.getPackageName());
-                }
+        }
+        view.setPackageName(packageNames);
+
+        if (provinceMaps != null) {
+            Province province = provinceMaps.get(first.getProductId());
+            if (province != null) {
+                List<String> provinceNames = view.getProvinceName() == null || view.getProvinceName().isEmpty() ? new ArrayList<>() : view.getProvinceName();
+                provinceNames.add(province.getName());
+                view.setProvinceName(provinceNames);
             }
-            view.setPackageName(packageNames);
         }
         return view;
     }
-
-//    private Map<String, PaymentLog> getPaymentStatusByOrderCode(List<BookingOrder> data) {
-//        Map<String, PaymentLog> paymentStatusMap = this.getPaymentStatusByOrderCode(data);
-
-//        List<String> orderCodes = data.stream()
-//                .map(BookingOrder::getOrderCode)
-//                .filter(Objects::nonNull)
-//                .toList();
-//        List<PaymentLog> paymentLogs = paymentLogRepository.findByOrderCodeIn(orderCodes);
-//        return paymentLogs.stream()
-//                .collect(Collectors.toMap(
-//                        PaymentLog::getOrderCode,
-//                        Function.identity(),
-//                        (a, b) -> a
-//                ));
-//    }
 
     private void buildElemCriteria(String nameProduct,
                                    Integer productPackageId,
@@ -747,7 +880,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                           boolean isAdminMerchant,
                           boolean isStaffInternal) {
         int col = 0;
-        MapBookingOrderView mapBookingOrderView = this.handleBookingOrder(data);
+        MapBookingOrderView mapBookingOrderView = this.handleBookingOrder(data, null,null);
         sheet.value(row, col++, data.getOrderCode());
         sheet.value(row, col++, mapBookingOrderView.getPeopleOrder());
         sheet.value(row, col++, DateUtils.formatToDdMMYYYY(data.getCreatedAt()));
