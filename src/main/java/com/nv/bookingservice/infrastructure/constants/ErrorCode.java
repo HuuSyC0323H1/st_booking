@@ -33,6 +33,7 @@ public enum ErrorCode implements Serializable {
     CANCEL_UNIT_NOT_EMPTY,
     CANCEL_DURATION_NOT_EMPTY,
     ORDER_NOT_FOUND,
+    ORDER_EXPIRE,
     ONLY_ONE_POINT_ASSIGNED,
 
     PACKAGE_NOT_FOUND,

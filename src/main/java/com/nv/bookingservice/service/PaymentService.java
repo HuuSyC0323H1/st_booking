@@ -2,13 +2,19 @@ package com.nv.bookingservice.service;
 
 import com.nv.bookingservice.api.forms.CreatePaymentForm;
 import com.nv.bookingservice.api.forms.ticket.CreatePayment;
+import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import com.nv.bookingservice.infrastructure.constants.PaymentStatus;
+import com.nv.bookingservice.infrastructure.exception.NVException;
 import com.nv.bookingservice.infrastructure.proxy.PaymentProxy;
+import com.nv.bookingservice.model.document.BookingOrder;
 import com.nv.bookingservice.model.document.PaymentLog;
 import com.nv.bookingservice.repositories.PaymentLogRepository;
+import com.nv.bookingservice.repositories.nosql.BookingOrderRepository;
 import jakarta.annotation.Resource;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -18,6 +24,8 @@ public class PaymentService {
     private PaymentLogRepository paymentLogRepository;
     @Resource
     private PaymentProxy paymentProxy;
+    @Autowired
+    private BookingOrderRepository bookingOrderRepository;
 
     public <T extends CreatePayment> String createPaymentInfo(T form, String orderCode, Long userId,
                                                               String username, Boolean isRegenerate) {
@@ -48,6 +56,11 @@ public class PaymentService {
             paymentLog.setTotalPrice(form.getPaymentAmount());
             paymentLog.setOrders(List.of(orderCode));
             paymentLogRepository.save(paymentLog);
+        } else {
+            BookingOrder bookingOrder = bookingOrderRepository.findByOrderCode(orderCode);
+            if (bookingOrder != null && bookingOrder.getCreatedAt().plusMinutes(30).isAfter(LocalDateTime.now())) {
+                throw new NVException(ErrorCode.ORDER_EXPIRE);
+            }
         }
 
         return paymentProxy.createPayment(createPaymentForm);
