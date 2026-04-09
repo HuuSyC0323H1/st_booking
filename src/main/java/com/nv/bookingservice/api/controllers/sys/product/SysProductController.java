@@ -150,4 +150,5 @@ public class SysProductController {
     public ResponseObject getDetailInfoProduct(@RequestParam Long id) {
         return new ResponseObject(productService.getDetailInfoProduct(id));
     }
+
 }

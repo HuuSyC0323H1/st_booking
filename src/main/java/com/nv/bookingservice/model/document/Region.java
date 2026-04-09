@@ -50,4 +50,7 @@ public class Region {
     @Field("thumbnails")
     public List<String> thumbnails;
 
+    @Field("mapping_location")
+    private Long mappingLocation;
+
 }
