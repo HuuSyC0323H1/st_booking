@@ -18,6 +18,7 @@ import java.util.List;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class CheckoutCartForm implements CreatePayment {
     private CreateBookingForm.Customer customer;
+    private List<CreateBookingForm.Ticket> ticket;
     private Boolean requestInvoice;
     private CreateBookingForm.Invoice invoice;
     private Double totalAmount;

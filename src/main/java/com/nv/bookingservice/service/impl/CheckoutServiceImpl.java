@@ -98,6 +98,7 @@ public class CheckoutServiceImpl implements CheckoutService {
                 Map<String, Object> data = item.getMoreInfo();
                 bookingForm.setCheckInDate(data.get("checkInDate").toString());
                 CreateBookingForm.Order order = mapper.convertValue(data.get("orders"), CreateBookingForm.Order.class);
+                order.setTickets(form.getTicket());
                 bookingForm.setOrders(Collections.singletonList(order));
 
                 DeleteCartTicketItemForm deleteCartTicketItemForm = new DeleteCartTicketItemForm();
