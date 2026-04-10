@@ -6,6 +6,7 @@ import com.nv.bookingservice.api.view.order.BookingOrderMerchantPageView;
 import com.nv.bookingservice.api.view.order.BookingOrderMerchantView;
 import com.nv.bookingservice.infrastructure.exception.ResourceNotFound;
 import com.nv.bookingservice.service.order.SysBookingOrderMerchantService;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -25,17 +26,17 @@ public class SysBookingOrderMerchantController {
 
     @GetMapping("/search")
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$BookingOrderMerchantManagement).PAGE_PAYMENT_MERCHANT)")
-    public ResponseObject searchBookingOrderMerchant(@RequestParam(required = false) String code,
-                                                     @RequestParam(required = false) String transactionCode,
-                                                     @RequestParam(required = false) String updatedAt,
-                                                     @RequestParam(required = false) Integer status,
+    public ResponseObject searchBookingOrderMerchant(@Parameter(description = "Mã ?") @RequestParam(required = false) String code,
+                                                     @Parameter(description = "Mã giao dịch") @RequestParam(required = false) String transactionCode,
+                                                     @Parameter(description = "Ngày cập nhật", example = "10-03-2026") @RequestParam(required = false) String updatedAt,
+                                                     @Parameter(description = "Trạng thái đơn hàng", example = "1") @RequestParam(required = false) Integer status,
                                                      Pageable pageable) {
         Page<BookingOrderMerchantPageView> page = sysBookingOrderMerchantService.searchBookingOrderMerchant(code, transactionCode, updatedAt, status, pageable);
         return new ResponseObject(page);
     }
 
     @GetMapping("/{id}")
-    public ResponseObject detailBookingOrderMerchant(@PathVariable String id) throws ResourceNotFound {
+    public ResponseObject detailBookingOrderMerchant(@Parameter(description = "Id của đơn hàng", example = "G1SDXdsqw64") @PathVariable String id) throws ResourceNotFound {
         BookingOrderMerchantView response = sysBookingOrderMerchantService.detailBookingOrderMerchant(id);
         return new ResponseObject(response);
     }
