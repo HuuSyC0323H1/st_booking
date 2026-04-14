@@ -271,7 +271,7 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     public void updatePaymentStatus(String orderCode, String transactionCode, String payDate, Integer status, Long amount, String paymentGateway) {
-        LocalDateTime paymentDate = null;
+        LocalDateTime paymentDate;
         PaymentLog paymentLog = paymentLogRepository.findFirstByOrderCodeOrderByCreatedAtDesc(orderCode);
         if (paymentLog == null) return;
 
@@ -286,6 +286,8 @@ public class OrderServiceImpl implements OrderService {
             }
             paymentDate = LocalDateTime.parse(payDate, formatter);
             paymentLog.setPaymentDate(paymentDate);
+        } else {
+            paymentDate = null;
         }
         paymentLog.setStatus(status);
         paymentLog.setTransactionNo(transactionCode);
