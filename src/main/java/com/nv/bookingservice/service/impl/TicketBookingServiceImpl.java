@@ -289,7 +289,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                     message = message.formatted(objectPrice.getObjectName()).toLowerCase(Locale.ROOT);
                     throw new NVException(message, true);
                 }
-                if (ticket.getQuantity() - objectPrice.getQuantity() < 0) {
+                if (objectPrice.getQuantity() - ticket.getQuantity() < 0) {
                     message = messageTemplateRepository.findByCodeAndLanguage(ErrorCode.QUANTITY_TICKET_NOT_ENOUGH.toString(), langCode)
                             .map(MessageTemplate::getMessage)
                             .orElse(ErrorCode.SYSTEM_BUSY.toString());
@@ -302,7 +302,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
             List<Map<String, Object>> data = new ArrayList<>();
             for (CreateBookingForm.Ticket ticket : orderBook.getTickets()) {
                 ObjectPriceDto objectPrice = objectPriceMap.getOrDefault(ticket.getIdClassify(), null);
-                if (objectPrice == null || objectPrice.getQuantity() <= 0 || ticket.getQuantity() - objectPrice.getQuantity() < 0) {
+                if (objectPrice == null || objectPrice.getQuantity() <= 0 || objectPrice.getQuantity() - ticket.getQuantity() < 0) {
                     checkLimitQuantityTicket = true;
                     continue;
                 }
@@ -559,7 +559,10 @@ public class TicketBookingServiceImpl implements TicketBookingService {
 
     @Override
     public void confirmPayment(BookingOrder order, String transactionCode, String payDate, Integer status, LocalDateTime paymentDate) {
-        if (order != null && Objects.equals(status, PaymentStatus.SUCCESS.getValue())) {
+        if (order == null) {
+            return;
+        }
+        if (Objects.equals(status, PaymentStatus.SUCCESS.getValue())) {
             order.setPaymentDate(paymentDate);
             order.setPaymentStatus(PaymentStatus.SUCCESS.getValue());
             order.setPaymentTransactionNo(transactionCode);
@@ -587,6 +590,9 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                 List<CreateBookingForm.Order> orderBook = objectMapper.convertValue(order.getMoreInfo().get(ORDERS), new TypeReference<>() {});
                 checkAvailableQuantityOrder(order, orderBook.getFirst(), "vi", false);
             }
+        } else {
+            order.setPaymentStatus(PaymentStatus.FAILED.getValue());
+            bookingOrderRepository.save(order);
         }
     }
 
