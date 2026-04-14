@@ -560,10 +560,11 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     }
 
     @Override
-    public void confirmPayment(BookingOrder order, String transactionCode, String payDate, Integer status, LocalDateTime paymentDate) {
+    public void confirmPayment(BookingOrder order, String orderId, String transactionCode, String payDate, Integer status, LocalDateTime paymentDate) {
         if (order == null) {
             return;
         }
+        order.setBookingOrder(orderId);
         if (Objects.equals(status, PaymentStatus.SUCCESS.getValue())) {
             order.setPaymentDate(paymentDate);
             order.setPaymentStatus(PaymentStatus.SUCCESS.getValue());
@@ -1006,7 +1007,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
 
         String paymentDeadLine = bookingOrder.getCreatedAt().plusMinutes(30).format(formatter2);
         mailInfo.setPaymentDeadline(paymentDeadLine);
-        mailInfo.setPaymentTime(paymentLog.getUpdatedAt() != null ? paymentLog.getUpdatedAt().format(formatter) : "");
+        mailInfo.setPaymentTime(paymentLog.getPaymentDate() != null ? paymentLog.getPaymentDate().format(formatter) : "");
         mailInfo.setBookingOrder(bookingOrder.getBookingOrder());
 
         List<BookingTicketMailInfo.ItemOrder> itemOrders = new ArrayList<>();
