@@ -312,7 +312,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                 dataMap.put("objectId", ticket.getIdClassify());
                 data.add(dataMap);
             }
-            MailTemplate mailTemplate= null;
+            MailTemplate mailTemplate;
             if (Boolean.TRUE.equals(checkLimitQuantityTicket)) {
                 mailTemplate = mailTemplateRepository.findByCode("ADMIN_CANCEL");
                 order.setOrderStatus(BookingOrderStatus.CANCELED.getValue());
