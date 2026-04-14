@@ -33,7 +33,7 @@ public interface TicketBookingService {
 
     void cancelBooking(CancelBookingRequest request);
 
-    void confirmPayment(BookingOrder order, String transactionNo, String payDate, Integer status, LocalDateTime paymentDate);
+    void confirmPayment(BookingOrder order, String orderId, String transactionNo, String payDate, Integer status, LocalDateTime paymentDate);
 
     void handleResult(HandleResultRequest request);
 

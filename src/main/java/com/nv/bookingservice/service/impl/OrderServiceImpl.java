@@ -6,7 +6,6 @@ import com.nv.bookingservice.api.forms.CreatePaymentForm;
 import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import com.nv.bookingservice.api.view.OrderView;
 import com.nv.bookingservice.api.view.PaymentInfoView;
-import com.nv.bookingservice.api.view.product.ProductTypeView;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
@@ -17,7 +16,6 @@ import com.nv.bookingservice.infrastructure.object.JwtUser;
 import com.nv.bookingservice.infrastructure.proxy.EzCloudProxy;
 import com.nv.bookingservice.infrastructure.proxy.PaymentProxy;
 import com.nv.bookingservice.infrastructure.vntrip.constants.BookingType;
-import com.nv.bookingservice.model.PartnerMapping;
 import com.nv.bookingservice.model.document.BookingOrder;
 import com.nv.bookingservice.model.document.PaymentLog;
 import com.nv.bookingservice.repositories.PartnerMappingRepository;
@@ -34,6 +32,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.modelmapper.ModelMapper;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -270,7 +270,7 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
-    public void updatePaymentStatus(String orderCode, String transactionCode, String payDate, Integer status, Long amount, String paymentGateway) {
+    public void updatePaymentStatus(String orderCode, String orderId, String transactionCode, String payDate, Integer status, Long amount, String paymentGateway) {
         LocalDateTime paymentDate;
         PaymentLog paymentLog = paymentLogRepository.findFirstByOrderCodeOrderByCreatedAtDesc(orderCode);
         if (paymentLog == null) return;
@@ -280,7 +280,7 @@ public class OrderServiceImpl implements OrderService {
         if (payDate != null) {
             DateTimeFormatter formatter;
             if ("VITAPAY".equals(paymentGateway)) {
-                formatter = DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm:ss");
+                formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS");
             } else {
                 formatter = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
             }
@@ -294,7 +294,7 @@ public class OrderServiceImpl implements OrderService {
 
         List<BookingOrder> orders = bookingOrderRepository.findAllByOrderCodeIn(paymentLog.getOrders());
         if (!CollectionUtils.isEmpty(orders)) {
-            orders.forEach(order -> ticketBookingService.confirmPayment(order,
+            orders.forEach(order -> ticketBookingService.confirmPayment(order, orderId,
                     transactionCode, payDate, status, paymentDate));
         }
         paymentLogRepository.save(paymentLog);
