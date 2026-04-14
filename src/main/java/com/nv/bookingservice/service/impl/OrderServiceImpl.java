@@ -32,8 +32,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.modelmapper.ModelMapper;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -279,11 +277,12 @@ public class OrderServiceImpl implements OrderService {
 
         if (payDate != null) {
             DateTimeFormatter formatter;
-            if ("VITAPAY".equals(paymentGateway)) {
+            if ("VITAPAY".equalsIgnoreCase(paymentGateway)) {
                 formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS");
             } else {
                 formatter = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
             }
+            log.info("Parse error: gateway={}, payDate={}", paymentGateway, payDate);
             paymentDate = LocalDateTime.parse(payDate, formatter);
             paymentLog.setPaymentDate(paymentDate);
         } else {
