@@ -14,6 +14,7 @@ import com.nv.bookingservice.infrastructure.ezcloud.payload.request.HandleResult
 import com.nv.bookingservice.model.document.BookingOrder;
 import jakarta.servlet.http.HttpServletRequest;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -32,7 +33,7 @@ public interface TicketBookingService {
 
     void cancelBooking(CancelBookingRequest request);
 
-    void confirmPayment(BookingOrder order, String transactionNo, String payDate, Integer status);
+    void confirmPayment(BookingOrder order, String transactionNo, String payDate, Integer status, LocalDateTime paymentDate);
 
     void handleResult(HandleResultRequest request);
 

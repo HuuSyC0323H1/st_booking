@@ -558,10 +558,9 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     }
 
     @Override
-    public void confirmPayment(BookingOrder order, String transactionCode, String payDate, Integer status) {
+    public void confirmPayment(BookingOrder order, String transactionCode, String payDate, Integer status, LocalDateTime paymentDate) {
         if (order != null && Objects.equals(status, PaymentStatus.SUCCESS.getValue())) {
-            LocalDateTime dateTime = LocalDateTime.parse(payDate, formatter3);
-            order.setPaymentDate(dateTime);
+            order.setPaymentDate(paymentDate);
             order.setPaymentTransactionNo(transactionCode);
 
             if (order.getOrderType().equals(BookingType.TICKET.getValue())) {
@@ -761,7 +760,8 @@ public class TicketBookingServiceImpl implements TicketBookingService {
 
                     return Objects.equals(order.getProductId(), req.getProductId())
                             && Objects.equals(order.getPackageId(), req.getPackageId())
-                            && Objects.equals(order.getCheckInDate(), req.getCheckInDate());
+                            && Objects.equals(order.getCheckInDate(), req.getCheckInDate())
+                            && Objects.equals(order.getHour(), req.getHour());
                 })
                 .findFirst()
                 .orElse(null);

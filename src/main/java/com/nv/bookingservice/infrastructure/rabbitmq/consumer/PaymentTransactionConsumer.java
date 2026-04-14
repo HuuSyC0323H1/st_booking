@@ -16,7 +16,12 @@ public class PaymentTransactionConsumer {
     @RabbitListener(queues = "${nvsys.handler.payment.transaction.queue}")
     public void message(PaymentTransactionMessage message) {
         log.info(message.toString());
-        orderService.updatePaymentStatus(message.getOrderCode(), message.getTransactionNo(), message.getPaymentDate(),
-                message.getPaymentStatus(), message.getAmount());
+        try {
+            orderService.updatePaymentStatus(message.getOrderCode(), message.getTransactionNo(), message.getPaymentDate(),
+                    message.getPaymentStatus(), message.getAmount(), message.getPaymentGateway());
+        } catch (Exception e) {
+            e.printStackTrace();
+            log.error(e.getMessage());
+        }
     }
 }
