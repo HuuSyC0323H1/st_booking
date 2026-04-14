@@ -561,6 +561,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     public void confirmPayment(BookingOrder order, String transactionCode, String payDate, Integer status, LocalDateTime paymentDate) {
         if (order != null && Objects.equals(status, PaymentStatus.SUCCESS.getValue())) {
             order.setPaymentDate(paymentDate);
+            order.setPaymentStatus(PaymentStatus.SUCCESS.getValue());
             order.setPaymentTransactionNo(transactionCode);
 
             if (order.getOrderType().equals(BookingType.TICKET.getValue())) {
