@@ -270,16 +270,21 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
-    public void updatePaymentStatus(String orderCode, String transactionCode, String payDate, Integer status, Long amount) {
+    public void updatePaymentStatus(String orderCode, String transactionCode, String payDate, Integer status, Long amount, String paymentGateway) {
+        LocalDateTime paymentDate = null;
         PaymentLog paymentLog = paymentLogRepository.findFirstByOrderCodeOrderByCreatedAtDesc(orderCode);
         if (paymentLog == null) return;
 
         if (!Objects.equals(amount, paymentLog.getTotalPrice().longValue())) return;
 
         if (payDate != null) {
-            DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
-
-            LocalDateTime paymentDate = LocalDateTime.parse(payDate, formatter);
+            DateTimeFormatter formatter;
+            if ("VITAPAY".equals(paymentGateway)) {
+                formatter = DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm:ss");
+            } else {
+                formatter = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
+            }
+            paymentDate = LocalDateTime.parse(payDate, formatter);
             paymentLog.setPaymentDate(paymentDate);
         }
         paymentLog.setStatus(status);
@@ -288,7 +293,7 @@ public class OrderServiceImpl implements OrderService {
         List<BookingOrder> orders = bookingOrderRepository.findAllByOrderCodeIn(paymentLog.getOrders());
         if (!CollectionUtils.isEmpty(orders)) {
             orders.forEach(order -> ticketBookingService.confirmPayment(order,
-                    transactionCode, payDate, status));
+                    transactionCode, payDate, status, paymentDate));
         }
         paymentLogRepository.save(paymentLog);
     }

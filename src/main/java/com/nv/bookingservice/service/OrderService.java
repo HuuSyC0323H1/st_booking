@@ -27,5 +27,5 @@ public interface OrderService {
 
     String cancelOrder(String orderCode, String reason, String langCode);
 
-    void updatePaymentStatus(String orderCode, String transactionCode, String payDate, Integer status, Long amount);
+    void updatePaymentStatus(String orderCode, String transactionCode, String payDate, Integer status, Long amount, String paymentGateway);
 }
