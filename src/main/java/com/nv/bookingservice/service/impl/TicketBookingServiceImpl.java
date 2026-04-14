@@ -312,11 +312,10 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                 dataMap.put("objectId", ticket.getIdClassify());
                 data.add(dataMap);
             }
+            MailTemplate mailTemplate= null;
             if (Boolean.TRUE.equals(checkLimitQuantityTicket)) {
-                MailTemplate mailTemplate = mailTemplateRepository.findByCode("ADMIN_CANCEL");
+                mailTemplate = mailTemplateRepository.findByCode("ADMIN_CANCEL");
                 order.setOrderStatus(BookingOrderStatus.CANCELED.getValue());
-                mailService.sendMailPaymentOrder(mailTemplate, buildEmailProduct(order,
-                        objectMapper.convertValue(order.getMoreInfo().get(ORDERS), new TypeReference<>() {}), false));
                 notificationService.sendExternalNotification(NotificationForm.builder()
                         .type(Constant.NotificationTypeSystem.CLIENT)
                         .code(Constant.NotificationCode.SENTRIP_USER_CANCELED)
@@ -334,6 +333,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                 }
                 String className = this.getClass().getSimpleName();
                 String methodName = Thread.currentThread().getStackTrace()[1].getMethodName();
+                mailTemplate = mailTemplateRepository.findByCode("PAYMENT_SUCCESS");
                 notificationService.sendExternalNotification(NotificationForm.builder()
                         .type(Constant.NotificationTypeSystem.CLIENT)
                         .code(Constant.NotificationCode.USER_PAYMENT_ORDER_SUCCESS)
@@ -344,6 +344,8 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                 findUserToolNotificationRecipient(List.of(order), order.getOrderCode(), className, methodName, false,
                         Constant.NotificationCode.ADMIN_ORDER_MERCHANT_CONFIRM, Constant.NotificationCode.MERCHANT_ORDER_CONFIRM_REQUEST);
             }
+            mailService.sendMailPaymentOrder(mailTemplate, buildEmailProduct(order,
+                    objectMapper.convertValue(order.getMoreInfo().get(ORDERS), new TypeReference<>() {}), false));
         }
     }
 

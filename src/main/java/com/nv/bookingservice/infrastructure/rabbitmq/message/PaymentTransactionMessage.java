@@ -4,9 +4,6 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.math.BigDecimal;
-import java.time.LocalDateTime;
-
 @SuppressWarnings("java:S1068")
 @Data
 @AllArgsConstructor
@@ -36,14 +33,14 @@ public class PaymentTransactionMessage {
 
     private String paymentGateway;
 
-    private String paymentDate;
+    private String payDate;
 
     private String transactionNo;
 
     public PaymentTransactionMessage(String ord123456, String trans789, String now, Integer status, Long amount) {
         this.orderCode = ord123456;
         this.transactionNo = trans789;
-        this.paymentDate = now;
+        this.payDate = now;
         this.paymentStatus = status;
         this.amount = amount;
     }
