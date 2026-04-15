@@ -9,4 +9,6 @@ public interface InvoiceRepository extends MongoRepository<Invoice,String> {
     Page<Invoice> findByInvoiceStatus(Integer invoiceStatus, Pageable pageable);
 
     boolean existsByOutputInvoiceNumber(String number);
+
+    Invoice findByOrderCode(String orderCode);
 }

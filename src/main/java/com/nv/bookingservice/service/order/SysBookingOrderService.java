@@ -33,6 +33,8 @@ public interface SysBookingOrderService {
                                                   Double minPrice,
                                                   Double maxPrice,
                                                   String nameMerchant,
+                                                  String nameStaff,
+                                                  Boolean isRequestPayment,
                                                   Pageable pageable);
 
     BookingOrderView detailBookingOrder(String orderId) throws ResourceNotFound;
