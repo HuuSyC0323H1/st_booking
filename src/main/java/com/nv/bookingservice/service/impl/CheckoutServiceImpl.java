@@ -26,6 +26,7 @@ import org.springframework.util.CollectionUtils;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * @author Tieppv
@@ -62,59 +63,17 @@ public class CheckoutServiceImpl implements CheckoutService {
         double totalAmount = 0.0;
         List<DeleteCartTicketItemForm> ticketItemsDelete = new ArrayList<>();
 
-        for (Cart.Item item : form.getItems()) {
+        Map<Key, List<Cart.Item>> result = findItemsDifferentPackageSameSlot(form.getItems());
+        for (Map.Entry<Key, List<Cart.Item>> entry : result.entrySet()) {
             CreateBookingForm bookingForm = new CreateBookingForm();
-            if (item.getType().equals(BookingType.TICKET.getValue())) {
-                bookingForm.setType(BookingType.TICKET.getValue());
-                Map<String, Object> data = item.getMoreInfo();
-
-                bookingForm.setBookingName(data.get("siteName").toString());
-                bookingForm.setCheckInDate(data.get("checkInDate").toString());
-                bookingForm.setSiteId(Integer.parseInt(data.get("siteId").toString()));
-
-                List<CreateBookingForm.Ticket> tickets = mapper.convertValue(
-                        data.get("tickets"),
-                        new TypeReference<>() {
-                        }
-                );
-                bookingForm.setTickets(tickets);
-                for (CreateBookingForm.Ticket ticket : tickets) {
-                    DeleteCartTicketItemForm deleteCartTicketItemForm = new DeleteCartTicketItemForm();
-                    deleteCartTicketItemForm.setServiceGroupId(ticket.getServiceGroupId());
-                    deleteCartTicketItemForm.setItemId(item.getItemId());
-                    ticketItemsDelete.add(deleteCartTicketItemForm);
-                }
-                if (!CollectionUtils.isEmpty(item.getCoupons())) {
-                    List<CreateBookingForm.Coupon> couponList = item.getCoupons().stream()
-                            .map(coupon -> modelMapper.map(coupon, CreateBookingForm.Coupon.class))
-                            .toList();
-                    bookingForm.setCoupons(couponList);
-                }
-                totalAmount += item.getPrice();
-                bookingForm.setTotalAmount(item.getPrice());
-                bookingForm.setPaymentAmount(item.getPrice());
+            List<CreateBookingForm.Order> orders = new ArrayList<>();
+            List<CreateBookingForm.Coupon> coupons = new ArrayList<>();
+            for (Cart.Item item : entry.getValue()) {
+                totalAmount += processOrderInForm(item, bookingForm, form, orders, coupons, ticketItemsDelete);
             }
-            if (BookingType.PRODUCT.getValue().equals(item.getType())) {
-                Map<String, Object> data = item.getMoreInfo();
-                bookingForm.setCheckInDate(data.get("checkInDate").toString());
-                CreateBookingForm.Order order = mapper.convertValue(data.get("orders"), CreateBookingForm.Order.class);
-                order.setTickets(form.getTicket());
-                bookingForm.setOrders(Collections.singletonList(order));
-
-                DeleteCartTicketItemForm deleteCartTicketItemForm = new DeleteCartTicketItemForm();
-                deleteCartTicketItemForm.setItemId(item.getItemId());
-                ticketItemsDelete.add(deleteCartTicketItemForm);
-
-                if (!CollectionUtils.isEmpty(item.getCoupons())) {
-                    List<CreateBookingForm.Coupon> couponList = item.getCoupons().stream()
-                            .map(coupon -> modelMapper.map(coupon, CreateBookingForm.Coupon.class))
-                            .toList();
-                    bookingForm.setCoupons(couponList);
-                }
-                totalAmount = order.getTickets().stream()
-                        .mapToDouble(t -> t.getPrice() * t.getQuantity())
-                        .sum();
-            }
+            bookingForm.setOrders(orders);
+            bookingForm.setCoupons(coupons);
+            bookingForm.setCheckInDate(entry.getKey().checkInDate);
             bookingForm.setCustomer(form.getCustomer());
             bookingForm.setInvoice(form.getInvoice());
             bookingForm.setRequestInvoice(form.getRequestInvoice());
@@ -146,5 +105,115 @@ public class CheckoutServiceImpl implements CheckoutService {
         cartService.deleteTicketItem(ticketItemsDelete);
 
         return paymentCartView;
+    }
+
+    private double processOrderInForm(Cart.Item item, CreateBookingForm bookingForm, CheckoutCartForm form, List<CreateBookingForm.Order> orders, List<CreateBookingForm.Coupon> coupons,
+                                       List<DeleteCartTicketItemForm> ticketItemsDelete) {
+        double totalAmount = 0.0;
+        if (item.getType().equals(BookingType.TICKET.getValue())) {
+            bookingForm.setType(BookingType.TICKET.getValue());
+            Map<String, Object> data = item.getMoreInfo();
+
+            bookingForm.setBookingName(data.get("siteName").toString());
+            bookingForm.setCheckInDate(data.get("checkInDate").toString());
+            bookingForm.setSiteId(Integer.parseInt(data.get("siteId").toString()));
+
+            List<CreateBookingForm.Ticket> tickets = mapper.convertValue(
+                    data.get("tickets"),
+                    new TypeReference<>() {
+                    }
+            );
+            bookingForm.setTickets(tickets);
+            for (CreateBookingForm.Ticket ticket : tickets) {
+                DeleteCartTicketItemForm deleteCartTicketItemForm = new DeleteCartTicketItemForm();
+                deleteCartTicketItemForm.setServiceGroupId(ticket.getServiceGroupId());
+                deleteCartTicketItemForm.setItemId(item.getItemId());
+                ticketItemsDelete.add(deleteCartTicketItemForm);
+            }
+            if (!CollectionUtils.isEmpty(item.getCoupons())) {
+                List<CreateBookingForm.Coupon> couponList = item.getCoupons().stream()
+                        .map(coupon -> modelMapper.map(coupon, CreateBookingForm.Coupon.class))
+                        .toList();
+                bookingForm.setCoupons(couponList);
+            }
+            totalAmount += item.getPrice();
+            bookingForm.setTotalAmount(item.getPrice());
+            bookingForm.setPaymentAmount(item.getPrice());
+        }
+        if (BookingType.PRODUCT.getValue().equals(item.getType())) {
+            Map<String, Object> data = item.getMoreInfo();
+
+            CreateBookingForm.Order order = mapper.convertValue(data.get("orders"), CreateBookingForm.Order.class);
+            order.setTickets(form.getTicket());
+            order.setNote(item.getNote());
+            orders.add(order);
+
+            DeleteCartTicketItemForm deleteCartTicketItemForm = new DeleteCartTicketItemForm();
+            deleteCartTicketItemForm.setItemId(item.getItemId());
+            ticketItemsDelete.add(deleteCartTicketItemForm);
+
+            if (!CollectionUtils.isEmpty(item.getCoupons())) {
+                List<CreateBookingForm.Coupon> couponList = item.getCoupons().stream()
+                        .map(coupon -> modelMapper.map(coupon, CreateBookingForm.Coupon.class))
+                        .toList();
+                coupons.addAll(couponList);
+            }
+            totalAmount = order.getTickets().stream()
+                    .mapToDouble(t -> t.getPrice() * t.getQuantity())
+                    .sum();
+        }
+        return totalAmount;
+    }
+
+    public Map<Key, List<Cart.Item>> findItemsDifferentPackageSameSlot(List<Cart.Item> items) {
+
+        return items.stream()
+                .map(item -> new AbstractMap.SimpleEntry<>(buildKey(item), item))
+                .filter(entry -> entry.getKey() != null)
+                .collect(Collectors.groupingBy(
+                        Map.Entry::getKey,
+                        Collectors.mapping(Map.Entry::getValue, Collectors.toList())
+                ));
+    }
+
+    private Key buildKey(Cart.Item item) {
+        Map<String, Object> data = item.getMoreInfo();
+        if (data == null) return null;
+        CreateBookingForm.Order order = modelMapper.map(data.get("orders"), CreateBookingForm.Order.class);
+        Long productId = order.getProductId();
+        String checkInDate = order.getCheckInDate();
+        String hour = order.getHour();
+
+        if (productId == null || checkInDate == null || hour == null) {
+            return null;
+        }
+
+        return new Key(productId, checkInDate, hour);
+    }
+
+    static class Key {
+        private final Long productId;
+        private final String checkInDate;
+        private final String hour;
+
+        public Key(Long productId, String checkInDate, String hour) {
+            this.productId = productId;
+            this.checkInDate = checkInDate;
+            this.hour = hour;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof Key key)) return false;
+            return Objects.equals(productId, key.productId)
+                    && Objects.equals(checkInDate, key.checkInDate)
+                    && Objects.equals(hour, key.hour);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(productId, checkInDate, hour);
+        }
     }
 }
