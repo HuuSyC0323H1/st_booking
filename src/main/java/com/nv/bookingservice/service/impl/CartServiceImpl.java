@@ -500,8 +500,8 @@ public class CartServiceImpl implements CartService {
             Long userId = getCurrentUserId();
             Cart cart = cartRepository.findByUserId(userId);
             if (cart == null || cart.getItems().isEmpty()) {
-                Page<Product> randomTrendProducts = productRepository.findRandomTrendProducts(pageable);
-                return randomTrendProducts.map(productServiceImpl::mapToProductCardView);
+                    Page<Product> randomTrendProducts = productRepository.findRandomTrendProducts(pageable);
+                    return randomTrendProducts.map(productServiceImpl::mapToProductCardView);
             }
 
             List<Long> productIds = cart.getItems().stream().map(item -> {
@@ -576,6 +576,10 @@ public class CartServiceImpl implements CartService {
                 return Page.empty(pageable);
             }
             Page<Product> productPage = productRepository.findByLocationId(locationIds, productTypeCodes, productIds, pageable);
+            if (productPage.isEmpty()){
+                Page<Product> randomTrendProducts = productRepository.findRandomTrendProducts(pageable);
+                return randomTrendProducts.map(productServiceImpl::mapToProductCardView);
+            }
             return productPage.map(productServiceImpl::mapToProductCardView);
         } catch (Exception e) {
             log.error(e.getMessage());
