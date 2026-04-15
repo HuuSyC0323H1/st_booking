@@ -42,4 +42,8 @@ public class BookingOrderFilterForm {
     private Double maxPrice;
 
     private String nameMerchant;
+
+    private String nameStaff;
+
+    private Boolean isRequestPayment;
 }

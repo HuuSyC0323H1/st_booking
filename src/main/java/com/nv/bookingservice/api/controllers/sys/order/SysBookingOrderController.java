@@ -44,17 +44,19 @@ public class SysBookingOrderController {
                                              @Parameter(description = "Trạng thái đơn hàng", example = "[1,2,3,4,5,6]") @RequestParam(required = false) List<String> orderStatus,
                                              @Parameter(description = "Tên dịch vụ", example = "Vé khu vui chơi Vim") @RequestParam(required = false) String nameProduct,
                                              @Parameter(description = "Id của gói dịch vụ", example = "1") @RequestParam(required = false) Integer productPackageId,
-                                             @Parameter(description = "") @RequestParam(required = false) String peopleOrder,
+                                             @Parameter(description = "Người đặt hàng", example = "Hữu Sỹ") @RequestParam(required = false) String peopleOrder,
                                              @Parameter(description = "Số điện thoại tìm kiếm", example = "0357430578") @RequestParam(required = false) String phone,
                                              @Parameter(description = "Email tìm kiếm", example = "1") @RequestParam(required = false) String email,
                                              @Parameter(description = "Id của loại dịch vụ tìm kiếm", example = "[1,2,3]") @RequestParam(required = false) List<Integer> productType,
-                                             @Parameter(description = "") @RequestParam(required = false) String channel,
+                                             @Parameter(description = "Nguồn", example = "APP") @RequestParam(required = false) String channel,
                                              @Parameter(description = "Trạng thái thanh toán", example = "[1,2,3,4]") @RequestParam(required = false) List<Integer> paymentStatus,
                                              @Parameter(description = "Giá tối thiểu của đơn hàng tìm kiếm", example = "0") @RequestParam(required = false) Double minPrice,
                                              @Parameter(description = "Giá tối đa của đơn hàng tìm kiếm", example = "100000") @RequestParam(required = false) Double maxPrice,
-                                             @Parameter(description = "Tên nhà bán", example = "HuuSy") @RequestParam(required = false) String nameMerchant,
+                                             @Parameter(description = "Nhà cung cấp", example = "ad0e9556-a840-46bb-9d49-b5d8a29129f4") @RequestParam(required = false) String nameMerchant,
+                                             @Parameter(description = "Nhân viên xử lý", example = "32cba4c6-9f9e-4b3e-b77d-1a2b3813b4ed") @RequestParam(required = false) String nameStaff,
+                                             @Parameter(description = "Lấy danh sách đơn hàng tour để yêu cầu thanh toán", example = "true | false") @RequestParam(defaultValue = "false") Boolean isRequestPayment,
                                              Pageable pageable) {
-        Page<BookingOrderPageView> page = sysBookingOrderService.searchBookingOrder(code, provinceId, startDate, endDate, orderStatus, nameProduct, productPackageId, peopleOrder, phone, email, productType, channel, paymentStatus, minPrice, maxPrice, nameMerchant, pageable);
+        Page<BookingOrderPageView> page = sysBookingOrderService.searchBookingOrder(code, provinceId, startDate, endDate, orderStatus, nameProduct, productPackageId, peopleOrder, phone, email, productType, channel, paymentStatus, minPrice, maxPrice, nameMerchant, nameStaff, isRequestPayment, pageable);
         return new ResponseObject(page);
     }
 

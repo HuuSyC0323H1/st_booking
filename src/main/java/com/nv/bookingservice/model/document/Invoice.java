@@ -23,6 +23,9 @@ public class Invoice {
     @Field("invoice_status")
     private Integer invoiceStatus;               //1 đã xuất hoá đơn , 0: chưa xuất hoá đơn
 
+    @Field(name = "created_at")
+    private LocalDateTime createdAt;
+
     @Field(name = "updated_at")
     private LocalDateTime updatedAt;
 

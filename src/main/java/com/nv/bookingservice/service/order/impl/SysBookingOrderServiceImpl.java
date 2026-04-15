@@ -34,7 +34,6 @@ import org.dhatim.fastexcel.Worksheet;
 import org.modelmapper.ModelMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.*;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -75,14 +74,10 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
     private final BookingOrderCustomerRepository bookingOrderCustomerRepository;
 
     private final InvoiceRepository invoiceRepository;
-    @Autowired
-    private ProductRepository productRepository;
-    @Autowired
-    private ContentRepository contentRepository;
-    @Autowired
-    private RegionRepository regionRepository;
-    @Autowired
-    private ProvinceRepository provinceRepository;
+    private final ProductRepository productRepository;
+    private final ContentRepository contentRepository;
+    private final RegionRepository regionRepository;
+    private final ProvinceRepository provinceRepository;
 
     public BookingOrder findById(String orderId) throws ResourceNotFound {
         return bookingOrderRepository.findById(orderId).orElseThrow(() -> new ResourceNotFound(Message.NOT_FOUND));
@@ -105,11 +100,13 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                                                          Double minPrice,
                                                          Double maxPrice,
                                                          String nameMerchant,
+                                                         String nameStaff,
+                                                         Boolean isRequestPayment,
                                                          Pageable pageable) {
         log.info("searchBookingOrder: Call API searchBookingOrder Success!");
         Integer typeRole = SecurityUtils.getTypeRole();
         Query query = this.buildSearchQuery(typeRole, code, provinceId, startDate, endDate, orderStatus, nameProduct,
-                productPackageId, peopleOrder, phone, email, productType, channel, paymentStatus, minPrice, maxPrice, nameMerchant);
+                productPackageId, peopleOrder, phone, email, productType, channel, paymentStatus, minPrice, maxPrice, nameMerchant, nameStaff, isRequestPayment);
         query.with(
                 PageRequest.of(
                         pageable.getPageNumber(),
@@ -445,7 +442,8 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                                    Double maxPrice,
                                    String startDate,
                                    String endDate,
-                                   String nameMerchant) {
+                                   String nameMerchant,
+                                   String nameStaff) {
 
         if (code != null && !CollectionUtils.isEmpty(code)) {
             if (code.size() == 1) {
@@ -462,6 +460,11 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         if (StringUtils.hasText(nameMerchant)) {
             rootCriteria.add(
                     Criteria.where("partner_code").is(nameMerchant)
+            );
+        }
+        if (StringUtils.hasText(nameStaff)) {
+            rootCriteria.add(
+                    Criteria.where("uuid_account_staff").is(nameStaff)
             );
         }
 
@@ -722,7 +725,9 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                                    List<Integer> paymentStatus,
                                    Double minPrice,
                                    Double maxPrice,
-                                   String nameMerchant) {
+                                   String nameMerchant,
+                                   String nameStaff,
+                                   Boolean isRequestPayment) {
         Query query = new Query();
         List<Criteria> rootCriteria = new ArrayList<>();
         String uuid = SecurityUtils.getUuidKeycloak();
@@ -731,7 +736,10 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         } else if (Constant.Account.STAFF_INTERNAL.equals(typeRole)) {
             rootCriteria.add(Criteria.where("uuid_account_staff").is(uuid));
         }
-        this.buildRootCriteria(rootCriteria, code, orderStatus, peopleOrder, phone, email, channel, paymentStatus, minPrice, maxPrice, startDate, endDate, nameMerchant);
+        if (Boolean.TRUE.equals(isRequestPayment)) {
+            rootCriteria.add(Criteria.where("more_info.orders.productType.code").ne(Constant.ProductType.TICKET));
+        }
+        this.buildRootCriteria(rootCriteria, code, orderStatus, peopleOrder, phone, email, channel, paymentStatus, minPrice, maxPrice, startDate, endDate, nameMerchant, nameStaff);
         this.buildElemCriteria(nameProduct, productPackageId, provinceId, productType, rootCriteria);
         if (!rootCriteria.isEmpty()) {
             query.addCriteria(
@@ -798,7 +806,9 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                                     params.getPaymentStatus(),
                                     params.getMinPrice(),
                                     params.getMaxPrice(),
-                                    params.getNameMerchant()
+                                    params.getNameMerchant(),
+                                    params.getNameStaff(),
+                                    params.getIsRequestPayment()
                             );
                             query.with(
                                     PageRequest.of(
@@ -920,10 +930,16 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
     }
 
     private void saveBookingOrderInvoice(BookingOrder bookingOrder) {
-        Invoice bookingOrderInvoice = new Invoice();
-        bookingOrderInvoice.setOrderCode(bookingOrder.getOrderCode());
-        bookingOrderInvoice.setInvoiceStatus(0);
-        bookingOrderInvoice.setUpdatedAt(LocalDateTime.now());
+        Invoice bookingOrderInvoice = invoiceRepository.findByOrderCode(bookingOrder.getOrderCode());
+        if (bookingOrderInvoice == null) {
+            bookingOrderInvoice = new Invoice();
+            bookingOrderInvoice.setOrderCode(bookingOrder.getOrderCode());
+            bookingOrderInvoice.setInvoiceStatus(0);
+            bookingOrderInvoice.setCreatedAt(LocalDateTime.now());
+        } else {
+            bookingOrderInvoice.setInvoiceStatus(StringUtils.hasText(bookingOrder.getInvoiceNumber()) ? 1 : 0);
+            bookingOrderInvoice.setUpdatedAt(LocalDateTime.now());
+        }
         invoiceRepository.save(bookingOrderInvoice);
     }
 
