@@ -78,6 +78,9 @@ public class Cart {
         @Transient
         private String image;
 
+        @Transient
+        private String note;
+
         @Field(name = "updated_at")
         private LocalDateTime updatedAt;
     }
