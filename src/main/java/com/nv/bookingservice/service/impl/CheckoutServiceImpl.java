@@ -69,7 +69,7 @@ public class CheckoutServiceImpl implements CheckoutService {
             List<CreateBookingForm.Order> orders = new ArrayList<>();
             List<CreateBookingForm.Coupon> coupons = new ArrayList<>();
             for (Cart.Item item : entry.getValue()) {
-                totalAmount += processOrderInForm(item, bookingForm, form, orders, coupons, ticketItemsDelete);
+                totalAmount += processOrderInForm(item, bookingForm, orders, coupons, ticketItemsDelete);
             }
             bookingForm.setOrders(orders);
             bookingForm.setCoupons(coupons);
@@ -107,7 +107,7 @@ public class CheckoutServiceImpl implements CheckoutService {
         return paymentCartView;
     }
 
-    private double processOrderInForm(Cart.Item item, CreateBookingForm bookingForm, CheckoutCartForm form, List<CreateBookingForm.Order> orders, List<CreateBookingForm.Coupon> coupons,
+    private double processOrderInForm(Cart.Item item, CreateBookingForm bookingForm, List<CreateBookingForm.Order> orders, List<CreateBookingForm.Coupon> coupons,
                                        List<DeleteCartTicketItemForm> ticketItemsDelete) {
         double totalAmount = 0.0;
         if (item.getType().equals(BookingType.TICKET.getValue())) {
@@ -144,7 +144,6 @@ public class CheckoutServiceImpl implements CheckoutService {
             Map<String, Object> data = item.getMoreInfo();
 
             CreateBookingForm.Order order = mapper.convertValue(data.get("orders"), CreateBookingForm.Order.class);
-            order.setTickets(form.getTicket());
             order.setNote(item.getNote());
             orders.add(order);
 
