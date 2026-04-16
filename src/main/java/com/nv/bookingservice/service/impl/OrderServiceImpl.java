@@ -41,6 +41,7 @@ import org.springframework.util.CollectionUtils;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * @author Tieppv
@@ -103,9 +104,31 @@ public class OrderServiceImpl implements OrderService {
     @Override
     public OrderView getDetail(String orderCode, String langCode) {
         BookingOrder bookingOrder = bookingOrderRepository.findByOrderCode(orderCode);
-        if (orderCode == null) throw new NVException(ErrorCode.ORDER_NOT_FOUND);
+        if (bookingOrder == null) throw new NVException(ErrorCode.ORDER_NOT_FOUND);
+
         OrderView orderView = new OrderView();
         modelMapper.map(bookingOrder, orderView);
+
+        Map<String, Object> moreInfo = bookingOrder.getMoreInfo();
+        if (moreInfo != null && moreInfo.containsKey(ORDERS)) {
+            List<CreateBookingForm.Order> orders = objectMapper.convertValue(moreInfo.get(ORDERS), new TypeReference<>() {});
+            orders.forEach(o -> {
+                List<CreateBookingForm.Ticket> tickets = o.getTickets();
+                if (!CollectionUtils.isEmpty(tickets)) {
+                    Map<String, Integer> ticketSummary = new LinkedHashMap<>();
+                    tickets.forEach(t -> ticketSummary.put(t.getClassify(), ticketSummary.getOrDefault(t.getClassify(), 0) + (t.getQuantity() != null ? t.getQuantity() : 1)));
+
+                    String quantityTicketsText = ticketSummary.entrySet().stream()
+                            .map(entry -> entry.getKey() + " (x" + entry.getValue() + ")")
+                            .collect(Collectors.joining(" - "));
+                    o.setQuantityTicketsText(quantityTicketsText);
+                }
+            });
+            Map<String, Object> updatedMoreInfo = new HashMap<>(moreInfo);
+            updatedMoreInfo.put(ORDERS, orders);
+            orderView.setMoreInfo(updatedMoreInfo);
+        }
+
         return orderView;
     }
 

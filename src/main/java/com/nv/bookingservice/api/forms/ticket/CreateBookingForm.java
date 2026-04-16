@@ -96,6 +96,7 @@ public class CreateBookingForm implements CreatePayment {
         private Boolean isRate;               // true: Cho phép đánh giá dịch vụ sau khi hoàn thành
         private String cancelUnit;
         private Integer cancelDuration;
+        private String quantityTicketsText;
 
         public Boolean getRate() {
             return isRate != null && isRate;

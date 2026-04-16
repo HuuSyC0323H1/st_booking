@@ -1,10 +1,14 @@
 package com.nv.bookingservice.infrastructure.schedule;
 
-import com.mongodb.client.result.UpdateResult;
-import com.nv.bookingservice.infrastructure.constants.BookingOrderServiceStatus;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
-import com.nv.bookingservice.infrastructure.constants.ProcessEnum;
+import com.nv.bookingservice.model.MailTemplate;
 import com.nv.bookingservice.model.document.BookingOrder;
+import com.nv.bookingservice.repositories.MailTemplateRepository;
+import com.nv.bookingservice.service.MailService;
+import com.nv.bookingservice.service.TicketBookingService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -14,10 +18,9 @@ import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-import java.time.LocalDate;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Component
@@ -25,74 +28,51 @@ import java.util.List;
 public class BookingOrderScan {
 
     private final MongoTemplate mongoTemplate;
+    private final MailService mailService;
+    private final TicketBookingService ticketBookingService;
 
-    // Job chạy các đơn hàng của loại Vé ở trạng thái Process là chờ chạy
-//    @Scheduled(cron = "${cron.order.ticket}")
+    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final MailTemplateRepository mailTemplateRepository;
+
+
+    // Job quest đơn đã được xuất vé nhưng chưa gửi vé cho user
+    @Scheduled(cron = "${cron.order.ticket}")
     public void scanOrderTicket() {
         Query query = new Query();
-        query.addCriteria(
-                Criteria.where("process").is(ProcessEnum.WAIT_PROCESS_TICKET.getValue())
-        );
+        query.addCriteria(new Criteria().andOperator(
+                Criteria.where("order_status").is(BookingOrderStatus.WAIT_EXPORT_INVOICED.getValue()),
+                new Criteria().orOperator(
+                        Criteria.where("files").ne(null),
+                        Criteria.where("files").not().size(0)
+                )
+        ));
 
-        Update update = new Update()
-                .set("service_status", BookingOrderServiceStatus.TICKET_ISSUED.getValue())
-                .set("order_status", BookingOrderStatus.WAIT_EXPORT_INVOICED.getValue())
-                .set("process", ProcessEnum.PROCESSED_TICKET.getValue());
-        UpdateResult result = mongoTemplate.updateMulti(
-                query,
-                update,
-                BookingOrder.class
-        );
-        log.info("[PROCESS_SCAN_ORDER_TICKET] {} records", result.getModifiedCount());
+        List<BookingOrder> bookingOrders = mongoTemplate.find(query, BookingOrder.class);
+
+        Map<String, List<BookingOrder>> bookingOrderMap =
+                bookingOrders.stream()
+                        .collect(Collectors.groupingBy(g -> {
+                            CreateBookingForm.Customer customer = objectMapper.convertValue(g.getMoreInfo().get("customer"), CreateBookingForm.Customer.class);
+                            return customer.getEmail();
+                        }));
+
+        for (Map.Entry<String, List<BookingOrder>> entry : bookingOrderMap.entrySet()) {
+            List<BookingOrder> bookingOrderList = entry.getValue();
+            MailTemplate mailTemplate = mailTemplateRepository.findByCode("EXPORT_INFO");
+            bookingOrderList.forEach(order -> mailService.sendMailPaymentOrder(mailTemplate, ticketBookingService.buildEmailProduct(order,
+                    objectMapper.convertValue(order.getMoreInfo().get("orders"), new TypeReference<>() {}),
+                    false)));
+
+            List<String> ids = bookingOrderList.stream()
+                    .map(BookingOrder::getId)
+                    .toList();
+
+            Query updateQuery = new Query(Criteria.where("_id").in(ids));
+            Update update = new Update().set("order_status", BookingOrderStatus.INVOICED.getValue());
+
+            mongoTemplate.updateMulti(updateQuery, update, BookingOrder.class);
+        }
+
     }
-
-
-    // Job chạy các đơn hàng của loại Tour ở trạng thái Process là chờ chạy
-//    @Scheduled(cron = "${cron.order.tour}")
-    public void scanOrderTour() {
-        String today = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE);
-        Query query = new Query();
-        query.addCriteria(
-                Criteria.where("process").is(ProcessEnum.WAIT_PROCESS_TOUR.getValue())
-                        .and("more_info.orders.checkInDate").is(today)
-        );
-        Update update = new Update()
-                .set("service_status", BookingOrderServiceStatus.DEPARTED.getValue())
-                .set("order_status", BookingOrderStatus.WAIT_EXPORT_INVOICED.getValue())
-                .set("process", ProcessEnum.PROCESSED_TOUR.getValue());
-        UpdateResult result = mongoTemplate.updateMulti(
-                query,
-                update,
-                BookingOrder.class
-        );
-        log.info("[PROCESS_SCAN_ORDER_TOUR] {} records", result.getModifiedCount());
-    }
-
-    // CronJob để xử lý Tour và Vé nếu quá thời hạn thì sẽ chuyển trạng thái dịch vụ thành kết thúc
-//    @Scheduled(cron = "${cron.order.expired}")
-    public void scanBookingOrderExpired() {
-        ZoneId zone = ZoneId.of("Asia/Ho_Chi_Minh");
-
-        String yesterday = LocalDate.now(zone)
-                .minusDays(1)
-                .format(DateTimeFormatter.ISO_LOCAL_DATE);
-        List<Integer> enumProcess = List.of(ProcessEnum.PROCESSED_TOUR.getValue(), ProcessEnum.PROCESSED_TICKET.getValue());
-        Query query = new Query();
-        query.addCriteria(
-                Criteria.where("process").in(enumProcess)
-                        .and("more_info.orders.checkInDate").is(yesterday)
-        );
-        Update update = new Update()
-                .set("service_status", BookingOrderServiceStatus.END.getValue())
-//                .set("order_status", BookingOrderStatus.WAIT_EXPORT_INVOICED.getValue())
-                .set("process", ProcessEnum.END.getValue());
-        UpdateResult result = mongoTemplate.updateMulti(
-                query,
-                update,
-                BookingOrder.class
-        );
-        log.info("[PROCESS_SCAN_ORDER_TOUR_EXPIRED] {} records", result.getModifiedCount());
-    }
-
 }
 

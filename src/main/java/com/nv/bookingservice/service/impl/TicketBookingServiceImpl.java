@@ -122,6 +122,8 @@ public class TicketBookingServiceImpl implements TicketBookingService {
 
     private static final String TICKET = "TICKET";
     private static final String TICKET_LIST = "tickets";
+    private static final String IS_SUED_TICKET = "issuedTicket";
+    private static final String COUPONS = "coupons";
     private static final String ORDERS = "orders";
     private static final String SITE_ID = "siteId";
     private static final String CHECK_IN_DATE = "checkInDate";
@@ -130,7 +132,6 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     private static final String DD_MM_YYYY = "dd-MM-yyyy";
     private static final DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm:ss");
     private static final DateTimeFormatter formatter2 = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
-    private static final DateTimeFormatter formatter3 = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
     private static final DateTimeFormatter formatter4 = DateTimeFormatter.ofPattern("d/M/yyyy");
     private static final DateTimeFormatter formatter5 = DateTimeFormatter.ofPattern("HH:mm - dd/MM/yyyy");
     private static final DecimalFormat df = new DecimalFormat("#,###");
@@ -330,7 +331,6 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                         log.info("trừ đơn hàng thành công");
                     }
                 }
-                order.setOrderStatus(BookingOrderStatus.CONFIRM.getValue());
                 bookingOrderRepository.save(order);
                 String className = this.getClass().getSimpleName();
                 String methodName = Thread.currentThread().getStackTrace()[1].getMethodName();
@@ -358,7 +358,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         moreInfo.put("note", request.getNote());
         moreInfo.put(CUSTOMER_KEY, request.getCustomer());
         moreInfo.put(TICKET_LIST, request.getTickets());
-        moreInfo.put("issuedTicket", Boolean.FALSE);
+        moreInfo.put(IS_SUED_TICKET, Boolean.FALSE);
         moreInfo.put("requestInvoice", request.getRequestInvoice());
 
         int totalTicketQuantity = request.getTickets().stream()
@@ -369,7 +369,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         if (Boolean.TRUE.equals(request.getRequestInvoice())) {
             moreInfo.put("invoice", request.getInvoice());
         }
-        moreInfo.put("coupons", request.getCoupons());
+        moreInfo.put(COUPONS, request.getCoupons());
 
         PartnerMapping mapping = partnerMappingRepository
                 .findByPartnerEntityIdAndLocalEntityType(request.getSiteId().longValue(), TICKET_SITE);
@@ -405,7 +405,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         moreInfo.put(CUSTOMER_KEY, customer);
         moreInfo.put(TICKET_LIST, request.getTickets());
         moreInfo.put(ORDERS, request.getOrders());
-        moreInfo.put("issuedTicket", Boolean.FALSE);
+        moreInfo.put(IS_SUED_TICKET, Boolean.FALSE);
         moreInfo.put("requestInvoice", request.getRequestInvoice());
 
         int totalTicketQuantity = request.getOrders().stream().flatMap(order -> order.getTickets().stream())
@@ -416,7 +416,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         if (Boolean.TRUE.equals(request.getRequestInvoice())) {
             moreInfo.put("invoice", request.getInvoice());
         }
-        moreInfo.put("coupons", request.getCoupons());
+        moreInfo.put(COUPONS, request.getCoupons());
 
         if (!request.getType().equals(Constant.ProductType.TICKET)) {
             Product product = productRepository.findById(request.getOrders().getFirst().getProductId())
@@ -497,7 +497,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
             }).toList();
 
             double discountAmount = 0D;
-            List<CreateBookingForm.Coupon> coupons = objectMapper.convertValue(bookingOrder.getMoreInfo().get("coupons"), new TypeReference<>() {});
+            List<CreateBookingForm.Coupon> coupons = objectMapper.convertValue(bookingOrder.getMoreInfo().get(COUPONS), new TypeReference<>() {});
             if (coupons != null && !coupons.isEmpty()) {
                 discountAmount = 0D;
             }
@@ -653,7 +653,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
             case "TICKET_ISSUED": {
                 BookingOrder bookingOrder = bookingOrderRepository.findByPartnerOrderCode(data.getBookingCode());
                 if (bookingOrder != null) {
-                    bookingOrder.getMoreInfo().put("issuedTicket", true);
+                    bookingOrder.getMoreInfo().put(IS_SUED_TICKET, true);
                     bookingOrderRepository.save(bookingOrder);
                     if (StringUtils.isNotBlank(data.getHashCode())) {
                         mailService.sendMailOrderTicketSuccess(buildEmailSuccessContent(bookingOrder, data.getHashCode()));
@@ -982,7 +982,8 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         return mailInfo;
     }
 
-    private BookingTicketMailInfo buildEmailProduct(BookingOrder bookingOrder, List<CreateBookingForm.Order> orderList, Boolean createFile) {
+    @Override
+    public BookingTicketMailInfo buildEmailProduct(BookingOrder bookingOrder, List<CreateBookingForm.Order> orderList, Boolean createFile) {
         BookingTicketMailInfo mailInfo = new BookingTicketMailInfo();
         CreateBookingForm.Customer customer = objectMapper.convertValue(bookingOrder.getMoreInfo().get(CUSTOMER_KEY), CreateBookingForm.Customer.class);
         mailInfo.setOrderCode(bookingOrder.getOrderCode());
@@ -1037,11 +1038,14 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         mailInfo.setItems(itemOrders);
         mailInfo.setMailReceiver(customer.getEmail());
         mailInfo.setAdvertises(new ArrayList<>());
-        mailInfo.setAttachedFiles(Boolean.TRUE.equals(createFile)
+        List<String> advertises = new ArrayList<>();
+        advertises.addAll(Boolean.TRUE.equals(createFile)
                 ? createPdfBookingOrder(bookingOrder, orderList, mailInfo)
                 : bookingOrder.getAttachFileUrls().stream()
                 .map(url -> applicationConfig.getCdnUrl() + url)
                 .toList());
+        advertises.addAll(bookingOrder.getFiles().stream().map(f -> applicationConfig.getCdnUrl() + "/service/" + f).toList());
+        mailInfo.setAttachedFiles(advertises);
         return mailInfo;
     }
 
