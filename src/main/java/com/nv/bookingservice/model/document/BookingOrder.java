@@ -4,6 +4,7 @@ import lombok.Data;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.annotation.Transient;
 import org.springframework.data.mongodb.core.index.CompoundIndex;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
@@ -47,15 +48,6 @@ public class BookingOrder {
                                         //                       3: chưa xuất hóa đơn      4: đã xuất hóa đơn
     @Field("payment_status")
     private Integer paymentStatus;
-
-    @Field("service_status")
-    private Integer serviceStatus;
-
-    @Field("create_booking_order_merchant")
-    private Boolean createBookingOrderMerchant;
-
-    @Field("process")
-    private Integer process;
 
     @Field("invoice_number")
     private String invoiceNumber;

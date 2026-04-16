@@ -14,7 +14,6 @@ import com.nv.bookingservice.infrastructure.vntrip.constants.BookingType;
 import com.nv.bookingservice.model.MailTemplate;
 import com.nv.bookingservice.model.product.ProductPolicies;
 import com.nv.bookingservice.repositories.product.ProductPoliciesRepository;
-import com.nv.bookingservice.repositories.product.ProductTypePolicyRepository;
 import com.nv.bookingservice.service.MailService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -44,7 +43,6 @@ public class MailServiceImpl implements MailService {
     private static final String CDN_URL_PARAM = "${cdnUrl}";
     private static final String PATH_ASSET_TEMPLATE = "/booking_ticket";
     private final ApplicationConfig applicationConfig;
-    private final ProductTypePolicyRepository productTypePolicyRepository;
     private final ProductPoliciesRepository productPoliciesRepository;
 
     @Value("${email.path.asset.url}")

@@ -577,35 +577,23 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         List<CreateBookingForm.Order> orders = this.getOrders(bookingOrder);
         if (orders != null && !orders.isEmpty()) {
             boolean checkTimeHours = this.ifAfter5PM();
-            CreateBookingForm.Order order = orders.getFirst();
-            long productType = order.getProductType().getId();
-            List<Long> idsTicket = this.listIdsTicket();
-            if (idsTicket.contains(productType)) {
-                bookingOrder.setServiceStatus(BookingOrderServiceStatus.WAITING_FOR_TICKET_ISSUANCE.getValue()); // Chờ xuất vé
-                if (request.getFiles() != null && !request.getFiles().isEmpty()) {
-                    List<FileBookingOrder> pathFileTicket = this.transferPathFile(request.getFiles());
-                    bookingOrder.setFiles(pathFileTicket);
-                    this.saveBookingOrderMerchant(bookingOrder);
-                    // Không quá 5h chiều thì set là 1. Và Job chạy sẽ quét cái nào là 0 để chạy
-                    if (!checkTimeHours) {
-                        bookingOrder.setProcess(ProcessEnum.PROCESSED_TICKET.getValue());
-                        bookingOrder.setServiceStatus(BookingOrderServiceStatus.TICKET_ISSUED.getValue()); // Đã xuất vé
-                    } else {
-                        if (!BookingOrderServiceStatus.TICKET_ISSUED.getValue().equals(bookingOrder.getServiceStatus())) {
-                            bookingOrder.setProcess(ProcessEnum.WAIT_PROCESS_TICKET.getValue());
-                            bookingOrder.setServiceStatus(BookingOrderServiceStatus.WAITING_FOR_TICKET_ISSUANCE.getValue());
-                        }
-                    }
+            if (request.getFiles() != null && !request.getFiles().isEmpty()) {
+                List<FileBookingOrder> pathFileTicket = this.transferPathFile(request.getFiles());
+                bookingOrder.setFiles(pathFileTicket);
+                this.saveBookingOrderMerchant(bookingOrder);
+                // trước 5h chiều thì gửi vé cho user. sau 5h chiều thì để 0h 1 phút ngày hôm sau gửi vé cho user
+                if (!checkTimeHours) {
+                    bookingOrder.setOrderStatus(BookingOrderStatus.INVOICED.getValue());
+                } else {
+                    bookingOrder.setOrderStatus(BookingOrderStatus.WAIT_EXPORT_INVOICED.getValue());
                 }
             } else {
-                bookingOrder.setServiceStatus(BookingOrderServiceStatus.WAITING_FOR_DEPARTURE.getValue()); // Chờ khởi hành Tour
-                bookingOrder.setProcess(ProcessEnum.WAIT_PROCESS_TOUR.getValue());
-                bookingOrder.setCreateBookingOrderMerchant(false);
+                bookingOrder.setOrderStatus(BookingOrderStatus.CONFIRM.getValue());
             }
+
             if (StringUtils.hasText(request.getUuidAccountStaff())) {
                 bookingOrder.setUuidAccountStaff(request.getUuidAccountStaff());
             }
-            bookingOrder.setOrderStatus(BookingOrderStatus.CONFIRM.getValue());
             bookingOrder.setUpdatedAt(LocalDateTime.now());
             if (bookingOrder.getInvoiceNumber() == null && StringUtils.hasText(request.getInvoiceNumber())) {
                 bookingOrder.setInvoiceNumber(request.getInvoiceNumber());
@@ -979,7 +967,6 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
     public ResponseObject requestPaymentBookingOrderForMerchant(List<String> ids) {
         List<BookingOrder> bookingOrders = bookingOrderRepository.findByIdIn(ids);
         if (bookingOrders != null && !bookingOrders.isEmpty()) {
-            bookingOrders.forEach(bookingOrder -> bookingOrder.setCreateBookingOrderMerchant(true));
             bookingOrderRepository.saveAll(bookingOrders);
             List<BookingOrderMerchant> bookingOrderMerchantTour = bookingOrders.stream()
                     .map(bookingOrder -> {

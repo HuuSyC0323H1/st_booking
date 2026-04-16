@@ -41,6 +41,8 @@ public interface TicketBookingService {
 
     String regeneratePaymentCode(CreateBookingForm form, String orderCode);
 
+    BookingTicketMailInfo buildEmailProduct(BookingOrder bookingOrder, List<CreateBookingForm.Order> orderList, Boolean createFile);
+
     List<String> createPdfBookingOrder(BookingOrder bookingOrder, List<CreateBookingForm.Order> orderList, BookingTicketMailInfo mailInfo);
 
     void findUserToolNotificationRecipient(List<BookingOrder> bookingOrders, String orderCode, String className, String methodName, Boolean isCombineNotify, String code1, String code2);
