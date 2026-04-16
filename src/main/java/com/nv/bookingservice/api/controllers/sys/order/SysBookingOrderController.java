@@ -38,7 +38,7 @@ public class SysBookingOrderController {
     @GetMapping("/search")
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$BookingOrderManagement).PAGE_ORDER_MANAGEMENT)")
     public ResponseObject searchBookingOrder(@Parameter(description = "Mã đơn hàng", example = "Hb45sdSDFV26") @RequestParam(required = false) List<String> code,
-                                             @Parameter(description = "Id của tỉnh/thành phố", example = "1") @RequestParam(required = false) Integer provinceId,
+                                             @Parameter(description = "Id của tỉnh/thành phố", example = "69e03642d04944aa43098493") @RequestParam(required = false) String regionId,
                                              @Parameter(description = "Thời gian bắt đầu", example = "10-03-2026") @RequestParam(required = false) String startDate,
                                              @Parameter(description = "Thời gian kết thúc", example = "20-03-2026") @RequestParam(required = false) String endDate,
                                              @Parameter(description = "Trạng thái đơn hàng", example = "[1,2,3,4,5,6]") @RequestParam(required = false) List<String> orderStatus,
@@ -56,7 +56,7 @@ public class SysBookingOrderController {
                                              @Parameter(description = "Nhân viên xử lý", example = "32cba4c6-9f9e-4b3e-b77d-1a2b3813b4ed") @RequestParam(required = false) String nameStaff,
                                              @Parameter(description = "Lấy danh sách đơn hàng tour để yêu cầu thanh toán", example = "true | false") @RequestParam(defaultValue = "false") Boolean isRequestPayment,
                                              Pageable pageable) {
-        Page<BookingOrderPageView> page = sysBookingOrderService.searchBookingOrder(code, provinceId, startDate, endDate, orderStatus, nameProduct, productPackageId, peopleOrder, phone, email, productType, channel, paymentStatus, minPrice, maxPrice, nameMerchant, nameStaff, isRequestPayment, pageable);
+        Page<BookingOrderPageView> page = sysBookingOrderService.searchBookingOrder(code, regionId, startDate, endDate, orderStatus, nameProduct, productPackageId, peopleOrder, phone, email, productType, channel, paymentStatus, minPrice, maxPrice, nameMerchant, nameStaff, isRequestPayment, pageable);
         return new ResponseObject(page);
     }
 

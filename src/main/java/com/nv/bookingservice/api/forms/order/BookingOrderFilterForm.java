@@ -13,7 +13,7 @@ public class BookingOrderFilterForm {
 
     private List<String> code;
 
-    private Integer provinceId;
+    private String regionId;
 
     private String startDate;
 

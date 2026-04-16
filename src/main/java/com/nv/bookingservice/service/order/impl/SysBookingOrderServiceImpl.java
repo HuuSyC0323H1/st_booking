@@ -29,6 +29,7 @@ import com.nv.bookingservice.utils.Utils;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.bson.types.ObjectId;
 import org.dhatim.fastexcel.Workbook;
 import org.dhatim.fastexcel.Worksheet;
 import org.modelmapper.ModelMapper;
@@ -85,7 +86,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
 
     @Override
     public Page<BookingOrderPageView> searchBookingOrder(List<String> code,
-                                                         Integer provinceId,
+                                                         String regionId,
                                                          String startDate,
                                                          String endDate,
                                                          List<String> orderStatus,
@@ -105,7 +106,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                                                          Pageable pageable) {
         log.info("searchBookingOrder: Call API searchBookingOrder Success!");
         Integer typeRole = SecurityUtils.getTypeRole();
-        Query query = this.buildSearchQuery(typeRole, code, provinceId, startDate, endDate, orderStatus, nameProduct,
+        Query query = this.buildSearchQuery(typeRole, code, regionId, startDate, endDate, orderStatus, nameProduct,
                 productPackageId, peopleOrder, phone, email, productType, channel, paymentStatus, minPrice, maxPrice, nameMerchant, nameStaff, isRequestPayment);
         query.with(
                 PageRequest.of(
@@ -381,7 +382,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
 
     private void buildElemCriteria(String nameProduct,
                                    Integer productPackageId,
-                                   Integer provinceId,
+                                   String regionId,
                                    List<Integer> productType,
                                    List<Criteria> rootCriteria) {
 
@@ -407,12 +408,16 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         }
 
         // ===== locations.provinceId =====
-        if (provinceId != null) {
+        if (StringUtils.hasText(regionId)) {
             orderElemCriteria.add(
-                    Criteria.where("locations")
+                    new Criteria().orOperator(Criteria.where("locations")
                             .elemMatch(
-                                    Criteria.where("provinceId").is(provinceId)
-                            )
+                                    new Criteria().andOperator(Criteria.where("region_id").in(regionId), Criteria.where("isPlace").is("false"))
+                            ), Criteria.where("locations")
+                            .elemMatch(
+                                    Criteria.where("_id").is(new ObjectId(regionId))
+                            ))
+
             );
         }
 
@@ -711,7 +716,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
 
     private Query buildSearchQuery(Integer typeRole,
                                    List<String> code,
-                                   Integer provinceId,
+                                   String regionId,
                                    String startDate,
                                    String endDate,
                                    List<String> orderStatus,
@@ -740,7 +745,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
             rootCriteria.add(Criteria.where("more_info.orders.productType.code").ne(Constant.ProductType.TICKET));
         }
         this.buildRootCriteria(rootCriteria, code, orderStatus, peopleOrder, phone, email, channel, paymentStatus, minPrice, maxPrice, startDate, endDate, nameMerchant, nameStaff);
-        this.buildElemCriteria(nameProduct, productPackageId, provinceId, productType, rootCriteria);
+        this.buildElemCriteria(nameProduct, productPackageId, regionId, productType, rootCriteria);
         if (!rootCriteria.isEmpty()) {
             query.addCriteria(
                     new Criteria().andOperator(
@@ -792,7 +797,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                             Query query = this.buildSearchQuery(
                                     typeRole,
                                     params.getCode(),
-                                    params.getProvinceId(),
+                                    params.getRegionId(),
                                     params.getStartDate(),
                                     params.getEndDate(),
                                     params.getOrderStatus(),

@@ -18,7 +18,7 @@ import java.util.List;
 public interface SysBookingOrderService {
 
     Page<BookingOrderPageView> searchBookingOrder(List<String> code,
-                                                  Integer provinceId,
+                                                  String regionId,
                                                   String startDate,
                                                   String endDate,
                                                   List<String> orderStatus,
