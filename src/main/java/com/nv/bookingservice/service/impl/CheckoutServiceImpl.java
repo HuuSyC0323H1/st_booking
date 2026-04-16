@@ -68,9 +68,11 @@ public class CheckoutServiceImpl implements CheckoutService {
             CreateBookingForm bookingForm = new CreateBookingForm();
             List<CreateBookingForm.Order> orders = new ArrayList<>();
             List<CreateBookingForm.Coupon> coupons = new ArrayList<>();
+            double amount = 0.0;
             for (Cart.Item item : entry.getValue()) {
-                totalAmount += processOrderInForm(item, bookingForm, orders, coupons, ticketItemsDelete);
+                amount += processOrderInForm(item, bookingForm, orders, coupons, ticketItemsDelete);
             }
+            totalAmount += amount;
             bookingForm.setOrders(orders);
             bookingForm.setCoupons(coupons);
             bookingForm.setCheckInDate(entry.getKey().checkInDate);
@@ -84,7 +86,7 @@ public class CheckoutServiceImpl implements CheckoutService {
             bookingForm.setPaymentMethod(form.getPaymentMethod());
             bookingForm.setGroup(group);
             bookingForm.setType(BookingType.PRODUCT.getValue());
-            bookingForm.setTotalAmount(form.getTotalAmount());
+            bookingForm.setTotalAmount(amount);
             bookingForm.setPaymentAmount(form.getPaymentAmount());
             CreateBookingView createBookingView = ticketBookingService.createBooking(bookingForm, true, request);
             orderCodes.add(createBookingView.getOrderCode());
