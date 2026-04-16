@@ -324,13 +324,14 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                         .reason("Số lượng vé không đủ cho đơn hàng của bạn")
                         .build());
             } else {
-                bookingOrderRepository.save(order);
                 for (Map<String, Object> entry : data) {
                     int update = objectPriceRepository.decreaseReserved((Long) entry.get("id"), (Integer) entry.get("quantity"), (Long) entry.get("objectId"));
                     if (update > 0) {
                         log.info("trừ đơn hàng thành công");
                     }
                 }
+                order.setOrderStatus(BookingOrderStatus.CONFIRM.getValue());
+                bookingOrderRepository.save(order);
                 String className = this.getClass().getSimpleName();
                 String methodName = Thread.currentThread().getStackTrace()[1].getMethodName();
                 mailTemplate = mailTemplateRepository.findByCode("PAYMENT_SUCCESS");
