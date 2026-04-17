@@ -1,9 +1,9 @@
 package com.nv.bookingservice.api.view;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
-import com.nv.bookingservice.model.document.FileBookingOrder;
 import lombok.Data;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -22,10 +22,10 @@ public class OrderView {
     private String orderCode;
     private String orderType;
     private String orderStatus;
-    private Double totalPrice;
+    private String totalPrice;
     private String paymentMethod;
     private String paymentGateway;
-    private Double paymentAmount;
+    private String paymentAmount;
     private Double discountAmount;
     private String paymentTransactionNo;
 

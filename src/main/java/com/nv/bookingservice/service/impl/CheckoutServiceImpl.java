@@ -87,7 +87,7 @@ public class CheckoutServiceImpl implements CheckoutService {
             bookingForm.setGroup(group);
             bookingForm.setType(BookingType.PRODUCT.getValue());
             bookingForm.setTotalAmount(amount);
-            bookingForm.setPaymentAmount(form.getPaymentAmount());
+            bookingForm.setPaymentAmount(amount);
             CreateBookingView createBookingView = ticketBookingService.createBooking(bookingForm, true, request);
             orderCodes.add(createBookingView.getOrderCode());
         }
