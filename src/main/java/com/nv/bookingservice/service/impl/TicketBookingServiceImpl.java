@@ -347,7 +347,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                         Constant.NotificationCode.ADMIN_ORDER_MERCHANT_CONFIRM, Constant.NotificationCode.MERCHANT_ORDER_CONFIRM_REQUEST);
             }
             mailService.sendMailPaymentOrder(mailTemplate, buildEmailProduct(order,
-                    objectMapper.convertValue(order.getMoreInfo().get(ORDERS), new TypeReference<>() {}), false));
+                    objectMapper.convertValue(order.getMoreInfo().get(ORDERS), new TypeReference<>() {}), true));
         }
     }
 
@@ -1049,7 +1049,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                         .map(url -> applicationConfig.getCdnUrl() + url)
                         .toList());
             } else if (bookingOrder.getOrderStatus().equals(BookingOrderStatus.INVOICED.getValue()) && Objects.equals(bookingOrder.getPaymentStatus(), PaymentStatus.SUCCESS.getValue()) && !bookingOrder.getFiles().isEmpty()) {
-                advertises.addAll(bookingOrder.getFiles().stream().map(f -> applicationConfig.getCdnUrl() + "/service/" + f).toList());
+                advertises.addAll(bookingOrder.getFiles().stream().map(f -> applicationConfig.getCdnUrl() + "/service/" + f.getUrl()).toList());
             }
         }
         mailInfo.setAttachedFiles(advertises);
