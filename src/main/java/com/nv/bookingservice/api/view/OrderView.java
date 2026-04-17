@@ -1,9 +1,11 @@
 package com.nv.bookingservice.api.view;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.nv.bookingservice.model.document.FileBookingOrder;
 import lombok.Data;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -43,4 +45,6 @@ public class OrderView {
     private LocalDateTime cancelAvailableAt;
 
     private Map<String, Object> moreInfo;
+
+    private List<String> files;
 }

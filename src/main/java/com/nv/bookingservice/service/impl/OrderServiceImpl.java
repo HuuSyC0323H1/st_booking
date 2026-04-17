@@ -127,6 +127,7 @@ public class OrderServiceImpl implements OrderService {
             Map<String, Object> updatedMoreInfo = new HashMap<>(moreInfo);
             updatedMoreInfo.put(ORDERS, orders);
             orderView.setMoreInfo(updatedMoreInfo);
+            orderView.setFiles(bookingOrder.getFiles().isEmpty() ? new ArrayList<>() : bookingOrder.getFiles().stream().map(f -> applicationConfig.getCdnUrl() + "/service/" + f.getUrl()).toList());
         }
 
         return orderView;
