@@ -1039,18 +1039,24 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         mailInfo.setMailReceiver(customer.getEmail());
         mailInfo.setAdvertises(new ArrayList<>());
         List<String> advertises = new ArrayList<>();
-        advertises.addAll(Boolean.TRUE.equals(createFile)
-                ? createPdfBookingOrder(bookingOrder, orderList, mailInfo)
-                : bookingOrder.getAttachFileUrls().stream()
-                .map(url -> applicationConfig.getCdnUrl() + url)
-                .toList());
-        advertises.addAll(bookingOrder.getFiles().stream().map(f -> applicationConfig.getCdnUrl() + "/service/" + f).toList());
+
+        if (Boolean.TRUE.equals(createFile)) {
+            createPdfBookingOrder(bookingOrder, orderList, mailInfo);
+        } else {
+            if (bookingOrder.getOrderStatus().equals(BookingOrderStatus.CONFIRM.getValue()) && Objects.equals(bookingOrder.getPaymentStatus(), PaymentStatus.SUCCESS.getValue()) && bookingOrder.getFiles().isEmpty()) {
+                advertises.addAll(bookingOrder.getAttachFileUrls().stream()
+                        .map(url -> applicationConfig.getCdnUrl() + url)
+                        .toList());
+            } else if (bookingOrder.getOrderStatus().equals(BookingOrderStatus.CONFIRM.getValue()) && Objects.equals(bookingOrder.getPaymentStatus(), PaymentStatus.SUCCESS.getValue()) && !bookingOrder.getFiles().isEmpty()) {
+                advertises.addAll(bookingOrder.getFiles().stream().map(f -> applicationConfig.getCdnUrl() + "/service/" + f).toList());
+            }
+        }
         mailInfo.setAttachedFiles(advertises);
         return mailInfo;
     }
 
     @Override
-    public List<String> createPdfBookingOrder(BookingOrder bookingOrder, List<CreateBookingForm.Order> orderList, BookingTicketMailInfo mailInfo) {
+    public void createPdfBookingOrder(BookingOrder bookingOrder, List<CreateBookingForm.Order> orderList, BookingTicketMailInfo mailInfo) {
         List<String> attachFileUrls = new ArrayList<>();
         try {
             // Cài đặt Font và Màu sắc
@@ -1235,7 +1241,6 @@ public class TicketBookingServiceImpl implements TicketBookingService {
             );
             bookingOrderRepository.save(bookingOrder);
         }
-        return attachFileUrls;
     }
 
 
