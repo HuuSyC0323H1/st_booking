@@ -325,16 +325,8 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                         .reason("Số lượng vé không đủ cho đơn hàng của bạn")
                         .build());
             } else {
-                for (Map<String, Object> entry : data) {
-                    int update = objectPriceRepository.decreaseReserved((Long) entry.get("id"), (Integer) entry.get("quantity"), (Long) entry.get("objectId"));
-                    if (update > 0) {
-                        log.info("trừ đơn hàng thành công");
-                    }
-                }
-                bookingOrderRepository.save(order);
                 String className = this.getClass().getSimpleName();
                 String methodName = Thread.currentThread().getStackTrace()[1].getMethodName();
-                mailTemplate = mailTemplateRepository.findByCode("PAYMENT_SUCCESS");
                 notificationService.sendExternalNotification(NotificationForm.builder()
                         .type(Constant.NotificationTypeSystem.CLIENT)
                         .code(Constant.NotificationCode.USER_PAYMENT_ORDER_SUCCESS)
@@ -342,6 +334,15 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                         .orderCode(order.getOrderCode())
                         .info(String.join(" - ", List.of(className, methodName)))
                         .build());
+
+                for (Map<String, Object> entry : data) {
+                    int update = objectPriceRepository.decreaseReserved((Long) entry.get("id"), (Integer) entry.get("quantity"), (Long) entry.get("objectId"));
+                    if (update > 0) {
+                        log.info("trừ đơn hàng thành công");
+                    }
+                }
+                bookingOrderRepository.save(order);
+                mailTemplate = mailTemplateRepository.findByCode("PAYMENT_SUCCESS");
                 findUserToolNotificationRecipient(List.of(order), order.getOrderCode(), className, methodName, false,
                         Constant.NotificationCode.ADMIN_ORDER_MERCHANT_CONFIRM, Constant.NotificationCode.MERCHANT_ORDER_CONFIRM_REQUEST);
             }
@@ -1047,7 +1048,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                 advertises.addAll(bookingOrder.getAttachFileUrls().stream()
                         .map(url -> applicationConfig.getCdnUrl() + url)
                         .toList());
-            } else if (bookingOrder.getOrderStatus().equals(BookingOrderStatus.CONFIRM.getValue()) && Objects.equals(bookingOrder.getPaymentStatus(), PaymentStatus.SUCCESS.getValue()) && !bookingOrder.getFiles().isEmpty()) {
+            } else if (bookingOrder.getOrderStatus().equals(BookingOrderStatus.INVOICED.getValue()) && Objects.equals(bookingOrder.getPaymentStatus(), PaymentStatus.SUCCESS.getValue()) && !bookingOrder.getFiles().isEmpty()) {
                 advertises.addAll(bookingOrder.getFiles().stream().map(f -> applicationConfig.getCdnUrl() + "/service/" + f).toList());
             }
         }

@@ -14,14 +14,18 @@ import com.nv.bookingservice.infrastructure.exception.NVException;
 import com.nv.bookingservice.infrastructure.exception.ResourceNotFound;
 import com.nv.bookingservice.infrastructure.proxy.UserProxy;
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.SendFileTransferProducer;
+import com.nv.bookingservice.model.MailTemplate;
 import com.nv.bookingservice.model.Province;
 import com.nv.bookingservice.model.document.*;
 import com.nv.bookingservice.model.product.Product;
 import com.nv.bookingservice.model.product.ProductLocation;
+import com.nv.bookingservice.repositories.MailTemplateRepository;
 import com.nv.bookingservice.repositories.ProvinceRepository;
 import com.nv.bookingservice.repositories.nosql.*;
 import com.nv.bookingservice.repositories.product.ContentRepository;
 import com.nv.bookingservice.repositories.product.ProductRepository;
+import com.nv.bookingservice.service.MailService;
+import com.nv.bookingservice.service.TicketBookingService;
 import com.nv.bookingservice.service.order.SysBookingOrderService;
 import com.nv.bookingservice.utils.DateUtils;
 import com.nv.bookingservice.utils.SecurityUtils;
@@ -74,11 +78,15 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
 
     private final BookingOrderCustomerRepository bookingOrderCustomerRepository;
 
+    private final MailService mailService;
+    private final TicketBookingService ticketBookingService;
+
     private final InvoiceRepository invoiceRepository;
     private final ProductRepository productRepository;
     private final ContentRepository contentRepository;
     private final RegionRepository regionRepository;
     private final ProvinceRepository provinceRepository;
+    private final MailTemplateRepository mailTemplateRepository;
 
     public BookingOrder findById(String orderId) throws ResourceNotFound {
         return bookingOrderRepository.findById(orderId).orElseThrow(() -> new ResourceNotFound(Message.NOT_FOUND));
@@ -584,6 +592,10 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                 // trước 5h chiều thì gửi vé cho user. sau 5h chiều thì để 0h 1 phút ngày hôm sau gửi vé cho user
                 if (!checkTimeHours) {
                     bookingOrder.setOrderStatus(BookingOrderStatus.INVOICED.getValue());
+                    MailTemplate mailTemplate = mailTemplateRepository.findByCode("EXPORT_INFO");
+                    mailService.sendMailPaymentOrder(mailTemplate, ticketBookingService.buildEmailProduct(bookingOrder,
+                            objectMapper.convertValue(bookingOrder.getMoreInfo().get("orders"), new TypeReference<>() {}),
+                            false));
                 } else {
                     bookingOrder.setOrderStatus(BookingOrderStatus.WAIT_EXPORT_INVOICED.getValue());
                 }
