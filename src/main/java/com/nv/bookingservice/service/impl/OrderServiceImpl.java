@@ -38,6 +38,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
@@ -62,12 +63,9 @@ public class OrderServiceImpl implements OrderService {
     private final TicketBookingService ticketBookingService;
     private final EzCloudProxy ezCloudProxy;
     private final MailService mailService;
-    private final PartnerMappingRepository partnerMappingRepository;
-    private final TicketSiteRepository ticketSiteRepository;
     private final ApplicationConfig applicationConfig;
 
     private static final String CUSTOMER_KEY = "customer";
-    private static final String SITE_ID = "siteId";
     private static final String ORDERS = "orders";
 
     @Override
@@ -108,22 +106,22 @@ public class OrderServiceImpl implements OrderService {
 
         OrderView orderView = new OrderView();
         modelMapper.map(bookingOrder, orderView);
-
+        orderView.setTotalPrice(BigDecimal.valueOf(bookingOrder.getTotalPrice()).toPlainString());
+        orderView.setPaymentAmount(BigDecimal.valueOf(bookingOrder.getPaymentAmount()).toPlainString());
         Map<String, Object> moreInfo = bookingOrder.getMoreInfo();
         if (moreInfo != null && moreInfo.containsKey(ORDERS)) {
             List<CreateBookingForm.Order> orders = objectMapper.convertValue(moreInfo.get(ORDERS), new TypeReference<>() {});
+            Map<String, Integer> ticketSummary = new LinkedHashMap<>();
             orders.forEach(o -> {
                 List<CreateBookingForm.Ticket> tickets = o.getTickets();
                 if (!CollectionUtils.isEmpty(tickets)) {
-                    Map<String, Integer> ticketSummary = new LinkedHashMap<>();
                     tickets.forEach(t -> ticketSummary.put(t.getClassify(), ticketSummary.getOrDefault(t.getClassify(), 0) + (t.getQuantity() != null ? t.getQuantity() : 1)));
-
-                    String quantityTicketsText = ticketSummary.entrySet().stream()
-                            .map(entry -> entry.getKey() + " (x" + entry.getValue() + ")")
-                            .collect(Collectors.joining(" - "));
-                    o.setQuantityTicketsText(quantityTicketsText);
                 }
             });
+            String quantityTicketsText = ticketSummary.entrySet().stream()
+                    .map(entry -> entry.getKey() + " (x" + entry.getValue() + ")")
+                    .collect(Collectors.joining(" - "));
+            moreInfo.put("quantityTicketsText", quantityTicketsText);
             Map<String, Object> updatedMoreInfo = new HashMap<>(moreInfo);
             updatedMoreInfo.put(ORDERS, orders);
             orderView.setMoreInfo(updatedMoreInfo);
