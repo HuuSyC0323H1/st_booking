@@ -41,6 +41,9 @@ public class Content {
     @Field(name = "tags")
     private List<String> tags;
 
+    @Field (name = "category_tree_id")
+    private String categoryTreeId;
+
     @Data
     public static class MetaData {
         private String address;

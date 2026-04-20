@@ -49,6 +49,7 @@ import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
 import java.io.IOException;
+import java.net.URI;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.*;
@@ -87,6 +88,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
     private final RegionRepository regionRepository;
     private final ProvinceRepository provinceRepository;
     private final MailTemplateRepository mailTemplateRepository;
+
 
     public BookingOrder findById(String orderId) throws ResourceNotFound {
         return bookingOrderRepository.findById(orderId).orElseThrow(() -> new ResourceNotFound(Message.NOT_FOUND));
@@ -388,6 +390,8 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         return view;
     }
 
+
+
     private void buildElemCriteria(String nameProduct,
                                    Integer productPackageId,
                                    String regionId,
@@ -587,6 +591,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
             boolean checkTimeHours = this.ifAfter5PM();
             if (request.getFiles() != null && !request.getFiles().isEmpty()) {
                 List<FileBookingOrder> pathFileTicket = this.transferPathFile(request.getFiles());
+                log.info("pathFileTicket {}", pathFileTicket);
                 bookingOrder.setFiles(pathFileTicket);
                 this.saveBookingOrderMerchant(bookingOrder);
                 // trước 5h chiều thì gửi vé cho user. sau 5h chiều thì để 0h 1 phút ngày hôm sau gửi vé cho user
@@ -627,6 +632,8 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         return orders;
     }
 
+
+
     private List<Long> listIdsTicket() {
         return List.of(1L, 6L);
     }
@@ -635,37 +642,48 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         if (CollectionUtils.isEmpty(request)) {
             return List.of();
         }
+
+
         String bucketTmp = applicationConfig.getBucketTmp();
         String bucketService = applicationConfig.getBucketService();
-        return request.stream()
-                .map(file -> {
-                    if (file == null) return null;
-                    String url = file.getUrl();
-                    if (StringUtils.hasText(url) && url.startsWith(bucketTmp + "/")) {
-                        String path = url.substring(bucketTmp.length() + 1);
-                        sendFileTransferProducer.sendToQueue(
-                                path,
-                                path,
-                                bucketTmp,
-                                bucketService
-                        );
-                        url = path; // update url cho object mới
-                    } else if (StringUtils.hasText(url) && url.startsWith(bucketService + "/")) {
-                        url = Utils.deletePrefixImagesOrVideo(url);
-                    }
-                    FileBookingOrder entityFileBookingOrder = new FileBookingOrder();
-                    entityFileBookingOrder.setUrl(url);
-                    entityFileBookingOrder.setUuidAccount(file.getUuidAccount());
-                    entityFileBookingOrder.setName(file.getName());
-                    if (file.getCreatedAt() == null) {
-                        entityFileBookingOrder.setCreatedAt(LocalDateTime.now());
-                    } else {
-                        entityFileBookingOrder.setCreatedAt(file.getCreatedAt());
-                    }
-                    return entityFileBookingOrder;
-                })
-                .toList();
+        return request.stream().map(file -> {
+            if (file == null) return null;
+            String url = file.getUrl();
+            URI uri = URI.create(url);
+            url = uri.getPath();
+            if (url.startsWith("/")) {
+                url = url.substring(1);
+            }
+
+            if (StringUtils.hasText(url) && url.startsWith(bucketTmp + "/")) {
+                String path = url.substring(bucketTmp.length() + 1);
+
+                sendFileTransferProducer.sendToQueue(path, path, bucketTmp, bucketService);
+                log.info("vào trong tmp");
+                url = path; // update url cho object mới
+            } else if (url.startsWith(bucketService + "/")) {
+                url = Utils.deletePrefixImagesOrVideo(url);
+                log.info("vào trong service");
+            }
+
+            log.info("url {}", url);
+
+
+            FileBookingOrder entityFileBookingOrder = new FileBookingOrder();
+            entityFileBookingOrder.setUrl(url);
+            entityFileBookingOrder.setUuidAccount(file.getUuidAccount());
+            entityFileBookingOrder.setName(file.getName());
+            if (file.getCreatedAt() == null) {
+                entityFileBookingOrder.setCreatedAt(LocalDateTime.now());
+            } else {
+                entityFileBookingOrder.setCreatedAt(file.getCreatedAt());
+            }
+            return entityFileBookingOrder;
+        }).toList();
     }
+
+
+
 
     private boolean ifAfter5PM() {
         LocalTime localTime = LocalTime.now();
