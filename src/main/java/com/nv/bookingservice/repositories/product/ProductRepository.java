@@ -308,7 +308,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             "WHERE p.id = :id")
     Optional<Product> findWithDetailsById(@Param("id") Long id);
 
-    @Query("SELECT p FROM Product p WHERE p.isTrend = true ORDER BY FUNCTION('RAND')")
+    @Query("SELECT p FROM Product p ORDER BY FUNCTION('RAND')")
     Page<Product> findRandomTrendProducts(Pageable pageable);
 
     @Query("""

@@ -3167,9 +3167,12 @@ public class ProductServiceImpl implements ProductService {
 
     public ProductCard mapToProductCardView(Product p) {
         ProductCard dto = new ProductCard();
-        List<ProductPackage> productPackages = productPackageRepository.findByProductId(p.getId());
-        List<ProductPackageObject> productPackageObjects = productPackages.stream().flatMap(pkg -> pkg.getProductPackageObjects().stream()).toList();
-        List<String> objectCodes = objectRepository.findAllById(productPackageObjects.stream().map(ProductPackageObject::getObjectId).filter(Objects::nonNull).distinct().toList()).stream().map(ObjectEntity::getCode).toList();
+        dto.setId(p.getId());
+        dto.setName(Optional.ofNullable(p.getName()).orElse(""));
+        dto.setProductType(p.getProductType() != null ? modelMapper.map(p.getProductType(), ProductTypeView.class) : null);
+        List<ProductPackage> productPackages = Optional.ofNullable(productPackageRepository.findByProductId(p.getId())).orElse(Collections.emptyList());
+        List<ProductPackageObject> productPackageObjects = productPackages.stream().filter(Objects::nonNull).flatMap(pkg -> Optional.ofNullable(pkg.getProductPackageObjects()).orElse(Collections.emptyList()).stream()).toList();
+        List<String> objectCodes = objectRepository.findAllById(productPackageObjects.stream().map(ProductPackageObject::getObjectId).filter(Objects::nonNull).distinct().toList()).stream().map(ObjectEntity::getCode).filter(Objects::nonNull).toList();
         BigDecimal minPrice;
         if (objectCodes.contains("ADULT")) {
             minPrice = productPackageObjects.stream().filter(ppo -> ppo.getObjectEntity() != null && "ADULT".equals(ppo.getObjectEntity().getCode())).map(ProductPackageObject::getListPrice).filter(Objects::nonNull).min(Comparator.naturalOrder()).orElse(BigDecimal.ZERO);
@@ -3178,20 +3181,20 @@ public class ProductServiceImpl implements ProductService {
             minPrice = productPackageObjects.stream().map(ProductPackageObject::getListPrice).filter(Objects::nonNull).min(Comparator.naturalOrder()).orElse(BigDecimal.ZERO);
             log.info("không trả ra người lớn");
         }
-        ProductElk productElk = productServiceElkRepository.findById(p.getId()).orElseThrow(() -> new NVException(ErrorCode.PRODUCTELK_NOT_FOUND));
-        int discountPercent = Optional.ofNullable(productElk.getDiscountPercent()).orElse(0);
-        BigDecimal safeMinPrice = Optional.of(minPrice).orElse(BigDecimal.ZERO);
+
+        ProductElk productElk = productServiceElkRepository.findById(p.getId()).orElse(null);
+        int discountPercent = Optional.ofNullable(productElk).map(ProductElk::getDiscountPercent).orElse(0);
+
+        BigDecimal safeMinPrice = Optional.ofNullable(minPrice).orElse(BigDecimal.ZERO);
         BigDecimal discountAmount = safeMinPrice.multiply(BigDecimal.valueOf(discountPercent)).divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP);
         BigDecimal priceAfterDiscount = safeMinPrice.subtract(discountAmount);
+
         dto.setBookedCount(Optional.ofNullable(p.getBookingCount()).orElse(0));
         dto.setDiscountPercent(discountPercent);
         dto.setDiscountedPrice(discountAmount);
         dto.setListPrice(discountPercent == 0 ? safeMinPrice : priceAfterDiscount);
-        dto.setId(p.getId());
-        dto.setName(p.getName());
-        dto.setProductType(modelMapper.map(p.getProductType(), ProductTypeView.class));
-        List<ProductLocation> locationList = productLocationRepository.findByProduct_Id(p.getId());
-        if (List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(p.getProductType().getCode())) {
+        List<ProductLocation> locationList = Optional.ofNullable(productLocationRepository.findByProduct_Id(p.getId())).orElse(Collections.emptyList());
+        if (p.getProductType() != null && List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(p.getProductType().getCode()) && !locationList.isEmpty()) {
             ProductLocation firstLocation = locationList.getFirst();
             if (Boolean.TRUE.equals(firstLocation.getIsPlace())) {
                 Region region = regionCustomRepository.getRegionSingle(firstLocation.getIdLocation(), "vi");
@@ -3199,7 +3202,7 @@ public class ProductServiceImpl implements ProductService {
                     dto.setThumbnailUrl(getLinkFullCdn(applicationConfig.getBucketService(), region.getLogo()));
                 }
             } else {
-                Content content = contentRepository.findById(firstLocation.getIdLocation()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_LOCATION_NOT_FOUND));
+                Content content = contentRepository.findById(firstLocation.getIdLocation()).orElse(null);
                 if (content != null) {
                     dto.setThumbnailUrl(getLinkFullCdn(applicationConfig.getBucketService(), content.getLogo()));
                 }
@@ -3207,13 +3210,13 @@ public class ProductServiceImpl implements ProductService {
         } else {
             dto.setThumbnailUrl(getLinkFullCdn(applicationConfig.getBucketService(), p.getThumbnail()));
         }
-
         dto.setCommentCount(Optional.ofNullable(p.getCommentCount()).orElse(0L));
         dto.setRate((p.getRate() == null || Objects.equals(p.getRate(), BigDecimal.ZERO)) ? BigDecimal.valueOf(5) : p.getRate());
-        dto.setDetailLink(getDetailLink(p.getId(), "v", dto.getProductType().getCode()));
+        dto.setDetailLink(getDetailLink(p.getId(), "v", dto.getProductType() != null ? dto.getProductType().getCode() : ""));
         return dto;
-
     }
+
+
 
 
     @Override

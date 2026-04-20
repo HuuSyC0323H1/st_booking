@@ -7,7 +7,6 @@ import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import com.nv.bookingservice.api.view.CartDetailItemView;
 import com.nv.bookingservice.api.view.CartView;
 import com.nv.bookingservice.api.view.product.ProductCard;
-import com.nv.bookingservice.api.view.product.ProductTypeView;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.constants.Constant;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
@@ -19,7 +18,6 @@ import com.nv.bookingservice.model.TicketSite;
 import com.nv.bookingservice.model.document.Cart;
 import com.nv.bookingservice.model.document.Content;
 import com.nv.bookingservice.model.document.Region;
-import com.nv.bookingservice.model.elk.ProductElk;
 import com.nv.bookingservice.model.product.*;
 import com.nv.bookingservice.repositories.CartRepository;
 import com.nv.bookingservice.repositories.PartnerMappingRepository;
@@ -33,7 +31,6 @@ import com.nv.bookingservice.repositories.product.ProductRepository;
 import com.nv.bookingservice.service.CartService;
 import com.nv.bookingservice.service.JwtUserService;
 import com.nv.bookingservice.service.product.impl.ProductServiceImpl;
-import com.nv.bookingservice.utils.Convert;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
@@ -42,11 +39,12 @@ import org.bson.types.ObjectId;
 import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -82,6 +80,7 @@ public class CartServiceImpl implements CartService {
     private static final String SERVICE_GROUP_ID = "serviceGroupId";
     private static final String SERVICE_GROUP_TITLE = "serviceGroupTitle";
     private final ObjectMapper objectMapper;
+    private final MongoTemplate mongoTemplate;
 
     @Override
     public CartView addCart(List<Cart.Item> items) {
@@ -499,27 +498,20 @@ public class CartServiceImpl implements CartService {
         try {
             Long userId = getCurrentUserId();
             Cart cart = cartRepository.findByUserId(userId);
+            log.info("cart {}",cart);
             if (cart == null || cart.getItems().isEmpty()) {
-                    Page<Product> randomTrendProducts = productRepository.findRandomTrendProducts(pageable);
-                    return randomTrendProducts.map(productServiceImpl::mapToProductCardView);
+                Page<Product> randomTrendProducts = productRepository.findRandomTrendProducts(pageable);
+                return randomTrendProducts.map(productServiceImpl::mapToProductCardView);
             }
 
-            List<Long> productIds = cart.getItems().stream().map(item -> {
-                Object ordersObj = item.getMoreInfo().get("orders");
-                if (ordersObj == null) {
-                    return null;
-                }
-                CreateBookingForm.Order order = modelMapper.map(ordersObj, CreateBookingForm.Order.class);
-                return order.getProductId();
-            }).filter(Objects::nonNull).distinct().toList();
-
+            List<Long> productIds = cart.getItems().stream().map(item -> Optional.ofNullable(item.getMoreInfo().get("orders")).map(obj -> modelMapper.map(obj, CreateBookingForm.Order.class)).map(CreateBookingForm.Order::getProductId).orElse(null)).filter(Objects::nonNull).distinct().toList();
 
             if (productIds.isEmpty()) {
                 return Page.empty(pageable);
             }
 
+            log.info("productIds {}",productIds);
             List<Product> products = productRepository.findAllById(productIds);
-
             if (products.isEmpty()) {
                 Page<Product> randomTrendProducts = productRepository.findRandomTrendProducts(pageable);
                 return randomTrendProducts.map(productServiceImpl::mapToProductCardView);
@@ -527,40 +519,96 @@ public class CartServiceImpl implements CartService {
 
             List<String> baseLocationIds = products.stream().flatMap(p -> p.getLocations().stream()).map(ProductLocation::getIdLocation).distinct().toList();
 
-
             if (baseLocationIds.isEmpty()) {
                 return Page.empty(pageable);
             }
 
-            List<Content> contents = contentRepository.findAllById(baseLocationIds);
-            List<Region> regions = regionRepository.findAllById(baseLocationIds);
+            Query contentQuery = new Query();
+            contentQuery.addCriteria(Criteria.where("id").in(baseLocationIds));
+            contentQuery.fields().include("metaData.address").include("tags").include("category_tree_id");
+            List<Content> content = mongoTemplate.find(contentQuery, Content.class);
+            List<String> contentId = content.stream().map(Content::getId).filter(Objects::nonNull).toList();
 
-            List<String> postIds = contents.stream().map(Content::getId).toList();
-            List<String> regionIds = regions.stream().map(Region::getId).toList();
+            Query regionQuery = new Query();
+            regionQuery.addCriteria(Criteria.where("id").in(baseLocationIds));
+            regionQuery.fields().include("vietnamDeltaCode").include("code_name").include("vietnamArea_code");
+            List<Region> region = mongoTemplate.find(regionQuery, Region.class);
+            List<String> regionId = region.stream().map(Region::getId).filter(Objects::nonNull).toList();
 
-            //Array
-            Set<String> anchorIds = new HashSet<>();
-            anchorIds.addAll(postIds);
-            anchorIds.addAll(regionIds);
-            List<String> arrays = new ArrayList<>(anchorIds);
+            Query queryPostIdsFromRegions = Query.query(Criteria.where("_id").in(regionId));
+            queryPostIdsFromRegions.fields().include("header_home.postId").exclude("_id");
+            List<String> postIdsFromRegions = mongoTemplate.find(queryPostIdsFromRegions, Region.class).stream().map(Region::getHeaderHome).filter(Objects::nonNull).flatMap(List::stream).map(Region.HeaderHome::getPostId).filter(Objects::nonNull).distinct().toList();
+
+            //address
+            List<String> addresses = content.stream().map(Content::getMetaData).filter(Objects::nonNull).map(Content.MetaData::getAddress).filter(Objects::nonNull).distinct().toList();
+            Query queryPostIdsByAddress = Query.query(Criteria.where("metaData.address").in(addresses));
+            queryPostIdsByAddress.fields().include("_id");
+            List<String> postIdsByAddress = mongoTemplate.find(queryPostIdsByAddress, Content.class).stream().map(Content::getId).filter(Objects::nonNull).distinct().toList();
+
+            Query queryRegionByAddress = Query.query(Criteria.where("_id").in(postIdsByAddress));
+            queryRegionByAddress.fields().include("region");
+            List<String> regionByAddress = mongoTemplate.find(queryRegionByAddress, Content.class).stream().map(Content::getRegion).filter(Objects::nonNull).flatMap(List::stream).filter(Objects::nonNull).distinct().toList();
 
 
-            // goi y theo address
-            List<String> addresses = Optional.ofNullable(contentRepository.findAddressByIds(arrays)).orElse(Collections.emptyList()).stream().map(ContentRepository.contentProjection::getMetaData).filter(Objects::nonNull).map(Content.MetaData::getAddress).filter(Objects::nonNull).distinct().toList();
-            List<String> postIdsByAddress = addresses.isEmpty() ? Collections.emptyList() : contentRepository.findPostIdByAddress(addresses).stream().flatMap(raw -> Convert.extractAnyOid(String.valueOf(raw)).stream()).toList();
+            //content
+            Query queryRegionIdsFromPost = Query.query(Criteria.where("_id").in(contentId));
+            queryRegionIdsFromPost.fields().include("region");
+            List<String> regionIdsFromPost = mongoTemplate.find(queryRegionIdsFromPost, Content.class).stream().map(Content::getRegion).filter(Objects::nonNull).flatMap(List::stream).filter(Objects::nonNull).distinct().toList();
 
 
-            //goi y theo region
-            List<String> regionIdsFromPost = Optional.ofNullable(contentRepository.findRegionByIds(arrays)).map(raw -> Convert.extractAnyOid(String.valueOf(raw))).orElse(Collections.emptyList());
-            List<String> postIdsFromRegion = Optional.ofNullable(regionRepository.findPostIdsFromHeaderHomeByRegionId(regionIdsFromPost)).orElse(Collections.emptyList()).stream().map(Convert::extractAnyOid).flatMap(List::stream).toList();
+            Query queryPostIdsFromRegion = Query.query(Criteria.where("_id").in(regionIdsFromPost));
+            queryPostIdsFromRegion.fields().include("header_home.postId").exclude("_id");
+            List<String> postIdsFromRegion = mongoTemplate.find(queryPostIdsFromRegion, Region.class).stream().map(Region::getHeaderHome).filter(Objects::nonNull).flatMap(List::stream).map(Region.HeaderHome::getPostId).filter(Objects::nonNull).distinct().toList();
 
-            //vietnamDelta_code
-            List<String> vietnamDeltaCodeFromRegion = Optional.ofNullable(regionRepository.findVietnamDeltaCode(arrays)).orElse(Collections.emptyList()).stream().map(RegionRepository.VietnamDeltaCode::getVietnamDeltaCode).filter(Objects::nonNull).toList();
-            List<String> regionIdsByVietnamDeltaCode = vietnamDeltaCodeFromRegion.isEmpty() ? Collections.emptyList() : regionRepository.findRegionIdByvietnamDeltaCode(vietnamDeltaCodeFromRegion).stream().flatMap(raw -> Convert.extractAnyOid(String.valueOf(raw)).stream()).toList();
+            //vietnamDeltaCode
+            List<String> vietnamDeltaCode = region.stream().map(Region::getVietnamDeltaCode).filter(Objects::nonNull).distinct().toList();
+            Query queryRegionIdsByVietnamDeltaCode = Query.query(Criteria.where("vietnamDelta_code").in(vietnamDeltaCode));
+            queryRegionIdsByVietnamDeltaCode.fields().include("_id");
+            List<String> regionIdsByVietnamDeltaCode = mongoTemplate.find(queryRegionIdsByVietnamDeltaCode, Region.class).stream().map(Region::getId).filter(Objects::nonNull).distinct().toList();
 
-            //goi y theo tag
-            List<String> tags = Optional.ofNullable(contentRepository.findTagsByIdIn(arrays)).orElse(Collections.emptyList()).stream().map(ContentRepository.contentProjection::getTags).filter(Objects::nonNull).flatMap(List::stream).distinct().toList();
-            List<String> postIdsByTag = tags.isEmpty() ? Collections.emptyList() : Optional.ofNullable(contentRepository.findIdByTags(tags)).orElse(Collections.emptyList()).stream().flatMap(raw -> Convert.extractAnyOid(raw).stream()).toList();
+            Query queryPostIdsByVietnamDeltaCode = Query.query(Criteria.where("_id").in(regionIdsByVietnamDeltaCode));
+            queryPostIdsByVietnamDeltaCode.fields().include("header_home.postId").exclude("_id");
+            List<String> postIdsByVietnamDeltaCode = mongoTemplate.find(queryPostIdsByVietnamDeltaCode, Region.class).stream().map(Region::getHeaderHome).filter(Objects::nonNull).flatMap(List::stream).map(Region.HeaderHome::getPostId).filter(Objects::nonNull).distinct().toList();
+
+            //codename
+            List<String> codeName = region.stream().map(Region::getCodeName).filter(Objects::nonNull).distinct().toList();
+            Query queryRegionIdsByCodeName = Query.query(Criteria.where("code_name").in(codeName));
+            queryRegionIdsByCodeName.fields().include("_id");
+            List<String> regionIdsByCodeName = mongoTemplate.find(queryRegionIdsByCodeName, Region.class).stream().map(Region::getId).filter(Objects::nonNull).distinct().toList();
+
+
+            Query queryPostIdsFromRegionByCodeName = Query.query(Criteria.where("_id").in(regionIdsByCodeName));
+            queryPostIdsFromRegionByCodeName.fields().include("header_home.postId").exclude("_id");
+            List<String> postIdsFromRegionByCodeName = mongoTemplate.find(queryPostIdsFromRegionByCodeName, Region.class).stream().map(Region::getHeaderHome).filter(Objects::nonNull).flatMap(List::stream).map(Region.HeaderHome::getPostId).filter(Objects::nonNull).distinct().toList();
+
+
+            //TAG
+            List<String> tags = content.stream().map(Content::getTags).filter(Objects::nonNull).flatMap(List::stream).filter(Objects::nonNull).distinct().toList();
+            Query queryTag = Query.query(Criteria.where("tags").in(tags));
+            queryTag.fields().include("_id");
+            List<String> postIdsByTag = mongoTemplate.find(queryTag, Content.class).stream().map(Content::getId).filter(Objects::nonNull).distinct().toList();
+
+            Query queryPostIdsByTag = Query.query(Criteria.where("_id").in(postIdsByTag));
+            queryPostIdsByTag.fields().include("region");
+            List<String> regionIdsByTag = mongoTemplate.find(queryPostIdsByTag, Content.class).stream().map(Content::getRegion).filter(Objects::nonNull).flatMap(List::stream).filter(Objects::nonNull).distinct().toList();
+
+            //vietnamAreaCode
+            List<String> vietnamAreaCode = region.stream().map(Region::getVietnamAreaCode).filter(Objects::nonNull).distinct().toList();
+            Query queryVietnamAreaCode = Query.query(Criteria.where("vietnamArea_code").in(vietnamAreaCode));
+            queryVietnamAreaCode.fields().include("_id");
+            List<String> regionIdsByVietnamAreaCode = mongoTemplate.find(queryVietnamAreaCode, Region.class).stream().map(Region::getId).filter(Objects::nonNull).distinct().toList();
+
+            Query queryPostIdsByVietnamAreaCode = Query.query(Criteria.where("_id").in(regionIdsByVietnamAreaCode));
+            queryPostIdsByVietnamAreaCode.fields().include("header_home.postId").exclude("_id");
+            List<String> postIdsByVietnamAreaCode = mongoTemplate.find(queryPostIdsByVietnamAreaCode, Region.class).stream().map(Region::getHeaderHome).filter(Objects::nonNull).flatMap(List::stream).map(Region.HeaderHome::getPostId).filter(Objects::nonNull).distinct().toList();
+
+            //categoryid
+            List<String> categoryTreeId = content.stream().map(Content::getCategoryTreeId).filter(Objects::nonNull).distinct().toList();
+            Query queryCategoryTree = Query.query(Criteria.where("category_tree_id").in(categoryTreeId));
+            queryCategoryTree.fields().include("id");
+            List<String> postIdsFromCategories = mongoTemplate.find(queryCategoryTree, Content.class).stream().map(Content::getId).filter(Objects::nonNull).distinct().toList();
+            log.info("categoryTreeId {}",categoryTreeId);
+            log.info("postIdsFromCategories {}",postIdsFromCategories);
 
             Set<String> locationIds = new HashSet<>();
             locationIds.addAll(postIdsByAddress);
@@ -568,24 +616,41 @@ public class CartServiceImpl implements CartService {
             locationIds.addAll(postIdsFromRegion);
             locationIds.addAll(postIdsByTag);
             locationIds.addAll(regionIdsByVietnamDeltaCode);
+            locationIds.addAll(regionIdsByCodeName);
+            locationIds.addAll(postIdsFromRegionByCodeName);
+            locationIds.addAll(regionByAddress);
+            locationIds.addAll(postIdsByVietnamDeltaCode);
+            locationIds.addAll(regionIdsByTag);
+            locationIds.addAll(regionIdsByVietnamAreaCode);
+            locationIds.addAll(postIdsByVietnamAreaCode);
+            locationIds.addAll(postIdsFromRegions);
+            locationIds.addAll(postIdsFromCategories);
+            log.info("locationIds {}",locationIds);
+
             if (locationIds.isEmpty()) {
                 return Page.empty(pageable);
             }
+
             Set<String> productTypeCodes = products.stream().map(p -> p.getProductType().getCode()).filter(Objects::nonNull).collect(Collectors.toSet());
+
             if (productTypeCodes.isEmpty()) {
                 return Page.empty(pageable);
             }
+
             Page<Product> productPage = productRepository.findByLocationId(locationIds, productTypeCodes, productIds, pageable);
-            if (productPage.isEmpty()){
+            if ( productPage.isEmpty()){
                 Page<Product> randomTrendProducts = productRepository.findRandomTrendProducts(pageable);
                 return randomTrendProducts.map(productServiceImpl::mapToProductCardView);
             }
             return productPage.map(productServiceImpl::mapToProductCardView);
+
         } catch (Exception e) {
             log.error(e.getMessage());
             throw new NVException(ErrorCode.ERROR_GET_PRODUCT_CATEGORY);
         }
     }
+
+
 
 
 

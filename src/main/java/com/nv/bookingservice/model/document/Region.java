@@ -53,4 +53,18 @@ public class Region {
     @Field("mapping_location")
     private Long mappingLocation;
 
+
+    @Field("vietnamArea_code")
+    private String vietnamAreaCode;
+
+    @Field("header_home")
+    private List<HeaderHome> headerHome;
+
+    @Data
+    public static class HeaderHome {
+        private String postId;
+    }
+
+
+
 }
