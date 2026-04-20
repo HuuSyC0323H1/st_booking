@@ -316,13 +316,12 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
                 FROM Product p
                 JOIN p.locations pl
                 JOIN p.productType pt
-                WHERE pl.idLocation IN :locationIds
+                WHERE pl.idLocation IN :contentsIdFromRegionsAndTags
                 AND pt.code IN :productTypeCodes
                 AND p.id NOT IN :productIds
-                AND p.isTrend = TRUE
                 ORDER BY FUNCTION('RAND')
             """)
-    Page<Product> findByLocationId(@Param("locationIds") Set<String> locationIds, @Param("productTypeCodes") Set<String> productTypeCodes, @Param("productIds") List<Long> productIds, Pageable pageable);
+    Page<Product> findByLocationId(@Param("contentsIdFromRegionsAndTags") Set<String> contentsIdFromRegionsAndTags, @Param("productTypeCodes") Set<String> productTypeCodes, @Param("productIds") List<Long> productIds, Pageable pageable);
 
     @Query("""
                 SELECT p.createdBy
