@@ -87,7 +87,7 @@ public class SysBookingOrderController {
 
     @PostMapping("/cancel")
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$BookingOrderManagement).CANCEL_ORDER_MANAGEMENT)")
-    public ResponseObject cancelBookingOrder(@RequestBody @Valid BookingOrderCancelForm request) throws ResourceNotFound {
+    public ResponseObject cancelBookingOrder(@RequestBody @Valid BookingOrderCancelForm request) {
         return sysBookingOrderService.cancelBookingOrder(request);
     }
 

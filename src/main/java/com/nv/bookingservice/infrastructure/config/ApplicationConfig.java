@@ -145,4 +145,7 @@ public class ApplicationConfig {
 
     @Value("${url.hg}")
     private String urlHg;
+
+    @Value("${ezcloud.markup.price.percent}")
+    private String ezMarkupPricePercent;
 }

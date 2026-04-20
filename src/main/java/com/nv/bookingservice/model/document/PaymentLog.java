@@ -8,6 +8,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
 import org.springframework.data.redis.core.index.Indexed;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -35,7 +36,7 @@ public class PaymentLog {
     private Integer status;              // trạng thái thanh toán     0: chờ thanh toán       1: đã thanh toán    2: chưa hoàn tiền   3: đã hoàn tiền
 
     @Field(name = "total_price")
-    private Double totalPrice;
+    private BigDecimal totalPrice;
 
     @Field(name = "orders")
     private List<String> orders;

@@ -7,6 +7,7 @@ import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import com.nv.bookingservice.api.forms.DeleteCartTicketItemForm;
 import com.nv.bookingservice.api.view.ticket.CreateBookingView;
 import com.nv.bookingservice.api.view.PaymentCartView;
+import com.nv.bookingservice.infrastructure.constants.Constant;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import com.nv.bookingservice.infrastructure.constants.PaymentStatus;
 import com.nv.bookingservice.infrastructure.exception.NVException;
@@ -23,6 +24,7 @@ import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
@@ -60,7 +62,7 @@ public class CheckoutServiceImpl implements CheckoutService {
         String random = UUID.randomUUID().toString().substring(0, 6).toUpperCase();
         String group = "G" + timestamp + "_" + random;
 
-        double totalAmount = 0.0;
+        BigDecimal totalAmount = BigDecimal.ZERO;
         List<DeleteCartTicketItemForm> ticketItemsDelete = new ArrayList<>();
 
         Map<Key, List<Cart.Item>> result = findItemsDifferentPackageSameSlot(form.getItems());
@@ -68,11 +70,11 @@ public class CheckoutServiceImpl implements CheckoutService {
             CreateBookingForm bookingForm = new CreateBookingForm();
             List<CreateBookingForm.Order> orders = new ArrayList<>();
             List<CreateBookingForm.Coupon> coupons = new ArrayList<>();
-            double amount = 0.0;
+            BigDecimal amount = BigDecimal.ZERO;
             for (Cart.Item item : entry.getValue()) {
-                amount += processOrderInForm(item, bookingForm, orders, coupons, ticketItemsDelete);
+                amount = amount.add(processOrderInForm(item, bookingForm, orders, coupons, ticketItemsDelete));
             }
-            totalAmount += amount;
+            totalAmount = totalAmount.add(amount);
             bookingForm.setOrders(orders);
             bookingForm.setCoupons(coupons);
             bookingForm.setCheckInDate(entry.getKey().checkInDate);
@@ -87,6 +89,7 @@ public class CheckoutServiceImpl implements CheckoutService {
             bookingForm.setGroup(group);
             bookingForm.setType(BookingType.PRODUCT.getValue());
             bookingForm.setTotalAmount(amount);
+
             bookingForm.setPaymentAmount(amount);
             CreateBookingView createBookingView = ticketBookingService.createBooking(bookingForm, true, request);
             orderCodes.add(createBookingView.getOrderCode());
@@ -109,9 +112,9 @@ public class CheckoutServiceImpl implements CheckoutService {
         return paymentCartView;
     }
 
-    private double processOrderInForm(Cart.Item item, CreateBookingForm bookingForm, List<CreateBookingForm.Order> orders, List<CreateBookingForm.Coupon> coupons,
+    private BigDecimal processOrderInForm(Cart.Item item, CreateBookingForm bookingForm, List<CreateBookingForm.Order> orders, List<CreateBookingForm.Coupon> coupons,
                                        List<DeleteCartTicketItemForm> ticketItemsDelete) {
-        double totalAmount = 0.0;
+        BigDecimal totalAmount = BigDecimal.ZERO;
         if (item.getType().equals(BookingType.TICKET.getValue())) {
             bookingForm.setType(BookingType.TICKET.getValue());
             Map<String, Object> data = item.getMoreInfo();
@@ -122,8 +125,7 @@ public class CheckoutServiceImpl implements CheckoutService {
 
             List<CreateBookingForm.Ticket> tickets = mapper.convertValue(
                     data.get("tickets"),
-                    new TypeReference<>() {
-                    }
+                    new TypeReference<>() {}
             );
             bookingForm.setTickets(tickets);
             for (CreateBookingForm.Ticket ticket : tickets) {
@@ -138,14 +140,14 @@ public class CheckoutServiceImpl implements CheckoutService {
                         .toList();
                 bookingForm.setCoupons(couponList);
             }
-            totalAmount += item.getPrice();
+            totalAmount = totalAmount.add(item.getPrice());
             bookingForm.setTotalAmount(item.getPrice());
             bookingForm.setPaymentAmount(item.getPrice());
         }
         if (BookingType.PRODUCT.getValue().equals(item.getType())) {
             Map<String, Object> data = item.getMoreInfo();
 
-            CreateBookingForm.Order order = mapper.convertValue(data.get("orders"), CreateBookingForm.Order.class);
+            CreateBookingForm.Order order = mapper.convertValue(data.get(Constant.KeyAvailable.ORDERS), CreateBookingForm.Order.class);
             order.setNote(item.getNote());
             orders.add(order);
 
@@ -159,9 +161,10 @@ public class CheckoutServiceImpl implements CheckoutService {
                         .toList();
                 coupons.addAll(couponList);
             }
+
             totalAmount = order.getTickets().stream()
-                    .mapToDouble(t -> t.getPrice() * t.getQuantity())
-                    .sum();
+                    .map(t -> t.getPrice().multiply(BigDecimal.valueOf(t.getQuantity())))
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
         }
         return totalAmount;
     }
@@ -180,7 +183,7 @@ public class CheckoutServiceImpl implements CheckoutService {
     private Key buildKey(Cart.Item item) {
         Map<String, Object> data = item.getMoreInfo();
         if (data == null) return null;
-        CreateBookingForm.Order order = modelMapper.map(data.get("orders"), CreateBookingForm.Order.class);
+        CreateBookingForm.Order order = modelMapper.map(data.get(Constant.KeyAvailable.ORDERS), CreateBookingForm.Order.class);
         Long productId = order.getProductId();
         String checkInDate = order.getCheckInDate();
         String hour = order.getHour();

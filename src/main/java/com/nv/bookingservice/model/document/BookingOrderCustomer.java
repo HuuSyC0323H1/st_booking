@@ -7,6 +7,7 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Data
@@ -25,10 +26,10 @@ public class BookingOrderCustomer {
     private String orderCode;
 
     @Field("total_price")
-    private Double totalPrice;
+    private BigDecimal totalPrice;
 
     @Field("payment_amount")
-    private Double paymentAmount;
+    private BigDecimal paymentAmount;
 
     @Field("info_customer")
     private InfoCustomer infoCustomer;

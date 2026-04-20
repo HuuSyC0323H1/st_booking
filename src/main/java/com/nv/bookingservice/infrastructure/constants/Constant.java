@@ -74,6 +74,17 @@ public class Constant {
         String PROGRAM_PACKAGE_ID = "programPackageId";
         String FIELD_RUN = "run";
         String OPEN_CLOSE_TYPE = "CLOSE";
+        String CUSTOMER_KEY = "customer";
+        String TICKET = "TICKET";
+        String TICKET_LIST = "tickets";
+        String IS_SUED_TICKET = "issuedTicket";
+        String COUPONS = "coupons";
+        String ORDERS = "orders";
+        String SITE_ID = "siteId";
+        String CHECK_IN_DATE = "checkInDate";
+        String TICKET_SITE = "TICKET_SITE";
+        String YYYY_MM_DD = "yyyy-MM-dd";
+        String DD_MM_YYYY = "dd-MM-yyyy";
     }
 
     public interface ActionCode {

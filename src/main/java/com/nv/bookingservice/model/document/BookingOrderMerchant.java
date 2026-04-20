@@ -10,6 +10,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
 import org.springframework.data.redis.core.index.Indexed;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -42,10 +43,10 @@ public class BookingOrderMerchant {
     private String nameTransactionInfo;
 
     @Field("total_price")
-    private Double totalPrice;
+    private BigDecimal totalPrice;
 
     @Field("total_price_merchant")
-    private Double totalPriceMerchant;
+    private BigDecimal totalPriceMerchant;
 
     @Field("status")
     private Integer status;

@@ -2382,7 +2382,7 @@ public class ProductServiceImpl implements ProductService {
     private void updateIsRateInOrder(String orderCode) {
         BookingOrder bookingOrder = bookingOrderRepository.findByOrderCode(orderCode);
         if (bookingOrder != null) {
-            Object ordersObj = bookingOrder.getMoreInfo().get("orders");
+            Object ordersObj = bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS);
             if (ordersObj == null) return;
 
             List<CreateBookingForm.Order> orderList =
@@ -2391,8 +2391,8 @@ public class ProductServiceImpl implements ProductService {
                             new TypeReference<List<CreateBookingForm.Order>>() {}
                     );
             orderList.forEach(o -> o.setIsRate(false));
-            bookingOrder.getMoreInfo().remove("orders");
-            bookingOrder.getMoreInfo().put("orders", orderList);
+            bookingOrder.getMoreInfo().remove(Constant.KeyAvailable.ORDERS);
+            bookingOrder.getMoreInfo().put(Constant.KeyAvailable.ORDERS, orderList);
             bookingOrderRepository.save(bookingOrder);
         }
     }
@@ -3229,7 +3229,7 @@ public class ProductServiceImpl implements ProductService {
                         .map(p -> Map.entry(
                                 p.getOrderCode(),
                                 objectMapper.convertValue(
-                                        p.getMoreInfo().get("orders"),
+                                        p.getMoreInfo().get(Constant.KeyAvailable.ORDERS),
                                         CreateBookingForm.Order.class
                                 )
                         ))

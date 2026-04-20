@@ -8,6 +8,7 @@ import com.nv.bookingservice.api.view.OrderView;
 import com.nv.bookingservice.api.view.PaymentInfoView;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
+import com.nv.bookingservice.infrastructure.constants.Constant;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import com.nv.bookingservice.infrastructure.constants.PaymentStatus;
 import com.nv.bookingservice.infrastructure.exception.NVException;
@@ -16,17 +17,19 @@ import com.nv.bookingservice.infrastructure.object.JwtUser;
 import com.nv.bookingservice.infrastructure.proxy.EzCloudProxy;
 import com.nv.bookingservice.infrastructure.proxy.PaymentProxy;
 import com.nv.bookingservice.infrastructure.vntrip.constants.BookingType;
+import com.nv.bookingservice.model.MailTemplate;
 import com.nv.bookingservice.model.document.BookingOrder;
 import com.nv.bookingservice.model.document.PaymentLog;
-import com.nv.bookingservice.repositories.PartnerMappingRepository;
+import com.nv.bookingservice.repositories.MailTemplateRepository;
 import com.nv.bookingservice.repositories.PaymentLogRepository;
-import com.nv.bookingservice.repositories.TicketSiteRepository;
 import com.nv.bookingservice.repositories.nosql.BookingOrderRepository;
 import com.nv.bookingservice.repositories.nosql.BookingOrderRepositoryCustom;
 import com.nv.bookingservice.service.JwtUserService;
 import com.nv.bookingservice.service.MailService;
 import com.nv.bookingservice.service.OrderService;
 import com.nv.bookingservice.service.TicketBookingService;
+import com.nv.bookingservice.service.order.SysBookingOrderService;
+import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
@@ -38,7 +41,6 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
@@ -65,8 +67,7 @@ public class OrderServiceImpl implements OrderService {
     private final MailService mailService;
     private final ApplicationConfig applicationConfig;
 
-    private static final String CUSTOMER_KEY = "customer";
-    private static final String ORDERS = "orders";
+    private final MailTemplateRepository mailTemplateRepository;
 
     @Override
     public Page<OrderView> search(String orderName, List<String> orderStatus, String orderType, String langCode, Integer page, Integer size) {
@@ -80,7 +81,7 @@ public class OrderServiceImpl implements OrderService {
                 Map<String, Object> orderInfo = o.getMoreInfo();
                 Map<String, Object> moreInfo = new HashMap<>();
                 if (orderInfo != null) {
-                    List<CreateBookingForm.Order> orders = objectMapper.convertValue(orderInfo.get(ORDERS), new TypeReference<>() {});
+                    List<CreateBookingForm.Order> orders = objectMapper.convertValue(orderInfo.get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
                     CreateBookingForm.Order order = orders.getFirst();
                     orderView.setOrderName(order.getProductName());
                     moreInfo.put("productType", order.getProductType());
@@ -106,11 +107,11 @@ public class OrderServiceImpl implements OrderService {
 
         OrderView orderView = new OrderView();
         modelMapper.map(bookingOrder, orderView);
-        orderView.setTotalPrice(BigDecimal.valueOf(bookingOrder.getTotalPrice()).toPlainString());
-        orderView.setPaymentAmount(BigDecimal.valueOf(bookingOrder.getPaymentAmount()).toPlainString());
+        orderView.setTotalPrice(bookingOrder.getTotalPrice().toPlainString());
+        orderView.setPaymentAmount(bookingOrder.getPaymentAmount().toPlainString());
         Map<String, Object> moreInfo = bookingOrder.getMoreInfo();
-        if (moreInfo != null && moreInfo.containsKey(ORDERS)) {
-            List<CreateBookingForm.Order> orders = objectMapper.convertValue(moreInfo.get(ORDERS), new TypeReference<>() {});
+        if (moreInfo != null && moreInfo.containsKey(Constant.KeyAvailable.ORDERS)) {
+            List<CreateBookingForm.Order> orders = objectMapper.convertValue(moreInfo.get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
             Map<String, Integer> ticketSummary = new LinkedHashMap<>();
             orders.forEach(o -> {
                 List<CreateBookingForm.Ticket> tickets = o.getTickets();
@@ -123,7 +124,7 @@ public class OrderServiceImpl implements OrderService {
                     .collect(Collectors.joining(" - "));
             moreInfo.put("quantityTicketsText", quantityTicketsText);
             Map<String, Object> updatedMoreInfo = new HashMap<>(moreInfo);
-            updatedMoreInfo.put(ORDERS, orders);
+            updatedMoreInfo.put(Constant.KeyAvailable.ORDERS, orders);
             orderView.setMoreInfo(updatedMoreInfo);
             orderView.setFiles(
                     bookingOrder.getFiles() == null || bookingOrder.getFiles().isEmpty()
@@ -163,7 +164,7 @@ public class OrderServiceImpl implements OrderService {
 
         Map<String, Object> moreInfo = bookingOrder.getMoreInfo();
 
-        CreateBookingForm.Customer customer = Optional.ofNullable(moreInfo.get(CUSTOMER_KEY))
+        CreateBookingForm.Customer customer = Optional.ofNullable(moreInfo.get(Constant.KeyAvailable.CUSTOMER_KEY))
                 .map(value -> objectMapper.convertValue(value, CreateBookingForm.Customer.class))
                 .orElse(null);
         paymentInfoView.setCustomer(customer);
@@ -173,7 +174,7 @@ public class OrderServiceImpl implements OrderService {
         List<Map<String, Object>> moreInfoList = new ArrayList<>();
         orders.forEach(order -> {
             Map<String, Object> map = order.getMoreInfo();
-            map.remove(CUSTOMER_KEY);
+            map.remove(Constant.KeyAvailable.CUSTOMER_KEY);
             moreInfoList.add(map);
         });
         data.put("details", moreInfoList);
@@ -212,7 +213,7 @@ public class OrderServiceImpl implements OrderService {
 
         Map<String, Object> moreInfo = bookingOrder.getMoreInfo();
 
-        CreateBookingForm.Customer customer = Optional.ofNullable(moreInfo.get(CUSTOMER_KEY))
+        CreateBookingForm.Customer customer = Optional.ofNullable(moreInfo.get(Constant.KeyAvailable.CUSTOMER_KEY))
                 .map(value -> objectMapper.convertValue(value, CreateBookingForm.Customer.class))
                 .orElse(null);
 
@@ -224,6 +225,7 @@ public class OrderServiceImpl implements OrderService {
         }
         createPaymentForm.setPaymentMethodCode(bookingOrder.getPaymentMethod());
         createPaymentForm.setOrderType(BookingType.TICKET.getValue());
+        assert customer != null;
         createPaymentForm.setEmail(customer.getEmail());
         createPaymentForm.setAmount(paymentLog.getTotalPrice().longValue());
         createPaymentForm.setDiscount(0L);
@@ -241,7 +243,10 @@ public class OrderServiceImpl implements OrderService {
         return data;
     }
 
+    private final SysBookingOrderService sysBookingOrderService;
+
     @Override
+    @Transactional(rollbackOn = Exception.class)
     public String cancelOrder(String orderCode, String reason, String langCode) {
         if (StringUtils.isBlank(reason)) {
             throw new NVException(ErrorCode.CANCEL_REASON_REQUIRED);
@@ -257,14 +262,18 @@ public class OrderServiceImpl implements OrderService {
         }
 
         bookingOrder.setOrderStatus(BookingOrderStatus.CANCELED.getValue());
-        bookingOrder.setPaymentDeadline(null);
+
         Map<String, Object> moreInfo = bookingOrder.getMoreInfo();
         moreInfo.put("cancelReason", reason);
+        bookingOrder.setMoreInfo(moreInfo);
+
+        CreateBookingForm.Customer customer = Optional.ofNullable(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.CUSTOMER_KEY))
+                .map(value -> objectMapper.convertValue(value, CreateBookingForm.Customer.class))
+                .orElse(null);
 
         if (bookingOrder.getOrderType().equals(BookingType.TICKET.getValue())) {
-            CreateBookingForm.Customer customer = Optional.ofNullable(bookingOrder.getMoreInfo().get(CUSTOMER_KEY))
-                    .map(value -> objectMapper.convertValue(value, CreateBookingForm.Customer.class))
-                    .orElse(null);
+            bookingOrder.setPaymentDeadline(null);
+
             assert customer != null;
 
             if (reason.length() > 255) {
@@ -289,6 +298,17 @@ public class OrderServiceImpl implements OrderService {
 
             mailService.sendMailOrderTicketCanceled(customer.getName(), customer.getEmail(),
                     bookingOrder.getOrderCode(), reason, timeRefund);
+        } else {
+            if (!bookingOrder.getPaymentStatus().equals(PaymentStatus.SUCCESS.getValue())) {
+                bookingOrder.setPaymentStatus(PaymentStatus.NO_REFUND.getValue());
+            } else {
+                bookingOrder.setPaymentStatus(PaymentStatus.CANCELED.getValue());
+            }
+            sysBookingOrderService.saveBookingOrderCustomer(bookingOrder, LocalDateTime.now());
+            MailTemplate mailTemplate = mailTemplateRepository.findByCode("USER_CANCEL");
+            mailService.sendMailPaymentOrder(mailTemplate, ticketBookingService.buildEmailProduct(bookingOrder,
+                    objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {}),
+                    false));
         }
 
         bookingOrderRepository.save(bookingOrder);

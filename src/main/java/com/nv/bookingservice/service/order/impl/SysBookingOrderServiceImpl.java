@@ -33,6 +33,7 @@ import com.nv.bookingservice.utils.Utils;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.apache.commons.lang3.ObjectUtils;
 import org.bson.types.ObjectId;
 import org.dhatim.fastexcel.Workbook;
 import org.dhatim.fastexcel.Worksheet;
@@ -252,7 +253,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                 .collect(Collectors.toMap(
                         BookingOrder::getId,
                         d -> {
-                            Object orders = d.getMoreInfo().get("orders");
+                            Object orders = d.getMoreInfo().get(Constant.KeyAvailable.ORDERS);
                             if (orders == null) return Collections.emptyList();
 
                             return objectMapper.convertValue(orders, new TypeReference<>() {});
@@ -262,7 +263,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         longListMap.putAll(map);
         return data.stream()
                 .flatMap(d -> {
-                    Object orders = d.getMoreInfo().get("orders");
+                    Object orders = d.getMoreInfo().get(Constant.KeyAvailable.ORDERS);
                     if (orders == null) return Stream.empty();
 
                     return objectMapper.convertValue(
@@ -354,7 +355,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
             return view;
         }
         // customer
-        Object customerObj = moreInfo.get("customer");
+        Object customerObj = moreInfo.get(Constant.KeyAvailable.CUSTOMER_KEY);
         if (customerObj instanceof CreateBookingForm.Customer customer) {
             view.setPeopleOrder(
                     (customer.getFirstName() + " " + customer.getLastName()).trim()
@@ -363,7 +364,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
 
         List<CreateBookingForm.Order> orders;
         if (longListMap == null) {
-            orders = objectMapper.convertValue(moreInfo.get("orders"), new TypeReference<>() {});
+            orders = objectMapper.convertValue(moreInfo.get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
         } else {
             orders = longListMap.get(bookingOrder.getId());
         }
@@ -589,17 +590,21 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         List<CreateBookingForm.Order> orders = this.getOrders(bookingOrder);
         if (orders != null && !orders.isEmpty()) {
             boolean checkTimeHours = this.ifAfter5PM();
+            List<String> productType = orders.stream().filter(o -> o.getProductType().getCode().equals(Constant.ProductType.TICKET) || o.getProductType().getCode().equals(Constant.ProductType.SPA))
+                    .map(o -> o.getProductType().getCode()).toList();
             if (request.getFiles() != null && !request.getFiles().isEmpty()) {
                 List<FileBookingOrder> pathFileTicket = this.transferPathFile(request.getFiles());
                 log.info("pathFileTicket {}", pathFileTicket);
                 bookingOrder.setFiles(pathFileTicket);
-                this.saveBookingOrderMerchant(bookingOrder);
+                if (ObjectUtils.isNotEmpty(productType)) {
+                    this.saveBookingOrderMerchant(bookingOrder);
+                }
                 // trước 5h chiều thì gửi vé cho user. sau 5h chiều thì để 0h 1 phút ngày hôm sau gửi vé cho user
                 if (!checkTimeHours) {
                     bookingOrder.setOrderStatus(BookingOrderStatus.INVOICED.getValue());
                     MailTemplate mailTemplate = mailTemplateRepository.findByCode("EXPORT_INFO");
                     mailService.sendMailPaymentOrder(mailTemplate, ticketBookingService.buildEmailProduct(bookingOrder,
-                            objectMapper.convertValue(bookingOrder.getMoreInfo().get("orders"), new TypeReference<>() {}),
+                            objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {}),
                             false));
                 } else {
                     bookingOrder.setOrderStatus(BookingOrderStatus.WAIT_EXPORT_INVOICED.getValue());
@@ -623,19 +628,13 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
 
     private List<CreateBookingForm.Order> getOrders(BookingOrder bookingOrder) {
         Map<String, Object> moreInfo = bookingOrder.getMoreInfo();
-        Object ordersObj = moreInfo.get("orders");
+        Object ordersObj = moreInfo.get(Constant.KeyAvailable.ORDERS);
         List<CreateBookingForm.Order> orders = Collections.emptyList();
         if (ordersObj instanceof List<?> ordersRaw && !ordersRaw.isEmpty() && ordersRaw.getFirst() instanceof CreateBookingForm.Order) {
             orders = (List<CreateBookingForm.Order>) ordersRaw;
 
         }
         return orders;
-    }
-
-
-
-    private List<Long> listIdsTicket() {
-        return List.of(1L, 6L);
     }
 
     private List<FileBookingOrder> transferPathFile(List<FileBookingOrderForm> request) {
@@ -968,18 +967,36 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
 
     @Override
     @Transactional
-    public ResponseObject cancelBookingOrder(BookingOrderCancelForm request) throws ResourceNotFound {
-        BookingOrder bookingOrder = this.findById(request.getId());
+    public ResponseObject cancelBookingOrder(BookingOrderCancelForm request) {
         LocalDateTime now = LocalDateTime.now();
-        bookingOrder.setReasonCancel(request.getReasonCancel());
-        bookingOrder.setOrderStatus(BookingOrderStatus.CANCELED.getValue());
-        if (PaymentStatus.SUCCESS.getValue().equals(bookingOrder.getPaymentStatus())) {
-            bookingOrder.setPaymentStatus(PaymentStatus.NO_REFUND.getValue());
-        } else {
-            bookingOrder.setPaymentStatus(PaymentStatus.CANCELED.getValue());
+
+        try {
+            BookingOrder bookingOrder = this.findById(request.getId());
+
+            Map<String, Object> moreInfo = bookingOrder.getMoreInfo();
+            moreInfo.put("cancelReason", request.getReasonCancel());
+            bookingOrder.setMoreInfo(moreInfo);
+            bookingOrder.setOrderStatus(BookingOrderStatus.CANCELED.getValue());
+            if (PaymentStatus.SUCCESS.getValue().equals(bookingOrder.getPaymentStatus())) {
+                bookingOrder.setPaymentStatus(PaymentStatus.NO_REFUND.getValue());
+            } else {
+                bookingOrder.setPaymentStatus(PaymentStatus.CANCELED.getValue());
+            }
+            bookingOrder.setUpdatedAt(now);
+            bookingOrderRepository.save(bookingOrder);
+            saveBookingOrderCustomer(bookingOrder, now);
+            MailTemplate mailTemplate = mailTemplateRepository.findByCode("ADMIN_CANCEL");
+            mailService.sendMailPaymentOrder(mailTemplate, ticketBookingService.buildEmailProduct(bookingOrder,
+                    objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {}),
+                    false));
+        } catch (Exception e) {
+            log.error(e.getMessage(), e);
         }
-        bookingOrder.setUpdatedAt(now);
-        bookingOrderRepository.save(bookingOrder);
+        return new ResponseObject(ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), true);
+    }
+
+    @Override
+    public void saveBookingOrderCustomer(BookingOrder bookingOrder, LocalDateTime now) {
         BookingOrderCustomer bookingOrderCustomer = new BookingOrderCustomer();
         bookingOrderCustomer.setCode(Utils.generateTTKHCode(bookingOrder.getOrderCode()));
         bookingOrderCustomer.setOrderCode(bookingOrder.getOrderCode());
@@ -989,7 +1006,6 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         bookingOrderCustomer.setCreatedAt(now);
         bookingOrderCustomer.setUpdatedAt(now);
         bookingOrderCustomerRepository.save(bookingOrderCustomer);
-        return new ResponseObject(ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), true);
     }
 
     @Override

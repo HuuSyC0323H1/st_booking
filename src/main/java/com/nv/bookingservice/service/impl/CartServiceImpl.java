@@ -18,16 +18,10 @@ import com.nv.bookingservice.model.PartnerMapping;
 import com.nv.bookingservice.model.TicketSite;
 import com.nv.bookingservice.model.document.Cart;
 import com.nv.bookingservice.model.document.Content;
-import com.nv.bookingservice.model.document.Region;
-import com.nv.bookingservice.model.product.*;
+import com.nv.bookingservice.model.product.Product;
 import com.nv.bookingservice.repositories.CartRepository;
 import com.nv.bookingservice.repositories.PartnerMappingRepository;
 import com.nv.bookingservice.repositories.TicketSiteRepository;
-import com.nv.bookingservice.repositories.elk.ProductServiceElkRepository;
-import com.nv.bookingservice.repositories.nosql.RegionRepository;
-import com.nv.bookingservice.repositories.product.ContentRepository;
-import com.nv.bookingservice.repositories.product.ObjectRepository;
-import com.nv.bookingservice.repositories.product.ProductPackageRepository;
 import com.nv.bookingservice.repositories.product.ProductRepository;
 import com.nv.bookingservice.service.CartService;
 import com.nv.bookingservice.service.JwtUserService;
@@ -46,6 +40,7 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -67,14 +62,9 @@ public class CartServiceImpl implements CartService {
     private final TicketSiteRepository ticketSiteRepository;
     private final PartnerMappingRepository partnerMappingRepository;
     private final ProductRepository productRepository;
-    private final ProductServiceElkRepository productServiceElkRepository;
 
-    private final ContentRepository contentRepository;
-    private final RegionRepository regionRepository;
     private final ProductServiceImpl productServiceImpl;
-    private final ProductPackageRepository productPackageRepository;
     private final ApplicationConfig applicationConfig;
-    private final ObjectRepository objectRepository;
     private static final String TICKET_LIST = "tickets";
     private static final String SITE_ID = "siteId";
     private static final String CHECK_IN_DATE = "checkInDate";
@@ -134,9 +124,9 @@ public class CartServiceImpl implements CartService {
 
                 cartView.getItems().forEach(item -> {
                     if (!BookingType.TICKET.getValue().equals(item.getType())) {
-                        CreateBookingForm.Order order = (CreateBookingForm.Order) item.getMoreInfo().get("orders");
+                        CreateBookingForm.Order order = (CreateBookingForm.Order) item.getMoreInfo().get(Constant.KeyAvailable.ORDERS);
                         order.setThumbnail(applicationConfig.getCdnUrl() + order.getThumbnail());
-                        item.getMoreInfo().put("orders", order);
+                        item.getMoreInfo().put(Constant.KeyAvailable.ORDERS, order);
                         return;
                     }
                     Map<String, Object> moreInfo = item.getMoreInfo();
@@ -194,9 +184,9 @@ public class CartServiceImpl implements CartService {
         if (optionalItem.isPresent()) {
             Cart.Item item = optionalItem.get();
             item.setType(item.getType().toUpperCase());
-            CreateBookingForm.Order order = (CreateBookingForm.Order) item.getMoreInfo().get("orders");
+            CreateBookingForm.Order order = (CreateBookingForm.Order) item.getMoreInfo().get(Constant.KeyAvailable.ORDERS);
             order.setThumbnail(order.getThumbnail().replace(applicationConfig.getCdnUrl(), ""));
-            item.getMoreInfo().put("orders", order);
+            item.getMoreInfo().put(Constant.KeyAvailable.ORDERS, order);
             if (BookingType.TICKET.getValue().equals(item.getType())) {
                 updateTicketItem(cart, item, updateCartForm);
             } else {
@@ -233,9 +223,9 @@ public class CartServiceImpl implements CartService {
                         .flatMap(ticketSiteRepository::findById)
                         .ifPresent(ticketSite -> item.setImage(ticketSite.getThumbList().getFirst()));
             } else {
-                CreateBookingForm.Order order = (CreateBookingForm.Order) item.getMoreInfo().get("orders");
+                CreateBookingForm.Order order = (CreateBookingForm.Order) item.getMoreInfo().get(Constant.KeyAvailable.ORDERS);
                 order.setThumbnail(applicationConfig.getCdnUrl() + order.getThumbnail());
-                item.getMoreInfo().put("orders", order);
+                item.getMoreInfo().put(Constant.KeyAvailable.ORDERS, order);
             }
             return modelMapper.map(item, CartDetailItemView.class);
         }).orElseThrow(() -> new RuntimeException("Item not found in cart"));
@@ -278,8 +268,13 @@ public class CartServiceImpl implements CartService {
                 continue;
             }
 
-            double newItemPrice = ticketsRaw.stream().mapToDouble(t -> ((Number) t.get("price")).doubleValue() * ((Number) t.get("quantity")).intValue()).sum();
-
+            BigDecimal newItemPrice = ticketsRaw.stream()
+                    .map(t -> {
+                        BigDecimal price = BigDecimal.valueOf(((Number) t.get("price")).doubleValue());
+                        BigDecimal quantity = BigDecimal.valueOf(((Number) t.get("quantity")).intValue());
+                        return price.multiply(quantity);
+                    })
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
             item.setPrice(newItemPrice);
             more.put(TICKET_LIST, ticketsRaw);
             item.setMoreInfo(more);
@@ -310,14 +305,6 @@ public class CartServiceImpl implements CartService {
                 cartRepository.save(cart);
             }
         }
-    }
-
-    private void recalcTotal(Cart cart) {
-        double total = 0;
-        for (Cart.Item i : cart.getItems()) {
-            total += i.getPrice() * i.getQuantity();
-        }
-        cart.setTotalPrice(total);
     }
 
     private Long getCurrentUserId() {
@@ -352,7 +339,9 @@ public class CartServiceImpl implements CartService {
                 cart.getItems().remove(item);
             } else {
                 itemMore.put(TICKET_LIST, remainOldTickets);
-                double oldTotal = remainOldTickets.stream().mapToDouble(t -> t.getPrice() * t.getQuantity()).sum();
+                BigDecimal oldTotal = remainOldTickets.stream()
+                        .map(t -> t.getPrice().multiply(BigDecimal.valueOf(t.getQuantity())))
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
                 item.setPrice(oldTotal);
             }
 
@@ -381,7 +370,9 @@ public class CartServiceImpl implements CartService {
 
                 newItem.setMoreInfo(newMore);
 
-                double total = updateTickets.stream().mapToDouble(t -> t.getPrice() * t.getQuantity()).sum();
+                BigDecimal total = updateTickets.stream()
+                        .map(t -> t.getPrice().multiply(BigDecimal.valueOf(t.getQuantity())))
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
                 newItem.setPrice(total);
                 newItem.setUpdatedAt(LocalDateTime.now());
 
@@ -409,7 +400,9 @@ public class CartServiceImpl implements CartService {
 
                 targetItem.getMoreInfo().put(TICKET_LIST, targetTickets);
 
-                double totalNew = targetTickets.stream().mapToDouble(t -> t.getPrice() * t.getQuantity()).sum();
+                BigDecimal totalNew = targetTickets.stream()
+                        .map(t -> t.getPrice().multiply(BigDecimal.valueOf(t.getQuantity())))
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
                 targetItem.setPrice(totalNew);
                 targetItem.setUpdatedAt(LocalDateTime.now());
             }
@@ -445,7 +438,9 @@ public class CartServiceImpl implements CartService {
 
         itemMore.put(TICKET_LIST, oldTickets);
 
-        double total = oldTickets.stream().mapToDouble(t -> t.getPrice() * t.getQuantity()).sum();
+        BigDecimal total = oldTickets.stream()
+                .map(t -> t.getPrice().multiply(BigDecimal.valueOf(t.getQuantity())))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
         item.setPrice(total);
         item.setUpdatedAt(LocalDateTime.now());
     }
@@ -457,7 +452,7 @@ public class CartServiceImpl implements CartService {
 
     private boolean markExpiredIfNeeded(Cart.Item item, LocalDate today) {
         if (!BookingType.TICKET.getValue().equals(item.getType())) {
-            CreateBookingForm.Order order = objectMapper.convertValue(item.getMoreInfo().get("orders"), CreateBookingForm.Order.class);
+            CreateBookingForm.Order order = objectMapper.convertValue(item.getMoreInfo().get(Constant.KeyAvailable.ORDERS), CreateBookingForm.Order.class);
             if (order.getCheckInDate() != null && order.getTicketBookingDeadline() != null) {
                 LocalDate checkInDate = LocalDate.parse(order.getCheckInDate());
                 LocalDate deadline = checkInDate.minusDays(order.getTicketBookingDeadline());
@@ -493,7 +488,6 @@ public class CartServiceImpl implements CartService {
             throw new NVException(ErrorCode.CART_ITEM_TICKET_LIMIT_EXCEEDED);
         }
     }
-
 
     @Override
     public Page<ProductCard> getProductCategory(Pageable pageable) {
