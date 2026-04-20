@@ -11,6 +11,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
 import org.springframework.data.redis.core.index.Indexed;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -64,7 +65,7 @@ public class Cart {
         private Integer quantity;
 
         @Field(name = "price")
-        private Double price;
+        private BigDecimal price;
 
         @Field(name = "expired")
         private Boolean expired = false;

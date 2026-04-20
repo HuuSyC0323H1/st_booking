@@ -22,7 +22,7 @@ public class OrderRequiredValidator implements ConstraintValidator<OrderRequired
         if (dto.getOrders() == null || dto.getOrders().isEmpty()) {
             context.disableDefaultConstraintViolation();
             context.buildConstraintViolationWithTemplate(Message.ORDER_IS_REQUIRED)
-                    .addPropertyNode("orders")
+                    .addPropertyNode(Constant.KeyAvailable.ORDERS)
                     .addConstraintViolation();
             return false;
         }
@@ -35,7 +35,7 @@ public class OrderRequiredValidator implements ConstraintValidator<OrderRequired
 
             if (order.getProductType() == null || StringUtils.isBlank(order.getProductType().getCode())) {
                 context.buildConstraintViolationWithTemplate(Message.PRODUCT_TYPE_IS_REQUIRED)
-                        .addPropertyNode("orders")
+                        .addPropertyNode(Constant.KeyAvailable.ORDERS)
                         .inIterable().atIndex(orderIndex)
                         .addPropertyNode("productType")
                         .addConstraintViolation();
@@ -45,7 +45,7 @@ public class OrderRequiredValidator implements ConstraintValidator<OrderRequired
 
             if (order.getProductId() == null) {
                 context.buildConstraintViolationWithTemplate(Message.PRODUCT_ID_IS_REQUIRED)
-                        .addPropertyNode("orders")
+                        .addPropertyNode(Constant.KeyAvailable.ORDERS)
                         .inIterable().atIndex(orderIndex)
                         .addPropertyNode("productId")
                         .addConstraintViolation();
@@ -55,7 +55,7 @@ public class OrderRequiredValidator implements ConstraintValidator<OrderRequired
 
             if (StringUtils.isBlank(order.getProductName())) {
                 context.buildConstraintViolationWithTemplate(Message.PRODUCT_NAME_IS_REQUIRED)
-                        .addPropertyNode("orders")
+                        .addPropertyNode(Constant.KeyAvailable.ORDERS)
                         .inIterable().atIndex(orderIndex)
                         .addPropertyNode("productName")
                         .addConstraintViolation();
@@ -65,7 +65,7 @@ public class OrderRequiredValidator implements ConstraintValidator<OrderRequired
 
             if (StringUtils.isBlank(order.getThumbnail())) {
                 context.buildConstraintViolationWithTemplate(Message.THUMBNAIL_IS_REQUIRED)
-                        .addPropertyNode("orders")
+                        .addPropertyNode(Constant.KeyAvailable.ORDERS)
                         .inIterable().atIndex(orderIndex)
                         .addPropertyNode("thumbnail")
                         .addConstraintViolation();
@@ -75,7 +75,7 @@ public class OrderRequiredValidator implements ConstraintValidator<OrderRequired
 
             if (StringUtils.isBlank(order.getCheckInDate())) {
                 context.buildConstraintViolationWithTemplate(Message.CHECK_IN_DATE_IS_REQUIRED)
-                        .addPropertyNode("orders")
+                        .addPropertyNode(Constant.KeyAvailable.ORDERS)
                         .inIterable().atIndex(orderIndex)
                         .addPropertyNode("checkInDate")
                         .addConstraintViolation();
@@ -85,7 +85,7 @@ public class OrderRequiredValidator implements ConstraintValidator<OrderRequired
 
             if (StringUtils.isBlank(order.getHour())) {
                 context.buildConstraintViolationWithTemplate(Message.CHECK_IN_DATE_IS_REQUIRED)
-                        .addPropertyNode("orders")
+                        .addPropertyNode(Constant.KeyAvailable.ORDERS)
                         .inIterable().atIndex(orderIndex)
                         .addPropertyNode("hour")
                         .addConstraintViolation();
@@ -95,7 +95,7 @@ public class OrderRequiredValidator implements ConstraintValidator<OrderRequired
 
             if (order.getPackageId() == null) {
                 context.buildConstraintViolationWithTemplate(Message.PACKAGE_ID_IS_REQUIRED)
-                        .addPropertyNode("orders")
+                        .addPropertyNode(Constant.KeyAvailable.ORDERS)
                         .inIterable().atIndex(orderIndex)
                         .addPropertyNode("packageId")
                         .addConstraintViolation();
@@ -105,7 +105,7 @@ public class OrderRequiredValidator implements ConstraintValidator<OrderRequired
 
             if (StringUtils.isBlank(order.getPackageName())) {
                 context.buildConstraintViolationWithTemplate(Message.PACKAGE_IS_REQUIRED)
-                        .addPropertyNode("orders")
+                        .addPropertyNode(Constant.KeyAvailable.ORDERS)
                         .inIterable().atIndex(orderIndex)
                         .addPropertyNode("packageName")
                         .addConstraintViolation();
@@ -115,7 +115,7 @@ public class OrderRequiredValidator implements ConstraintValidator<OrderRequired
 
             if (order.getTimeDay() == null) {
                 context.buildConstraintViolationWithTemplate(Message.TIME_DAY_IS_REQUIRED)
-                        .addPropertyNode("orders")
+                        .addPropertyNode(Constant.KeyAvailable.ORDERS)
                         .inIterable().atIndex(orderIndex)
                         .addPropertyNode("timeDay")
                         .addConstraintViolation();
@@ -125,7 +125,7 @@ public class OrderRequiredValidator implements ConstraintValidator<OrderRequired
 
             if (order.getTimeNight() == null) {
                 context.buildConstraintViolationWithTemplate(Message.TIME_NIGHT_IS_REQUIRED)
-                        .addPropertyNode("orders")
+                        .addPropertyNode(Constant.KeyAvailable.ORDERS)
                         .inIterable().atIndex(orderIndex)
                         .addPropertyNode("timeNight")
                         .addConstraintViolation();
@@ -135,7 +135,7 @@ public class OrderRequiredValidator implements ConstraintValidator<OrderRequired
 
             if (order.getTickets() == null || order.getTickets().isEmpty()) {
                 context.buildConstraintViolationWithTemplate(Message.TICKET_IS_REQUIRED)
-                        .addPropertyNode("orders")
+                        .addPropertyNode(Constant.KeyAvailable.ORDERS)
                         .inIterable().atIndex(orderIndex)
                         .addPropertyNode("tickets")
                         .addConstraintViolation();
@@ -206,7 +206,7 @@ public class OrderRequiredValidator implements ConstraintValidator<OrderRequired
 
     private void buildViolation( ConstraintValidatorContext context, int orderIndex, int ticketIndex, String field, String message ) {
         context.buildConstraintViolationWithTemplate(message)
-                .addPropertyNode("orders")
+                .addPropertyNode(Constant.KeyAvailable.ORDERS)
                 .inIterable().atIndex(orderIndex)
                 .addPropertyNode("tickets")
                 .inIterable().atIndex(ticketIndex)

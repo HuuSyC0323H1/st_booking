@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Objects;
 
@@ -30,7 +31,7 @@ public class TicketItemValidatorService {
     private String ezMarkupPricePercent;
 
     public void validateTicketRequest(Integer siteId, String checkInDate,
-                                      List<CreateBookingForm.Ticket> tickets, Double totalAmount, Double paymentAmount) {
+                                      List<CreateBookingForm.Ticket> tickets, BigDecimal totalAmount, BigDecimal paymentAmount) {
         SearchAvailabilityTicketRequest request = new SearchAvailabilityTicketRequest();
         request.setSiteId(siteId);
         request.setCheckInDate(checkInDate);
@@ -40,7 +41,7 @@ public class TicketItemValidatorService {
             throw new NVException(ErrorCode.TICKET_NOT_FOUND);
         }
 
-        double computedTotal = 0;
+        BigDecimal computedTotal = BigDecimal.ZERO;
         float markUpPrice = Float.parseFloat(ezMarkupPricePercent);
 
         for (CreateBookingForm.Ticket ticketReq : tickets) {
@@ -58,15 +59,15 @@ public class TicketItemValidatorService {
 
 
             //Validate giá vé
-            double backendPrice = rateRes.getPrice();
-            double clientPrice = ticketReq.getPrice();
+            BigDecimal backendPrice = BigDecimal.valueOf(rateRes.getPrice());
+            BigDecimal clientPrice = ticketReq.getPrice();
 
             //Markup Price
             if (markUpPrice > 0) {
                 clientPrice = PriceUtils.removeMakeupPrice(clientPrice, ezMarkupPricePercent);
             }
 
-            if (Math.abs(clientPrice - backendPrice) > 0.001) {
+            if (clientPrice.compareTo(backendPrice) > 0.001) {
                 throw new NVException(ErrorCode.INVALID_TICKET_PRICE);
             }
 
@@ -108,21 +109,23 @@ public class TicketItemValidatorService {
                 throw new NVException(ErrorCode.INVALID_TICKET_UNIT);
             }
 
-            computedTotal += backendPrice * quantity;
+            computedTotal = computedTotal.add(
+                    backendPrice.multiply(BigDecimal.valueOf(quantity))
+            );
 
         }
 
-        double expectedTotal = computedTotal;
+        BigDecimal expectedTotal = computedTotal;
 
 
-        if (expectedTotal < 0) expectedTotal = 0;
+        if (expectedTotal.compareTo(BigDecimal.ZERO) < 0) expectedTotal = BigDecimal.ZERO;
         if (markUpPrice > 0) {
             totalAmount = PriceUtils.removeMakeupPrice(totalAmount, ezMarkupPricePercent);
             paymentAmount = PriceUtils.removeMakeupPrice(paymentAmount, ezMarkupPricePercent);
         }
 
         //Validate tổng tiền
-        if (Math.abs(totalAmount - expectedTotal) > 0.01) {
+        if (totalAmount.compareTo(expectedTotal) > 0.01) {
             throw new NVException(ErrorCode.INVALID_TOTAL_AMOUNT);
         }
 
@@ -131,7 +134,7 @@ public class TicketItemValidatorService {
         }
 
         //Validate số tiền thanh toán
-        if (Math.abs(paymentAmount - totalAmount) > 0.01) {
+        if (paymentAmount.compareTo(totalAmount) > 0.01) {
             throw new NVException(ErrorCode.INVALID_PAYMENT_AMOUNT);
         }
     }

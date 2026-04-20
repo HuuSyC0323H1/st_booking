@@ -10,6 +10,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
 import org.springframework.data.redis.core.index.Indexed;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -60,7 +61,7 @@ public class BookingOrder {
     private String requestTime;
 
     @Field("total_price")
-    private Double totalPrice;
+    private BigDecimal totalPrice;
 
     @Field("partner_code")
     private String partnerCode;
@@ -80,9 +81,6 @@ public class BookingOrder {
     @Field("items")
     private List<BookingOrderItem> items;
 
-    @Field("reason_cancel")
-    private String reasonCancel;
-
     @Field("more_info")
     private Map<String, Object> moreInfo;
 
@@ -96,7 +94,7 @@ public class BookingOrder {
     private String paymentGateway;
 
     @Field("payment_amount")
-    private Double paymentAmount;
+    private BigDecimal paymentAmount;
 
     @Field(name = "payment_date")
     private LocalDateTime paymentDate;

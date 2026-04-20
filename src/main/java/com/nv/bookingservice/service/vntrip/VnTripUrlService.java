@@ -90,7 +90,7 @@ public class VnTripUrlService {
             bookingOrder = modelMapper.map(request, BookingOrder.class);
             bookingOrder.setPartnerCode("VNTRIP");
             bookingOrder.setOrderStatus(request.getOrderStatus().toUpperCase());
-            bookingOrder.setTotalPrice(request.getTotalPrice().doubleValue());
+            bookingOrder.setTotalPrice(request.getTotalPrice());
 
             Map<String, Object> moreInfo = new HashMap<>();
             moreInfo.put("email", request.getEmail());

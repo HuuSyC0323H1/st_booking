@@ -8,6 +8,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 import java.io.Serializable;
+import java.math.BigDecimal;
 import java.util.List;
 
 /**
@@ -40,7 +41,7 @@ public class VnTripPostbackForm implements Serializable {
 
     @JsonProperty("total_price")
     @NotNull(message = "Total price is required")
-    private Float totalPrice;
+    private BigDecimal totalPrice;
 
     @Valid
     @NotNull(message = "Items is required")

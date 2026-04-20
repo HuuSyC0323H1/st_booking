@@ -4,6 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Data
@@ -15,9 +16,9 @@ public class BookingOrderMerchantPageView {
 
     private String code;
 
-    private Double totalPrice;
+    private BigDecimal totalPrice;
 
-    private Double totalPriceMerchant;
+    private BigDecimal totalPriceMerchant;
 
     private InfoMerchantBankView infoMerchantBank;
 

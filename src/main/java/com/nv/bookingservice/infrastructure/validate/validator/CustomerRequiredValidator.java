@@ -22,7 +22,7 @@ public class CustomerRequiredValidator implements ConstraintValidator<CustomerRe
         var customer = dto.getCustomer();
         if (customer == null) {
             context.buildConstraintViolationWithTemplate(Message.CUSTOMER_IS_REQUIRED)
-                    .addPropertyNode("customer")
+                    .addPropertyNode(Constant.KeyAvailable.CUSTOMER_KEY)
                     .addConstraintViolation();
             return false;
         }
@@ -57,7 +57,7 @@ public class CustomerRequiredValidator implements ConstraintValidator<CustomerRe
 
     private void buildViolation( ConstraintValidatorContext context, String field, String message ) {
         context.buildConstraintViolationWithTemplate(message)
-                .addPropertyNode("customer")
+                .addPropertyNode(Constant.KeyAvailable.CUSTOMER_KEY)
                 .addPropertyNode(field)
                 .addConstraintViolation();
     }

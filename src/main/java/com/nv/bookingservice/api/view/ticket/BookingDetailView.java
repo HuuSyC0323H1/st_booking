@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.nv.bookingservice.api.view.product.PackageSurchargeView;
 import lombok.*;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 @SuppressWarnings("java:S1068")
@@ -12,7 +13,7 @@ import java.util.List;
 @JsonInclude(JsonInclude.Include.ALWAYS)
 public class BookingDetailView {
     private List<OrderCard> orders;
-    private Double          paymentAmount;
+    private BigDecimal          paymentAmount;
 
     @Getter
     @Setter
@@ -31,7 +32,7 @@ public class BookingDetailView {
         private List<PackageSurchargeView.SurchargeChildView> surcharges;
         private List<Ticket> tickets;
         private Double       discountAmount;
-        private Double       totalAmount;
+        private BigDecimal       totalAmount;
     }
 
     @Getter
@@ -41,6 +42,6 @@ public class BookingDetailView {
         private Integer quantity;
         private Long    idClassify;
         private String  classify;
-        private Double price;
+        private BigDecimal price;
     }
 }

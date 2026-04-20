@@ -1,5 +1,7 @@
 package com.nv.bookingservice.api.view;
 import lombok.Data;
+
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Data
@@ -11,7 +13,7 @@ public class InvoiceListView {
     private String inputInvoiceNumber;
     private String outputInvoiceNumber;
     private String outputInvoiceFile;
-    private Double totalPrice;
+    private BigDecimal totalPrice;
     private int invoiceStatus;
     private LocalDateTime updatedAt;
 }

@@ -47,9 +47,9 @@ public class CreateBookingForm implements CreatePayment {
     private Invoice invoice;                     // Thông tin công ty để xuất hóa đơn
     private List<Coupon> coupons;
     @NotNull(message = Message.TOTAL_AMOUNT)
-    private Double totalAmount;
+    private BigDecimal totalAmount;
     @NotNull(message = Message.PAYMENT_AMOUNT)
-    private Double paymentAmount;
+    private BigDecimal paymentAmount;
     @NotBlank(message = Message.PAYMENT_METHOD)
     private String paymentMethod;
     @NotBlank(message = Message.PAYMENT_GATEWAY_CODE)
@@ -118,7 +118,7 @@ public class CreateBookingForm implements CreatePayment {
         private Integer quantity;
         private Long idClassify;
         private String classify;
-        private Double price;
+        private BigDecimal price;
         private BigDecimal platformFee;
         private Integer platformUnit;
         private Integer pricingMethod;
@@ -151,8 +151,12 @@ public class CreateBookingForm implements CreatePayment {
     @Setter
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class Coupon {
-        private String giftCode;
-        private Double discountAmount;
+        private Long id;
+        private String code;
+        private String type; // DISCOUNT_PERCENT - DISCOUNT_AMOUNT
+        private BigDecimal discount;
+        private BigDecimal minimumVoucherConditions;
+        private BigDecimal maximumVoucherConditions;
     }
 
     @Getter

@@ -3,6 +3,7 @@ package com.nv.bookingservice.infrastructure.ezcloud.payload.request;
 import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import lombok.Data;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 /**
@@ -24,8 +25,8 @@ public class CreateBookingRequest {
     private Boolean requestInvoice;
     private CreateBookingForm.Invoice invoice;
     private List<CreateBookingForm.Coupon> coupons;
-    private Double totalAmount;
-    private Double paymentAmount;
+    private BigDecimal totalAmount;
+    private BigDecimal paymentAmount;
     private String paymentMethod;
     private String paymentGatewayCode;
     private String paymentReturnUrl;

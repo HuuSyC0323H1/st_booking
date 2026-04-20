@@ -5,6 +5,7 @@ import com.nv.bookingservice.infrastructure.constants.Message;
 import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 /**
@@ -23,7 +24,7 @@ public class AddTicketCartForm {
     private String checkInDate;
     private String lang;
     private String currency;
-    private Double totalAmount;
+    private BigDecimal totalAmount;
     private List<CreateBookingForm.Ticket> tickets;
     private List<CreateBookingForm.Order> orders;
     private List<CreateBookingForm.Coupon> coupons;

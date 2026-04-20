@@ -30,13 +30,17 @@ public class RabbitConsumer {
     @RabbitListener(queues = "${order.process.queue}")
     public void takeOrderHold(String orderCode) {
         log.info("Lấy order: {}", orderCode);
-        if (StringUtils.isNotBlank(orderCode)) {
-            ticketBookingService.cancelBooking(
-                    CancelBookingRequest.builder()
-                            .type("PRODUCT")
-                            .orderCode(orderCode)
-                            .build()
-            );
+        try {
+            if (StringUtils.isNotBlank(orderCode)) {
+                ticketBookingService.cancelBooking(
+                        CancelBookingRequest.builder()
+                                .type("PRODUCT")
+                                .orderCode(orderCode)
+                                .build()
+                );
+            }
+        } catch (Exception e) {
+            log.error("takeOrderHold: {}, {}", e, e.getMessage());
         }
     }
 }

@@ -30,19 +30,13 @@ public class PriceUtils {
         }
     }
 
-    public static double removeMakeupPrice(double markedUpPrice, String percentString) {
+    public static BigDecimal removeMakeupPrice(BigDecimal markedUpPrice, String percentString) {
         if (percentString == null || percentString.isEmpty()) return markedUpPrice;
         try {
             BigDecimal percent = new BigDecimal(percentString).divide(BigDecimal.valueOf(100));
-            BigDecimal price = BigDecimal.valueOf(markedUpPrice);
-            BigDecimal basePrice = price.divide(BigDecimal.ONE.add(percent), 2, RoundingMode.HALF_UP);
-            return basePrice.doubleValue();
+            return markedUpPrice.divide(BigDecimal.ONE.add(percent), 2, RoundingMode.HALF_UP);
         } catch (NumberFormatException e) {
             return markedUpPrice;
         }
-    }
-
-    public static PriceUtils createPriceUtils() {
-        return new PriceUtils();
     }
 }

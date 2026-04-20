@@ -6,6 +6,7 @@ import com.nv.bookingservice.api.forms.ticket.CreatePayment;
 import com.nv.bookingservice.model.document.Cart;
 import lombok.Data;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 /**
@@ -20,8 +21,8 @@ public class CheckoutCartForm implements CreatePayment {
     private CreateBookingForm.Customer customer;
     private Boolean requestInvoice;
     private CreateBookingForm.Invoice invoice;
-    private Double totalAmount;
-    private Double paymentAmount;
+    private BigDecimal totalAmount;
+    private BigDecimal paymentAmount;
     private List<Cart.Item> items;
     private String channel;
     private String currency;

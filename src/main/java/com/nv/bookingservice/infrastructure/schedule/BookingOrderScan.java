@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
+import com.nv.bookingservice.infrastructure.constants.Constant;
 import com.nv.bookingservice.model.MailTemplate;
 import com.nv.bookingservice.model.document.BookingOrder;
 import com.nv.bookingservice.repositories.MailTemplateRepository;
@@ -52,7 +53,7 @@ public class BookingOrderScan {
         Map<String, List<BookingOrder>> bookingOrderMap =
                 bookingOrders.stream()
                         .collect(Collectors.groupingBy(g -> {
-                            CreateBookingForm.Customer customer = objectMapper.convertValue(g.getMoreInfo().get("customer"), CreateBookingForm.Customer.class);
+                            CreateBookingForm.Customer customer = objectMapper.convertValue(g.getMoreInfo().get(Constant.KeyAvailable.CUSTOMER_KEY), CreateBookingForm.Customer.class);
                             return customer.getEmail();
                         }));
 
@@ -60,7 +61,7 @@ public class BookingOrderScan {
             List<BookingOrder> bookingOrderList = entry.getValue();
             MailTemplate mailTemplate = mailTemplateRepository.findByCode("EXPORT_INFO");
             bookingOrderList.forEach(order -> mailService.sendMailPaymentOrder(mailTemplate, ticketBookingService.buildEmailProduct(order,
-                    objectMapper.convertValue(order.getMoreInfo().get("orders"), new TypeReference<>() {}),
+                    objectMapper.convertValue(order.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {}),
                     false)));
 
             List<String> ids = bookingOrderList.stream()

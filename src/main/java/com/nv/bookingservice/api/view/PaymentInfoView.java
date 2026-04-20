@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import lombok.Data;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Map;
 
@@ -17,7 +18,7 @@ import java.util.Map;
 public class PaymentInfoView {
     private CreateBookingForm.Customer customer;
 
-    private Double totalAmount;
+    private BigDecimal totalAmount;
 
     private Integer paymentStatus;
 
@@ -25,7 +26,7 @@ public class PaymentInfoView {
 
     private String paymentMethod;
 
-    private Double paymentAmount;
+    private BigDecimal paymentAmount;
 
     private Double discountAmount;
 
