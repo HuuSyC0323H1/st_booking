@@ -156,9 +156,9 @@ public class CheckoutServiceImpl implements CheckoutService {
             ticketItemsDelete.add(deleteCartTicketItemForm);
 
             if (!CollectionUtils.isEmpty(item.getCoupons())) {
-                List<CreateBookingForm.Coupon> couponList = item.getCoupons().stream()
+                Set<CreateBookingForm.Coupon> couponList = item.getCoupons().stream()
                         .map(coupon -> modelMapper.map(coupon, CreateBookingForm.Coupon.class))
-                        .toList();
+                        .collect(Collectors.toSet());
                 coupons.addAll(couponList);
             }
 
