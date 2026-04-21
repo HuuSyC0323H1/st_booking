@@ -1,5 +1,6 @@
 package com.nv.bookingservice.model.document;
 
+import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
@@ -74,7 +75,7 @@ public class Cart {
         private Map<String, Object> moreInfo;
 
         @Field(name = "coupons")
-        private List<Coupon> coupons;
+        private List<CreateBookingForm.Coupon> coupons;
 
         @Transient
         private String image;
@@ -84,12 +85,5 @@ public class Cart {
 
         @Field(name = "updated_at")
         private LocalDateTime updatedAt;
-    }
-
-    @Getter
-    @Setter
-    public static final class Coupon {
-        private String giftCode;
-        private Double discountAmount;
     }
 }

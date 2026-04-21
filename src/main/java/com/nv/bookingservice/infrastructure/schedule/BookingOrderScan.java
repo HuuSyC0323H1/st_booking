@@ -32,7 +32,7 @@ public class BookingOrderScan {
     private final MailService mailService;
     private final TicketBookingService ticketBookingService;
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper;
     private final MailTemplateRepository mailTemplateRepository;
 
 

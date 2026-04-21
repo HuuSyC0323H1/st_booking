@@ -179,7 +179,7 @@ public class CartServiceImpl implements CartService {
         Cart cart = cartRepository.findByUserId(getCurrentUserId());
         if (cart == null) throw new NVException(ErrorCode.CART_NOT_FOUND);
 
-        Optional<Cart.Item> optionalItem = cart.getItems().stream().filter(i -> Objects.equals(i.getItemId(), new ObjectId(updateCartForm.getItemId()))).findFirst();
+        Optional<Cart.Item> optionalItem = cart.getItems().stream().filter(i -> Objects.equals(i.getItemId(), updateCartForm.getItemId())).findFirst();
 
         if (optionalItem.isPresent()) {
             Cart.Item item = optionalItem.get();
@@ -254,9 +254,9 @@ public class CartServiceImpl implements CartService {
         for (Cart.Item item : items) {
 
             List<String> toDelete = deleteMap.get(item.getItemId());
-            if (toDelete == null) continue;
-
-            if (!BookingType.TICKET.getValue().equalsIgnoreCase(item.getType())) continue;
+            if (toDelete == null || !BookingType.TICKET.getValue().equalsIgnoreCase(item.getType())) {
+                continue;
+            }
 
             Map<String, Object> more = item.getMoreInfo();
             List<Map<String, Object>> ticketsRaw = (List<Map<String, Object>>) more.get(TICKET_LIST);
@@ -265,19 +265,18 @@ public class CartServiceImpl implements CartService {
 
             if (ticketsRaw.isEmpty()) {
                 itemsToRemove.add(item);
-                continue;
+            } else {
+                BigDecimal newItemPrice = ticketsRaw.stream()
+                        .map(t -> {
+                            BigDecimal price = BigDecimal.valueOf(((Number) t.get("price")).doubleValue());
+                            BigDecimal quantity = BigDecimal.valueOf(((Number) t.get("quantity")).intValue());
+                            return price.multiply(quantity);
+                        })
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                item.setPrice(newItemPrice);
+                more.put(TICKET_LIST, ticketsRaw);
+                item.setMoreInfo(more);
             }
-
-            BigDecimal newItemPrice = ticketsRaw.stream()
-                    .map(t -> {
-                        BigDecimal price = BigDecimal.valueOf(((Number) t.get("price")).doubleValue());
-                        BigDecimal quantity = BigDecimal.valueOf(((Number) t.get("quantity")).intValue());
-                        return price.multiply(quantity);
-                    })
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
-            item.setPrice(newItemPrice);
-            more.put(TICKET_LIST, ticketsRaw);
-            item.setMoreInfo(more);
         }
 
         items.removeAll(itemsToRemove);
@@ -502,7 +501,7 @@ public class CartServiceImpl implements CartService {
             }
 
             Set<String> regionIds = cart.getItems().stream()
-                    .map(item -> Optional.ofNullable(item.getMoreInfo().get("orders"))
+                    .map(item -> Optional.ofNullable(item.getMoreInfo().get(Constant.KeyAvailable.ORDERS))
                             .map(obj -> modelMapper.map(obj, CreateBookingForm.Order.class))
                             .map(CreateBookingForm.Order::getLocations)
                             .orElse(Collections.emptyList()))
@@ -512,7 +511,7 @@ public class CartServiceImpl implements CartService {
                     .collect(Collectors.toSet());
 
             Set<String> contentIds = cart.getItems().stream()
-                    .map(item -> Optional.ofNullable(item.getMoreInfo().get("orders"))
+                    .map(item -> Optional.ofNullable(item.getMoreInfo().get(Constant.KeyAvailable.ORDERS))
                             .map(obj -> modelMapper.map(obj, CreateBookingForm.Order.class))
                             .map(CreateBookingForm.Order::getLocations)
                             .orElse(Collections.emptyList()))
@@ -522,7 +521,7 @@ public class CartServiceImpl implements CartService {
                     .collect(Collectors.toSet());
 
             Set<String> productTypeCodes = cart.getItems().stream()
-                    .map(item -> Optional.ofNullable(item.getMoreInfo().get("orders"))
+                    .map(item -> Optional.ofNullable(item.getMoreInfo().get(Constant.KeyAvailable.ORDERS))
                             .map(obj -> modelMapper.map(obj, CreateBookingForm.Order.class))
                             .map(CreateBookingForm.Order::getProductType)
                             .map(ProductTypeView::getCode)
@@ -531,7 +530,7 @@ public class CartServiceImpl implements CartService {
                     .collect(Collectors.toSet());
 
             List<Long> productIds = cart.getItems().stream()
-                    .map(item -> Optional.ofNullable(item.getMoreInfo().get("orders"))
+                    .map(item -> Optional.ofNullable(item.getMoreInfo().get(Constant.KeyAvailable.ORDERS))
                             .map(obj -> modelMapper.map(obj, CreateBookingForm.Order.class))
                             .map(CreateBookingForm.Order::getProductId)
                             .orElse(null))

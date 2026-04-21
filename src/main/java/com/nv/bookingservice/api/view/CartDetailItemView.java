@@ -1,6 +1,6 @@
 package com.nv.bookingservice.api.view;
 
-import com.nv.bookingservice.model.document.Cart;
+import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import lombok.Data;
 
 import java.util.List;
@@ -21,6 +21,6 @@ public class CartDetailItemView {
     private Double price;
     private Boolean expired = false;
     private Map<String, Object> moreInfo;
-    private List<Cart.Coupon> coupons;
+    private List<CreateBookingForm.Coupon> coupons;
     private String image;
 }

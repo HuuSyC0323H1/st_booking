@@ -116,7 +116,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     private final RabbitMqProducer rabbitMqProducer;
     private final UserProxy userProxy;
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper;
 
     private static final DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm:ss");
     private static final DateTimeFormatter formatter2 = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
@@ -925,9 +925,9 @@ public class TicketBookingServiceImpl implements TicketBookingService {
 
         item.setMoreInfo(more);
 
-        List<Cart.Coupon> coupons = Optional.ofNullable(request.getCoupons()).orElse(List.of())
+        List<CreateBookingForm.Coupon> coupons = Optional.ofNullable(request.getCoupons()).orElse(List.of())
                 .stream()
-                .map(coupon -> modelMapper.map(coupon, Cart.Coupon.class))
+                .map(coupon -> modelMapper.map(coupon, CreateBookingForm.Coupon.class))
                 .toList();
         item.setCoupons(coupons);
 
