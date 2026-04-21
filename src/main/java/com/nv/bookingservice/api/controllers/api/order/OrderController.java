@@ -58,7 +58,7 @@ public class OrderController {
             content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE)
     )
     @GetMapping("/detail-list")
-    public ResponseObject getListDetail(@Parameter(description = "Danh sách mã đơn hàng", example = "1776740036290Np, 1776740036290Np") @RequestParam(value = "orderCode") String orderCode,
+    public ResponseObject getListDetail(@Parameter(description = "Danh sách mã đơn hàng", example = "1776740036290Np") @RequestParam(value = "orderCode") String orderCode,
                                     @RequestParam(value = "langCode", required = false, defaultValue = "vi") String langCode) {
         return new ResponseObject(orderService.getListDetail(orderCode, langCode));
     }
