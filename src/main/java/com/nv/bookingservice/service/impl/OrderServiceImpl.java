@@ -105,15 +105,30 @@ public class OrderServiceImpl implements OrderService {
         BookingOrder bookingOrder = bookingOrderRepository.findByOrderCode(orderCode);
         if (bookingOrder == null) throw new NVException(ErrorCode.ORDER_NOT_FOUND);
 
+        return getOrderView(bookingOrder);
+    }
+
+    @Override
+    public List<OrderView> getListDetail(String orderCode, String langCode) {
+        List<String> orders = Arrays.asList(orderCode.split(","));
+
+        List<BookingOrder> bookingOrders = bookingOrderRepository.findAllByOrderCodeIn(orders);
+        if (bookingOrders.isEmpty()) throw new NVException(ErrorCode.ORDER_NOT_FOUND);
+
+        return bookingOrders.stream().map(this::getOrderView).toList();
+    }
+
+    private OrderView getOrderView(BookingOrder bo) {
         OrderView orderView = new OrderView();
-        modelMapper.map(bookingOrder, orderView);
-        orderView.setTotalPrice(bookingOrder.getTotalPrice().toPlainString());
-        orderView.setPaymentAmount(bookingOrder.getPaymentAmount().toPlainString());
-        Map<String, Object> moreInfo = bookingOrder.getMoreInfo();
+        modelMapper.map(bo, orderView);
+
+        orderView.setTotalPrice(bo.getTotalPrice().toPlainString());
+        orderView.setPaymentAmount(bo.getPaymentAmount().toPlainString());
+        Map<String, Object> moreInfo = bo.getMoreInfo();
         if (moreInfo != null && moreInfo.containsKey(Constant.KeyAvailable.ORDERS)) {
-            List<CreateBookingForm.Order> orders = objectMapper.convertValue(moreInfo.get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
+            List<CreateBookingForm.Order> orders1 = objectMapper.convertValue(moreInfo.get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
             Map<String, Integer> ticketSummary = new LinkedHashMap<>();
-            orders.forEach(o -> {
+            orders1.forEach(o -> {
                 List<CreateBookingForm.Ticket> tickets = o.getTickets();
                 if (!CollectionUtils.isEmpty(tickets)) {
                     tickets.forEach(t -> ticketSummary.put(t.getClassify(), ticketSummary.getOrDefault(t.getClassify(), 0) + (t.getQuantity() != null ? t.getQuantity() : 1)));
@@ -124,17 +139,16 @@ public class OrderServiceImpl implements OrderService {
                     .collect(Collectors.joining(" - "));
             moreInfo.put("quantityTicketsText", quantityTicketsText);
             Map<String, Object> updatedMoreInfo = new HashMap<>(moreInfo);
-            updatedMoreInfo.put(Constant.KeyAvailable.ORDERS, orders);
+            updatedMoreInfo.put(Constant.KeyAvailable.ORDERS, orders1);
             orderView.setMoreInfo(updatedMoreInfo);
             orderView.setFiles(
-                    bookingOrder.getFiles() == null || bookingOrder.getFiles().isEmpty()
+                    bo.getFiles() == null || bo.getFiles().isEmpty()
                             ? new ArrayList<>()
-                            : bookingOrder.getFiles().stream()
+                            : bo.getFiles().stream()
                             .map(f -> applicationConfig.getCdnUrl() + "/service/" + f.getUrl())
                             .toList()
             );
         }
-
         return orderView;
     }
 
