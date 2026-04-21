@@ -110,9 +110,9 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     public List<OrderView> getListDetail(String orderCode, String langCode) {
-        List<String> orders = Arrays.asList(orderCode.split(","));
-
-        List<BookingOrder> bookingOrders = bookingOrderRepository.findAllByOrderCodeIn(orders);
+        PaymentLog paymentLog = paymentLogRepository.findByOrderCode(orderCode);
+        if (paymentLog == null) throw new NVException(ErrorCode.ORDER_NOT_FOUND);
+        List<BookingOrder> bookingOrders = bookingOrderRepository.findAllByOrderCodeIn(paymentLog.getOrders());
         if (bookingOrders.isEmpty()) throw new NVException(ErrorCode.ORDER_NOT_FOUND);
 
         return bookingOrders.stream().map(this::getOrderView).toList();
