@@ -19,6 +19,8 @@ public interface OrderService {
 
     OrderView getDetail(String orderCode, String langCode);
 
+    List<OrderView> getListDetail(String orderCode, String langCode);
+
     PaymentInfoView getPaymentInfo(String orderCode, String langCode);
 
 

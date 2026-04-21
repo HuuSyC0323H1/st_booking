@@ -224,7 +224,6 @@ public class TicketBookingServiceImpl implements TicketBookingService {
             String methodName = Thread.currentThread().getStackTrace()[1].getMethodName();
             if (form.getCoupons() != null && !form.getCoupons().isEmpty()) {
                 BigDecimal currentAmount = form.getPaymentAmount();
-                BigDecimal totalAmountDiscount = BigDecimal.ZERO;
 
                 for (CreateBookingForm.Coupon coupon : form.getCoupons()) {
                     boolean valid =
@@ -235,7 +234,6 @@ public class TicketBookingServiceImpl implements TicketBookingService {
 
                     BigDecimal discount = getBigDecimal(coupon, currentAmount);
                     currentAmount = currentAmount.subtract(discount);
-                    totalAmountDiscount = totalAmountDiscount.add(discount);
                 }
                 form.setPaymentAmount(currentAmount);
                 bookingOrder.setPaymentAmount(currentAmount);

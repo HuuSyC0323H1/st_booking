@@ -4,6 +4,7 @@ import com.nv.bookingservice.api.forms.CancelOrderForm;
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.service.OrderService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -46,10 +47,20 @@ public class OrderController {
             content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE)
     )
     @GetMapping("/detail")
-    public ResponseObject getDetail(@RequestParam(value = "orderCode") String orderCode,
-                                    @RequestParam(value = "langCode", required = false) String langCode) {
-        langCode = langCode == null ? "vi" : langCode;
+    public ResponseObject getDetail(@Parameter(description = "Danh sách mã đơn hàng", example = "1776740036290Np") @RequestParam(value = "orderCode") String orderCode,
+                                    @RequestParam(value = "langCode", required = false, defaultValue = "vi") String langCode) {
         return new ResponseObject(orderService.getDetail(orderCode, langCode));
+    }
+
+    @Operation(summary = "API xem chi tiết danh sách đơn hàng.")
+    @ApiResponse(
+            responseCode = "200",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE)
+    )
+    @GetMapping("/detail-list")
+    public ResponseObject getListDetail(@Parameter(description = "Danh sách mã đơn hàng", example = "1776740036290Np, 1776740036290Np") @RequestParam(value = "orderCode") String orderCode,
+                                    @RequestParam(value = "langCode", required = false, defaultValue = "vi") String langCode) {
+        return new ResponseObject(orderService.getListDetail(orderCode, langCode));
     }
 
     @Operation(summary = "API xem thông tin thanh toán.")

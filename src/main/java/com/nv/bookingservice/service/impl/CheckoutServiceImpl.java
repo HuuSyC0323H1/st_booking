@@ -74,7 +74,7 @@ public class CheckoutServiceImpl implements CheckoutService {
             for (Cart.Item item : entry.getValue()) {
                 amount = amount.add(processOrderInForm(item, bookingForm, orders, coupons, ticketItemsDelete));
             }
-            totalAmount = totalAmount.add(amount);
+
             bookingForm.setOrders(orders);
             bookingForm.setCoupons(coupons);
             bookingForm.setCheckInDate(entry.getKey().checkInDate);
@@ -90,6 +90,19 @@ public class CheckoutServiceImpl implements CheckoutService {
             bookingForm.setType(BookingType.PRODUCT.getValue());
             bookingForm.setTotalAmount(amount);
 
+            if (!coupons.isEmpty()) {
+                for (CreateBookingForm.Coupon coupon : coupons) {
+                    boolean valid =
+                            amount.compareTo(coupon.getMinimumVoucherConditions()) >= 0 &&
+                                    amount.compareTo(coupon.getMaximumVoucherConditions()) <= 0;
+
+                    if (!valid) continue;
+
+                    BigDecimal discount = getBigDecimal(coupon, amount);
+                    amount = amount.subtract(discount);
+                }
+                totalAmount = totalAmount.add(amount);
+            }
             bookingForm.setPaymentAmount(amount);
             CreateBookingView createBookingView = ticketBookingService.createBooking(bookingForm, true, request);
             orderCodes.add(createBookingView.getOrderCode());
@@ -107,9 +120,25 @@ public class CheckoutServiceImpl implements CheckoutService {
 
         paymentCartView.setPaymentData(paymentService.createPaymentInfo(form, orderCode, user.getId(), user.getUsername(), true));
         paymentCartView.setOrderCode(orderCode);
+        paymentCartView.setOrders(orderCodes);
         cartService.deleteTicketItem(ticketItemsDelete);
 
         return paymentCartView;
+    }
+
+    private BigDecimal getBigDecimal(CreateBookingForm.Coupon coupon, BigDecimal currentAmount) {
+        BigDecimal discount;
+        if ("DISCOUNT_AMOUNT".equals(coupon.getType())) {
+            discount = coupon.getDiscount();
+        } else {
+            discount = currentAmount
+                    .multiply(coupon.getDiscount())
+                    .divide(BigDecimal.valueOf(100));
+        }
+        if (discount.compareTo(currentAmount) > 0) {
+            discount = currentAmount;
+        }
+        return discount;
     }
 
     private BigDecimal processOrderInForm(Cart.Item item, CreateBookingForm bookingForm, List<CreateBookingForm.Order> orders, List<CreateBookingForm.Coupon> coupons,
