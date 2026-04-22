@@ -163,7 +163,8 @@ public class CreateBookingForm implements CreatePayment {
     @Setter
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class Location {
-        private String id;                   // id địa điểm lớn | nhỏ được gắn vào dịch vụ
+        private String id;
+        private String idLocation;           // id địa điểm lớn | nhỏ được gắn vào dịch vụ
         private String name;                 // tên địa điểm lớn | nhỏ được gắn vào dịch vụ
         private Boolean isPlace;                 // tên địa điểm lớn | nhỏ được gắn vào dịch vụ
         private String regionId;                 // id địa điểm lớn
