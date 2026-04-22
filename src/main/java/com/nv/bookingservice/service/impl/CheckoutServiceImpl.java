@@ -66,6 +66,7 @@ public class CheckoutServiceImpl implements CheckoutService {
         List<DeleteCartTicketItemForm> ticketItemsDelete = new ArrayList<>();
 
         Map<Key, List<Cart.Item>> result = findItemsDifferentPackageSameSlot(form.getItems());
+        boolean isCoupon = false;
         for (Map.Entry<Key, List<Cart.Item>> entry : result.entrySet()) {
             CreateBookingForm bookingForm = new CreateBookingForm();
             List<CreateBookingForm.Order> orders = new ArrayList<>();
@@ -97,7 +98,7 @@ public class CheckoutServiceImpl implements CheckoutService {
                                     amount.compareTo(coupon.getMaximumVoucherConditions()) <= 0;
 
                     if (!valid) continue;
-
+                    isCoupon = true;
                     BigDecimal discount = getBigDecimal(coupon, amount);
                     amount = amount.subtract(discount);
                 }
@@ -107,8 +108,10 @@ public class CheckoutServiceImpl implements CheckoutService {
             CreateBookingView createBookingView = ticketBookingService.createBooking(bookingForm, true, request);
             orderCodes.add(createBookingView.getOrderCode());
         }
-        form.setPaymentAmount(totalAmount);
-        form.setTotalAmount(totalAmount);
+        if (Boolean.TRUE.equals(isCoupon)) {
+            form.setPaymentAmount(totalAmount);
+            form.setTotalAmount(totalAmount);
+        }
 
         String orderCode = "CART_" + timestamp + "_" + random;
         paymentLog.setOrders(orderCodes);
