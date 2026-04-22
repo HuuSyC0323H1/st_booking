@@ -516,7 +516,7 @@ public class CartServiceImpl implements CartService {
                             .map(CreateBookingForm.Order::getLocations)
                             .orElse(Collections.emptyList()))
                     .flatMap(List::stream)
-                    .map(CreateBookingForm.Location::getId)
+                    .map(CreateBookingForm.Location::getIdLocation)
                     .filter(Objects::nonNull)
                     .collect(Collectors.toSet());
 
