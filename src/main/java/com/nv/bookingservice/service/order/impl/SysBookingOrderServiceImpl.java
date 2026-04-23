@@ -21,6 +21,7 @@ import com.nv.bookingservice.model.product.Product;
 import com.nv.bookingservice.model.product.ProductLocation;
 import com.nv.bookingservice.repositories.MailTemplateRepository;
 import com.nv.bookingservice.repositories.ProvinceRepository;
+import com.nv.bookingservice.repositories.elk.ProductServiceElkRepository;
 import com.nv.bookingservice.repositories.nosql.*;
 import com.nv.bookingservice.repositories.product.ContentRepository;
 import com.nv.bookingservice.repositories.product.ProductRepository;
@@ -57,6 +58,7 @@ import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import java.lang.reflect.Field;
 
 @Service
 @RequiredArgsConstructor
@@ -774,6 +776,30 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
     }
 
 
+
+    private void fetchAllOrdersAndWrite(Worksheet sheet,
+                                        int rowIndex,
+                                        boolean isAdminMerchant,
+                                        boolean isStaffInternal,
+                                        Map<String, String> mapMerchantName,
+                                        Map<String, String> mapUserName,
+                                        Query baseQuery) {
+        int page = 0;
+        while (true) {
+            baseQuery.with(PageRequest.of(page, 400));
+
+            List<BookingOrder> batch = mongoTemplate.find(baseQuery, BookingOrder.class);
+            if (batch.isEmpty()) break;
+
+            this.setUserNameMapAndNameMerchantMap(batch, isAdminMerchant, isStaffInternal, mapMerchantName, mapUserName);
+            for (BookingOrder item : batch) {
+                writeRow(sheet, rowIndex++, item, mapMerchantName, mapUserName, isAdminMerchant, isStaffInternal);
+            }
+            page++;
+        }
+    }
+
+
     @Override
     public void exportExcel(BookingOrderExportForm request,
                             HttpServletResponse response) throws IOException {
@@ -783,21 +809,20 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         Map<String, String> mapUserName = new HashMap<>();
         boolean isAdminMerchant = Constant.Account.ADMIN_MERCHANT.equals(typeRole);
         boolean isStaffInternal = Constant.Account.STAFF_INTERNAL.equals(typeRole);
+
         try (Workbook workbook = new Workbook(response.getOutputStream(), "Booking Orders", "1.0")) {
             Worksheet sheet = workbook.newWorksheet("Danh Sách Đơn Hàng");
             writeHeader(sheet, isAdminMerchant, isStaffInternal);
             int rowIndex = 1;
+
             switch (mode) {
                 case SELECTED -> {
                     List<String> selectedIds = request.getSelectedId();
                     if (selectedIds == null || selectedIds.isEmpty()) {
+                        fetchAllOrdersAndWrite(sheet, rowIndex, isAdminMerchant, isStaffInternal, mapMerchantName, mapUserName, new Query());
                         return;
                     }
-
-                    Query query = new Query(
-                            Criteria.where("_id").in(selectedIds)
-                    );
-
+                    Query query = new Query(Criteria.where("_id").in(selectedIds));
                     List<BookingOrder> orders =
                             mongoTemplate.find(query, BookingOrder.class);
                     this.setUserNameMapAndNameMerchantMap(orders, isAdminMerchant, isStaffInternal, mapMerchantName, mapUserName);
@@ -807,52 +832,66 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                 }
 
                 case FILTER -> {
-                    int page = 0;
                     BookingOrderFilterForm params = request.getFilters();
-                    if (params != null) {
-                        while (true) {
-                            Query query = this.buildSearchQuery(
-                                    typeRole,
-                                    params.getCode(),
-                                    params.getRegionId(),
-                                    params.getStartDate(),
-                                    params.getEndDate(),
-                                    params.getOrderStatus(),
-                                    params.getNameProduct(),
-                                    params.getProductPackageId(),
-                                    params.getPeopleOrder(),
-                                    params.getPhone(),
-                                    params.getEmail(),
-                                    params.getProductType(),
-                                    params.getChannel(),
-                                    params.getPaymentStatus(),
-                                    params.getMinPrice(),
-                                    params.getMaxPrice(),
-                                    params.getNameMerchant(),
-                                    params.getNameStaff(),
-                                    params.getIsRequestPayment()
-                            );
-                            query.with(
-                                    PageRequest.of(
-                                            page,
-                                            400
-                                    )
-                            );
-                            List<BookingOrder> batch =
-                                    mongoTemplate.find(query, BookingOrder.class);
-                            if (batch.isEmpty()) break;
-                            this.setUserNameMapAndNameMerchantMap(batch, isAdminMerchant, isStaffInternal, mapMerchantName, mapUserName);
-                            for (BookingOrder item : batch) {
-                                writeRow(sheet, rowIndex++, item, mapMerchantName, mapUserName, isAdminMerchant, isStaffInternal);
-                            }
-                            page++;
-                        }
+                    if (params != null  && this.isComplete(request)) {
+                        log.info("vào ko null");
+                        Query query = this.buildSearchQuery(
+                                typeRole,
+                                params.getCode(),
+                                params.getRegionId(),
+                                params.getStartDate(),
+                                params.getEndDate(),
+                                params.getOrderStatus(),
+                                params.getNameProduct(),
+                                params.getProductPackageId(),
+                                params.getPeopleOrder(),
+                                params.getPhone(),
+                                params.getEmail(),
+                                params.getProductType(),
+                                params.getChannel(),
+                                params.getPaymentStatus(),
+                                params.getMinPrice(),
+                                params.getMaxPrice(),
+                                params.getNameMerchant(),
+                                params.getNameStaff(),
+                                params.getIsRequestPayment()
+                        );
+                        fetchAllOrdersAndWrite(sheet, rowIndex, isAdminMerchant, isStaffInternal, mapMerchantName, mapUserName, query);
+                    } else {
+                        fetchAllOrdersAndWrite(sheet, rowIndex, isAdminMerchant, isStaffInternal, mapMerchantName, mapUserName, new Query());
+
                     }
+
                 }
                 default -> throw new NVException("Mode không đúng định dạng: " + mode);
             }
         }
     }
+
+
+
+
+    public boolean isComplete(BookingOrderExportForm request) {
+        BookingOrderFilterForm params = request.getFilters();
+       for (Field field : BookingOrderFilterForm.class.getDeclaredFields()) {
+           field.setAccessible(true);
+           try {
+               Object value = field.get(params);
+               if (value == null) {
+                   return false;
+               }
+           } catch (IllegalAccessException e) {
+               log.error("Error accessing field {}: {}", field.getName(), e.getMessage());
+               return false;
+           }
+       }  return true;
+    }
+
+
+
+
+
+
 
     private void setUserNameMapAndNameMerchantMap(List<BookingOrder> orders,
                                                   boolean isAdminMerchant,
@@ -872,6 +911,9 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                 getUserNameMap(orders, TypeInfo.GET_USER_NAME.getValue())
         );
     }
+
+
+
 
 
     private void writeHeader(Worksheet sheet, boolean isAdminMerchant, boolean isStaffInternal) {
