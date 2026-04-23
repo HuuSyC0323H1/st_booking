@@ -424,15 +424,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
 
         // ===== locations.provinceId =====
         if (StringUtils.hasText(regionId)) {
-            orderElemCriteria.add(
-                    new Criteria().orOperator(Criteria.where("locations")
-                            .elemMatch(
-                                    new Criteria().andOperator(Criteria.where("region_id").in(regionId), Criteria.where("isPlace").is("false"))
-                            ), Criteria.where("locations")
-                            .elemMatch(
-                                    Criteria.where("_id").is(new ObjectId(regionId))
-                            ))
-
+            orderElemCriteria.add(Criteria.where("locations.regionId").is(regionId)
             );
         }
 
