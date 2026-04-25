@@ -18,9 +18,6 @@ import com.nv.bookingservice.service.CartService;
 import com.nv.bookingservice.service.MailService;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -46,9 +43,9 @@ public class BookingScan {
     private CartService cartService;
     @Resource
     private BankService bankService;
-    @Autowired
+    @Resource
     private RegionRepository regionRepository;
-    @Autowired
+    @Resource
     private ProvinceRepository provinceRepository;
 
     @Scheduled(cron = "${cron.schedule}")

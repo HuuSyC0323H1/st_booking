@@ -11,7 +11,6 @@ import com.nv.bookingservice.model.document.PaymentLog;
 import com.nv.bookingservice.repositories.PaymentLogRepository;
 import com.nv.bookingservice.repositories.nosql.BookingOrderRepository;
 import jakarta.annotation.Resource;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -24,7 +23,7 @@ public class PaymentService {
     private PaymentLogRepository paymentLogRepository;
     @Resource
     private PaymentProxy paymentProxy;
-    @Autowired
+    @Resource
     private BookingOrderRepository bookingOrderRepository;
 
     public <T extends CreatePayment> String createPaymentInfo(T form, String orderCode, Long userId,

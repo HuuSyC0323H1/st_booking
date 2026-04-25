@@ -262,6 +262,7 @@ public class OrderServiceImpl implements OrderService {
     @Override
     @Transactional(rollbackOn = Exception.class)
     public String cancelOrder(String orderCode, String reason, String langCode) {
+        JwtUser jwtUser = jwtUserService.getUser();
         if (StringUtils.isBlank(reason)) {
             throw new NVException(ErrorCode.CANCEL_REASON_REQUIRED);
         }
@@ -278,7 +279,14 @@ public class OrderServiceImpl implements OrderService {
         bookingOrder.setOrderStatus(BookingOrderStatus.CANCELED.getValue());
 
         Map<String, Object> moreInfo = bookingOrder.getMoreInfo();
-        moreInfo.put("cancelReason", reason);
+
+        Map<String, Object> cancelInfo = new HashMap<>();
+        cancelInfo.put("reason", reason);
+        cancelInfo.put("requestDate", LocalDateTime.now());
+        cancelInfo.put("type", "khách hàng");
+        cancelInfo.put("idUserRequest", jwtUser.getId());
+        moreInfo.put("cancelInfo", cancelInfo);
+
         bookingOrder.setMoreInfo(moreInfo);
 
         CreateBookingForm.Customer customer = Optional.ofNullable(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.CUSTOMER_KEY))
