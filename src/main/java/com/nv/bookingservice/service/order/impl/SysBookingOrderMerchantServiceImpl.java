@@ -142,9 +142,7 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
             return Collections.emptyMap();
         }
         Set<String> uuidAccounts = data.stream().map(BookingOrderMerchant::getPartnerCode).collect(Collectors.toSet());
-        List<MerchantRes> merchantRes = userProxy.getMerchantByUUid(new ArrayList<>(uuidAccounts));
-        List<String> uuidAccount = merchantRes.stream().map(MerchantRes::getUuidAccount).toList();
-        List<UsersInfoView> users = userProxy.getUsers(uuidAccount);
+        List<UsersInfoView> users = userProxy.getMerchantParent(new ArrayList<>(uuidAccounts));
         if (users == null || users.isEmpty()) {
             return Collections.emptyMap();
         }

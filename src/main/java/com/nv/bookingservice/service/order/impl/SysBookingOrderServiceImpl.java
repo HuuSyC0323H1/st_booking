@@ -214,9 +214,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         if (uuidAccounts.isEmpty()) {
             return Collections.emptyList();
         }
-        List<MerchantRes> merchantRes = userProxy.getMerchantByUUid(new ArrayList<>(uuidAccounts));
-        List<String> uuidAccount = merchantRes.stream().map(MerchantRes::getUuidAccount).toList();
-        List<UsersInfoView> users = userProxy.getUsers(uuidAccount);
+        List<UsersInfoView> users = userProxy.getMerchantParent(new ArrayList<>(uuidAccounts));
         if (users == null || users.isEmpty()) {
             return Collections.emptyList();
         }
