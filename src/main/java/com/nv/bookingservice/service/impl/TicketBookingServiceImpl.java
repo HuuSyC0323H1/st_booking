@@ -449,7 +449,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                             () -> new NVException(ErrorCode.PRODUCT_DATA_CHANGED)
                     );
             if (product != null) {
-                UsersInfoView usersInfoViews = userProxy.getUsers(Collections.singleton(product.getCreatedBy())).getFirst();
+                UsersInfoView usersInfoViews = userProxy.getUsers(Collections.singletonList(product.getCreatedBy())).getFirst();
                 bookingOrder.setPartnerCode(usersInfoViews.getUuidMerchant());
                 product.setBookingCount(product.getBookingCount() != null ? product.getBookingCount() + 1 : 1);
                 productRepository.save(product);

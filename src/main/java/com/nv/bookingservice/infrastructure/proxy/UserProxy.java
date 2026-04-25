@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nv.bookingservice.api.forms.RequestForm;
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.api.view.product.MerchantSearchData;
+import com.nv.bookingservice.api.view.user.MerchantRes;
 import com.nv.bookingservice.api.view.user.UserInfo;
 import com.nv.bookingservice.api.view.user.UserMerchantInfoRes;
 import com.nv.bookingservice.api.view.user.UsersInfoView;
@@ -47,6 +48,8 @@ public class UserProxy implements UserRepository {
     private static final String SEARCH_MERCHANT_BY_NAME = "/api/v1/user-system/merchant/search";
     private static final String FIND_USER_ADMIN_TOOL = "/sys/v1/user-system/account/internal-admin-tool-tour";
     private static final String GET_INFO_USER_SYSTEM = "/sys/v1/user-system/account/by-uuid";
+    private static final String GET_MERCHANT_BY_UUID = "/sys/v1/user-system/account/by-uuid-merchant";
+
     private static final String GET_INFO_USER = "/api/v1/user/info";
     private static final String GET_INFO_USER_BY_IDS = "/sys/v1/user/getUserId";
 
@@ -220,6 +223,31 @@ public class UserProxy implements UserRepository {
         return Collections.emptyList();
     }
 
+    public List<MerchantRes> getMerchantByUUid(List<String> ids) {
+        HttpHeaders headers = new HttpHeaders();
+        HttpEntity<List<String>> request = new HttpEntity<>(ids, headers);
+        try {
+            ResponseEntity<ResponseObject> responseEntity =
+                    restTemplate.exchange(
+                            applicationConfig.getInternalUrl() + GET_MERCHANT_BY_UUID,
+                            HttpMethod.POST,
+                            request,
+                            ResponseObject.class
+                    );
+
+
+            if (responseEntity.getStatusCode() == HttpStatus.OK) {
+                ResponseObject body = responseEntity.getBody();
+                if (body != null) {
+                    return mapper.convertValue(body.getData(), new TypeReference<>() {});
+                }
+            }
+        } catch (Exception e) {
+            throw new NVException(e.getMessage());
+        }
+        return Collections.emptyList();
+    }
+
     @Override
     public List<UserInfo> getUserAdmin(String token) {
         HttpHeaders headers = new HttpHeaders();
@@ -270,31 +298,5 @@ public class UserProxy implements UserRepository {
         }
 
         throw new NVException(ErrorCode.USER_NOT_FOUND);
-    }
-
-    public List<UsersInfoView> getUsers(Set<String> ids) {
-        HttpHeaders headers = new HttpHeaders();
-        HttpEntity<Set<String>> request = new HttpEntity<>(ids, headers);
-        try {
-            ResponseEntity<ResponseObject> responseEntity =
-                    restTemplate.exchange(
-                            applicationConfig.getInternalUrl() + GET_INFO_USER_SYSTEM,
-                            HttpMethod.POST,
-                            request,
-                            ResponseObject.class
-                    );
-
-
-            if (responseEntity.getStatusCode() == HttpStatus.OK) {
-                ResponseObject body = responseEntity.getBody();
-                if (body != null) {
-                    return mapper.convertValue(body.getData(), new TypeReference<>() {
-                    });
-                }
-            }
-        } catch (Exception e) {
-            throw new NVException(e.getMessage());
-        }
-        return Collections.emptyList();
     }
 }
