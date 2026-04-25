@@ -1021,6 +1021,14 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
 
         try {
             BookingOrder bookingOrder = this.findById(request.getId());
+            List<String> urls = bookingOrder.getFiles().stream()
+                    .map(FileBookingOrder::getUrl)
+                    .filter(Objects::nonNull)
+                    .toList();
+            if (!urls.isEmpty()){
+                throw new NVException(ErrorCode.THE_ORDER_ALREADY_HAS_A_TICKET_FILE);
+
+            }
 
             if (ObjectUtils.isEmpty(bookingOrder)) {
                 throw new RuntimeException("Đã xuất vé không được hủy từ hệ thống");
