@@ -19,6 +19,7 @@ import com.nv.bookingservice.api.view.ticket.CreateBookingView;
 import com.nv.bookingservice.api.view.ticket.TicketBookingDetailView;
 import com.nv.bookingservice.api.view.ticket.TicketView;
 import com.nv.bookingservice.api.view.user.UserMerchantInfoRes;
+import com.nv.bookingservice.api.view.user.UsersInfoView;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
 import com.nv.bookingservice.infrastructure.constants.Constant;
@@ -83,6 +84,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -109,6 +111,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     private final CartRepository cartRepository;
     private final MailService mailService;
     private final FileService fileService;
+    private BookingCommandService bookingCommandService;
     private final SendFileTransferProducer fileTransferProducer;
     private final MailTemplateRepository mailTemplateRepository;
     private final FileProxy fileProxy;
@@ -155,8 +158,8 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         request.setPaymentMethod("TRANSFER");
         request.setPaymentGatewayCode(null);
 
-        BookingOrder bookingOrder = createBookingOrder(user.getId(), orderCode, "EZCLOUD", form);
-
+        BookingOrder bookingOrder = createBookingOrder(user.getId(), orderCode, form);
+        bookingOrder.setPartnerCode("EZCLOUD");
         Map<String, Object> moreInfo = createInfoTicket(form, bookingOrder);
 
         bookingOrder.setMoreInfo(moreInfo);
@@ -212,7 +215,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         CreateBookingView createBookingView = new CreateBookingView();
 
         validCreateOrder(form, langCode);
-        BookingOrder bookingOrder = createBookingOrder(user.getId(), orderCode, "SENTRIP", form);
+        BookingOrder bookingOrder = createBookingOrder(user.getId(), orderCode, form);
 
         bookingOrderRepository.save(bookingOrder);
 
@@ -355,10 +358,17 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                         log.info("trừ đơn hàng thành công");
                     }
                 }
+                order.setUpdatedAt(LocalDateTime.now());
                 bookingOrderRepository.save(order);
+
+                // lấy template gửi mail cho user thanh toán thành công
                 mailTemplate = mailTemplateRepository.findByCode("PAYMENT_SUCCESS");
+                // gửi mail cho nhà bán có đơn mới cần xcas nhận
                 findUserToolNotificationRecipient(List.of(order), order.getOrderCode(), className, methodName, false,
                         Constant.NotificationCode.ADMIN_ORDER_MERCHANT_CONFIRM, Constant.NotificationCode.MERCHANT_ORDER_CONFIRM_REQUEST);
+                // cache đơn vừa thanh toán xong đang chờ xác nhận
+                // nếu nhà bán ko xác nhận trong 1h kể từ khi thanh toán xong sẽ hủy đơn
+                bookingCommandService.cacheOrderAwaitConfirm(order.getOrderCode());
             }
             mailService.sendMailPaymentOrder(mailTemplate, buildEmailProduct(order,
                     objectMapper.convertValue(order.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {}), true));
@@ -439,7 +449,8 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                             () -> new NVException(ErrorCode.PRODUCT_DATA_CHANGED)
                     );
             if (product != null) {
-                bookingOrder.setPartnerCode(product.getCreatedBy());
+                UsersInfoView usersInfoViews = userProxy.getUsers(Collections.singleton(product.getCreatedBy())).getFirst();
+                bookingOrder.setPartnerCode(usersInfoViews.getUuidMerchant());
                 product.setBookingCount(product.getBookingCount() != null ? product.getBookingCount() + 1 : 1);
                 productRepository.save(product);
             }
@@ -448,11 +459,10 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         return moreInfo;
     }
 
-    private BookingOrder createBookingOrder(Long userId, String orderCode, String partnerCode, CreateBookingForm form) {
+    private BookingOrder createBookingOrder(Long userId, String orderCode, CreateBookingForm form) {
         BookingOrder bookingOrder = new BookingOrder();
         bookingOrder.setUserId(userId);
         bookingOrder.setOrderCode(orderCode);
-        bookingOrder.setPartnerCode(partnerCode);
         bookingOrder.setOrderStatus(BookingOrderStatus.AWAIT_CONFIRM.getValue());
         bookingOrder.setPaymentStatus(PaymentStatus.PENDING.getValue());
         bookingOrder.setOrderType(form.getType());

@@ -9,6 +9,8 @@ import java.util.List;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class UsersInfoView {
     private String uuid;
+    private String uuidMerchant;
+    private String uuidParent;
     private String name;
     private String fullName;
     private Integer typeRole;

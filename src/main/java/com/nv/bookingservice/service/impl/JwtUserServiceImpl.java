@@ -7,12 +7,12 @@ import com.nv.bookingservice.infrastructure.object.JwtUser;
 import com.nv.bookingservice.service.JwtUserService;
 import com.nv.bookingservice.service.UserService;
 import io.jsonwebtoken.Jwts;
+import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.context.annotation.PropertySource;
@@ -28,14 +28,14 @@ import java.util.Base64;
 @Slf4j
 public class JwtUserServiceImpl implements JwtUserService {
 
-    @Autowired
+    @Resource
     @Lazy
     private UserService userService;
 
-    @Autowired
+    @Resource
     private HttpServletRequest httpServletRequest;
 
-    @Autowired
+    @Resource
     private ApplicationConfig applicationConfig;
 
     private int tokenExpire;

@@ -41,9 +41,9 @@ public class BookingOrderView {
 
     private String invoiceNumber;
 
-    private String reasonCancel;
-
     private List<FileBookingOrderView> files;
+
+    private List<String> attachFileUrls;
 
     private List<BookingOrderItemView> items;
 
@@ -62,8 +62,6 @@ public class BookingOrderView {
     private String paymentTransactionNo;
 
     private String paymentDeadline;
-
-    private String cancelAvailableAt;
 
     private String group;
 

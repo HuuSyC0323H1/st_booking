@@ -21,7 +21,6 @@ import com.nv.bookingservice.model.product.Product;
 import com.nv.bookingservice.model.product.ProductLocation;
 import com.nv.bookingservice.repositories.MailTemplateRepository;
 import com.nv.bookingservice.repositories.ProvinceRepository;
-import com.nv.bookingservice.repositories.elk.ProductServiceElkRepository;
 import com.nv.bookingservice.repositories.nosql.*;
 import com.nv.bookingservice.repositories.product.ContentRepository;
 import com.nv.bookingservice.repositories.product.ProductRepository;
@@ -35,7 +34,6 @@ import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.ObjectUtils;
-import org.bson.types.ObjectId;
 import org.dhatim.fastexcel.Workbook;
 import org.dhatim.fastexcel.Worksheet;
 import org.modelmapper.ModelMapper;
@@ -45,12 +43,14 @@ import org.springframework.data.domain.*;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.net.URI;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -58,7 +58,6 @@ import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import java.lang.reflect.Field;
 
 @Service
 @RequiredArgsConstructor
@@ -92,6 +91,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
     private final ProvinceRepository provinceRepository;
     private final MailTemplateRepository mailTemplateRepository;
 
+    private final RedisTemplate<String, Object> redisTemplate;
 
     public BookingOrder findById(String orderId) throws ResourceNotFound {
         return bookingOrderRepository.findById(orderId).orElseThrow(() -> new ResourceNotFound(Message.NOT_FOUND));
@@ -573,6 +573,9 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
             List<FileBookingOrderView> filesView = this.mapFileBookingOrder(bookingOrder.getFiles());
             bookingOrderView.setFiles(filesView);
         }
+        if (!CollectionUtils.isEmpty(bookingOrder.getAttachFileUrls())) {
+            bookingOrderView.setAttachFileUrls(bookingOrder.getAttachFileUrls());
+        }
         return bookingOrderView;
     }
 
@@ -595,14 +598,12 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                 }
                 // trước 5h chiều thì gửi vé cho user. sau 5h chiều thì để 0h 1 phút ngày hôm sau gửi vé cho user
                 if (!checkTimeHours) {
-                    bookingOrder.setOrderStatus(BookingOrderStatus.INVOICED.getValue());
                     MailTemplate mailTemplate = mailTemplateRepository.findByCode("EXPORT_INFO");
                     mailService.sendMailPaymentOrder(mailTemplate, ticketBookingService.buildEmailProduct(bookingOrder,
                             objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {}),
                             false));
-                } else {
-                    bookingOrder.setOrderStatus(BookingOrderStatus.WAIT_EXPORT_INVOICED.getValue());
                 }
+                bookingOrder.setOrderStatus(BookingOrderStatus.WAIT_EXPORT_INVOICED.getValue());
             } else {
                 bookingOrder.setOrderStatus(BookingOrderStatus.CONFIRM.getValue());
             }
@@ -615,6 +616,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                 bookingOrder.setInvoiceNumber(request.getInvoiceNumber());
                 this.saveBookingOrderInvoice(bookingOrder);
             }
+            redisTemplate.delete("ORDER_PENDING_CONFIRM:" + bookingOrder.getOrderCode());
             bookingOrderRepository.save(bookingOrder);
         }
         return new ResponseObject(ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), true);
@@ -747,10 +749,16 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         Query query = new Query();
         List<Criteria> rootCriteria = new ArrayList<>();
         String uuid = SecurityUtils.getUuidKeycloak();
-        if (Constant.Account.ADMIN_MERCHANT.equals(typeRole)) {
-            rootCriteria.add(Criteria.where("partner_code").is(uuid));
-        } else if (Constant.Account.STAFF_INTERNAL.equals(typeRole)) {
-            rootCriteria.add(Criteria.where("uuid_account_staff").is(uuid));
+        if (StringUtils.hasText(uuid)) {
+            if (Constant.Account.ADMIN_MERCHANT.equals(typeRole)) {
+                List<UsersInfoView> usersInfoViews = userProxy.getUsers(List.of(uuid));
+                if (!usersInfoViews.isEmpty()) {
+                    UsersInfoView usersInfoView = usersInfoViews.getFirst();
+                    rootCriteria.add(Criteria.where("partner_code").is(usersInfoView.getUuidMerchant()));
+                }
+            } else if (Constant.Account.STAFF_INTERNAL.equals(typeRole)) {
+                rootCriteria.add(Criteria.where("uuid_account_staff").is(uuid));
+            }
         }
         if (Boolean.TRUE.equals(isRequestPayment)) {
             rootCriteria.add(Criteria.where("more_info.orders.productType.code").ne(Constant.ProductType.TICKET));
@@ -1002,13 +1010,21 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
     @Override
     @Transactional
     public ResponseObject cancelBookingOrder(BookingOrderCancelForm request) {
+        String uuid = SecurityUtils.getUuidKeycloak();
         LocalDateTime now = LocalDateTime.now();
 
         try {
             BookingOrder bookingOrder = this.findById(request.getId());
 
             Map<String, Object> moreInfo = bookingOrder.getMoreInfo();
-            moreInfo.put("cancelReason", request.getReasonCancel());
+
+            Map<String, Object> cancelInfo = new HashMap<>();
+            cancelInfo.put("reason", request.getReasonCancel());
+            cancelInfo.put("requestDate", now);
+            cancelInfo.put("type", "admin");
+            cancelInfo.put("idUserRequest", uuid);
+            moreInfo.put("cancelInfo", cancelInfo);
+
             bookingOrder.setMoreInfo(moreInfo);
             bookingOrder.setOrderStatus(BookingOrderStatus.CANCELED.getValue());
             if (PaymentStatus.SUCCESS.getValue().equals(bookingOrder.getPaymentStatus())) {

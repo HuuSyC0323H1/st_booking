@@ -1,6 +1,7 @@
 package com.nv.bookingservice.service.impl;
 
 import com.nv.bookingservice.api.forms.EnterOutputInvoiceForm;
+import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
 import com.nv.bookingservice.infrastructure.constants.Constant;
 import com.nv.bookingservice.service.order.impl.SysBookingOrderCustomerServiceImpl;
 import com.nv.bookingservice.api.view.InvoiceListView;
@@ -22,6 +23,7 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -76,6 +78,7 @@ public class InvoiceServiceImpl implements InvoiceService {
     }
 
     @Override
+    @Transactional
     public InvoiceListView enterOutPutInvoice(String id, EnterOutputInvoiceForm form) {
         Integer typeRole = SecurityUtils.getTypeRole();
         if (Objects.equals(typeRole, Constant.Account.ACCOUNTANT_INTERNAL)) {
@@ -88,6 +91,15 @@ public class InvoiceServiceImpl implements InvoiceService {
             invoice.setOutputInvoiceFile(form.getFile());
             invoice.setInvoiceStatus(1);
             invoice.setUpdatedAt(LocalDateTime.now());
+
+            BookingOrder bookingOrder = bookingOrderRepository.findByOrderCode(invoice.getOrderCode());
+            if (bookingOrder == null) {
+                throw new NVException(ErrorCode.BOOKING_NOT_FOUND);
+            }
+            bookingOrder.setOrderStatus(BookingOrderStatus.INVOICED.getValue());
+            bookingOrder.setUpdatedAt(LocalDateTime.now());
+            bookingOrderRepository.save(bookingOrder);
+
             invoiceRepository.save(invoice);
             return modelMapper.map(invoice, InvoiceListView.class);
         } else {
