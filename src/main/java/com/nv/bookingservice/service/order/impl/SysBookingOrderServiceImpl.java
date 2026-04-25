@@ -574,7 +574,10 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
             bookingOrderView.setFiles(filesView);
         }
         if (!CollectionUtils.isEmpty(bookingOrder.getAttachFileUrls())) {
-            bookingOrderView.setAttachFileUrls(bookingOrder.getAttachFileUrls());
+            bookingOrderView.setAttachFileUrls(bookingOrder.getAttachFileUrls().stream().map(at-> {
+                if (at.startsWith("/")) at = at.substring(1);
+                return at;
+            }).toList());
         }
         return bookingOrderView;
     }
