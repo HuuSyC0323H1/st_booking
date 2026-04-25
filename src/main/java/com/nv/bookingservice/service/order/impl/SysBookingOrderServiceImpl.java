@@ -7,6 +7,7 @@ import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.api.view.order.*;
 import com.nv.bookingservice.api.view.order.native_query.BookingOrderCountNativeQuery;
+import com.nv.bookingservice.api.view.user.MerchantRes;
 import com.nv.bookingservice.api.view.user.UsersInfoView;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.constants.*;
@@ -213,7 +214,9 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         if (uuidAccounts.isEmpty()) {
             return Collections.emptyList();
         }
-        List<UsersInfoView> users = userProxy.getUsers(uuidAccounts);
+        List<MerchantRes> merchantRes = userProxy.getMerchantByUUid(new ArrayList<>(uuidAccounts));
+        List<String> uuidAccount = merchantRes.stream().map(MerchantRes::getUuidAccount).toList();
+        List<UsersInfoView> users = userProxy.getUsers(uuidAccount);
         if (users == null || users.isEmpty()) {
             return Collections.emptyList();
         }
@@ -561,8 +564,8 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         BookingOrderView bookingOrderView = new BookingOrderView();
         modelMapper.map(bookingOrder, bookingOrderView);
         if (StringUtils.hasText(bookingOrder.getPartnerCode())) {
-            UsersInfoView usersInfoView = Optional.ofNullable(
-                            userProxy.getUsers(List.of(bookingOrder.getPartnerCode()))
+            MerchantRes usersInfoView = Optional.ofNullable(
+                            userProxy.getMerchantByUUid(List.of(bookingOrder.getPartnerCode()))
                     ).orElse(Collections.emptyList())
                     .stream()
                     .findFirst()
@@ -693,7 +696,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                 .map(FileBookingOrder::getUuidAccount)
                 .filter(StringUtils::hasText)
                 .collect(Collectors.toSet());
-        List<UsersInfoView> response = userProxy.getUsers(uuidAccounts);
+        List<UsersInfoView> response = userProxy.getUsers(new ArrayList<>(uuidAccounts));
         Map<String, String> nameMap = response.stream()
                 .filter(u -> StringUtils.hasText(u.getUuid()))
                 .collect(Collectors.toMap(
@@ -1019,6 +1022,9 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         try {
             BookingOrder bookingOrder = this.findById(request.getId());
 
+            if (ObjectUtils.isEmpty(bookingOrder)) {
+                throw new RuntimeException("Đã xuất vé không được hủy từ hệ thống");
+            }
             Map<String, Object> moreInfo = bookingOrder.getMoreInfo();
 
             Map<String, Object> cancelInfo = new HashMap<>();
