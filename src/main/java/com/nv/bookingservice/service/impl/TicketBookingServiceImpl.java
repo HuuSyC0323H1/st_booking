@@ -1065,9 +1065,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         });
 
         if (cancelInfo != null) {
-            LocalDate dateRequestTime = LocalDate.parse(cancelInfo.getRequestDate(),
-                    DateTimeFormatter.ofPattern(Constant.KeyAvailable.YYYY_MM_DD_HH_MM_SS)
-            );
+            LocalDateTime dateRequestTime = LocalDateTime.parse(String.valueOf(cancelInfo.getRequestDate()));
             String requestTime = dateRequestTime.format(DateTimeFormatter.ofPattern(Constant.KeyAvailable.DD_MM_YYYY));
             mailInfo.setRequestTime(requestTime);
             mailInfo.setReason(cancelInfo.getReason());
