@@ -336,7 +336,9 @@ public class MailServiceImpl implements MailService {
                         "</tr>";
                 isHavePaymentTime = isHavePaymentTime.replace("${paymentTime}", bookingTicketMailInfo.getPaymentTime());
             }
-        } else if (BookingOrderStatus.INVOICED.getVietnamese().equals(bookingTicketMailInfo.getStatus())) {
+        } else if (BookingOrderStatus.CONFIRM.getVietnamese().equals(bookingTicketMailInfo.getStatus())
+                   && bookingTicketMailInfo.getPaymentStatus().equals(PaymentStatus.SUCCESS.getValue())
+                   && !bookingTicketMailInfo.getAttachedFiles().isEmpty()) {
             Long productId = bookingTicketMailInfo.getItems().getFirst().getProductId();
             List<ProductPolicies> productPolicies = productPoliciesRepository.findByProductId(productId);
             termsPolicy = productPolicies.stream().map(pp -> {

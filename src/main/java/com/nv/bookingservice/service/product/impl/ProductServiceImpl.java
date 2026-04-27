@@ -2113,7 +2113,7 @@ public class ProductServiceImpl implements ProductService {
     @Override
     @Transactional
     public Boolean approveProduct(ApproveForm request) {
-        Product product = productRepository.getDetail(request.getId().intValue());
+        Product product = productRepository.getDetail(request.getId());
         if (product == null) {
             throw new NVException(ErrorCode.PRODUCT_NOT_FOUND);
         }

@@ -263,7 +263,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             left join fetch p.productPolicies
             Where p.id = :id
             """)
-    Product getDetail(Integer id);
+    Product getDetail(Long id);
 
     @Query("""
                 select p from Product p
