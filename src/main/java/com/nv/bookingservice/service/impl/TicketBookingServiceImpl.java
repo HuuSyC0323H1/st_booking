@@ -111,7 +111,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     private final CartRepository cartRepository;
     private final MailService mailService;
     private final FileService fileService;
-    private BookingCommandService bookingCommandService;
+    private final BookingCommandService bookingCommandService;
     private final SendFileTransferProducer fileTransferProducer;
     private final MailTemplateRepository mailTemplateRepository;
     private final FileProxy fileProxy;
