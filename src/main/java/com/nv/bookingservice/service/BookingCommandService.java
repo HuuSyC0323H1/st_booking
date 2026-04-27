@@ -68,6 +68,6 @@ public class BookingCommandService {
 
     public void cacheOrderAwaitConfirm(String orderCode){
         String redisKey = "ORDER_AWAIT_CONFIRM:" + orderCode;
-        redisTemplate.opsForValue().set(redisKey, "AWAIT_CONFIRM", 1, TimeUnit.HOURS);
+        redisTemplate.opsForValue().set(redisKey, "AWAIT_CONFIRM", 10, TimeUnit.MINUTES);
     }
 }
