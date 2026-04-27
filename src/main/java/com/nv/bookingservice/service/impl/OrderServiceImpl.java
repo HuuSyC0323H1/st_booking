@@ -283,7 +283,7 @@ public class OrderServiceImpl implements OrderService {
         Map<String, Object> cancelInfo = new HashMap<>();
         cancelInfo.put("reason", reason);
         cancelInfo.put("requestDate", LocalDateTime.now());
-        cancelInfo.put("type", "khách hàng");
+        cancelInfo.put("type", "Khách hàng");
         cancelInfo.put("idUserRequest", jwtUser.getId());
         moreInfo.put("cancel_info", cancelInfo);
 

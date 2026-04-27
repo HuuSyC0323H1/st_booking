@@ -1057,9 +1057,9 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
             Map<String, Object> cancelInfo = new HashMap<>();
             cancelInfo.put("reason", request.getReasonCancel());
             cancelInfo.put("requestDate", now);
-            cancelInfo.put("type", "admin");
+            cancelInfo.put("type", "Sentrip");
             cancelInfo.put("idUserRequest", uuid);
-            moreInfo.put("cancelInfo", cancelInfo);
+            moreInfo.put("cancel_info", cancelInfo);
 
             bookingOrder.setMoreInfo(moreInfo);
             bookingOrder.setOrderStatus(BookingOrderStatus.CANCELED.getValue());
