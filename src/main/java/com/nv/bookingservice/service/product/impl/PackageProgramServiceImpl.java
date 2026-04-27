@@ -137,7 +137,7 @@ public class PackageProgramServiceImpl implements PackageProgramService {
     @Override
     @Transactional
     public Boolean openSale(ProgramAdminApproveForm request) {
-        Product product = productRepository.getDetail(request.getId().intValue());
+        Product product = productRepository.getDetail(request.getId());
         String uuidAccount = SecurityUtils.getUuidKeycloak();
         if (product == null) {
             throw new NVException(ErrorCode.PRODUCT_NOT_FOUND);

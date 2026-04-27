@@ -1221,7 +1221,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                 lineParagraph1.setSpacingAfter(2f);
                 document.add(lineParagraph1);
 
-                Product product = productRepository.findById(order.getProductId()).orElse(null);
+                Product product = productRepository.getDetail(order.getProductId());
                 if (product != null && product.getStatus() == 2) {
                     // --- CÁC ĐIỀU KHOẢN (Vòng lặp để tạo các mục giống nhau) ---
                     for (ProductPolicies section : product.getProductPolicies()) {
