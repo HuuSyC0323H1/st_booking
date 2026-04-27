@@ -285,7 +285,7 @@ public class OrderServiceImpl implements OrderService {
         cancelInfo.put("requestDate", LocalDateTime.now());
         cancelInfo.put("type", "khách hàng");
         cancelInfo.put("idUserRequest", jwtUser.getId());
-        moreInfo.put("cancelInfo", cancelInfo);
+        moreInfo.put("cancel_info", cancelInfo);
 
         bookingOrder.setMoreInfo(moreInfo);
 

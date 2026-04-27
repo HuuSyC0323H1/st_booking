@@ -40,7 +40,7 @@ public enum BookingOrderStatus {
             case CANCELED -> "Đã hủy";
             case WAIT_EXPORT_INVOICED -> "Chờ xuất hóa đơn";
             case INVOICED -> "Đã xuất hóa đơn";
-            case EXPORT_TICKET -> "Đã vé";
+            case EXPORT_TICKET -> "Đã xuất vé";
         };
     }
 }

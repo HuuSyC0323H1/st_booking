@@ -26,9 +26,13 @@ public class BookingTicketMailInfo {
     private String savingAmount;
     private String createdAt;
     private String status;
+    private String statusCode;
     private Integer paymentStatus;
     private String paymentDeadline;
     private String paymentTime;
+    private String requester;
+    private String requestTime;
+    private String reason;
     private String bookingOrder;
     private String timeCancelFree;
     private String dateCancelFree;
