@@ -84,6 +84,7 @@ public class Constant {
         String CHECK_IN_DATE = "checkInDate";
         String TICKET_SITE = "TICKET_SITE";
         String YYYY_MM_DD = "yyyy-MM-dd";
+        String YYYY_MM_DD_HH_MM_SS = "yyyy-MM-dd-HH:mm:ss";
         String DD_MM_YYYY = "dd-MM-yyyy";
     }
 
