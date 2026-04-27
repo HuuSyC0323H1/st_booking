@@ -14,6 +14,7 @@ public enum PaymentStatus {
     FAILED(2),          // thanh toán thất bại
     NO_REFUND(3),       // chưa hoàn tiền
     REFUNDED(4),        // đã hoàn tiền
+    AWAIT_REFUNDED(6),  // chờ hoàn tiền
     CANCELED(5);
 
     private Integer value;
@@ -42,6 +43,7 @@ public enum PaymentStatus {
             case NO_REFUND -> "Chưa hoàn tiền";
             case REFUNDED -> "Đã hoàn tiền";
             case CANCELED -> "Huỷ";
+            case AWAIT_REFUNDED -> "Chờ hoàn tiền";
         };
     }
 }

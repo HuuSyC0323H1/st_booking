@@ -324,7 +324,7 @@ public class OrderServiceImpl implements OrderService {
             if (!bookingOrder.getPaymentStatus().equals(PaymentStatus.SUCCESS.getValue())) {
                 bookingOrder.setPaymentStatus(PaymentStatus.NO_REFUND.getValue());
             } else {
-                bookingOrder.setPaymentStatus(PaymentStatus.CANCELED.getValue());
+                bookingOrder.setPaymentStatus(PaymentStatus.AWAIT_REFUNDED.getValue());
             }
             sysBookingOrderService.saveBookingOrderCustomer(bookingOrder, LocalDateTime.now());
             MailTemplate mailTemplate = mailTemplateRepository.findByCode("USER_CANCEL");

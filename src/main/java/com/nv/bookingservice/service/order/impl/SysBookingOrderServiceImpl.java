@@ -1066,7 +1066,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
             if (PaymentStatus.SUCCESS.getValue().equals(bookingOrder.getPaymentStatus())) {
                 bookingOrder.setPaymentStatus(PaymentStatus.NO_REFUND.getValue());
             } else {
-                bookingOrder.setPaymentStatus(PaymentStatus.CANCELED.getValue());
+                bookingOrder.setPaymentStatus(PaymentStatus.AWAIT_REFUNDED.getValue());
             }
             bookingOrder.setUpdatedAt(now);
             bookingOrderRepository.save(bookingOrder);

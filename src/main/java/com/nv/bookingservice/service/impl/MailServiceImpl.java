@@ -287,9 +287,18 @@ public class MailServiceImpl implements MailService {
         String refundInfo = "";
         String isHavePaymentTime = "";
         String termsPolicy = "";
-        if (!List.of("TICKET", "SPA").contains(bookingTicketMailInfo.getItems().getFirst().getProductTypeCode())) {
-            if ((mailTemplate.getCode().equals("USER_CANCEL") || mailTemplate.getCode().equals("ADMIN_CANCEL")
-                        && bookingTicketMailInfo.getPaymentStatus().equals(PaymentStatus.SUCCESS.getValue()))) {
+
+        if (bookingTicketMailInfo.getPaymentStatus().equals(PaymentStatus.SUCCESS.getValue())) {
+            isHavePaymentTime = "<tr>\n" +
+                                "    <td style=\"padding-bottom: 8px; color: #64748B; font-size: 14px;\">\n" +
+                                "        Thời gian thanh toán\n" +
+                                "    </td>\n" +
+                                "    <td style=\"padding-bottom: 8px; color: #1C2434; font-size: 14px; text-align: right; font-weight: 600;\">\n" +
+                                "        ${paymentTime}\n" +
+                                "    </td>\n" +
+                                "</tr>";
+            isHavePaymentTime = isHavePaymentTime.replace("${paymentTime}", bookingTicketMailInfo.getPaymentTime());
+            if ((mailTemplate.getCode().equals("USER_CANCEL") || mailTemplate.getCode().equals("ADMIN_CANCEL"))) {
                 refundInfo = "<tr>\n" +
                         "                            <td colspan=\"2\"\n" +
                         "                                style=\"padding-bottom: 20px; padding-left: 24px; padding-right: 24px; font-size: 14px; color: #1C2434; line-height: 1.5;\">\n" +
@@ -325,19 +334,10 @@ public class MailServiceImpl implements MailService {
                         "                        </tr>";
                 refundInfo = refundInfo.replace("${supplier}", "Sentrip");
             }
-
-            if (!Objects.equals(bookingTicketMailInfo.getPaymentStatus(), PaymentStatus.PENDING.getValue())) {
-                isHavePaymentTime = "<tr>\n" +
-                        "    <td style=\"padding-bottom: 8px; color: #64748B; font-size: 14px;\">\n" +
-                        "        Thời gian thanh toán\n" +
-                        "    </td>\n" +
-                        "    <td style=\"padding-bottom: 8px; color: #1C2434; font-size: 14px; text-align: right; font-weight: 600;\">\n" +
-                        "        ${paymentTime}\n" +
-                        "    </td>\n" +
-                        "</tr>";
-                isHavePaymentTime = isHavePaymentTime.replace("${paymentTime}", bookingTicketMailInfo.getPaymentTime());
-            }
-        } else if (BookingOrderStatus.EXPORT_TICKET.getValue().equals(bookingTicketMailInfo.getStatusCode())
+        } else {
+            refundInfo = "Cảm ơn Quý khách đã tin tưởng và sử dụng dịch vụ của SenTrip.";
+        }
+        if (BookingOrderStatus.EXPORT_TICKET.getValue().equals(bookingTicketMailInfo.getStatusCode())
                    && bookingTicketMailInfo.getPaymentStatus().equals(PaymentStatus.SUCCESS.getValue())
                    && !bookingTicketMailInfo.getAttachedFiles().isEmpty()) {
             Long productId = bookingTicketMailInfo.getItems().getFirst().getProductId();
