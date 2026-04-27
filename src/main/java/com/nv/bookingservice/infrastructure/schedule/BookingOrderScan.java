@@ -123,7 +123,7 @@ public class BookingOrderScan extends KeyExpirationEventMessageListener {
             Update update = new Update()
                     .set("order_status", BookingOrderStatus.CANCELED.getValue())
                     .set("updated_at", now)
-                    .set("more_info.cancelInfo", cancelInfo);
+                    .set("more_info.cancel_info", cancelInfo);
 
             mongoTemplate.updateFirst(query, update, BookingOrder.class);
             log.info("Đã tự động hủy đơn hàng thành công: {}", orderCode);

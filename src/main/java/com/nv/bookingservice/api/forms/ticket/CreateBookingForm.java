@@ -77,6 +77,16 @@ public class CreateBookingForm implements CreatePayment {
     @Getter
     @Setter
     @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class CancelInfo {
+        private String reason;
+        private String requestDate;
+        private String type;
+        private String idUserRequest;
+    }
+
+    @Getter
+    @Setter
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class Order {
         private Long productId;                 // Đinh danh dịch vụ
         private String productName;            // Tên dịch vụ

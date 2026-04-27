@@ -18,6 +18,7 @@ import com.nv.bookingservice.api.view.ticket.BookingDetailView;
 import com.nv.bookingservice.api.view.ticket.CreateBookingView;
 import com.nv.bookingservice.api.view.ticket.TicketBookingDetailView;
 import com.nv.bookingservice.api.view.ticket.TicketView;
+import com.nv.bookingservice.api.view.user.UserInfo;
 import com.nv.bookingservice.api.view.user.UserMerchantInfoRes;
 import com.nv.bookingservice.api.view.user.UsersInfoView;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
@@ -1012,6 +1013,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     public BookingTicketMailInfo buildEmailProduct(BookingOrder bookingOrder, List<CreateBookingForm.Order> orderList, Boolean createFile) {
         BookingTicketMailInfo mailInfo = new BookingTicketMailInfo();
         CreateBookingForm.Customer customer = objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.CUSTOMER_KEY), CreateBookingForm.Customer.class);
+        CreateBookingForm.CancelInfo cancelInfo = objectMapper.convertValue(bookingOrder.getMoreInfo().get("cancel_info"), CreateBookingForm.CancelInfo.class);
         mailInfo.setOrderCode(bookingOrder.getOrderCode());
         mailInfo.setEmail(customer.getEmail());
         mailInfo.setPhone(customer.getPhone());
@@ -1061,6 +1063,21 @@ public class TicketBookingServiceImpl implements TicketBookingService {
             itemOrder.setObjects(objects);
             itemOrders.add(itemOrder);
         });
+
+        if (cancelInfo != null) {
+            LocalDate dateRequestTime = LocalDate.parse(cancelInfo.getRequestDate(),
+                    DateTimeFormatter.ofPattern(Constant.KeyAvailable.YYYY_MM_DD)
+            );
+            String requestTime = dateRequestTime.format(DateTimeFormatter.ofPattern(Constant.KeyAvailable.DD_MM_YYYY));
+            mailInfo.setRequestTime(requestTime);
+            mailInfo.setReason(cancelInfo.getReason());
+            if ("Khách hàng".equals(cancelInfo.getType())) {
+                List<UsersInfoView> usersInfoViews = userProxy.getUsers(List.of(cancelInfo.getIdUserRequest()));
+                mailInfo.setRequester(usersInfoViews.getFirst().getFullName());
+            } else {
+                mailInfo.setRequester("Sentrip");
+            }
+        }
         mailInfo.setItems(itemOrders);
         mailInfo.setMailReceiver(customer.getEmail());
         mailInfo.setAdvertises(new ArrayList<>());
@@ -1073,7 +1090,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                 advertises.addAll(bookingOrder.getAttachFileUrls().stream()
                         .map(url -> applicationConfig.getCdnUrl() + url)
                         .toList());
-            } else if (bookingOrder.getOrderStatus().equals(BookingOrderStatus.INVOICED.getValue()) && Objects.equals(bookingOrder.getPaymentStatus(), PaymentStatus.SUCCESS.getValue()) && !bookingOrder.getFiles().isEmpty()) {
+            } else if (bookingOrder.getOrderStatus().equals(BookingOrderStatus.WAIT_EXPORT_INVOICED.getValue()) && Objects.equals(bookingOrder.getPaymentStatus(), PaymentStatus.SUCCESS.getValue()) && !bookingOrder.getFiles().isEmpty()) {
                 advertises.addAll(bookingOrder.getFiles().stream().map(f -> applicationConfig.getCdnUrl() + "/service/" + f.getUrl()).toList());
             }
         }

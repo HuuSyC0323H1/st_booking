@@ -288,7 +288,8 @@ public class MailServiceImpl implements MailService {
         String isHavePaymentTime = "";
         String termsPolicy = "";
         if (!List.of("TICKET", "SPA").contains(bookingTicketMailInfo.getItems().getFirst().getProductTypeCode())) {
-            if (mailTemplate.getCode().equals("USER_CANCEL")) {
+            if ((mailTemplate.getCode().equals("USER_CANCEL") || mailTemplate.getCode().equals("ADMIN_CANCEL")
+                        && bookingTicketMailInfo.getPaymentStatus().equals(PaymentStatus.SUCCESS.getValue()))) {
                 refundInfo = "<tr>\n" +
                         "                            <td colspan=\"2\"\n" +
                         "                                style=\"padding-bottom: 20px; padding-left: 24px; padding-right: 24px; font-size: 14px; color: #1C2434; line-height: 1.5;\">\n" +
@@ -336,7 +337,7 @@ public class MailServiceImpl implements MailService {
                         "</tr>";
                 isHavePaymentTime = isHavePaymentTime.replace("${paymentTime}", bookingTicketMailInfo.getPaymentTime());
             }
-        } else if (BookingOrderStatus.CONFIRM.getVietnamese().equals(bookingTicketMailInfo.getStatus())
+        } else if (BookingOrderStatus.EXPORT_TICKET.getValue().equals(bookingTicketMailInfo.getStatusCode())
                    && bookingTicketMailInfo.getPaymentStatus().equals(PaymentStatus.SUCCESS.getValue())
                    && !bookingTicketMailInfo.getAttachedFiles().isEmpty()) {
             Long productId = bookingTicketMailInfo.getItems().getFirst().getProductId();
@@ -376,6 +377,9 @@ public class MailServiceImpl implements MailService {
                 .replace("${termsPolicy}", termsPolicy)
                 .replace("${isHavePaymentTime}", isHavePaymentTime)
                 .replace("${paymentDeadline}", bookingTicketMailInfo.getPaymentDeadline())
+                .replace("${requester}", bookingTicketMailInfo.getRequester())
+                .replace("${requestTime}", bookingTicketMailInfo.getRequestTime())
+                .replace("${reason}", bookingTicketMailInfo.getReason())
                 .replace("${url}", applicationConfig.getCdnUrl())
                 .replace("${hotline}", mailTemplate.getPhone())
                 .replace("${emailSupport}", mailTemplate.getMailSupport())

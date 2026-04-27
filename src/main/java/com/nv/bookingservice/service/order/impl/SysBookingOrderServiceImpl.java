@@ -41,6 +41,8 @@ import org.dhatim.fastexcel.Worksheet;
 import org.modelmapper.ModelMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.data.domain.*;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -628,6 +630,22 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         }
         return new ResponseObject(ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), true);
     }
+
+//    @EventListener(ApplicationReadyEvent.class)
+//    public void init() {
+//        try {
+//            BookingOrder bookingOrder = this.findById("69ef1e996d78ade1cad6d762");
+//            MailTemplate mailTemplate = mailTemplateRepository.findByCode("EXPORT_INFO");
+//            BookingTicketMailInfo bookingTicketMailInfo = ticketBookingService.buildEmailProduct(bookingOrder,
+//                    objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {}),
+//                    false);
+//            bookingTicketMailInfo.setStatus(BookingOrderStatus.EXPORT_TICKET.getVietnamese());
+//            bookingTicketMailInfo.setStatusCode(BookingOrderStatus.EXPORT_TICKET.getValue());
+//            mailService.sendMailPaymentOrder(mailTemplate, bookingTicketMailInfo);
+//        } catch (Exception e) {
+//            log.error(e.getMessage(), e);
+//        }
+//    }
 
     private List<CreateBookingForm.Order> getOrders(BookingOrder bookingOrder) {
         Map<String, Object> moreInfo = bookingOrder.getMoreInfo();
