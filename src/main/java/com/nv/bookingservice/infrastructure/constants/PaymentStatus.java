@@ -42,7 +42,7 @@ public enum PaymentStatus {
             case FAILED -> "Thánh toán thất bại";
             case NO_REFUND -> "Chưa hoàn tiền";
             case REFUNDED -> "Đã hoàn tiền";
-            case CANCELED -> "Huỷ";
+            case CANCELED -> "Đã huỷ";
             case AWAIT_REFUNDED -> "Chờ hoàn tiền";
         };
     }

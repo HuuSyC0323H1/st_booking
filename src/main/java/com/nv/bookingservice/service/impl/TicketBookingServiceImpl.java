@@ -85,7 +85,6 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -1029,7 +1028,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         mailInfo.setTotalPrice(formattedPrice);
         PaymentLog paymentLog = paymentLogRepository.findByOrderCode(bookingOrder.getOrderCode());
         PaymentStatus status = PaymentStatus.fromValue(paymentLog.getStatus());
-        mailInfo.setStatus(status.getVietnamese());
+        mailInfo.setStatus(BookingOrderStatus.CANCELED.getVietnamese());
         mailInfo.setPaymentStatus(status.getValue());
 
         String createdAtStr = bookingOrder.getCreatedAt().format(formatter);
@@ -1070,8 +1069,8 @@ public class TicketBookingServiceImpl implements TicketBookingService {
             mailInfo.setRequestTime(requestTime);
             mailInfo.setReason(cancelInfo.getReason());
             if ("Khách hàng".equals(cancelInfo.getType())) {
-                List<UsersInfoView> usersInfoViews = userProxy.getUsers(List.of(cancelInfo.getIdUserRequest()));
-                mailInfo.setRequester(usersInfoViews.getFirst().getFullName());
+                List<UserInfo> usersInfoViews = userProxy.getUserId(List.of(Long.valueOf(cancelInfo.getIdUserRequest())));
+                mailInfo.setRequester(usersInfoViews.getFirst().getFullname());
             } else {
                 mailInfo.setRequester("Sentrip");
             }
