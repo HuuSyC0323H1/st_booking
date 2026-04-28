@@ -43,7 +43,7 @@ public interface TicketBookingService {
 
     BookingTicketMailInfo buildEmailProduct(BookingOrder bookingOrder, List<CreateBookingForm.Order> orderList, Boolean createFile);
 
-    void createPdfBookingOrder(BookingOrder bookingOrder, List<CreateBookingForm.Order> orderList, BookingTicketMailInfo mailInfo);
+    void createPdfBookingOrder(BookingOrder bookingOrder, List<CreateBookingForm.Order> orderList, BookingTicketMailInfo mailInfo, List<String> attachFileUrls);
 
     void findUserToolNotificationRecipient(List<BookingOrder> bookingOrders, String orderCode, String className, String methodName, Boolean isCombineNotify, String code1, String code2);
 }
