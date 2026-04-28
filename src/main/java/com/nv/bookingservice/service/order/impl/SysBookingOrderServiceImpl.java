@@ -1031,26 +1031,24 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         String uuid = SecurityUtils.getUuidKeycloak();
         LocalDateTime now = LocalDateTime.now();
 
+
         try {
             BookingOrder bookingOrder = this.findById(request.getId());
-            boolean isValid = bookingOrder.getFiles().stream()
-                    .allMatch(file ->
-                            file != null &&
-                                    file.getUrl() != null && !file.getUrl().isBlank() &&
+
+            List<FileBookingOrder> files = Optional.ofNullable(bookingOrder.getFiles()).orElse(Collections.emptyList());
+            Boolean isValid = !files.isEmpty() && files
+                    .stream().allMatch(file ->
+                          file !=null && file.getUrl() != null && !file.getUrl().isBlank() &&
                                     file.getName() != null && !file.getName().isBlank() &&
                                     file.getUuidAccount() != null && !file.getUuidAccount().isBlank() &&
                                     file.getCreatedAt() != null
                     );
-
-            if (Boolean.TRUE.equals(isValid)) {
+            log.info("isvalid {}",isValid);
+            if (isValid) {
                 throw new NVException(ErrorCode.THE_ORDER_ALREADY_HAS_A_TICKET_FILE);
             }
 
-            if (ObjectUtils.isEmpty(bookingOrder)) {
-                throw new RuntimeException("Đã xuất vé không được hủy từ hệ thống");
-            }
             Map<String, Object> moreInfo = bookingOrder.getMoreInfo();
-
             Map<String, Object> cancelInfo = new HashMap<>();
             cancelInfo.put("reason", request.getReasonCancel());
             cancelInfo.put("requestDate", now);
