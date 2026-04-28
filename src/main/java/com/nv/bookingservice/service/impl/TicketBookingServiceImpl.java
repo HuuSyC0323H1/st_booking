@@ -1262,10 +1262,10 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                         document.add(block);
                     }
                     document.close();
-                    String fileName = "SenTrip_Thông tin đơn hàng_" + bookingOrder.getOrderCode() + ".pdf";
+                    String fileName = "SenTrip_Thông-tin-đơn-hàng_" + bookingOrder.getOrderCode() + ".pdf";
                     String encodedFilename = URLEncoder.encode(fileName, StandardCharsets.UTF_8)
                             .replace("+", "%20");
-                    String file = fileProxy.uploadFileStreamingBlocking(out.toByteArray(), encodedFilename.substring(0, encodedFilename.lastIndexOf('.')))
+                    String file = fileProxy.uploadFileStreamingBlocking(out.toByteArray(), encodedFilename)
                             .stream().map(u -> applicationConfig.getCdnUrl() + "/" + u).toList().getFirst();
                     attachFileUrls.add(file);
                 }

@@ -154,7 +154,7 @@ public class FileProxy {
 
         builder.part("file", resource)
                 .filename(encodedFilename)
-                .contentType(MediaType.APPLICATION_OCTET_STREAM);
+                .contentType(MediaType.APPLICATION_PDF);
 
         String rawChecksum = "data_files/pdf_files"
                 + encodedFilename.toLowerCase().replace(" ", "_")
