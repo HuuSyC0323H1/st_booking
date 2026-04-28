@@ -583,6 +583,8 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                 return at;
             }).toList());
         }
+        BookingOrderMerchant bookingOrderMerchantView = bookingOrderMerchantRepository.findByOrderCode(bookingOrder.getOrderCode());
+        bookingOrderView.setBookingMerchant(bookingOrderMerchantView);
         return bookingOrderView;
     }
 

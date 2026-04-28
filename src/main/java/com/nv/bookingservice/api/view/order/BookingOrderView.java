@@ -1,6 +1,7 @@
 package com.nv.bookingservice.api.view.order;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.nv.bookingservice.model.document.BookingOrderMerchant;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -68,4 +69,6 @@ public class BookingOrderView {
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;
+
+    private BookingOrderMerchant bookingMerchant;
 }

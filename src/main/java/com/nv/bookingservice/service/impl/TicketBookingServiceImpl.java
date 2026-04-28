@@ -1081,7 +1081,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         List<String> advertises = new ArrayList<>();
 
         if (Boolean.TRUE.equals(createFile)) {
-            createPdfBookingOrder(bookingOrder, orderList, mailInfo);
+            createPdfBookingOrder(bookingOrder, orderList, mailInfo, advertises);
         } else {
             if (bookingOrder.getOrderStatus().equals(BookingOrderStatus.CONFIRM.getValue()) && Objects.equals(bookingOrder.getPaymentStatus(), PaymentStatus.SUCCESS.getValue()) && bookingOrder.getFiles().isEmpty()) {
                 advertises.addAll(bookingOrder.getAttachFileUrls().stream()
@@ -1096,8 +1096,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     }
 
     @Override
-    public void createPdfBookingOrder(BookingOrder bookingOrder, List<CreateBookingForm.Order> orderList, BookingTicketMailInfo mailInfo) {
-        List<String> attachFileUrls = new ArrayList<>();
+    public void createPdfBookingOrder(BookingOrder bookingOrder, List<CreateBookingForm.Order> orderList, BookingTicketMailInfo mailInfo, List<String> attachFileUrls) {
         try {
             // Cài đặt Font và Màu sắc
             BaseFont baseFont = BaseFont.createFont("/static/Inter-Bold.otf", BaseFont.IDENTITY_H, BaseFont.EMBEDDED, true);
@@ -1263,7 +1262,9 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                         document.add(block);
                     }
                     document.close();
-                    String encodedFilename = URLEncoder.encode(" .pdf", StandardCharsets.UTF_8);
+                    String fileName = "SenTrip_Thông tin đơn hàng_" + bookingOrder.getOrderCode() + ".pdf";
+                    String encodedFilename = URLEncoder.encode(fileName, StandardCharsets.UTF_8)
+                            .replace("+", "%20");
                     String file = fileProxy.uploadFileStreamingBlocking(out.toByteArray(), encodedFilename.substring(0, encodedFilename.lastIndexOf('.')))
                             .stream().map(u -> applicationConfig.getCdnUrl() + "/" + u).toList().getFirst();
                     attachFileUrls.add(file);
