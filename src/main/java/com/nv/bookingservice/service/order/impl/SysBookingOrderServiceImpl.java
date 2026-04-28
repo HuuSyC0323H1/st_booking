@@ -180,7 +180,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         List<UsersInfoView> users = this.getUsersByUuidAccount(bookingOrders, typeInfo);
         Map<String, String> result = HashMap.newHashMap(users.size());
         for (UsersInfoView user : users) {
-            result.put(user.getUuid(), user.getName());
+            result.put(user.getUuidMerchant(), user.getName());
         }
         return result;
     }
