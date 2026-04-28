@@ -25,7 +25,7 @@ public class OrderView {
     private String paymentMethod;
     private String paymentGateway;
     private String paymentAmount;
-    private Double discountAmount;
+    private String discountAmount;
     private String paymentTransactionNo;
 
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
