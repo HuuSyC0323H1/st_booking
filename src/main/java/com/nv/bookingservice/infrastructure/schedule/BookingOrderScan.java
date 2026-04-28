@@ -16,21 +16,19 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
-import org.springframework.data.redis.connection.Message;
-import org.springframework.data.redis.listener.KeyExpirationEventMessageListener;
-import org.springframework.data.redis.listener.RedisMessageListenerContainer;
+import org.springframework.data.redis.core.Cursor;
+import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.ScanOptions;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Slf4j
 @Component
-public class BookingOrderScan extends KeyExpirationEventMessageListener {
+public class BookingOrderScan {
 
     @Resource
     private  MongoTemplate mongoTemplate;
@@ -43,14 +41,13 @@ public class BookingOrderScan extends KeyExpirationEventMessageListener {
     private  ObjectMapper objectMapper;
     @Resource
     private  MailTemplateRepository mailTemplateRepository;
-
-    public BookingOrderScan(RedisMessageListenerContainer listenerContainer) {
-        super(listenerContainer);
-    }
+    @Resource
+    private RedisTemplate redisTemplate;
 
     // Job quest đơn đã được xuất vé nhưng chưa gửi vé cho user
     @Scheduled(cron = "${cron.order.ticket}")
     public void scanOrderTicket() {
+        log.info("Quét đơn hàng có vé nhưng chưa gửi cho khách hàng");
         Query query = new Query();
         query.addCriteria(new Criteria().andOperator(
                 Criteria.where("order_status").is(BookingOrderStatus.WAIT_EXPORT_INVOICED.getValue()),
@@ -88,24 +85,52 @@ public class BookingOrderScan extends KeyExpirationEventMessageListener {
 
     }
 
-    @Override
-    public void onMessage(Message message, byte[] pattern) {
+    @Scheduled(cron = "${cron.order.confirm.expired}")
+    public void orderConfirmExpired() {
         // Lấy key bị hết hạn
-        String expiredKey = message.toString();
-        log.info("Nhận sự kiện hết hạn Redis key: {}", expiredKey);
+        String pattern = "AWAIT_CONFIRM:*";
+        Set<String> keys = new HashSet<>();
+        ScanOptions options = ScanOptions.scanOptions()
+                .match(pattern)
+                .count(100)
+                .build();
+        try (Cursor<byte[]> cursor = Objects.requireNonNull(redisTemplate.getConnectionFactory())
+                .getConnection()
+                .scan(options)) {
 
-        if (expiredKey.startsWith("ORDER_AWAIT_CONFIRM:")) {
+            while (cursor.hasNext()) {
+                keys.add(new String(cursor.next()));
+            }
+        } catch (Exception e) {
+            log.error("Lỗi khi scan redis keys", e);
+        }
+
+        for (String key : keys) {
             try {
-                // Tách lấy orderCode từ key "ORDER_AWAIT_CONFIRM:12345"
-                String orderCode = expiredKey.split(":")[1];
-                handleAutoCancelOrder(orderCode);
+                String orderCode = key.split(":")[1];
+                log.info("Đang kiểm tra đơn hàng: {}", orderCode);
+                String createdAtStr = (String) redisTemplate.opsForValue().get(key);
+
+                if (createdAtStr != null) {
+                    long createdAt = Long.parseLong(createdAtStr);
+                    long now = System.currentTimeMillis();
+                    long oneHourInMillis = 3600L * 1000L;
+
+                    if ((now - createdAt) > oneHourInMillis) {
+                        log.info("Đơn hàng {} đã tồn tại {} ms (> 1h). Đang hủy...", orderCode, (now - createdAt));
+                        // Logic xử lý của bạn (ví dụ: kiểm tra DB xem đã thanh toán chưa)
+                        handleAutoCancelOrder(orderCode);
+                        redisTemplate.delete(key);
+                    }
+                }
             } catch (Exception e) {
-                log.error("Lỗi khi xử lý hủy đơn hàng tự động cho key: {}", expiredKey, e);
+                log.error("Lỗi xử lý key: {}", key, e);
             }
         }
     }
 
     private void handleAutoCancelOrder(String orderCode) {
+
         log.info("Tiến hành kiểm tra và tự động hủy đơn hàng: {}", orderCode);
         Query query = new Query();
         query.addCriteria(Criteria.where("order_code").is(orderCode)
@@ -126,7 +151,7 @@ public class BookingOrderScan extends KeyExpirationEventMessageListener {
                     .set("more_info.cancel_info", cancelInfo);
 
             mongoTemplate.updateFirst(query, update, BookingOrder.class);
-            log.info("Đã tự động hủy đơn hàng thành công: {}", orderCode);
+            log.info("Đã tự động hủy đơn hàng thành công do Merchant chưa xác nhận: {}", orderCode);
         } else {
             log.info("Không tìm thấy đơn hàng phù hợp hoặc đơn hàng đã được xử lý trước đó: {}", orderCode);
         }

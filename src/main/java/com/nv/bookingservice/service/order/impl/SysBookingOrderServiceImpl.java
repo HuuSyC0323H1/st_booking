@@ -1040,13 +1040,17 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
 
         try {
             BookingOrder bookingOrder = this.findById(request.getId());
-            List<String> urls = bookingOrder.getFiles().stream()
-                    .map(FileBookingOrder::getUrl)
-                    .filter(Objects::nonNull)
-                    .toList();
-            if (!urls.isEmpty()){
-                throw new NVException(ErrorCode.THE_ORDER_ALREADY_HAS_A_TICKET_FILE);
+            boolean isValid = bookingOrder.getFiles().stream()
+                    .allMatch(file ->
+                            file != null &&
+                                    file.getUrl() != null && !file.getUrl().isBlank() &&
+                                    file.getName() != null && !file.getName().isBlank() &&
+                                    file.getUuidAccount() != null && !file.getUuidAccount().isBlank() &&
+                                    file.getCreatedAt() != null
+                    );
 
+            if (Boolean.FALSE.equals(isValid)) {
+                throw new NVException(ErrorCode.THE_ORDER_ALREADY_HAS_A_TICKET_FILE);
             }
 
             if (ObjectUtils.isEmpty(bookingOrder)) {
