@@ -1053,7 +1053,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                                     file.getCreatedAt() != null
                     );
 
-            if (Boolean.FALSE.equals(isValid)) {
+            if (Boolean.TRUE.equals(isValid)) {
                 throw new NVException(ErrorCode.THE_ORDER_ALREADY_HAS_A_TICKET_FILE);
             }
 
