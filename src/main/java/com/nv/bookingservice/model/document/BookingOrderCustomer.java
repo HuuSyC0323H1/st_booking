@@ -6,6 +6,7 @@ import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
+import org.springframework.data.mongodb.core.mapping.FieldType;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -25,10 +26,10 @@ public class BookingOrderCustomer {
     @Field("order_code")
     private String orderCode;
 
-    @Field("total_price")
+    @Field(value = "total_price", targetType = FieldType.DECIMAL128)
     private BigDecimal totalPrice;
 
-    @Field("payment_amount")
+    @Field(value = "payment_amount", targetType = FieldType.DECIMAL128)
     private BigDecimal paymentAmount;
 
     @Field("info_customer")

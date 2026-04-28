@@ -4,10 +4,10 @@ import lombok.Data;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.LastModifiedDate;
-import org.springframework.data.annotation.Transient;
 import org.springframework.data.mongodb.core.index.CompoundIndex;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
+import org.springframework.data.mongodb.core.mapping.FieldType;
 import org.springframework.data.redis.core.index.Indexed;
 
 import java.math.BigDecimal;
@@ -60,7 +60,7 @@ public class BookingOrder {
     @Field("request_time")
     private String requestTime;
 
-    @Field("total_price")
+    @Field(value = "total_price", targetType = FieldType.DECIMAL128)
     private BigDecimal totalPrice;
 
     @Field("partner_code")
@@ -93,7 +93,7 @@ public class BookingOrder {
     @Field("payment_gateway")
     private String paymentGateway;
 
-    @Field("payment_amount")
+    @Field(value = "payment_amount", targetType = FieldType.DECIMAL128)
     private BigDecimal paymentAmount;
 
     @Field(name = "payment_date")

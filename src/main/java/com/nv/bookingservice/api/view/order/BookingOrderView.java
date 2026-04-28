@@ -41,6 +41,8 @@ public class BookingOrderView {
 
     private String partnerOrderCode;
 
+    private String uuidAccountStaff;
+
     private String invoiceNumber;
 
     private List<FileBookingOrderView> files;

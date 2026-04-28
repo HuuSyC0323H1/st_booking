@@ -8,6 +8,7 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
+import org.springframework.data.mongodb.core.mapping.FieldType;
 import org.springframework.data.redis.core.index.Indexed;
 
 import java.math.BigDecimal;
@@ -42,10 +43,10 @@ public class BookingOrderMerchant {
     @Field("name_transaction_info")
     private String nameTransactionInfo;
 
-    @Field("total_price")
+    @Field(value = "total_price", targetType = FieldType.DECIMAL128)
     private BigDecimal totalPrice;
 
-    @Field("total_price_merchant")
+    @Field(value = "total_price_merchant", targetType = FieldType.DECIMAL128)
     private BigDecimal totalPriceMerchant;
 
     @Field("status")
