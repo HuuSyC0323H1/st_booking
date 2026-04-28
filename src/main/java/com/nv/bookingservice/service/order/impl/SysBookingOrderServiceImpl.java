@@ -41,8 +41,6 @@ import org.dhatim.fastexcel.Worksheet;
 import org.modelmapper.ModelMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
 import org.springframework.data.domain.*;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -200,26 +198,17 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         if (bookingOrders == null || bookingOrders.isEmpty()) {
             return Collections.emptyList();
         }
-        Set<String> uuidAccounts = new HashSet<>();
+        Set<String> merchantNames = new HashSet<>();
+        Set<String> userNames = new HashSet<>();
         for (BookingOrder order : bookingOrders) {
-            if (TypeInfo.GET_NAME_MERCHANT.getValue().equals(typeInfo)) {
-                String partnerCode = order.getPartnerCode();
-                if (partnerCode != null) {
-                    uuidAccounts.add(partnerCode);
-                }
-            } else if (TypeInfo.GET_USER_NAME.getValue().equals(typeInfo)) {
-                String uuidAccountStaff = order.getUuidAccountStaff();
-                if (uuidAccountStaff != null) {
-                    uuidAccounts.add(uuidAccountStaff);
-                }
-            }
+            merchantNames.add(order.getPartnerCode());
+            userNames.add(order.getUuidAccountStaff());
         }
-        if (uuidAccounts.isEmpty()) {
-            return Collections.emptyList();
-        }
-        List<UsersInfoView> users = userProxy.getMerchantParent(new ArrayList<>(uuidAccounts));
-        if (users == null || users.isEmpty()) {
-            return Collections.emptyList();
+        List<UsersInfoView> users = Collections.emptyList();
+        if (TypeInfo.GET_NAME_MERCHANT.getValue().equals(typeInfo)) {
+            users = userProxy.getMerchantStructureUsersInfoView(new ArrayList<>(merchantNames));
+        } else if (TypeInfo.GET_USER_NAME.getValue().equals(typeInfo)) {
+            users = userProxy.getUsers(new ArrayList<>(userNames));
         }
         return users;
     }
