@@ -5,7 +5,6 @@ import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.api.view.order.BookingOrderMerchantPageView;
 import com.nv.bookingservice.api.view.order.BookingOrderMerchantView;
 import com.nv.bookingservice.api.view.order.InfoMerchantBankView;
-import com.nv.bookingservice.api.view.user.MerchantRes;
 import com.nv.bookingservice.api.view.user.UsersInfoView;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.constants.BookingOrderMerchantStatus;
@@ -141,8 +140,8 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
         if (data == null || data.isEmpty()) {
             return Collections.emptyMap();
         }
-        Set<String> uuidAccounts = data.stream().map(BookingOrderMerchant::getPartnerCode).collect(Collectors.toSet());
-        List<UsersInfoView> users = userProxy.getMerchantParent(new ArrayList<>(uuidAccounts));
+        Set<String> uuidMerchant = data.stream().map(BookingOrderMerchant::getPartnerCode).collect(Collectors.toSet());
+        List<UsersInfoView> users = userProxy.getMerchantStructureUsersInfoView(new ArrayList<>(uuidMerchant));
         if (users == null || users.isEmpty()) {
             return Collections.emptyMap();
         }

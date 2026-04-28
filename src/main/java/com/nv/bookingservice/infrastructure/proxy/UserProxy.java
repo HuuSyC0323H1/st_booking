@@ -49,7 +49,7 @@ public class UserProxy implements UserRepository {
     private static final String FIND_USER_ADMIN_TOOL = "/sys/v1/user-system/account/internal-admin-tool-tour";
     private static final String GET_INFO_USER_SYSTEM = "/sys/v1/user-system/account/by-uuid";
     private static final String GET_MERCHANT_BY_UUID = "/sys/v1/user-system/account/by-uuid-merchant";
-    private static final String GET_MERCHANT_PARENT_BY_UUID = "/sys/v1/user-system/account/by-uuid-merchant-parent";
+    private static final String GET_MERCHANT_BY_UUID_STRUCTURE_USERINFOVIEW = "/sys/v1/user-system/account/by-uuid-view-merchant";
 
     private static final String GET_INFO_USER = "/api/v1/user/info";
     private static final String GET_INFO_USER_BY_IDS = "/sys/v1/user/getUserId";
@@ -95,7 +95,7 @@ public class UserProxy implements UserRepository {
             return null;
         } catch (HttpClientErrorException | HttpServerErrorException ex) {
             ResponseObject error = mapper.readValue(ex.getResponseBodyAsString(), ResponseObject.class);
-            String message = "";
+            String message;
             String code = error.getErrorCode();
             int value = 401;
             if (code != null) {
@@ -224,13 +224,13 @@ public class UserProxy implements UserRepository {
         return Collections.emptyList();
     }
 
-    public List<UsersInfoView> getMerchantParent(List<String> ids) {
+    public List<UsersInfoView> getMerchantStructureUsersInfoView(List<String> ids) {
         HttpHeaders headers = new HttpHeaders();
         HttpEntity<List<String>> request = new HttpEntity<>(ids, headers);
         try {
             ResponseEntity<ResponseObject> responseEntity =
                     restTemplate.exchange(
-                            applicationConfig.getInternalUrl() + GET_MERCHANT_PARENT_BY_UUID,
+                            applicationConfig.getInternalUrl() + GET_MERCHANT_BY_UUID_STRUCTURE_USERINFOVIEW,
                             HttpMethod.POST,
                             request,
                             ResponseObject.class
