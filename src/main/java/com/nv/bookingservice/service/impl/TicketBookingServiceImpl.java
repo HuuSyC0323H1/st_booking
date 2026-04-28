@@ -1028,7 +1028,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         mailInfo.setTotalPrice(formattedPrice);
         PaymentLog paymentLog = paymentLogRepository.findByOrderCode(bookingOrder.getOrderCode());
         PaymentStatus status = PaymentStatus.fromValue(paymentLog.getStatus());
-        mailInfo.setStatus(BookingOrderStatus.CANCELED.getVietnamese());
+        mailInfo.setStatus(bookingOrder.getOrderStatus());
         mailInfo.setPaymentStatus(status.getValue());
 
         String createdAtStr = bookingOrder.getCreatedAt().format(formatter);
