@@ -999,10 +999,10 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
 
         Map<String,Object> moreInfo = data.getMoreInfo();
         CreateBookingForm form = objectMapper.convertValue(moreInfo, CreateBookingForm.class);
-        List<String> regionName =  form.getOrders().stream()
+        Set<String> regionName =  form.getOrders().stream()
                 .flatMap(order -> order.getLocations().stream())
                 .map(CreateBookingForm.Location::getRegionName)
-                .toList();
+                .collect(Collectors.toSet());
         log.info("regionName {}",regionName);
         String join = String.join(",",regionName );
         sheet.value(row, col++, data.getChannel());
