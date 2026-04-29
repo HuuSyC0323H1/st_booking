@@ -53,6 +53,7 @@ import org.springframework.util.StringUtils;
 
 import java.io.IOException;
 import java.lang.reflect.Field;
+import java.math.BigDecimal;
 import java.net.URI;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -555,6 +556,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         BookingOrder bookingOrder = this.findById(orderId);
         BookingOrderView bookingOrderView = new BookingOrderView();
         modelMapper.map(bookingOrder, bookingOrderView);
+        bookingOrderView.setDiscountAmount(bookingOrder.getTotalPrice().compareTo(bookingOrder.getPaymentAmount()) < 0 ? bookingOrder.getTotalPrice() : bookingOrder.getTotalPrice().subtract(bookingOrder.getPaymentAmount()));
         if (StringUtils.hasText(bookingOrder.getPartnerCode())) {
             MerchantRes usersInfoView = Optional.ofNullable(
                             userProxy.getMerchantByUUid(List.of(bookingOrder.getPartnerCode()))
