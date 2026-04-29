@@ -95,6 +95,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
     private final MailTemplateRepository mailTemplateRepository;
 
     private final RedisTemplate<String, Object> redisTemplate;
+    private final ObjectMapper objectMapper;
 
     public BookingOrder findById(String orderId) throws ResourceNotFound {
         return bookingOrderRepository.findById(orderId).orElseThrow(() -> new ResourceNotFound(Message.NOT_FOUND));
@@ -214,8 +215,6 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         return users;
     }
 
-    @Resource
-    private ObjectMapper objectMapper;
 
     private Map<String, MapBookingOrderView> getMapBookingOrder(List<BookingOrder> data) {
         Map<String, MapBookingOrderView> result = HashMap.newHashMap(data.size());
@@ -999,12 +998,12 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         }
 
         Map<String,Object> moreInfo = data.getMoreInfo();
-        ObjectMapper mapper = new ObjectMapper();
-        CreateBookingForm form = mapper.convertValue(moreInfo, CreateBookingForm.class);
+        CreateBookingForm form = objectMapper.convertValue(moreInfo, CreateBookingForm.class);
         List<String> regionName =  form.getOrders().stream()
                 .flatMap(order -> order.getLocations().stream())
                 .map(CreateBookingForm.Location::getRegionName)
                 .toList();
+        log.info("regionName {}",regionName);
         String join = String.join(",",regionName );
         sheet.value(row, col++, data.getChannel());
         sheet.value(row, col++, join);
