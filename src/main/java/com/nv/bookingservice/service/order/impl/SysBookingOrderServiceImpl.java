@@ -480,12 +480,14 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         }
 
         if (StringUtils.hasText(peopleOrder)) {
-            rootCriteria.add(
-                    new Criteria().orOperator(
-                            Criteria.where("more_info.customer.firstName").regex(peopleOrder, "i"),
-                            Criteria.where("more_info.customer.lastName").regex(peopleOrder, "i")
-                    )
-            );
+            String[] words = peopleOrder.trim().split("\\s+");
+
+            for (String word : words) {
+                rootCriteria.add(new Criteria().orOperator(
+                        Criteria.where("more_info.customer.firstName").regex(word, "i"),
+                        Criteria.where("more_info.customer.lastName").regex(word, "i")
+                ));
+            }
         }
 
         if (StringUtils.hasText(phone)) {
