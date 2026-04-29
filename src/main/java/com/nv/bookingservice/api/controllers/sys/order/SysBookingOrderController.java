@@ -3,6 +3,7 @@ package com.nv.bookingservice.api.controllers.sys.order;
 import com.nv.bookingservice.api.forms.order.BookingOrderCancelForm;
 import com.nv.bookingservice.api.forms.order.BookingOrderExportForm;
 import com.nv.bookingservice.api.forms.order.ConfirmBookingOrderForm;
+import com.nv.bookingservice.api.forms.order.ExportOrderForm;
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.api.view.order.BookingOrderCountView;
 import com.nv.bookingservice.api.view.order.BookingOrderPageView;
@@ -10,17 +11,13 @@ import com.nv.bookingservice.api.view.order.BookingOrderView;
 import com.nv.bookingservice.infrastructure.exception.ResourceNotFound;
 import com.nv.bookingservice.service.order.SysBookingOrderService;
 import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.media.ArraySchema;
-import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
@@ -74,14 +71,8 @@ public class SysBookingOrderController {
 
     @PostMapping("/export-excel")
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$BookingOrderManagement).EXPORT_EXCEL_ORDER_MANAGEMENT)")
-    public void exportExcel(@RequestBody @Valid BookingOrderExportForm request,
-                            HttpServletResponse response) throws IOException {
-        response.setContentType(
-                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-        response.setHeader(
-                "Content-Disposition",
-                "attachment; filename=danh_sach_don_hang.xlsx");
-        sysBookingOrderService.exportExcel(request, response);
+    public ResponseEntity<byte[]> exportExcel(@RequestBody @Valid BookingOrderExportForm request) throws IOException {
+        return sysBookingOrderService.exportExcel(request);
     }
 
     @PostMapping("/cancel")
@@ -92,17 +83,9 @@ public class SysBookingOrderController {
 
     @PostMapping("/request-payment")
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$BookingOrderManagement).REQUEST_PAYMENT_ORDER_MANAGEMENT)")
-    public ResponseObject requestPaymentBookingOrderForMerchant(@io.swagger.v3.oas.annotations.parameters.RequestBody(
-            description = "Danh sách ID của booking order cần request thanh toán", required = true,
-            content = @Content(
-                    array = @ArraySchema(
-                            schema = @Schema(
-                                    description = "ID của booking order",
-                                    example = "ORD123456"
-                            ))
-            )) @RequestBody @Valid @NotEmpty List<@NotBlank String> ids)
+    public ResponseObject requestPaymentBookingOrderForMerchant(@RequestBody ExportOrderForm form)
     {
-        return sysBookingOrderService.requestPaymentBookingOrderForMerchant(ids);
+        return sysBookingOrderService.requestPaymentBookingOrderForMerchant(form.getIds());
     }
 
     @GetMapping("/count")
@@ -110,7 +93,4 @@ public class SysBookingOrderController {
         BookingOrderCountView response = sysBookingOrderService.countBookingOrdersByOrderStatus();
         return new ResponseObject(response);
     }
-
-
-
 }

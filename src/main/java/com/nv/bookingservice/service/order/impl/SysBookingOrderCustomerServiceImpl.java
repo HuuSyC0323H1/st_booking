@@ -106,7 +106,7 @@ public class SysBookingOrderCustomerServiceImpl implements SysBookingOrderCustom
                 PageRequest.of(
                         pageable.getPageNumber(),
                         pageable.getPageSize(),
-                        Sort.by(Sort.Direction.DESC, "updated_at")
+                        Sort.by(Sort.Direction.DESC, Constant.KeyAvailable.UPDATE_AT)
                 )
         );
         List<BookingOrderCustomer> data = mongoTemplate.find(query, BookingOrderCustomer.class);

@@ -151,4 +151,10 @@ public class ApplicationConfig {
 
     @Value("${uuid.account.admin.system.platform.ecommerce}")
     private String uuidAccountAdminSystemPlatformEcommerce;
+
+    @Value("${reason.cancel.order}")
+    private String reasonCancelOrder;
+
+    @Value("${type.cancel.order}")
+    private String typeCancelOrder;
 }

@@ -55,7 +55,6 @@ import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.data.domain.*;
 import org.springframework.data.jpa.domain.Specification;
-import org.springframework.data.mapping.model.AbstractPersistentProperty;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -70,7 +69,6 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
@@ -162,7 +160,7 @@ public class ProductServiceImpl implements ProductService {
     @Resource
     private DayTimeOfPackageRepository dayTimeOfPackageRepository;
     @Resource
-    private BookingOrderRepositoryCustom bookingOrderRepositoryCustom;
+    private BookingRepositoryCustom bookingOrderRepositoryCustom;
     @Resource
     private LikeRepository likeRepository;
     @Resource
