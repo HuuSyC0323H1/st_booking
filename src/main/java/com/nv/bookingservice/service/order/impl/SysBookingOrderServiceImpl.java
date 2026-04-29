@@ -997,8 +997,17 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         if (!isAdminMerchant && !isStaffInternal) {
             sheet.value(row, col++, mapMerchantName.getOrDefault(data.getPartnerCode(), ""));
         }
+
+        Map<String,Object> moreInfo = data.getMoreInfo();
+        ObjectMapper mapper = new ObjectMapper();
+        CreateBookingForm form = mapper.convertValue(moreInfo, CreateBookingForm.class);
+        List<String> regionName =  form.getOrders().stream()
+                .flatMap(order -> order.getLocations().stream())
+                .map(CreateBookingForm.Location::getRegionName)
+                .toList();
+        String join = String.join(",",regionName );
         sheet.value(row, col++, data.getChannel());
-        sheet.value(row, col++, "Hà Nội");
+        sheet.value(row, col++, join);
         sheet.value(row, col++, data.getTotalPrice());
         sheet.value(row, col++, PaymentStatus.fromValue(data.getPaymentStatus()).getVietnamese());
         sheet.value(row, col++, BookingOrderStatus.fromValue(data.getOrderStatus()).getVietnamese());
