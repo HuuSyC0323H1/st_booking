@@ -5,6 +5,7 @@ import com.nv.bookingservice.api.view.DtoObject;
 import com.nv.bookingservice.api.view.user.UsersInfoView;
 import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
 import com.nv.bookingservice.infrastructure.constants.Constant;
+import com.nv.bookingservice.infrastructure.constants.PaymentStatus;
 import com.nv.bookingservice.infrastructure.proxy.UserProxy;
 import com.nv.bookingservice.model.document.BookingOrder;
 import com.nv.bookingservice.utils.DateUtils;
@@ -143,7 +144,8 @@ public class BookingRepositoryCustom {
         }
         if (Boolean.TRUE.equals(form.getIsRequestPayment())) {
             rootCriteria.add(new Criteria().andOperator(Criteria.where("more_info.orders.productType.code").ne(Constant.ProductType.TICKET),
-                    Criteria.where("more_info.orders.productType.code").ne(Constant.ProductType.SPA)));
+                    Criteria.where("more_info.orders.productType.code").ne(Constant.ProductType.SPA),
+                    Criteria.where("payment_status").is(PaymentStatus.SUCCESS.getValue())));
         }
         this.buildRootCriteria(rootCriteria, form);
         this.buildElemCriteria(form, rootCriteria);
