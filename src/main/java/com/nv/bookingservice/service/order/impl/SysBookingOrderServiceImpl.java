@@ -49,7 +49,6 @@ import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -848,24 +847,35 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
     public ResponseObject requestPaymentBookingOrderForMerchant(List<String> ids) {
         List<BookingOrder> bookingOrders = bookingOrderRepository.findByIdIn(ids);
         if (bookingOrders != null && !bookingOrders.isEmpty()) {
-            bookingOrderRepository.saveAll(bookingOrders);
-            List<BookingOrderMerchant> bookingOrderMerchantTour = bookingOrders.stream()
-                    .map(bookingOrder -> {
-                        BookingOrderMerchant bookingOrderMerchant = new BookingOrderMerchant();
-                        LocalDateTime now = LocalDateTime.now();
-                        bookingOrderMerchant.setOrderCode(List.of(bookingOrder.getOrderCode()));
-                        bookingOrderMerchant.setCode(Utils.generateTTNBCode());
-                        bookingOrderMerchant.setPartnerCode(bookingOrder.getPartnerCode());
-                        bookingOrderMerchant.setTotalPrice(bookingOrder.getTotalPrice());
-                        bookingOrderMerchant.setStatus(BookingOrderMerchantStatus.WAIT_PAYMENT.getValue());
-                        bookingOrderMerchant.setCreatedAt(now);
-                        bookingOrderMerchant.setUpdatedAt(now);
-                        return bookingOrderMerchant;
-                    })
-                    .toList();
-            bookingOrderMerchantRepository.saveAll(bookingOrderMerchantTour);
+
+            List<String> orderCodes = bookingOrders.stream().map(BookingOrder::getOrderCode).toList();
+            List<BookingOrderMerchant> orderMerchants = bookingOrderMerchantRepository.findBookingOrderMerchantByCodeIn(orderCodes);
+
+            List<String> orderCodeMerchant = orderMerchants.stream().map(BookingOrderMerchant::getCode).toList();
+            if (ObjectUtils.isNotEmpty(orderMerchants) && orderMerchants.size() < ids.size()) {
+                List<BookingOrder> orders = bookingOrders.stream()
+                        .filter(bookingOrder -> !orderCodeMerchant.contains(bookingOrder.getOrderCode()))
+                        .toList();
+                List<BookingOrderMerchant> bookingOrderMerchantTour = orders.stream()
+                        .map(bookingOrder -> {
+                            BookingOrderMerchant bookingOrderMerchant = new BookingOrderMerchant();
+                            LocalDateTime now = LocalDateTime.now();
+                            bookingOrderMerchant.setOrderCode(List.of(bookingOrder.getOrderCode()));
+                            bookingOrderMerchant.setCode(Utils.generateTTNBCode());
+                            bookingOrderMerchant.setPartnerCode(bookingOrder.getPartnerCode());
+                            bookingOrderMerchant.setTotalPrice(bookingOrder.getTotalPrice());
+                            bookingOrderMerchant.setStatus(BookingOrderMerchantStatus.WAIT_PAYMENT.getValue());
+                            bookingOrderMerchant.setCreatedAt(now);
+                            bookingOrderMerchant.setUpdatedAt(now);
+                            return bookingOrderMerchant;
+                        })
+                        .toList();
+                bookingOrderMerchantRepository.saveAll(bookingOrderMerchantTour);
+            } else {
+                throw new NVException("Đơn hàng đã được yêu cầu");
+            }
         }
-        return new ResponseObject(ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), true);
+        return new ResponseObject(true, null , ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), String.valueOf(LocalDateTime.now().getSecond()));
     }
 
     @Override
