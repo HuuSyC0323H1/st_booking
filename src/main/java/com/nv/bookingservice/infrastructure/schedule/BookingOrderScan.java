@@ -3,6 +3,7 @@ package com.nv.bookingservice.infrastructure.schedule;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
+import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
 import com.nv.bookingservice.infrastructure.constants.Constant;
 import com.nv.bookingservice.model.MailTemplate;
@@ -42,7 +43,9 @@ public class BookingOrderScan {
     @Resource
     private  MailTemplateRepository mailTemplateRepository;
     @Resource
-    private RedisTemplate redisTemplate;
+    private RedisTemplate<String, Object> redisTemplate;
+    @Resource
+    private ApplicationConfig applicationConfig;
 
     // Job quest đơn đã được xuất vé nhưng chưa gửi vé cho user
     @Scheduled(cron = "${cron.order.ticket}")
@@ -50,7 +53,7 @@ public class BookingOrderScan {
         log.info("Quét đơn hàng có vé nhưng chưa gửi cho khách hàng");
         Query query = new Query();
         query.addCriteria(new Criteria().andOperator(
-                Criteria.where("order_status").is(BookingOrderStatus.WAIT_EXPORT_INVOICED.getValue()),
+                Criteria.where(Constant.KeyAvailable.ORDER_STATUS).is(BookingOrderStatus.WAIT_EXPORT_INVOICED.getValue()),
                 new Criteria().orOperator(
                         Criteria.where("files").ne(null),
                         Criteria.where("files").not().size(0)
@@ -78,7 +81,7 @@ public class BookingOrderScan {
                     .toList();
 
             Query updateQuery = new Query(Criteria.where("_id").in(ids));
-            Update update = new Update().set("order_status", BookingOrderStatus.INVOICED.getValue());
+            Update update = new Update().set(Constant.KeyAvailable.ORDER_STATUS, BookingOrderStatus.INVOICED.getValue());
 
             mongoTemplate.updateMulti(updateQuery, update, BookingOrder.class);
         }
@@ -133,21 +136,22 @@ public class BookingOrderScan {
 
         log.info("Tiến hành kiểm tra và tự động hủy đơn hàng: {}", orderCode);
         Query query = new Query();
-        query.addCriteria(Criteria.where("order_code").is(orderCode)
-                .and("order_status").is(BookingOrderStatus.AWAIT_CONFIRM.getValue()));
+        query.addCriteria(Criteria.where(Constant.KeyAvailable.ORDER_CODE).is(orderCode)
+                .and(Constant.KeyAvailable.ORDER_STATUS).is(BookingOrderStatus.AWAIT_CONFIRM.getValue()));
 
         BookingOrder bookingOrder = mongoTemplate.findOne(query, BookingOrder.class);
 
         if (bookingOrder != null) {
             LocalDateTime now = LocalDateTime.now();
             Map<String, Object> cancelInfo = new HashMap<>();
-            cancelInfo.put("reason", "Hệ thống tự động hủy do nhà bán không xác nhận sau 1 giờ");
-            cancelInfo.put("requestDate", now);
-            cancelInfo.put("type", "system");
+            cancelInfo.put(Constant.KeyAvailable.REASON, applicationConfig.getReasonCancelOrder());
+            cancelInfo.put(Constant.KeyAvailable.REQUEST_DATE, now);
+            cancelInfo.put(Constant.KeyAvailable.TYPE, applicationConfig.getTypeCancelOrder());
+            cancelInfo.put(Constant.KeyAvailable.ID_USER_REQUEST, applicationConfig.getUuidAccountAdminSystemPlatformEcommerce());
 
             Update update = new Update()
-                    .set("order_status", BookingOrderStatus.CANCELED.getValue())
-                    .set("updated_at", now)
+                    .set(Constant.KeyAvailable.ORDER_STATUS, BookingOrderStatus.CANCELED.getValue())
+                    .set(Constant.KeyAvailable.UPDATE_AT, now)
                     .set("more_info.cancel_info", cancelInfo);
 
             mongoTemplate.updateFirst(query, update, BookingOrder.class);

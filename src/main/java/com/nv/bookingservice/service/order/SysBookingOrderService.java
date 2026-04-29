@@ -12,6 +12,7 @@ import com.nv.bookingservice.model.document.BookingOrder;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.ResponseEntity;
 
 import java.io.IOException;
 import java.time.LocalDateTime;
@@ -43,8 +44,7 @@ public interface SysBookingOrderService {
 
     ResponseObject confirmBookingOrder(ConfirmBookingOrderForm request) throws ResourceNotFound;
 
-
-    void exportExcel(BookingOrderExportForm request, HttpServletResponse response) throws IOException;
+    ResponseEntity<byte[]> exportExcel(BookingOrderExportForm request) throws IOException;
 
     ResponseObject cancelBookingOrder(BookingOrderCancelForm request);
 

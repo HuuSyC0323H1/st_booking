@@ -50,6 +50,7 @@ public class Constant {
     public interface KeyAvailable {
         String APPROVE_SERVICE = "APPROVE_SERVICE";
         String APPROVE_PROGRAM = "APPROVE_PROGRAM";
+        String CREATED_AT = "created_at";
         String REJECT_SERVICE = "REJECT_SERVICE";
         String SERVICE_SUCCESS_MERCHANT="SERVICE_SUCCESS_MERCHANT";
         String FIELD_STATUS = "status";
@@ -80,12 +81,19 @@ public class Constant {
         String IS_SUED_TICKET = "issuedTicket";
         String COUPONS = "coupons";
         String ORDERS = "orders";
+        String ORDER_STATUS = "order_status";
+        String ORDER_CODE = "order_code";
         String SITE_ID = "siteId";
         String CHECK_IN_DATE = "checkInDate";
         String TICKET_SITE = "TICKET_SITE";
         String YYYY_MM_DD = "yyyy-MM-dd";
         String YYYY_MM_DD_HH_MM_SS = "yyyy-MM-dd-HH:mm:ss";
         String DD_MM_YYYY = "dd-MM-yyyy";
+        String UPDATE_AT = "updated_at";
+        String REASON = "reason";
+        String TYPE = "type";
+        String REQUEST_DATE = "requestDate";
+        String ID_USER_REQUEST = "idUserRequest";
     }
 
     public interface ActionCode {

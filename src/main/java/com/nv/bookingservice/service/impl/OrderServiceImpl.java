@@ -23,7 +23,7 @@ import com.nv.bookingservice.model.document.PaymentLog;
 import com.nv.bookingservice.repositories.MailTemplateRepository;
 import com.nv.bookingservice.repositories.PaymentLogRepository;
 import com.nv.bookingservice.repositories.nosql.BookingOrderRepository;
-import com.nv.bookingservice.repositories.nosql.BookingOrderRepositoryCustom;
+import com.nv.bookingservice.repositories.nosql.BookingRepositoryCustom;
 import com.nv.bookingservice.service.JwtUserService;
 import com.nv.bookingservice.service.MailService;
 import com.nv.bookingservice.service.OrderService;
@@ -56,7 +56,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class OrderServiceImpl implements OrderService {
     private final BookingOrderRepository bookingOrderRepository;
-    private final BookingOrderRepositoryCustom bookingOrderRepositoryCustom;
+    private final BookingRepositoryCustom bookingOrderRepositoryCustom;
     private final JwtUserService jwtUserService;
     private final ModelMapper modelMapper;
     private final PaymentLogRepository paymentLogRepository;
@@ -124,7 +124,7 @@ public class OrderServiceImpl implements OrderService {
 
         orderView.setTotalPrice(bo.getTotalPrice().toPlainString());
         orderView.setPaymentAmount(bo.getPaymentAmount().toPlainString());
-        orderView.setDiscountAmount(bo.getTotalPrice().compareTo(bo.getPaymentAmount()) < 0 ? bo.getTotalPrice().toPlainString() : bo.getTotalPrice().subtract(bo.getPaymentAmount()).toPlainString());
+        orderView.setDiscountAmount(bo.getTotalPrice().compareTo(bo.getPaymentAmount()) < 0 ? "0" : bo.getTotalPrice().subtract(bo.getPaymentAmount()).toPlainString());
         Map<String, Object> moreInfo = bo.getMoreInfo();
         if (moreInfo != null && moreInfo.containsKey(Constant.KeyAvailable.ORDERS)) {
             List<CreateBookingForm.Order> orders1 = objectMapper.convertValue(moreInfo.get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
@@ -282,10 +282,10 @@ public class OrderServiceImpl implements OrderService {
         Map<String, Object> moreInfo = bookingOrder.getMoreInfo();
 
         Map<String, Object> cancelInfo = new HashMap<>();
-        cancelInfo.put("reason", reason);
-        cancelInfo.put("requestDate", LocalDateTime.now());
-        cancelInfo.put("type", "Khách hàng");
-        cancelInfo.put("idUserRequest", jwtUser.getId());
+        cancelInfo.put(Constant.KeyAvailable.REASON, reason);
+        cancelInfo.put(Constant.KeyAvailable.REQUEST_DATE, LocalDateTime.now());
+        cancelInfo.put(Constant.KeyAvailable.TYPE, "Khách hàng");
+        cancelInfo.put(Constant.KeyAvailable.ID_USER_REQUEST, jwtUser.getId());
         moreInfo.put("cancel_info", cancelInfo);
 
         bookingOrder.setMoreInfo(moreInfo);

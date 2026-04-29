@@ -8,6 +8,7 @@ import com.nv.bookingservice.api.view.order.InfoMerchantBankView;
 import com.nv.bookingservice.api.view.user.UsersInfoView;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.constants.BookingOrderMerchantStatus;
+import com.nv.bookingservice.infrastructure.constants.Constant;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import com.nv.bookingservice.infrastructure.constants.Message;
 import com.nv.bookingservice.infrastructure.exception.ResourceNotFound;
@@ -77,7 +78,7 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
             LocalDateTime startUpdated = DateUtils.formatToStartOfDay(updatedAt);
             LocalDateTime endUpdated = DateUtils.formatToEndOfDay(updatedAt);
             query.addCriteria(
-                    Criteria.where("updated_at")
+                    Criteria.where(Constant.KeyAvailable.UPDATE_AT)
                             .gte(startUpdated)
                             .lte(endUpdated)
             );
@@ -102,7 +103,7 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
                 PageRequest.of(
                         pageable.getPageNumber(),
                         pageable.getPageSize(),
-                        Sort.by(Sort.Direction.DESC, "updated_at")
+                        Sort.by(Sort.Direction.DESC, Constant.KeyAvailable.UPDATE_AT)
                 )
         );
         List<BookingOrderMerchant> data = mongoTemplate.find(query, BookingOrderMerchant.class);

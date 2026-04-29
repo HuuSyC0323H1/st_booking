@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nv.bookingservice.api.forms.order.*;
 import com.nv.bookingservice.api.forms.ticket.BookingTicketMailInfo;
 import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
+import com.nv.bookingservice.api.view.DtoObject;
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.api.view.order.*;
 import com.nv.bookingservice.api.view.order.native_query.BookingOrderCountNativeQuery;
@@ -33,28 +34,35 @@ import com.nv.bookingservice.utils.DateUtils;
 import com.nv.bookingservice.utils.SecurityUtils;
 import com.nv.bookingservice.utils.Utils;
 import jakarta.annotation.Resource;
-import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
 import org.dhatim.fastexcel.Workbook;
 import org.dhatim.fastexcel.Worksheet;
 import org.modelmapper.ModelMapper;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.data.domain.*;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.*;
@@ -62,11 +70,11 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
+@SuppressWarnings({"java:S3011", "java:S1854", "java:S107"})
 public class SysBookingOrderServiceImpl implements SysBookingOrderService {
-
-    private static final Logger log = LoggerFactory.getLogger(SysBookingOrderServiceImpl.class);
 
     private final BookingOrderRepository bookingOrderRepository;
 
@@ -93,6 +101,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
     private final RegionRepository regionRepository;
     private final ProvinceRepository provinceRepository;
     private final MailTemplateRepository mailTemplateRepository;
+    private final BookingRepositoryCustom bookingRepositoryCustom;
 
     private final RedisTemplate<String, Object> redisTemplate;
     private final ObjectMapper objectMapper;
@@ -123,17 +132,13 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                                                          Pageable pageable) {
         log.info("searchBookingOrder: Call API searchBookingOrder Success!");
         Integer typeRole = SecurityUtils.getTypeRole();
-        Query query = this.buildSearchQuery(typeRole, code, regionId, startDate, endDate, orderStatus, nameProduct,
-                productPackageId, peopleOrder, phone, email, productType, channel, paymentStatus, minPrice, maxPrice, nameMerchant, nameStaff, isRequestPayment);
-        query.with(
-                PageRequest.of(
-                        pageable.getPageNumber(),
-                        pageable.getPageSize(),
-                        Sort.by(Sort.Direction.DESC, "created_at")
-                )
-        );
-        List<BookingOrder> data = mongoTemplate.find(query, BookingOrder.class);
-        long total = mongoTemplate.count(Query.of(query).limit(-1).skip(-1), BookingOrder.class);
+        BookingOrderFilterForm form = BookingOrderFilterForm.builder().code(code).regionId(regionId).startDate(startDate).endDate(endDate).orderStatus(orderStatus)
+                .nameProduct(nameProduct).productPackageId(productPackageId).peopleOrder(peopleOrder).phone(phone).email(email).productType(productType).channel(channel)
+                .paymentStatus(paymentStatus).minPrice(minPrice).maxPrice(maxPrice).nameMerchant(nameMerchant).nameStaff(nameStaff).isRequestPayment(isRequestPayment)
+                .build();
+        DtoObject<BookingOrder> dtoObject = bookingRepositoryCustom.getListBookingOrders(typeRole, form, pageable);
+        List<BookingOrder> data = dtoObject.getData();
+        long total = dtoObject.getCount();
         boolean isAdminMerchant = Constant.Account.ADMIN_MERCHANT.equals(typeRole);
         boolean isStaffInternal = Constant.Account.STAFF_INTERNAL.equals(typeRole);
         Map<String, String> merchantNameMap =
@@ -154,6 +159,8 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                     bookingOrderPageView.setChannel(order.getChannel());
                     bookingOrderPageView.setCreatedAt(order.getCreatedAt());
                     bookingOrderPageView.setUpdatedAt(order.getUpdatedAt());
+                    List<CreateBookingForm.Order> orders = objectMapper.convertValue(order.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
+                    bookingOrderPageView.setCheckInDate(orders.getFirst().getHour() + " " + orders.getFirst().getCheckInDate());
                     bookingOrderPageView.setOrderStatus(order.getOrderStatus());
                     bookingOrderPageView.setTotalPrice(order.getTotalPrice());
                     bookingOrderPageView.setPaymentStatus(order.getPaymentStatus());
@@ -317,10 +324,12 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
     ) {
 
         return products.stream()
-                .collect(Collectors.toMap(
-                        Product::getId,
-                        product -> resolveProvince(product, contentMap, regionMap, provinceMap)
-                ));
+                .map(product -> {
+                    Province province = resolveProvince(product, contentMap, regionMap, provinceMap);
+                    return (province != null) ? Map.entry(product.getId(), province) : null;
+                })
+                .filter(Objects::nonNull)
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
     private Province resolveProvince(Product product, Map<String, Content> contentMap, Map<String, Region> regionMap, Map<Long, Province> provinceMap) {
@@ -386,176 +395,13 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         return view;
     }
 
-
-
-    private void buildElemCriteria(String nameProduct,
-                                   Integer productPackageId,
-                                   String regionId,
-                                   List<Integer> productType,
-                                   List<Criteria> rootCriteria) {
-
-        List<Criteria> orderElemCriteria = new ArrayList<>();
-
-        // ===== order fields =====
-        if (StringUtils.hasText(nameProduct)) {
-            orderElemCriteria.add(
-                    Criteria.where("productName").regex(nameProduct, "i")
-            );
-        }
-
-        if (productPackageId != null) {
-            orderElemCriteria.add(
-                    Criteria.where("packageId").is(productPackageId)
-            );
-        }
-
-        if (productType != null && !CollectionUtils.isEmpty(productType)) {
-            orderElemCriteria.add(
-                    Criteria.where("productType._id").in(productType)
-            );
-        }
-
-        // ===== locations.provinceId =====
-        if (StringUtils.hasText(regionId)) {
-            orderElemCriteria.add(Criteria.where("locations.regionId").is(regionId)
-            );
-        }
-
-        // ===== apply elemMatch orders =====
-        if (!orderElemCriteria.isEmpty()) {
-            rootCriteria.add(
-                    Criteria.where("more_info.orders")
-                            .elemMatch(
-                                    new Criteria().andOperator(
-                                            orderElemCriteria.toArray(new Criteria[0])
-                                    )
-                            )
-            );
-        }
-    }
-
-
-    private void buildRootCriteria(List<Criteria> rootCriteria,
-                                   List<String> code,
-                                   List<String> orderStatus,
-                                   String peopleOrder,
-                                   String phone,
-                                   String email,
-                                   String channel,
-                                   List<Integer> paymentStatus,
-                                   Double minPrice,
-                                   Double maxPrice,
-                                   String startDate,
-                                   String endDate,
-                                   String nameMerchant,
-                                   String nameStaff) {
-
-        if (code != null && !CollectionUtils.isEmpty(code)) {
-            if (code.size() == 1) {
-                rootCriteria.add(
-                        Criteria.where("order_code").regex(code.getFirst(), "i")
-                );
-            } else {
-                rootCriteria.add(
-                        Criteria.where("order_code").in(code)
-                );
-            }
-        }
-
-        if (StringUtils.hasText(nameMerchant)) {
-            rootCriteria.add(
-                    Criteria.where("partner_code").is(nameMerchant)
-            );
-        }
-        if (StringUtils.hasText(nameStaff)) {
-            rootCriteria.add(
-                    Criteria.where("uuid_account_staff").is(nameStaff)
-            );
-        }
-
-        if (orderStatus != null && !CollectionUtils.isEmpty(orderStatus)) {
-            rootCriteria.add(
-                    Criteria.where("order_status").in(orderStatus)
-            );
-        }
-
-        if (StringUtils.hasText(peopleOrder)) {
-            String[] words = peopleOrder.trim().split("\\s+");
-
-            for (String word : words) {
-                rootCriteria.add(new Criteria().orOperator(
-                        Criteria.where("more_info.customer.firstName").regex(word, "i"),
-                        Criteria.where("more_info.customer.lastName").regex(word, "i")
-                ));
-            }
-        }
-
-        if (StringUtils.hasText(phone)) {
-            rootCriteria.add(
-                    Criteria.where("more_info.customer.phone")
-                            .regex(phone, "i")
-            );
-        }
-
-        if (StringUtils.hasText(email)) {
-            rootCriteria.add(
-                    Criteria.where("more_info.customer.email")
-                            .regex(email, "i")
-            );
-        }
-
-        if (StringUtils.hasText(channel)) {
-            rootCriteria.add(
-                    Criteria.where("channel").is(channel)
-            );
-        }
-
-        if (paymentStatus != null && !CollectionUtils.isEmpty(paymentStatus)) {
-            rootCriteria.add(
-                    Criteria.where("payment_status").in(paymentStatus)
-            );
-        }
-
-        if (minPrice != null || maxPrice != null) {
-            Criteria priceCriteria = Criteria.where("total_price");
-            if (minPrice != null) {
-                priceCriteria = priceCriteria.gte(minPrice);
-            }
-
-            if (maxPrice != null) {
-                priceCriteria = priceCriteria.lte(maxPrice);
-            }
-            rootCriteria.add(priceCriteria);
-        }
-
-        if (StringUtils.hasText(startDate) && StringUtils.hasText(endDate)) {
-            LocalDateTime dayStart = DateUtils.formatToStartOfDay(startDate);
-            LocalDateTime dayEnd = DateUtils.formatToEndOfDay(endDate);
-            rootCriteria.add(
-                    Criteria.where("created_at")
-                            .gte(dayStart)
-                            .lte(dayEnd)
-            );
-        } else if (StringUtils.hasText(startDate)) {
-            // Chỉ có startDate
-            LocalDateTime dayStart = DateUtils.formatToStartOfDay(startDate);
-            rootCriteria.add(Criteria.where("created_at")
-                    .gte(dayStart));
-        } else if (StringUtils.hasText(endDate)) {
-            // Chỉ có endDate
-            LocalDateTime dayEnd = DateUtils.formatToEndOfDay(endDate);
-            rootCriteria.add(Criteria.where("created_at")
-                    .lte(dayEnd));
-        }
-    }
-
     @Override
     public BookingOrderView detailBookingOrder(String orderId) throws ResourceNotFound {
         log.info("detailBookingOrder: Call API detailBookingOrder Success {}!", orderId);
         BookingOrder bookingOrder = this.findById(orderId);
         BookingOrderView bookingOrderView = new BookingOrderView();
         modelMapper.map(bookingOrder, bookingOrderView);
-        bookingOrderView.setDiscountAmount(bookingOrder.getTotalPrice().compareTo(bookingOrder.getPaymentAmount()) < 0 ? bookingOrder.getTotalPrice() : bookingOrder.getTotalPrice().subtract(bookingOrder.getPaymentAmount()));
+        bookingOrderView.setDiscountAmount(bookingOrder.getTotalPrice().compareTo(bookingOrder.getPaymentAmount()) < 0 ? BigDecimal.ZERO : bookingOrder.getTotalPrice().subtract(bookingOrder.getPaymentAmount()));
         if (StringUtils.hasText(bookingOrder.getPartnerCode())) {
             MerchantRes usersInfoView = Optional.ofNullable(
                             userProxy.getMerchantByUUid(List.of(bookingOrder.getPartnerCode()))
@@ -587,71 +433,42 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
     public ResponseObject confirmBookingOrder(ConfirmBookingOrderForm request) throws ResourceNotFound {
         log.info("confirmBookingOrder: Call API confirmBookingOrder Success!");
         BookingOrder bookingOrder = this.findById(request.getId());
-        List<CreateBookingForm.Order> orders = this.getOrders(bookingOrder);
-        if (orders != null && !orders.isEmpty()) {
-            boolean checkTimeHours = this.ifAfter5PM();
-            List<String> productType = orders.stream().filter(o -> o.getProductType().getCode().equals(Constant.ProductType.TICKET) || o.getProductType().getCode().equals(Constant.ProductType.SPA))
-                    .map(o -> o.getProductType().getCode()).toList();
-            if (request.getFiles() != null && !request.getFiles().isEmpty()) {
-                List<FileBookingOrder> pathFileTicket = this.transferPathFile(request.getFiles());
-                log.info("pathFileTicket {}", pathFileTicket);
-                bookingOrder.setFiles(pathFileTicket);
-                if (ObjectUtils.isNotEmpty(productType)) {
-                    this.saveBookingOrderMerchant(bookingOrder);
-                }
-                // trước 5h chiều thì gửi vé cho user. sau 5h chiều thì để 0h 1 phút ngày hôm sau gửi vé cho user
-                if (!checkTimeHours) {
-                    MailTemplate mailTemplate = mailTemplateRepository.findByCode("EXPORT_INFO");
-                    BookingTicketMailInfo bookingTicketMailInfo = ticketBookingService.buildEmailProduct(bookingOrder,
-                            objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {}),
-                            false);
-                    bookingTicketMailInfo.setStatus(BookingOrderStatus.EXPORT_TICKET.getVietnamese());
-                    mailService.sendMailPaymentOrder(mailTemplate, bookingTicketMailInfo);
-                }
-                bookingOrder.setOrderStatus(BookingOrderStatus.WAIT_EXPORT_INVOICED.getValue());
-            } else {
-                bookingOrder.setOrderStatus(BookingOrderStatus.CONFIRM.getValue());
-            }
-
-            if (StringUtils.hasText(request.getUuidAccountStaff())) {
-                bookingOrder.setUuidAccountStaff(request.getUuidAccountStaff());
-            }
-            bookingOrder.setUpdatedAt(LocalDateTime.now());
-            if (bookingOrder.getInvoiceNumber() == null && StringUtils.hasText(request.getInvoiceNumber())) {
-                bookingOrder.setInvoiceNumber(request.getInvoiceNumber());
-                this.saveBookingOrderInvoice(bookingOrder);
-            }
-            redisTemplate.delete("ORDER_PENDING_CONFIRM:" + bookingOrder.getOrderCode());
-            bookingOrderRepository.save(bookingOrder);
+        List<CreateBookingForm.Order> orders = objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
+        if (ObjectUtils.isEmpty(orders)) {
+            return new ResponseObject(ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), true);
         }
-        return new ResponseObject(ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), true);
-    }
 
-//    @EventListener(ApplicationReadyEvent.class)
-//    public void init() {
-//        try {
-//            BookingOrder bookingOrder = this.findById("69ef1e996d78ade1cad6d762");
-//            MailTemplate mailTemplate = mailTemplateRepository.findByCode("EXPORT_INFO");
-//            BookingTicketMailInfo bookingTicketMailInfo = ticketBookingService.buildEmailProduct(bookingOrder,
-//                    objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {}),
-//                    false);
-//            bookingTicketMailInfo.setStatus(BookingOrderStatus.EXPORT_TICKET.getVietnamese());
-//            bookingTicketMailInfo.setStatusCode(BookingOrderStatus.EXPORT_TICKET.getValue());
-//            mailService.sendMailPaymentOrder(mailTemplate, bookingTicketMailInfo);
-//        } catch (Exception e) {
-//            log.error(e.getMessage(), e);
-//        }
-//    }
-
-    private List<CreateBookingForm.Order> getOrders(BookingOrder bookingOrder) {
-        Map<String, Object> moreInfo = bookingOrder.getMoreInfo();
-        Object ordersObj = moreInfo.get(Constant.KeyAvailable.ORDERS);
-        List<CreateBookingForm.Order> orders = Collections.emptyList();
-        if (ordersObj instanceof List<?> ordersRaw && !ordersRaw.isEmpty() && ordersRaw.getFirst() instanceof CreateBookingForm.Order) {
-            orders = (List<CreateBookingForm.Order>) ordersRaw;
-
+        boolean checkTimeHours = this.ifAfter5PM();
+        List<String> productType = orders.stream().filter(o -> o.getProductType().getCode().equals(Constant.ProductType.TICKET) || o.getProductType().getCode().equals(Constant.ProductType.SPA))
+                .map(o -> o.getProductType().getCode()).toList();
+        if (request.getFiles() != null && !request.getFiles().isEmpty()) {
+            List<FileBookingOrder> pathFileTicket = this.transferPathFile(request.getFiles());
+            log.info("pathFileTicket {}", pathFileTicket);
+            bookingOrder.setFiles(pathFileTicket);
+            if (ObjectUtils.isNotEmpty(productType)) {
+                this.saveBookingOrderMerchant(bookingOrder);
+            }
+            // trước 5h chiều thì gửi vé cho user. sau 5h chiều thì để 0h 1 phút ngày hôm sau gửi vé cho user
+            if (!checkTimeHours) {
+                MailTemplate mailTemplate = mailTemplateRepository.findByCode("EXPORT_INFO");
+                BookingTicketMailInfo bookingTicketMailInfo = ticketBookingService.buildEmailProduct(bookingOrder,
+                        objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {}),
+                        false);
+                bookingTicketMailInfo.setStatus(BookingOrderStatus.EXPORT_TICKET.getVietnamese());
+                mailService.sendMailPaymentOrder(mailTemplate, bookingTicketMailInfo);
+            }
+            bookingOrder.setOrderStatus(BookingOrderStatus.WAIT_EXPORT_INVOICED.getValue());
+        } else {
+            bookingOrder.setOrderStatus(BookingOrderStatus.CONFIRM.getValue());
         }
-        return orders;
+
+        bookingOrder.setUuidAccountStaff(request.getUuidAccountStaff());
+        bookingOrder.setInvoiceNumber(request.getInvoiceNumber());
+        bookingOrder.setUpdatedAt(LocalDateTime.now());
+        this.saveBookingOrderInvoice(bookingOrder);
+        redisTemplate.delete("ORDER_PENDING_CONFIRM:" + bookingOrder.getOrderCode());
+        bookingOrderRepository.save(bookingOrder);
+        return new ResponseObject(ErrorCode.ERRORS.toString(), ErrorCode.SUCCESS.toString(), true);
     }
 
     private List<FileBookingOrder> transferPathFile(List<FileBookingOrderForm> request) {
@@ -684,7 +501,6 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
 
             log.info("url {}", url);
 
-
             FileBookingOrder entityFileBookingOrder = new FileBookingOrder();
             entityFileBookingOrder.setUrl(url);
             entityFileBookingOrder.setUuidAccount(file.getUuidAccount());
@@ -697,9 +513,6 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
             return entityFileBookingOrder;
         }).toList();
     }
-
-
-
 
     private boolean ifAfter5PM() {
         LocalTime localTime = LocalTime.now();
@@ -748,56 +561,6 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         }
     }
 
-    private Query buildSearchQuery(Integer typeRole,
-                                   List<String> code,
-                                   String regionId,
-                                   String startDate,
-                                   String endDate,
-                                   List<String> orderStatus,
-                                   String nameProduct,
-                                   Integer productPackageId,
-                                   String peopleOrder,
-                                   String phone,
-                                   String email,
-                                   List<Integer> productType,
-                                   String channel,
-                                   List<Integer> paymentStatus,
-                                   Double minPrice,
-                                   Double maxPrice,
-                                   String nameMerchant,
-                                   String nameStaff,
-                                   Boolean isRequestPayment) {
-        Query query = new Query();
-        List<Criteria> rootCriteria = new ArrayList<>();
-        String uuid = SecurityUtils.getUuidKeycloak();
-        if (StringUtils.hasText(uuid)) {
-            if (Constant.Account.ADMIN_MERCHANT.equals(typeRole)) {
-                List<UsersInfoView> usersInfoViews = userProxy.getUsers(List.of(uuid));
-                if (!usersInfoViews.isEmpty()) {
-                    UsersInfoView usersInfoView = usersInfoViews.getFirst();
-                    rootCriteria.add(Criteria.where("partner_code").is(usersInfoView.getUuidMerchant()));
-                }
-            } else if (Constant.Account.STAFF_INTERNAL.equals(typeRole)) {
-                rootCriteria.add(Criteria.where("uuid_account_staff").is(uuid));
-            }
-        }
-        if (Boolean.TRUE.equals(isRequestPayment)) {
-            rootCriteria.add(Criteria.where("more_info.orders.productType.code").ne(Constant.ProductType.TICKET));
-        }
-        this.buildRootCriteria(rootCriteria, code, orderStatus, peopleOrder, phone, email, channel, paymentStatus, minPrice, maxPrice, startDate, endDate, nameMerchant, nameStaff);
-        this.buildElemCriteria(nameProduct, productPackageId, regionId, productType, rootCriteria);
-        if (!rootCriteria.isEmpty()) {
-            query.addCriteria(
-                    new Criteria().andOperator(
-                            rootCriteria.toArray(new Criteria[0])
-                    )
-            );
-        }
-        return query;
-    }
-
-
-
     private void fetchAllOrdersAndWrite(Worksheet sheet,
                                         int rowIndex,
                                         boolean isAdminMerchant,
@@ -820,10 +583,9 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         }
     }
 
-
     @Override
-    public void exportExcel(BookingOrderExportForm request,
-                            HttpServletResponse response) throws IOException {
+    public ResponseEntity<byte[]> exportExcel(BookingOrderExportForm request) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
         Integer typeRole = SecurityUtils.getTypeRole();
         BookingOrderModeExcel mode = this.parseMode(request.getMode());
         Map<String, String> mapMerchantName = new HashMap<>();
@@ -831,8 +593,11 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         boolean isAdminMerchant = Constant.Account.ADMIN_MERCHANT.equals(typeRole);
         boolean isStaffInternal = Constant.Account.STAFF_INTERNAL.equals(typeRole);
 
-        try (Workbook workbook = new Workbook(response.getOutputStream(), "Booking Orders", "1.0")) {
-            Worksheet sheet = workbook.newWorksheet("Danh Sách Đơn Hàng");
+        String fileName = "Danh_sach_don_hang_" + LocalDateTime.now().getSecond();
+        String encodedFilename = URLEncoder.encode(fileName.toUpperCase(Locale.ROOT) + ".xlsx", StandardCharsets.UTF_8);
+
+        try (Workbook workbook = new Workbook(out, "Booking Orders", "1.0")) {
+            Worksheet sheet = workbook.newWorksheet(fileName);
             writeHeader(sheet, isAdminMerchant, isStaffInternal);
             int rowIndex = 1;
 
@@ -841,14 +606,14 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                     List<String> selectedIds = request.getSelectedId();
                     if (selectedIds == null || selectedIds.isEmpty()) {
                         fetchAllOrdersAndWrite(sheet, rowIndex, isAdminMerchant, isStaffInternal, mapMerchantName, mapUserName, new Query());
-                        return;
-                    }
-                    Query query = new Query(Criteria.where("_id").in(selectedIds));
-                    List<BookingOrder> orders =
-                            mongoTemplate.find(query, BookingOrder.class);
-                    this.setUserNameMapAndNameMerchantMap(orders, isAdminMerchant, isStaffInternal, mapMerchantName, mapUserName);
-                    for (BookingOrder item : orders) {
-                        writeRow(sheet, rowIndex++, item, mapMerchantName, mapUserName, isAdminMerchant, isStaffInternal);
+                    } else {
+                        Query query = new Query(Criteria.where("_id").in(selectedIds));
+                        List<BookingOrder> orders =
+                                mongoTemplate.find(query, BookingOrder.class);
+                        this.setUserNameMapAndNameMerchantMap(orders, isAdminMerchant, isStaffInternal, mapMerchantName, mapUserName);
+                        for (BookingOrder item : orders) {
+                            writeRow(sheet, rowIndex++, item, mapMerchantName, mapUserName, isAdminMerchant, isStaffInternal);
+                        }
                     }
                 }
 
@@ -856,41 +621,26 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                     BookingOrderFilterForm params = request.getFilters();
                     if (params != null  && this.isComplete(request)) {
                         log.info("vào ko null");
-                        Query query = this.buildSearchQuery(
-                                typeRole,
-                                params.getCode(),
-                                params.getRegionId(),
-                                params.getStartDate(),
-                                params.getEndDate(),
-                                params.getOrderStatus(),
-                                params.getNameProduct(),
-                                params.getProductPackageId(),
-                                params.getPeopleOrder(),
-                                params.getPhone(),
-                                params.getEmail(),
-                                params.getProductType(),
-                                params.getChannel(),
-                                params.getPaymentStatus(),
-                                params.getMinPrice(),
-                                params.getMaxPrice(),
-                                params.getNameMerchant(),
-                                params.getNameStaff(),
-                                params.getIsRequestPayment()
-                        );
+                        Query query = bookingRepositoryCustom.buildSearchQuery(
+                                typeRole, params);
                         fetchAllOrdersAndWrite(sheet, rowIndex, isAdminMerchant, isStaffInternal, mapMerchantName, mapUserName, query);
                     } else {
                         fetchAllOrdersAndWrite(sheet, rowIndex, isAdminMerchant, isStaffInternal, mapMerchantName, mapUserName, new Query());
 
                     }
-
                 }
                 default -> throw new NVException("Mode không đúng định dạng: " + mode);
             }
         }
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.add(HttpHeaders.CONTENT_TYPE, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        headers.setContentDispositionFormData("inline", encodedFilename);
+        return ResponseEntity
+                .ok()
+                .headers(headers)
+                .body(out.toByteArray());
     }
-
-
-
 
     public boolean isComplete(BookingOrderExportForm request) {
         BookingOrderFilterForm params = request.getFilters();
@@ -954,7 +704,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         writeHeaderCell(sheet, col++, "Trạng thái thanh toán");
         writeHeaderCell(sheet, col++, "Trạng thái đơn hàng");
         if (!isAdminMerchant) {
-            writeHeaderCell(sheet, col++, "Mã nhân viên");
+            writeHeaderCell(sheet, col, "Mã nhân viên");
         }
     }
 
@@ -1011,7 +761,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         sheet.value(row, col++, PaymentStatus.fromValue(data.getPaymentStatus()).getVietnamese());
         sheet.value(row, col++, BookingOrderStatus.fromValue(data.getOrderStatus()).getVietnamese());
         if (!isAdminMerchant) {
-            sheet.value(row, col++, mapUserName.getOrDefault(data.getUuidAccountStaff(), ""));
+            sheet.value(row, col, mapUserName.getOrDefault(data.getUuidAccountStaff(), ""));
         }
     }
 
@@ -1056,7 +806,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                                     file.getCreatedAt() != null
                     );
             log.info("isvalid {}",isValid);
-            if (isValid) {
+            if (Boolean.TRUE.equals(isValid)) {
                 throw new NVException(ErrorCode.THE_ORDER_ALREADY_HAS_A_TICKET_FILE);
             }
 
