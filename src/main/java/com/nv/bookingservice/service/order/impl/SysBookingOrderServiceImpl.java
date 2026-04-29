@@ -704,7 +704,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         writeHeaderCell(sheet, col++, "Trạng thái thanh toán");
         writeHeaderCell(sheet, col++, "Trạng thái đơn hàng");
         if (!isAdminMerchant) {
-            writeHeaderCell(sheet, col, "Mã nhân viên");
+            writeHeaderCell(sheet, col, "Nhân viên");
         }
     }
 
