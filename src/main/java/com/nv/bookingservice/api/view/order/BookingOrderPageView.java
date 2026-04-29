@@ -43,5 +43,7 @@ public class BookingOrderPageView {
 
     private LocalDateTime updatedAt;
 
+    private String checkInDate;
+
 
 }

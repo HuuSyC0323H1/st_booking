@@ -3,6 +3,7 @@ package com.nv.bookingservice.infrastructure.schedule;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
+import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
 import com.nv.bookingservice.infrastructure.constants.Constant;
 import com.nv.bookingservice.model.MailTemplate;
@@ -42,7 +43,9 @@ public class BookingOrderScan {
     @Resource
     private  MailTemplateRepository mailTemplateRepository;
     @Resource
-    private RedisTemplate redisTemplate;
+    private RedisTemplate<String, Object> redisTemplate;
+    @Resource
+    private ApplicationConfig applicationConfig;
 
     // Job quest đơn đã được xuất vé nhưng chưa gửi vé cho user
     @Scheduled(cron = "${cron.order.ticket}")
@@ -144,6 +147,7 @@ public class BookingOrderScan {
             cancelInfo.put("reason", "Hệ thống tự động hủy do nhà bán không xác nhận sau 1 giờ");
             cancelInfo.put("requestDate", now);
             cancelInfo.put("type", "system");
+            cancelInfo.put("idUserRequest", applicationConfig.getUuidAccountAdminSystemPlatformEcommerce());
 
             Update update = new Update()
                     .set("order_status", BookingOrderStatus.CANCELED.getValue())

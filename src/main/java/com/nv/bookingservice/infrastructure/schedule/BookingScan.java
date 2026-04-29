@@ -49,7 +49,6 @@ public class BookingScan {
     private ProvinceRepository provinceRepository;
 
     @Scheduled(cron = "${cron.schedule}")
-//    @EventListener(ApplicationReadyEvent.class)
     public void bookingScan() {
         // quét toàn bộ dịch vụ và chương trình mở bán chưa được duyệt
         Long countUnapprovedProduct = productRepository.countProductByStatus(1);
@@ -98,18 +97,5 @@ public class BookingScan {
     @Scheduled(cron = "${sync.bank.schedule}")
     public void syncBank() {
         bankService.sync();
-    }
-
-//    @EventListener(ApplicationReadyEvent.class)
-    public void init() {
-        List<Region> regions = regionRepository.findByDeleteAtIsNullAndLangCodeIsVN();
-        for (Region region : regions) {
-            Province province = provinceRepository.findByCodeRegion(region.getCodeName());
-            if (province == null) continue;
-            log.info("province: {}", province);
-            region.setMappingLocation(province.getId());
-            regionRepository.save(region);
-        }
-        log.info("regions size: {}", regions.size());
     }
 }
