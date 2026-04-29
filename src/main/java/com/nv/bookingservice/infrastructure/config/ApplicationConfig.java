@@ -148,4 +148,7 @@ public class ApplicationConfig {
 
     @Value("${ezcloud.markup.price.percent}")
     private String ezMarkupPricePercent;
+
+    @Value("${uuid.account.admin.system.platform.ecommerce}")
+    private String uuidAccountAdminSystemPlatformEcommerce;
 }
