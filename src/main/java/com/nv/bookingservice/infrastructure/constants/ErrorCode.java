@@ -35,6 +35,7 @@ public enum ErrorCode implements Serializable {
     ORDER_NOT_FOUND,
     ORDER_EXPIRE,
     ONLY_ONE_POINT_ASSIGNED,
+    ONLY_MERCHANT_REQUESTED,
 
     PACKAGE_NOT_FOUND,
     PACKAGE_DATE_OVERLAP,
