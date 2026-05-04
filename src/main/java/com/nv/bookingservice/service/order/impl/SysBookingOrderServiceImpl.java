@@ -15,6 +15,7 @@ import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.constants.*;
 import com.nv.bookingservice.infrastructure.exception.NVException;
 import com.nv.bookingservice.infrastructure.exception.ResourceNotFound;
+import com.nv.bookingservice.infrastructure.proxy.PaymentTransactionProxy;
 import com.nv.bookingservice.infrastructure.proxy.UserProxy;
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.SendFileTransferProducer;
 import com.nv.bookingservice.model.MailTemplate;
@@ -25,6 +26,8 @@ import com.nv.bookingservice.model.product.Product;
 import com.nv.bookingservice.model.product.ProductLocation;
 import com.nv.bookingservice.repositories.MailTemplateRepository;
 import com.nv.bookingservice.repositories.MessageTemplateRepository;
+import com.nv.bookingservice.repositories.PaymentLogRepository;
+import com.nv.bookingservice.repositories.PaymentTransactionRepository;
 import com.nv.bookingservice.repositories.ProvinceRepository;
 import com.nv.bookingservice.repositories.nosql.*;
 import com.nv.bookingservice.repositories.product.ContentRepository;
@@ -41,6 +44,7 @@ import org.apache.commons.lang3.ObjectUtils;
 import org.dhatim.fastexcel.Workbook;
 import org.dhatim.fastexcel.Worksheet;
 import org.modelmapper.ModelMapper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.*;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.aggregation.Aggregation;
@@ -62,8 +66,11 @@ import java.math.BigDecimal;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -98,6 +105,12 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
     private final BookingOrderMerchantRepository bookingOrderMerchantRepository;
     private final BookingOrderCustomerRepository bookingOrderCustomerRepository;
     private final BookingOrderRepository bookingOrderRepository;
+    @Autowired
+    private PaymentLogRepository paymentLogRepository;
+    @Autowired
+    private PaymentTransactionProxy paymentTransactionProxy;
+    @Autowired
+    private PaymentTransactionRepository paymentTransactionRepository;
 
     public BookingOrder findById(String orderId) throws ResourceNotFound {
         return bookingOrderRepository.findById(orderId).orElseThrow(() -> new ResourceNotFound(Message.NOT_FOUND));
@@ -122,12 +135,14 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                                                          String nameMerchant,
                                                          String nameStaff,
                                                          Boolean isRequestPayment,
+                                                         String checkInDate,
                                                          Pageable pageable) {
         log.info("searchBookingOrder: Call API searchBookingOrder Success!");
         Integer typeRole = SecurityUtils.getTypeRole();
         BookingOrderFilterForm form = BookingOrderFilterForm.builder().code(code).regionId(regionId).startDate(startDate).endDate(endDate).orderStatus(orderStatus)
                 .nameProduct(nameProduct).productPackageId(productPackageId).peopleOrder(peopleOrder).phone(phone).email(email).productType(productType).channel(channel)
                 .paymentStatus(paymentStatus).minPrice(minPrice).maxPrice(maxPrice).nameMerchant(nameMerchant).nameStaff(nameStaff).isRequestPayment(isRequestPayment)
+                .checkInDate(checkInDate)
                 .build();
         DtoObject<BookingOrder> dtoObject = bookingRepositoryCustom.getListBookingOrdersV2(typeRole, form, pageable);
         List<BookingOrder> data = dtoObject.getData();
@@ -171,6 +186,21 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                         bookingOrderPageView.setProductType(mapBookingOrderView.getProductType());
                         bookingOrderPageView.setPackageName(mapBookingOrderView.getPackageName());
                         bookingOrderPageView.setProvinceName(mapBookingOrderView.getProvinceName().getFirst());
+                    }
+                    bookingOrderPageView.setPaymentTime("");
+                    if (order.getPaymentStatus() != null && !order.getPaymentStatus().equals(PaymentStatus.PENDING.getValue())) {
+                        PaymentLog paymentLog = paymentLogRepository.findByOrders(order.getOrderCode());
+                        if (paymentLog != null) {
+                            PaymentTransaction transaction = paymentTransactionRepository.findFirstByOrderCodeAndOrderTypeOrderByOrderCreateDesc(paymentLog.getOrderCode(), order.getOrderType());
+                            if (transaction != null) {
+                                DateTimeFormatter formatter = DateTimeFormatter.ofPattern("HH:mm yyyy-MM-dd");
+                                String timePaymentString = Instant.ofEpochSecond(transaction.getOrderCreate())
+                                        .atZone(ZoneId.systemDefault())
+                                        .toLocalDateTime()
+                                        .format(formatter);
+                                bookingOrderPageView.setPaymentTime(timePaymentString);
+                            }
+                        }
                     }
                     return bookingOrderPageView;
                 })
