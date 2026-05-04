@@ -2746,7 +2746,7 @@ public class ProductServiceImpl implements ProductService {
 
         price = price.stripTrailingZeros().scale() <= 0 ? price.setScale(0, RoundingMode.HALF_UP) : price.setScale(2, RoundingMode.HALF_UP);
 
-        cardView.setDiscountPercent(20);
+//        cardView.setDiscountPercent(20);
         cardView.setListPrice(price);
         cardView.setBookedCount(Optional.ofNullable(product.getBookingCount()).orElse(0));
         cardView.setDetailLink(getDetailLink(product.getId(), langCode, productTypeView.getCode()));
