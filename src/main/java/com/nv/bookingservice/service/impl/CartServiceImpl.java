@@ -8,7 +8,6 @@ import com.nv.bookingservice.api.view.CartDetailItemView;
 import com.nv.bookingservice.api.view.CartView;
 import com.nv.bookingservice.api.view.product.ProductCard;
 import com.nv.bookingservice.api.view.product.ProductTypeView;
-import com.nv.bookingservice.api.view.sale_services.SaleOpenDetail;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.constants.Constant;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
@@ -47,7 +46,6 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.*;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 /**
  * @author Tieppv
