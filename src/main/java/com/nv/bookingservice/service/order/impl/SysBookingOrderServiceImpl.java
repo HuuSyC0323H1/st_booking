@@ -38,7 +38,6 @@ import com.nv.bookingservice.service.order.SysBookingOrderService;
 import com.nv.bookingservice.utils.DateUtils;
 import com.nv.bookingservice.utils.SecurityUtils;
 import com.nv.bookingservice.utils.Utils;
-import jakarta.annotation.Resource;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
@@ -100,6 +99,8 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
     private final ProvinceRepository provinceRepository;
     private final MailTemplateRepository mailTemplateRepository;
     private final BookingRepositoryCustom bookingRepositoryCustom;
+
+    private final ObjectMapper objectMapper;
     private final MessageTemplateRepository messageTemplateRepository;
     private final BookingOrderMerchantRepository bookingOrderMerchantRepository;
     private final BookingOrderCustomerRepository bookingOrderCustomerRepository;
@@ -244,8 +245,6 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         return users;
     }
 
-    @Resource
-    private ObjectMapper objectMapper;
 
     private Map<String, MapBookingOrderView> getMapBookingOrder(List<BookingOrder> data) {
         Map<String, MapBookingOrderView> result = HashMap.newHashMap(data.size());
@@ -721,7 +720,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         writeHeaderCell(sheet, col++, "Trạng thái thanh toán");
         writeHeaderCell(sheet, col++, "Trạng thái đơn hàng");
         if (!isAdminMerchant) {
-            writeHeaderCell(sheet, col, "Mã nhân viên");
+            writeHeaderCell(sheet, col, "Nhân viên");
         }
     }
 
@@ -763,8 +762,17 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         if (!isAdminMerchant && !isStaffInternal) {
             sheet.value(row, col++, mapMerchantName.getOrDefault(data.getPartnerCode(), ""));
         }
+
+        Map<String,Object> moreInfo = data.getMoreInfo();
+        CreateBookingForm form = objectMapper.convertValue(moreInfo, CreateBookingForm.class);
+        Set<String> regionName =  form.getOrders().stream()
+                .flatMap(order -> order.getLocations().stream())
+                .map(CreateBookingForm.Location::getRegionName)
+                .collect(Collectors.toSet());
+        log.info("regionName {}",regionName);
+        String join = String.join(",",regionName );
         sheet.value(row, col++, data.getChannel());
-        sheet.value(row, col++, "Hà Nội");
+        sheet.value(row, col++, join);
         sheet.value(row, col++, data.getTotalPrice());
         sheet.value(row, col++, PaymentStatus.fromValue(data.getPaymentStatus()).getVietnamese());
         sheet.value(row, col++, BookingOrderStatus.fromValue(data.getOrderStatus()).getVietnamese());
@@ -814,7 +822,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                                     file.getCreatedAt() != null
                     );
             log.info("isvalid {}",isValid);
-            if (Boolean.TRUE.equals(isValid)) {
+            if (isValid) {
                 throw new NVException(ErrorCode.THE_ORDER_ALREADY_HAS_A_TICKET_FILE);
             }
 

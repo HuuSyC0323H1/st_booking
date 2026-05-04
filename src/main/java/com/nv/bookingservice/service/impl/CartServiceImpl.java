@@ -70,6 +70,7 @@ public class CartServiceImpl implements CartService {
     private static final String CHECK_IN_DATE = "checkInDate";
     private static final String SERVICE_GROUP_ID = "serviceGroupId";
     private static final String SERVICE_GROUP_TITLE = "serviceGroupTitle";
+    private static final String REGION = Constant.KeyAvailable.FIELD_REGION;
     private final ObjectMapper objectMapper;
     private final MongoTemplate mongoTemplate;
 
@@ -499,8 +500,8 @@ public class CartServiceImpl implements CartService {
                 Page<Product> randomTrendProducts = productRepository.findRandomTrendProducts(pageable);
                 return randomTrendProducts.map(productServiceImpl::mapToProductCardView);
             }
-
-            Set<String> regionIds = cart.getItems().stream()
+            List<Cart.Item> items = cart.getItems();
+            Set<String> regionIds = items.stream()
                     .map(item -> Optional.ofNullable(item.getMoreInfo().get(Constant.KeyAvailable.ORDERS))
                             .map(obj -> modelMapper.map(obj, CreateBookingForm.Order.class))
                             .map(CreateBookingForm.Order::getLocations)
@@ -510,7 +511,7 @@ public class CartServiceImpl implements CartService {
                     .filter(Objects::nonNull)
                     .collect(Collectors.toSet());
 
-            Set<String> contentIds = cart.getItems().stream()
+            Set<String> contentIds = items.stream()
                     .map(item -> Optional.ofNullable(item.getMoreInfo().get(Constant.KeyAvailable.ORDERS))
                             .map(obj -> modelMapper.map(obj, CreateBookingForm.Order.class))
                             .map(CreateBookingForm.Order::getLocations)
@@ -520,7 +521,7 @@ public class CartServiceImpl implements CartService {
                     .filter(Objects::nonNull)
                     .collect(Collectors.toSet());
 
-            Set<String> productTypeCodes = cart.getItems().stream()
+            Set<String> productTypeCodes = items.stream()
                     .map(item -> Optional.ofNullable(item.getMoreInfo().get(Constant.KeyAvailable.ORDERS))
                             .map(obj -> modelMapper.map(obj, CreateBookingForm.Order.class))
                             .map(CreateBookingForm.Order::getProductType)
@@ -529,7 +530,7 @@ public class CartServiceImpl implements CartService {
                     .filter(Objects::nonNull)
                     .collect(Collectors.toSet());
 
-            List<Long> productIds = cart.getItems().stream()
+            List<Long> productIds = items.stream()
                     .map(item -> Optional.ofNullable(item.getMoreInfo().get(Constant.KeyAvailable.ORDERS))
                             .map(obj -> modelMapper.map(obj, CreateBookingForm.Order.class))
                             .map(CreateBookingForm.Order::getProductId)
@@ -556,7 +557,7 @@ public class CartServiceImpl implements CartService {
 
             Criteria criteria = new Criteria();
             criteria.orOperator(
-                    Criteria.where("region").in(regionIds.stream().map(ObjectId::new).toList()),
+                    Criteria.where(REGION).in(regionIds.stream().map(ObjectId::new).toList()),
                     Criteria.where("tags").in(tagsFromContentIds)
             );
             Query contentQuery = new Query(criteria);

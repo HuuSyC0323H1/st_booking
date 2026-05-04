@@ -177,7 +177,7 @@ public class ProductServiceImpl implements ProductService {
 
     private final Random random = new Random();
     private static final String CONTENT_TYPE = "services";
-    private static final String ADULT = "ADULT";
+    private static final String ADULT = Constant.ObjectEntity.ObjectCode.ADULT;
 
     @Override
     @Transactional
@@ -2746,7 +2746,11 @@ public class ProductServiceImpl implements ProductService {
 
         price = price.stripTrailingZeros().scale() <= 0 ? price.setScale(0, RoundingMode.HALF_UP) : price.setScale(2, RoundingMode.HALF_UP);
 
-//        cardView.setDiscountPercent(20);
+        ProductElk productElk = productServiceElkRepository.findById(product.getId()).orElse(null);
+        int discountPercent = Optional.ofNullable(productElk).map(ProductElk::getDiscountPercent).orElse(0);
+
+        cardView.setDiscountPercent(discountPercent);
+
         cardView.setListPrice(price);
         cardView.setBookedCount(Optional.ofNullable(product.getBookingCount()).orElse(0));
         cardView.setDetailLink(getDetailLink(product.getId(), langCode, productTypeView.getCode()));
@@ -3172,8 +3176,8 @@ public class ProductServiceImpl implements ProductService {
         List<ProductPackageObject> productPackageObjects = productPackages.stream().filter(Objects::nonNull).flatMap(pkg -> Optional.ofNullable(pkg.getProductPackageObjects()).orElse(Collections.emptyList()).stream()).toList();
         List<String> objectCodes = objectRepository.findAllById(productPackageObjects.stream().map(ProductPackageObject::getObjectId).filter(Objects::nonNull).distinct().toList()).stream().map(ObjectEntity::getCode).filter(Objects::nonNull).toList();
         BigDecimal minPrice;
-        if (objectCodes.contains("ADULT")) {
-            minPrice = productPackageObjects.stream().filter(ppo -> ppo.getObjectEntity() != null && "ADULT".equals(ppo.getObjectEntity().getCode())).map(ProductPackageObject::getListPrice).filter(Objects::nonNull).min(Comparator.naturalOrder()).orElse(BigDecimal.ZERO);
+        if (objectCodes.contains(ADULT)) {
+            minPrice = productPackageObjects.stream().filter(ppo -> ppo.getObjectEntity() != null && ADULT.equals(ppo.getObjectEntity().getCode())).map(ProductPackageObject::getListPrice).filter(Objects::nonNull).min(Comparator.naturalOrder()).orElse(BigDecimal.ZERO);
             log.info("trả ra người lớn");
         } else {
             minPrice = productPackageObjects.stream().map(ProductPackageObject::getListPrice).filter(Objects::nonNull).min(Comparator.naturalOrder()).orElse(BigDecimal.ZERO);
