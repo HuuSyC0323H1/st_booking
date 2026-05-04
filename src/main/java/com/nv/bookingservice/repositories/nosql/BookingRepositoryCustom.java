@@ -26,7 +26,9 @@ import org.springframework.stereotype.Repository;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -165,6 +167,17 @@ public class BookingRepositoryCustom {
             rootCriteria.add(Criteria.where("more_info.orders.productType.code").nin(Constant.ProductType.TICKET,
                     Constant.ProductType.SPA));
             rootCriteria.add(Criteria.where("payment_status").is(PaymentStatus.SUCCESS.getValue()));
+            if (StringUtils.hasText(form.getCheckInDate())) {
+                LocalDate date = LocalDate.parse(form.getCheckInDate());
+
+                LocalDateTime startOfDay = date.atStartOfDay();
+                LocalDateTime endOfDay = date.atTime(LocalTime.MAX);
+                rootCriteria.add(
+                        Criteria.where("payment_date")
+                                .gte(startOfDay)
+                                .lte(endOfDay)
+                );
+            }
             rootCriteria.add(Criteria.where(Constant.KeyAvailable.ORDER_STATUS).ne(BookingOrderStatus.AWAIT_CONFIRM.getValue()));
             rootCriteria.add(Criteria.where("files").exists(true).type(4).not().size(0));
             buildRootCriteria(rootCriteria, typeRole, form);

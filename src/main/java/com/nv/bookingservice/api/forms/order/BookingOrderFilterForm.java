@@ -47,4 +47,6 @@ public class BookingOrderFilterForm {
     private String nameStaff;
 
     private Boolean isRequestPayment;
+
+    private String checkInDate;
 }
