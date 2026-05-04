@@ -188,15 +188,17 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                     }
                     bookingOrderPageView.setPaymentTime("");
                     if (order.getPaymentStatus() != null && !order.getPaymentStatus().equals(PaymentStatus.PENDING.getValue())) {
-                        PaymentLog paymentLog = paymentLogRepository.findByOrderCode(order.getOrderCode());
-                        PaymentTransaction transaction = paymentTransactionRepository.findFirstByOrderCodeAndOrderTypeOrderByOrderCreateDesc(paymentLog.getOrderCode(), order.getOrderType());
-                        if (transaction != null) {
-                            DateTimeFormatter formatter = DateTimeFormatter.ofPattern("HH:mm yyyy-MM-dd");
-                            String timePaymentString = Instant.ofEpochSecond(transaction.getOrderCreate())
-                                    .atZone(ZoneId.systemDefault())
-                                    .toLocalDateTime()
-                                    .format(formatter);
-                            bookingOrderPageView.setPaymentTime(timePaymentString);
+                        PaymentLog paymentLog = paymentLogRepository.findByOrders(order.getOrderCode());
+                        if (paymentLog != null) {
+                            PaymentTransaction transaction = paymentTransactionRepository.findFirstByOrderCodeAndOrderTypeOrderByOrderCreateDesc(paymentLog.getOrderCode(), order.getOrderType());
+                            if (transaction != null) {
+                                DateTimeFormatter formatter = DateTimeFormatter.ofPattern("HH:mm yyyy-MM-dd");
+                                String timePaymentString = Instant.ofEpochSecond(transaction.getOrderCreate())
+                                        .atZone(ZoneId.systemDefault())
+                                        .toLocalDateTime()
+                                        .format(formatter);
+                                bookingOrderPageView.setPaymentTime(timePaymentString);
+                            }
                         }
                     }
                     return bookingOrderPageView;
