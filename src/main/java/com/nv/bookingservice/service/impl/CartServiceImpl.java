@@ -70,6 +70,7 @@ public class CartServiceImpl implements CartService {
     private static final String CHECK_IN_DATE = "checkInDate";
     private static final String SERVICE_GROUP_ID = "serviceGroupId";
     private static final String SERVICE_GROUP_TITLE = "serviceGroupTitle";
+    private static final String REGION = Constant.KeyAvailable.FIELD_REGION;
     private final ObjectMapper objectMapper;
     private final MongoTemplate mongoTemplate;
 
@@ -556,7 +557,7 @@ public class CartServiceImpl implements CartService {
 
             Criteria criteria = new Criteria();
             criteria.orOperator(
-                    Criteria.where("region").in(regionIds.stream().map(ObjectId::new).toList()),
+                    Criteria.where(REGION).in(regionIds.stream().map(ObjectId::new).toList()),
                     Criteria.where("tags").in(tagsFromContentIds)
             );
             Query contentQuery = new Query(criteria);

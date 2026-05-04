@@ -177,7 +177,7 @@ public class ProductServiceImpl implements ProductService {
 
     private final Random random = new Random();
     private static final String CONTENT_TYPE = "services";
-    private static final String ADULT = "ADULT";
+    private static final String ADULT = Constant.ObjectEntity.ObjectCode.ADULT;
 
     @Override
     @Transactional
@@ -3172,7 +3172,7 @@ public class ProductServiceImpl implements ProductService {
         List<ProductPackageObject> productPackageObjects = productPackages.stream().filter(Objects::nonNull).flatMap(pkg -> Optional.ofNullable(pkg.getProductPackageObjects()).orElse(Collections.emptyList()).stream()).toList();
         List<String> objectCodes = objectRepository.findAllById(productPackageObjects.stream().map(ProductPackageObject::getObjectId).filter(Objects::nonNull).distinct().toList()).stream().map(ObjectEntity::getCode).filter(Objects::nonNull).toList();
         BigDecimal minPrice;
-        if (objectCodes.contains("ADULT")) {
+        if (objectCodes.contains(ADULT)) {
             minPrice = productPackageObjects.stream().filter(ppo -> ppo.getObjectEntity() != null && "ADULT".equals(ppo.getObjectEntity().getCode())).map(ProductPackageObject::getListPrice).filter(Objects::nonNull).min(Comparator.naturalOrder()).orElse(BigDecimal.ZERO);
             log.info("trả ra người lớn");
         } else {
