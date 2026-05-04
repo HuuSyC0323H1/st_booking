@@ -37,6 +37,7 @@ public interface SysBookingOrderService {
                                                   String nameMerchant,
                                                   String nameStaff,
                                                   Boolean isRequestPayment,
+                                                  String checkInDate,
                                                   Pageable pageable);
 
     BookingOrderView detailBookingOrder(String orderId) throws ResourceNotFound;

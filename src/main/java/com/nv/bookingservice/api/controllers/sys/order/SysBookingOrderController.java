@@ -51,8 +51,9 @@ public class SysBookingOrderController {
                                              @Parameter(description = "Nhà cung cấp", example = "ad0e9556-a840-46bb-9d49-b5d8a29129f4") @RequestParam(required = false) String nameMerchant,
                                              @Parameter(description = "Nhân viên xử lý", example = "32cba4c6-9f9e-4b3e-b77d-1a2b3813b4ed") @RequestParam(required = false) String nameStaff,
                                              @Parameter(description = "Lấy danh sách đơn hàng tour để yêu cầu thanh toán", example = "true | false") @RequestParam(defaultValue = "false") Boolean isRequestPayment,
+                                             @Parameter(description = "Thời gian sử dụng", example = "2026-04-03") @RequestParam(required = false) String checkInDate,
                                              Pageable pageable) {
-        Page<BookingOrderPageView> page = sysBookingOrderService.searchBookingOrder(code, regionId, startDate, endDate, orderStatus, nameProduct, productPackageId, peopleOrder, phone, email, productType, channel, paymentStatus, minPrice, maxPrice, nameMerchant, nameStaff, isRequestPayment, pageable);
+        Page<BookingOrderPageView> page = sysBookingOrderService.searchBookingOrder(code, regionId, startDate, endDate, orderStatus, nameProduct, productPackageId, peopleOrder, phone, email, productType, channel, paymentStatus, minPrice, maxPrice, nameMerchant, nameStaff, isRequestPayment, checkInDate, pageable);
         return new ResponseObject(page);
     }
 
