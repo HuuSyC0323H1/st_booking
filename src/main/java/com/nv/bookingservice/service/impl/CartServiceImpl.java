@@ -8,6 +8,7 @@ import com.nv.bookingservice.api.view.CartDetailItemView;
 import com.nv.bookingservice.api.view.CartView;
 import com.nv.bookingservice.api.view.product.ProductCard;
 import com.nv.bookingservice.api.view.product.ProductTypeView;
+import com.nv.bookingservice.api.view.sale_services.SaleOpenDetail;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.constants.Constant;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
@@ -46,6 +47,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * @author Tieppv
@@ -500,8 +502,8 @@ public class CartServiceImpl implements CartService {
                 Page<Product> randomTrendProducts = productRepository.findRandomTrendProducts(pageable);
                 return randomTrendProducts.map(productServiceImpl::mapToProductCardView);
             }
-
-            Set<String> regionIds = cart.getItems().stream()
+            List<Cart.Item> items = cart.getItems();
+            Set<String> regionIds = items.stream()
                     .map(item -> Optional.ofNullable(item.getMoreInfo().get(Constant.KeyAvailable.ORDERS))
                             .map(obj -> modelMapper.map(obj, CreateBookingForm.Order.class))
                             .map(CreateBookingForm.Order::getLocations)
@@ -511,7 +513,7 @@ public class CartServiceImpl implements CartService {
                     .filter(Objects::nonNull)
                     .collect(Collectors.toSet());
 
-            Set<String> contentIds = cart.getItems().stream()
+            Set<String> contentIds = items.stream()
                     .map(item -> Optional.ofNullable(item.getMoreInfo().get(Constant.KeyAvailable.ORDERS))
                             .map(obj -> modelMapper.map(obj, CreateBookingForm.Order.class))
                             .map(CreateBookingForm.Order::getLocations)
@@ -521,7 +523,7 @@ public class CartServiceImpl implements CartService {
                     .filter(Objects::nonNull)
                     .collect(Collectors.toSet());
 
-            Set<String> productTypeCodes = cart.getItems().stream()
+            Set<String> productTypeCodes = items.stream()
                     .map(item -> Optional.ofNullable(item.getMoreInfo().get(Constant.KeyAvailable.ORDERS))
                             .map(obj -> modelMapper.map(obj, CreateBookingForm.Order.class))
                             .map(CreateBookingForm.Order::getProductType)
@@ -530,7 +532,7 @@ public class CartServiceImpl implements CartService {
                     .filter(Objects::nonNull)
                     .collect(Collectors.toSet());
 
-            List<Long> productIds = cart.getItems().stream()
+            List<Long> productIds = items.stream()
                     .map(item -> Optional.ofNullable(item.getMoreInfo().get(Constant.KeyAvailable.ORDERS))
                             .map(obj -> modelMapper.map(obj, CreateBookingForm.Order.class))
                             .map(CreateBookingForm.Order::getProductId)
