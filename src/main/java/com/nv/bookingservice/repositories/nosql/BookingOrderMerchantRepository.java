@@ -5,6 +5,9 @@ import org.springframework.data.mongodb.repository.MongoRepository;
 import org.springframework.data.mongodb.repository.Query;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
+import java.util.List;
+
 @Repository
 public interface BookingOrderMerchantRepository extends MongoRepository<BookingOrderMerchant, String> {
 
@@ -12,4 +15,6 @@ public interface BookingOrderMerchantRepository extends MongoRepository<BookingO
 
     @Query(value = "{ 'orderCode': ?0 }" )
     BookingOrderMerchant findByOrderCode(String orderCode);
+
+    List<BookingOrderMerchant> findBookingOrderMerchantByCodeIn(Collection<String> codes);
 }

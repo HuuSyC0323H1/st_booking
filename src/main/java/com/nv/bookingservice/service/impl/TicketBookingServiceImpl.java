@@ -984,8 +984,8 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                 .map(value -> objectMapper.convertValue(value, CreateBookingForm.Customer.class))
                 .orElse(null);
         assert customer != null;
-        mailInfo.setOrderCode(bookingOrder.getOrderCode());
         mailInfo.setEmail(customer.getEmail());
+        mailInfo.setOrderCode(bookingOrder.getOrderCode());
         LocalDate date = LocalDate.parse(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.CHECK_IN_DATE).toString(),
                 DateTimeFormatter.ofPattern(Constant.KeyAvailable.YYYY_MM_DD));
         String checkInDate = date.format(DateTimeFormatter.ofPattern(Constant.KeyAvailable.DD_MM_YYYY));

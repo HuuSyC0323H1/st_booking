@@ -18,11 +18,13 @@ import com.nv.bookingservice.infrastructure.exception.ResourceNotFound;
 import com.nv.bookingservice.infrastructure.proxy.UserProxy;
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.SendFileTransferProducer;
 import com.nv.bookingservice.model.MailTemplate;
+import com.nv.bookingservice.model.MessageTemplate;
 import com.nv.bookingservice.model.Province;
 import com.nv.bookingservice.model.document.*;
 import com.nv.bookingservice.model.product.Product;
 import com.nv.bookingservice.model.product.ProductLocation;
 import com.nv.bookingservice.repositories.MailTemplateRepository;
+import com.nv.bookingservice.repositories.MessageTemplateRepository;
 import com.nv.bookingservice.repositories.ProvinceRepository;
 import com.nv.bookingservice.repositories.nosql.*;
 import com.nv.bookingservice.repositories.product.ContentRepository;
@@ -40,16 +42,14 @@ import org.apache.commons.lang3.ObjectUtils;
 import org.dhatim.fastexcel.Workbook;
 import org.dhatim.fastexcel.Worksheet;
 import org.modelmapper.ModelMapper;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.*;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.aggregation.Aggregation;
+import org.springframework.data.mongodb.core.aggregation.AggregationOperation;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -76,21 +76,12 @@ import java.util.stream.Stream;
 @SuppressWarnings({"java:S3011", "java:S1854", "java:S107"})
 public class SysBookingOrderServiceImpl implements SysBookingOrderService {
 
-    private final BookingOrderRepository bookingOrderRepository;
-
+    private final RedisTemplate<String, Object> redisTemplate;
     private final UserProxy userProxy;
-
     private final MongoTemplate mongoTemplate;
-
     private final ModelMapper modelMapper;
-
     private final ApplicationConfig applicationConfig;
-
     private final SendFileTransferProducer sendFileTransferProducer;
-
-    private final BookingOrderMerchantRepository bookingOrderMerchantRepository;
-
-    private final BookingOrderCustomerRepository bookingOrderCustomerRepository;
 
     private final MailService mailService;
     private final TicketBookingService ticketBookingService;
@@ -103,8 +94,11 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
     private final MailTemplateRepository mailTemplateRepository;
     private final BookingRepositoryCustom bookingRepositoryCustom;
 
-    private final RedisTemplate<String, Object> redisTemplate;
     private final ObjectMapper objectMapper;
+    private final MessageTemplateRepository messageTemplateRepository;
+    private final BookingOrderMerchantRepository bookingOrderMerchantRepository;
+    private final BookingOrderCustomerRepository bookingOrderCustomerRepository;
+    private final BookingOrderRepository bookingOrderRepository;
 
     public BookingOrder findById(String orderId) throws ResourceNotFound {
         return bookingOrderRepository.findById(orderId).orElseThrow(() -> new ResourceNotFound(Message.NOT_FOUND));
@@ -136,7 +130,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                 .nameProduct(nameProduct).productPackageId(productPackageId).peopleOrder(peopleOrder).phone(phone).email(email).productType(productType).channel(channel)
                 .paymentStatus(paymentStatus).minPrice(minPrice).maxPrice(maxPrice).nameMerchant(nameMerchant).nameStaff(nameStaff).isRequestPayment(isRequestPayment)
                 .build();
-        DtoObject<BookingOrder> dtoObject = bookingRepositoryCustom.getListBookingOrders(typeRole, form, pageable);
+        DtoObject<BookingOrder> dtoObject = bookingRepositoryCustom.getListBookingOrdersV2(typeRole, form, pageable);
         List<BookingOrder> data = dtoObject.getData();
         long total = dtoObject.getCount();
         boolean isAdminMerchant = Constant.Account.ADMIN_MERCHANT.equals(typeRole);
@@ -567,12 +561,15 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                                         boolean isStaffInternal,
                                         Map<String, String> mapMerchantName,
                                         Map<String, String> mapUserName,
-                                        Query baseQuery) {
+                                        List<AggregationOperation> operations) {
         int page = 0;
         while (true) {
-            baseQuery.with(PageRequest.of(page, 400));
+            Pageable pageable = PageRequest.of(page, 400);
+            operations.add(Aggregation.skip((long) pageable.getPageNumber() * pageable.getPageSize()));
+            operations.add(Aggregation.limit(pageable.getPageSize()));
+            Aggregation aggregation = Aggregation.newAggregation(operations);
 
-            List<BookingOrder> batch = mongoTemplate.find(baseQuery, BookingOrder.class);
+            List<BookingOrder> batch = mongoTemplate.aggregate(aggregation, "booking_orders", BookingOrder.class).getMappedResults();
             if (batch.isEmpty()) break;
 
             this.setUserNameMapAndNameMerchantMap(batch, isAdminMerchant, isStaffInternal, mapMerchantName, mapUserName);
@@ -605,7 +602,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                 case SELECTED -> {
                     List<String> selectedIds = request.getSelectedId();
                     if (selectedIds == null || selectedIds.isEmpty()) {
-                        fetchAllOrdersAndWrite(sheet, rowIndex, isAdminMerchant, isStaffInternal, mapMerchantName, mapUserName, new Query());
+                        fetchAllOrdersAndWrite(sheet, rowIndex, isAdminMerchant, isStaffInternal, mapMerchantName, mapUserName, new ArrayList<>());
                     } else {
                         Query query = new Query(Criteria.where("_id").in(selectedIds));
                         List<BookingOrder> orders =
@@ -621,11 +618,11 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                     BookingOrderFilterForm params = request.getFilters();
                     if (params != null  && this.isComplete(request)) {
                         log.info("vào ko null");
-                        Query query = bookingRepositoryCustom.buildSearchQuery(
+                        List<AggregationOperation> operations = bookingRepositoryCustom.buildSearchQuery(
                                 typeRole, params);
-                        fetchAllOrdersAndWrite(sheet, rowIndex, isAdminMerchant, isStaffInternal, mapMerchantName, mapUserName, query);
+                        fetchAllOrdersAndWrite(sheet, rowIndex, isAdminMerchant, isStaffInternal, mapMerchantName, mapUserName, operations);
                     } else {
-                        fetchAllOrdersAndWrite(sheet, rowIndex, isAdminMerchant, isStaffInternal, mapMerchantName, mapUserName, new Query());
+                        fetchAllOrdersAndWrite(sheet, rowIndex, isAdminMerchant, isStaffInternal, mapMerchantName, mapUserName, new ArrayList<>());
 
                     }
                 }
@@ -658,12 +655,6 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
        }  return true;
     }
 
-
-
-
-
-
-
     private void setUserNameMapAndNameMerchantMap(List<BookingOrder> orders,
                                                   boolean isAdminMerchant,
                                                   boolean isStaffInternal,
@@ -682,10 +673,6 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                 getUserNameMap(orders, TypeInfo.GET_USER_NAME.getValue())
         );
     }
-
-
-
-
 
     private void writeHeader(Worksheet sheet, boolean isAdminMerchant, boolean isStaffInternal) {
         int col = 0;
@@ -812,10 +799,10 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
 
             Map<String, Object> moreInfo = bookingOrder.getMoreInfo();
             Map<String, Object> cancelInfo = new HashMap<>();
-            cancelInfo.put("reason", request.getReasonCancel());
-            cancelInfo.put("requestDate", now);
-            cancelInfo.put("type", "Sentrip");
-            cancelInfo.put("idUserRequest", uuid);
+            cancelInfo.put(Constant.KeyAvailable.REASON, request.getReasonCancel());
+            cancelInfo.put(Constant.KeyAvailable.REQUEST_DATE, now);
+            cancelInfo.put(Constant.KeyAvailable.TYPE, "Sentrip");
+            cancelInfo.put(Constant.KeyAvailable.ID_USER_REQUEST, uuid);
             moreInfo.put("cancel_info", cancelInfo);
 
             bookingOrder.setMoreInfo(moreInfo);
@@ -856,24 +843,40 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
     public ResponseObject requestPaymentBookingOrderForMerchant(List<String> ids) {
         List<BookingOrder> bookingOrders = bookingOrderRepository.findByIdIn(ids);
         if (bookingOrders != null && !bookingOrders.isEmpty()) {
-            bookingOrderRepository.saveAll(bookingOrders);
-            List<BookingOrderMerchant> bookingOrderMerchantTour = bookingOrders.stream()
-                    .map(bookingOrder -> {
-                        BookingOrderMerchant bookingOrderMerchant = new BookingOrderMerchant();
-                        LocalDateTime now = LocalDateTime.now();
-                        bookingOrderMerchant.setOrderCode(List.of(bookingOrder.getOrderCode()));
-                        bookingOrderMerchant.setCode(Utils.generateTTNBCode());
-                        bookingOrderMerchant.setPartnerCode(bookingOrder.getPartnerCode());
-                        bookingOrderMerchant.setTotalPrice(bookingOrder.getTotalPrice());
-                        bookingOrderMerchant.setStatus(BookingOrderMerchantStatus.WAIT_PAYMENT.getValue());
-                        bookingOrderMerchant.setCreatedAt(now);
-                        bookingOrderMerchant.setUpdatedAt(now);
-                        return bookingOrderMerchant;
-                    })
-                    .toList();
-            bookingOrderMerchantRepository.saveAll(bookingOrderMerchantTour);
+
+            List<String> orderCodes = bookingOrders.stream().map(BookingOrder::getOrderCode).toList();
+            List<BookingOrderMerchant> orderMerchants = bookingOrderMerchantRepository.findBookingOrderMerchantByCodeIn(orderCodes);
+
+            List<String> orderCodeMerchant = orderMerchants.stream().map(BookingOrderMerchant::getCode).toList();
+            if (ObjectUtils.isNotEmpty(orderMerchants) && orderMerchants.size() < ids.size()) {
+                List<BookingOrder> orders = bookingOrders.stream()
+                        .filter(bookingOrder -> !orderCodeMerchant.contains(bookingOrder.getOrderCode()))
+                        .toList();
+                List<BookingOrderMerchant> bookingOrderMerchantTour = orders.stream()
+                        .map(bookingOrder -> {
+                            BookingOrderMerchant bookingOrderMerchant = new BookingOrderMerchant();
+                            LocalDateTime now = LocalDateTime.now();
+                            bookingOrderMerchant.setOrderCode(List.of(bookingOrder.getOrderCode()));
+                            bookingOrderMerchant.setCode(Utils.generateTTNBCode());
+                            bookingOrderMerchant.setPartnerCode(bookingOrder.getPartnerCode());
+                            bookingOrderMerchant.setTotalPrice(bookingOrder.getTotalPrice());
+                            bookingOrderMerchant.setStatus(BookingOrderMerchantStatus.WAIT_PAYMENT.getValue());
+                            bookingOrderMerchant.setCreatedAt(now);
+                            bookingOrderMerchant.setUpdatedAt(now);
+                            return bookingOrderMerchant;
+                        })
+                        .toList();
+                bookingOrderMerchantRepository.saveAll(bookingOrderMerchantTour);
+            } else {
+                List<String> orderRequested = orderCodes.stream().filter(orderCode -> !orderCodeMerchant.contains(orderCode)).toList();
+                String message = messageTemplateRepository.findByCodeAndLanguage(ErrorCode.ONLY_MERCHANT_REQUESTED.toString(), "vi")
+                        .map(MessageTemplate::getMessage)
+                        .orElse(ErrorCode.SYSTEM_BUSY.toString());
+                message = message.formatted(String.join(", ", orderRequested)).toLowerCase(Locale.ROOT);
+                throw new NVException(message, true);
+            }
         }
-        return new ResponseObject(ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), true);
+        return new ResponseObject(true, null , ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), String.valueOf(LocalDateTime.now().getSecond()));
     }
 
     @Override
