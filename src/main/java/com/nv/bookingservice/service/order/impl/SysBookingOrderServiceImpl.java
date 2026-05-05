@@ -894,34 +894,34 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                         BigDecimal totalPaymentMerchant = orderBook.stream().map(o -> {
                             List<CreateBookingForm.Ticket> tickets = o.getTickets();
 
-                            List<ObjectPriceDto> objectPrices =
-                                    productPackageProgramRepository.findByProductIdAndProductPackageIdContainingAndStatus(
-                                            o.getProductId(), o.getPackageId(), LocalDate.parse(o.getCheckInDate()),2);
-                            Map<Long, ObjectPriceDto> objectPriceMap = objectPrices.stream().collect(Collectors.toMap(ObjectPriceDto::getObjectId, op -> op));
-                            if (objectPrices.isEmpty()) {
-                                throw new NVException(ErrorCode.SYSTEM_BUSY.toString());
-                            }
+                                List<ObjectPriceDto> objectPrices =
+                                        productPackageProgramRepository.findByProductIdAndProductPackageIdContainingAndStatus(
+                                                o.getProductId(), o.getPackageId(), LocalDate.parse(o.getCheckInDate()), List.of(2,4,5));
+                                Map<Long, ObjectPriceDto> objectPriceMap = objectPrices.stream().collect(Collectors.toMap(ObjectPriceDto::getObjectId, op -> op));
+                                if (objectPrices.isEmpty()) {
+                                    throw new NVException(ErrorCode.SYSTEM_BUSY.toString());
+                                }
 
-                            Map<Long, List<CreateBookingForm.Ticket>> grouped = tickets.stream().collect(Collectors.groupingBy(CreateBookingForm.Ticket::getIdClassify));
-                            return grouped.entrySet().stream().map(entry -> {
-                                Long objectId = entry.getKey();
-                                List<CreateBookingForm.Ticket> ticketList = entry.getValue();
+                                Map<Long, List<CreateBookingForm.Ticket>> grouped = tickets.stream().collect(Collectors.groupingBy(CreateBookingForm.Ticket::getIdClassify));
+                                return grouped.entrySet().stream().map(entry -> {
+                                    Long objectId = entry.getKey();
+                                    List<CreateBookingForm.Ticket> ticketList = entry.getValue();
 
-                                ObjectPriceDto objectPrice = objectPriceMap.get(objectId);
+                                    ObjectPriceDto objectPrice = objectPriceMap.get(objectId);
 
-                                int totalQuantity = ticketList.stream()
-                                        .mapToInt(CreateBookingForm.Ticket::getQuantity)
-                                        .sum();
-                                BigDecimal totalPrice = ticketList.stream().map(CreateBookingForm.Ticket::getPrice).reduce(BigDecimal.ZERO, BigDecimal::add);
-                                return totalPrice.subtract(objectPrice.getPlatformFee()
-                                        .multiply(BigDecimal.valueOf(totalQuantity)));
-                            }).reduce(BigDecimal.ZERO, BigDecimal::add);
-                        })
-                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                                    int totalQuantity = ticketList.stream()
+                                            .mapToInt(CreateBookingForm.Ticket::getQuantity)
+                                            .sum();
+                                    BigDecimal totalPrice = ticketList.stream().map(CreateBookingForm.Ticket::getPrice).reduce(BigDecimal.ZERO, BigDecimal::add);
+                                    return totalPrice.subtract(objectPrice.getPlatformFee()
+                                            .multiply(BigDecimal.valueOf(totalQuantity)));
+                                }).reduce(BigDecimal.ZERO, BigDecimal::add);
+                            })
+                            .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-                        bookingOrderMerchant.setTotalPriceMerchant(totalPaymentMerchant);
-                        return bookingOrderMerchant;
-                    }).toList();
+                            bookingOrderMerchant.setTotalPriceMerchant(totalPaymentMerchant);
+                            return bookingOrderMerchant;
+                        }).toList();
                 bookingOrderMerchantRepository.saveAll(bookingOrderMerchantTour);
                 return new ResponseObject(true, null , ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), String.valueOf(LocalDateTime.now().getSecond()));
             } else {
