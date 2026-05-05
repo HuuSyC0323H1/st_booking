@@ -2,6 +2,7 @@ package com.nv.bookingservice.service.order.impl;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.nv.bookingservice.api.forms.dto.ObjectPriceDto;
 import com.nv.bookingservice.api.forms.order.*;
 import com.nv.bookingservice.api.forms.ticket.BookingTicketMailInfo;
 import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
@@ -15,7 +16,6 @@ import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.constants.*;
 import com.nv.bookingservice.infrastructure.exception.NVException;
 import com.nv.bookingservice.infrastructure.exception.ResourceNotFound;
-import com.nv.bookingservice.infrastructure.proxy.PaymentTransactionProxy;
 import com.nv.bookingservice.infrastructure.proxy.UserProxy;
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.SendFileTransferProducer;
 import com.nv.bookingservice.model.MailTemplate;
@@ -24,13 +24,11 @@ import com.nv.bookingservice.model.Province;
 import com.nv.bookingservice.model.document.*;
 import com.nv.bookingservice.model.product.Product;
 import com.nv.bookingservice.model.product.ProductLocation;
-import com.nv.bookingservice.repositories.MailTemplateRepository;
-import com.nv.bookingservice.repositories.MessageTemplateRepository;
-import com.nv.bookingservice.repositories.PaymentLogRepository;
+import com.nv.bookingservice.repositories.*;
 import com.nv.bookingservice.repositories.PaymentTransactionRepository;
-import com.nv.bookingservice.repositories.ProvinceRepository;
 import com.nv.bookingservice.repositories.nosql.*;
 import com.nv.bookingservice.repositories.product.ContentRepository;
+import com.nv.bookingservice.repositories.product.ProductPackageProgramRepository;
 import com.nv.bookingservice.repositories.product.ProductRepository;
 import com.nv.bookingservice.service.MailService;
 import com.nv.bookingservice.service.TicketBookingService;
@@ -44,8 +42,10 @@ import org.apache.commons.lang3.ObjectUtils;
 import org.dhatim.fastexcel.Workbook;
 import org.dhatim.fastexcel.Worksheet;
 import org.modelmapper.ModelMapper;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.domain.*;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.aggregation.Aggregation;
 import org.springframework.data.mongodb.core.aggregation.AggregationOperation;
@@ -66,10 +66,7 @@ import java.math.BigDecimal;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.time.Instant;
-import java.time.LocalDateTime;
-import java.time.LocalTime;
-import java.time.ZoneId;
+import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.function.Function;
@@ -105,12 +102,9 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
     private final BookingOrderMerchantRepository bookingOrderMerchantRepository;
     private final BookingOrderCustomerRepository bookingOrderCustomerRepository;
     private final BookingOrderRepository bookingOrderRepository;
-    @Autowired
-    private PaymentLogRepository paymentLogRepository;
-    @Autowired
-    private PaymentTransactionProxy paymentTransactionProxy;
-    @Autowired
-    private PaymentTransactionRepository paymentTransactionRepository;
+    private final ProductPackageProgramRepository productPackageProgramRepository;
+    private final PaymentLogRepository paymentLogRepository;
+    private final PaymentTransactionRepository paymentTransactionRepository;
 
     public BookingOrder findById(String orderId) throws ResourceNotFound {
         return bookingOrderRepository.findById(orderId).orElseThrow(() -> new ResourceNotFound(Message.NOT_FOUND));
@@ -824,7 +818,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                                     file.getCreatedAt() != null
                     );
             log.info("isvalid {}",isValid);
-            if (isValid) {
+            if (Boolean.TRUE.equals(isValid)) {
                 throw new NVException(ErrorCode.THE_ORDER_ALREADY_HAS_A_TICKET_FILE);
             }
 
@@ -884,22 +878,52 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                         .filter(bookingOrder -> !orderCodeMerchant.contains(bookingOrder.getOrderCode()))
                         .toList();
                 List<BookingOrderMerchant> bookingOrderMerchantTour = orders.stream()
-                        .map(bookingOrder -> {
-                            BookingOrderMerchant bookingOrderMerchant = new BookingOrderMerchant();
-                            LocalDateTime now = LocalDateTime.now();
-                            bookingOrderMerchant.setOrderCode(List.of(bookingOrder.getOrderCode()));
-                            bookingOrderMerchant.setCode(Utils.generateTTNBCode());
-                            bookingOrderMerchant.setPartnerCode(bookingOrder.getPartnerCode());
-                            bookingOrderMerchant.setTotalPrice(bookingOrder.getTotalPrice());
-                            bookingOrderMerchant.setTotalPriceMerchant(bookingOrder.getTotalPrice());
-                            bookingOrderMerchant.setTotalPriceUser(bookingOrder.getPaymentAmount());
-                            bookingOrderMerchant.setStatus(BookingOrderMerchantStatus.WAIT_PAYMENT.getValue());
-                            bookingOrderMerchant.setCreatedAt(now);
-                            bookingOrderMerchant.setUpdatedAt(now);
-                            return bookingOrderMerchant;
+                    .map(bookingOrder -> {
+                        BookingOrderMerchant bookingOrderMerchant = new BookingOrderMerchant();
+                        LocalDateTime now = LocalDateTime.now();
+                        bookingOrderMerchant.setOrderCode(List.of(bookingOrder.getOrderCode()));
+                        bookingOrderMerchant.setCode(Utils.generateTTNBCode());
+                        bookingOrderMerchant.setPartnerCode(bookingOrder.getPartnerCode());
+                        bookingOrderMerchant.setTotalPrice(bookingOrder.getTotalPrice());
+                        bookingOrderMerchant.setTotalPriceUser(bookingOrder.getPaymentAmount());
+                        bookingOrderMerchant.setStatus(BookingOrderMerchantStatus.WAIT_PAYMENT.getValue());
+                        bookingOrderMerchant.setCreatedAt(now);
+                        bookingOrderMerchant.setUpdatedAt(now);
+                        List<CreateBookingForm.Order> orderBook = objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
+
+                        BigDecimal totalPaymentMerchant = orderBook.stream().map(o -> {
+                            List<CreateBookingForm.Ticket> tickets = o.getTickets();
+
+                            List<ObjectPriceDto> objectPrices =
+                                    productPackageProgramRepository.findByProductIdAndProductPackageIdContainingAndStatus(
+                                            o.getProductId(), o.getPackageId(), LocalDate.parse(o.getCheckInDate()),2);
+                            Map<Long, ObjectPriceDto> objectPriceMap = objectPrices.stream().collect(Collectors.toMap(ObjectPriceDto::getObjectId, op -> op));
+                            if (objectPrices.isEmpty()) {
+                                throw new NVException(ErrorCode.PRODUCT_DATA_CHANGED.toString());
+                            }
+
+                            Map<Long, List<CreateBookingForm.Ticket>> grouped = tickets.stream().collect(Collectors.groupingBy(CreateBookingForm.Ticket::getIdClassify));
+                            return grouped.entrySet().stream().map(entry -> {
+                                Long objectId = entry.getKey();
+                                List<CreateBookingForm.Ticket> ticketList = entry.getValue();
+
+                                ObjectPriceDto objectPrice = objectPriceMap.get(objectId);
+
+                                int totalQuantity = ticketList.stream()
+                                        .mapToInt(CreateBookingForm.Ticket::getQuantity)
+                                        .sum();
+                                BigDecimal totalPrice = ticketList.stream().map(CreateBookingForm.Ticket::getPrice).reduce(BigDecimal.ZERO, BigDecimal::add);
+                                return totalPrice.subtract(objectPrice.getPlatformFee()
+                                        .multiply(BigDecimal.valueOf(totalQuantity)));
+                            }).reduce(BigDecimal.ZERO, BigDecimal::add);
                         })
-                        .toList();
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+                        bookingOrderMerchant.setTotalPriceMerchant(totalPaymentMerchant);
+                        return bookingOrderMerchant;
+                    }).toList();
                 bookingOrderMerchantRepository.saveAll(bookingOrderMerchantTour);
+                return new ResponseObject(true, null , ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), String.valueOf(LocalDateTime.now().getSecond()));
             } else {
                 List<String> orderRequested = orderCodes.stream().filter(orderCode -> !orderCodeMerchant.contains(orderCode)).toList();
                 String message = messageTemplateRepository.findByCodeAndLanguage(ErrorCode.ONLY_MERCHANT_REQUESTED.toString(), "vi")
@@ -909,7 +933,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                 throw new NVException(message, true);
             }
         }
-        return new ResponseObject(true, null , ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), String.valueOf(LocalDateTime.now().getSecond()));
+        return new ResponseObject(true, null , ErrorCode.ERRORS.toString(), ErrorCode.ERRORS.toString(), String.valueOf(LocalDateTime.now().getSecond()));
     }
 
     @Override
