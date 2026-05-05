@@ -19,7 +19,7 @@ public class BookingOrderMerchantConfirmForm {
     @Schema(description = "Mã giao dịch", example = "order123")
     private String transactionCode;
 
-    @Schema(description = "Thông tin giao dịch", example = "chuyển khoản hoàn tiền")
+    @Schema(description = "Ảnh thông tin giao dịch", example = "https:://cdn-dev.sentrip.vn/tmp/data_files/file/image.jpg")
     private String transactionInfo;
 
     @Schema(description = "Tên giao dịch", example = "abcx")

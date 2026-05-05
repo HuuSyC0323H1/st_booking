@@ -16,7 +16,7 @@ public class BookingOrderMerchantView {
 
     private String code;
 
-    private List<String> orderCode;
+    private List<BookingOrderItemView> bookingOrderViews;
 
     private Double totalPrice;
 

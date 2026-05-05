@@ -577,6 +577,8 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
             bookingOrderMerchant.setOrderCode(List.of(bookingOrder.getOrderCode()));
             bookingOrderMerchant.setPartnerCode(bookingOrder.getPartnerCode());
             bookingOrderMerchant.setTotalPrice(bookingOrder.getTotalPrice());
+            bookingOrderMerchant.setTotalPriceUser(bookingOrder.getPaymentAmount());
+            bookingOrderMerchant.setTotalPriceMerchant(bookingOrder.getTotalPrice());
             bookingOrderMerchant.setStatus(BookingOrderMerchantStatus.WAIT_PAYMENT.getValue());
             bookingOrderMerchant.setCreatedAt(now);
             bookingOrderMerchant.setUpdatedAt(now);
@@ -874,10 +876,10 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         if (bookingOrders != null && !bookingOrders.isEmpty()) {
 
             List<String> orderCodes = bookingOrders.stream().map(BookingOrder::getOrderCode).toList();
-            List<BookingOrderMerchant> orderMerchants = bookingOrderMerchantRepository.findBookingOrderMerchantByCodeIn(orderCodes);
+            List<BookingOrderMerchant> orderMerchants = bookingOrderMerchantRepository.findBookingOrderMerchantByOrderCodeIn(orderCodes);
 
             List<String> orderCodeMerchant = orderMerchants.stream().map(BookingOrderMerchant::getCode).toList();
-            if (ObjectUtils.isNotEmpty(orderMerchants) && orderMerchants.size() < ids.size()) {
+            if (ObjectUtils.isEmpty(orderMerchants) || orderMerchants.size() < ids.size()) {
                 List<BookingOrder> orders = bookingOrders.stream()
                         .filter(bookingOrder -> !orderCodeMerchant.contains(bookingOrder.getOrderCode()))
                         .toList();
@@ -889,6 +891,8 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                             bookingOrderMerchant.setCode(Utils.generateTTNBCode());
                             bookingOrderMerchant.setPartnerCode(bookingOrder.getPartnerCode());
                             bookingOrderMerchant.setTotalPrice(bookingOrder.getTotalPrice());
+                            bookingOrderMerchant.setTotalPriceMerchant(bookingOrder.getTotalPrice());
+                            bookingOrderMerchant.setTotalPriceUser(bookingOrder.getPaymentAmount());
                             bookingOrderMerchant.setStatus(BookingOrderMerchantStatus.WAIT_PAYMENT.getValue());
                             bookingOrderMerchant.setCreatedAt(now);
                             bookingOrderMerchant.setUpdatedAt(now);
