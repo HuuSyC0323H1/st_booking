@@ -4,6 +4,8 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nv.bookingservice.api.forms.CreatePaymentForm;
 import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
+import com.nv.bookingservice.api.forms.ticket.CreatePayment;
+import com.nv.bookingservice.api.forms.ticket.CreatePaymentImpl;
 import com.nv.bookingservice.api.view.OrderView;
 import com.nv.bookingservice.api.view.PaymentInfoView;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
@@ -24,10 +26,7 @@ import com.nv.bookingservice.repositories.MailTemplateRepository;
 import com.nv.bookingservice.repositories.PaymentLogRepository;
 import com.nv.bookingservice.repositories.nosql.BookingOrderRepository;
 import com.nv.bookingservice.repositories.nosql.BookingRepositoryCustom;
-import com.nv.bookingservice.service.JwtUserService;
-import com.nv.bookingservice.service.MailService;
-import com.nv.bookingservice.service.OrderService;
-import com.nv.bookingservice.service.TicketBookingService;
+import com.nv.bookingservice.service.*;
 import com.nv.bookingservice.service.order.SysBookingOrderService;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -65,6 +64,7 @@ public class OrderServiceImpl implements OrderService {
     private final TicketBookingService ticketBookingService;
     private final EzCloudProxy ezCloudProxy;
     private final MailService mailService;
+    private final PaymentService paymentService;
     private final ApplicationConfig applicationConfig;
 
     private final MailTemplateRepository mailTemplateRepository;
@@ -217,46 +217,58 @@ public class OrderServiceImpl implements OrderService {
         if (bookingOrder.getCancelAvailableAt() != null && now.isBefore(bookingOrder.getCancelAvailableAt())) {
             throw new NVException(ErrorCode.ORDER_IN_PAYMENT_SESSION);
         }
-
-        PaymentLog paymentLog = new PaymentLog();
-        paymentLog.setOrderCode(orderCode);
-        paymentLog.setStatus(PaymentStatus.PENDING.getValue());
-        paymentLog.setUserId(user.getId());
-        paymentLog.setTotalPrice(bookingOrder.getPaymentAmount());
-        paymentLog.setOrders(List.of(orderCode));
-        paymentLogRepository.save(paymentLog);
-
         Map<String, Object> data = new HashMap<>();
+        String paymentData = "";
+        if (bookingOrder.getOrderType().equals(BookingType.PRODUCT.getValue())) {
+            CreateBookingForm.Customer customer = objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.CUSTOMER_KEY), CreateBookingForm.Customer.class);
+            CreatePaymentImpl createPayment = CreatePaymentImpl.builder()
+                    .paymentGatewayCode(bookingOrder.getPaymentGateway())
+                    .paymentMethod(bookingOrder.getPaymentMethod())
+                    .type(bookingOrder.getOrderType())
+                    .customer(customer)
+                    .paymentAmount(bookingOrder.getPaymentAmount())
+                    .lang(langCode)
+                    .channel(bookingOrder.getChannel())
+                    .build();
+            paymentService.createPaymentInfo(createPayment, orderCode, user.getId(), user.getUsername(), true);
+        } else {
+            PaymentLog paymentLog = new PaymentLog();
+            paymentLog.setOrderCode(orderCode);
+            paymentLog.setStatus(PaymentStatus.PENDING.getValue());
+            paymentLog.setUserId(user.getId());
+            paymentLog.setTotalPrice(bookingOrder.getPaymentAmount());
+            paymentLog.setOrders(List.of(orderCode));
+            paymentLogRepository.save(paymentLog);
 
-        Map<String, Object> moreInfo = bookingOrder.getMoreInfo();
+            Map<String, Object> moreInfo = bookingOrder.getMoreInfo();
 
-        CreateBookingForm.Customer customer = Optional.ofNullable(moreInfo.get(Constant.KeyAvailable.CUSTOMER_KEY))
-                .map(value -> objectMapper.convertValue(value, CreateBookingForm.Customer.class))
-                .orElse(null);
+            CreateBookingForm.Customer customer = Optional.ofNullable(moreInfo.get(Constant.KeyAvailable.CUSTOMER_KEY))
+                    .map(value -> objectMapper.convertValue(value, CreateBookingForm.Customer.class))
+                    .orElse(null);
 
-        CreatePaymentForm createPaymentForm = new CreatePaymentForm();
-        createPaymentForm.setUsername(user.getUsername());
-        createPaymentForm.setUserId(user.getId());
-        if (bookingOrder.getPaymentGateway().equals("VNP")) {
-            createPaymentForm.setPaymentGWCode("VNPV2");
+            CreatePaymentForm createPaymentForm = new CreatePaymentForm();
+            createPaymentForm.setUsername(user.getUsername());
+            createPaymentForm.setUserId(user.getId());
+            if (bookingOrder.getPaymentGateway().equals("VNP")) {
+                createPaymentForm.setPaymentGWCode("VNPV2");
+            }
+            createPaymentForm.setPaymentMethodCode(bookingOrder.getPaymentMethod());
+            createPaymentForm.setOrderType(BookingType.TICKET.getValue());
+            assert customer != null;
+            createPaymentForm.setEmail(customer.getEmail());
+            createPaymentForm.setAmount(paymentLog.getTotalPrice().longValue());
+            createPaymentForm.setDiscount(0L);
+            createPaymentForm.setMobile(customer.getPhone());
+            createPaymentForm.setFullname(customer.getName());
+            createPaymentForm.setLangCode(langCode == null ? "vi" : langCode);
+            createPaymentForm.setOrderInfo(bookingOrder.getOrderName());
+            createPaymentForm.setOrderCode(orderCode);
+            createPaymentForm.setChannel(bookingOrder.getChannel());
+            paymentData = paymentProxy.createPayment(createPaymentForm);
+            bookingOrder.setCancelAvailableAt(now.plusMinutes(16));
+            bookingOrderRepository.save(bookingOrder);
         }
-        createPaymentForm.setPaymentMethodCode(bookingOrder.getPaymentMethod());
-        createPaymentForm.setOrderType(BookingType.TICKET.getValue());
-        assert customer != null;
-        createPaymentForm.setEmail(customer.getEmail());
-        createPaymentForm.setAmount(paymentLog.getTotalPrice().longValue());
-        createPaymentForm.setDiscount(0L);
-        createPaymentForm.setMobile(customer.getPhone());
-        createPaymentForm.setFullname(customer.getName());
-        createPaymentForm.setLangCode(langCode == null ? "vi" : langCode);
-        createPaymentForm.setOrderInfo(bookingOrder.getOrderName());
-        createPaymentForm.setOrderCode(orderCode);
-        createPaymentForm.setChannel(bookingOrder.getChannel());
-        String paymentData = paymentProxy.createPayment(createPaymentForm);
         data.put("paymentData", paymentData);
-
-        bookingOrder.setCancelAvailableAt(now.plusMinutes(16));
-        bookingOrderRepository.save(bookingOrder);
         return data;
     }
 
