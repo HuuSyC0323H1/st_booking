@@ -473,10 +473,13 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                         false);
                 bookingTicketMailInfo.setStatus(BookingOrderStatus.EXPORT_TICKET.getVietnamese());
                 mailService.sendMailPaymentOrder(mailTemplate, bookingTicketMailInfo);
+                bookingOrder.setServiceStatus(BookingServiceStatus.IN_PROGRESS.getCode());
+            } else {
+                bookingOrder.setServiceStatus(BookingServiceStatus.PENDING.getCode());
             }
-            bookingOrder.setOrderStatus(BookingOrderStatus.WAIT_EXPORT_INVOICED.getValue());
         } else {
             bookingOrder.setOrderStatus(BookingOrderStatus.CONFIRM.getValue());
+            bookingOrder.setServiceStatus(BookingServiceStatus.PENDING.getCode());
         }
 
         bookingOrder.setUuidAccountStaff(request.getUuidAccountStaff());
@@ -923,7 +926,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                             return bookingOrderMerchant;
                         }).toList();
                 bookingOrderMerchantRepository.saveAll(bookingOrderMerchantTour);
-                return new ResponseObject(true, null , ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), String.valueOf(LocalDateTime.now().getSecond()));
+                return new ResponseObject(true, null , ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), String.valueOf(LocalDateTime.now().getSecond()), "true");
             } else {
                 List<String> orderRequested = orderCodes.stream().filter(orderCode -> !orderCodeMerchant.contains(orderCode)).toList();
                 String message = messageTemplateRepository.findByCodeAndLanguage(ErrorCode.ONLY_MERCHANT_REQUESTED.toString(), "vi")
@@ -933,7 +936,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                 throw new NVException(message, true);
             }
         }
-        return new ResponseObject(true, null , ErrorCode.ERRORS.toString(), ErrorCode.ERRORS.toString(), String.valueOf(LocalDateTime.now().getSecond()));
+        return new ResponseObject(true, null , ErrorCode.ERRORS.toString(), ErrorCode.ERRORS.toString(), String.valueOf(LocalDateTime.now().getSecond()), "fail");
     }
 
     @Override

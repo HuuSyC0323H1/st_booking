@@ -82,6 +82,7 @@ public class Constant {
         String COUPONS = "coupons";
         String ORDERS = "orders";
         String ORDER_STATUS = "order_status";
+        String ORDER_SERVICE = "service_status";
         String ORDER_CODE = "order_code";
         String SITE_ID = "siteId";
         String CHECK_IN_DATE = "checkInDate";

@@ -36,13 +36,14 @@ public class ResponseObject {
         this.isSuccess = isSuccess;
     }
 
-    public ResponseObject(boolean isSuccess, Object data, String errorCode, String message, String requestId) {
+    public ResponseObject(boolean isSuccess, Object data, String errorCode, String message, String requestId, String status) {
         super();
         this.isSuccess = isSuccess;
         this.data = data;
         this.errorCode = errorCode;
         this.message = message;
         this.requestId = requestId;
+        this.status = status;
     }
 
     public ResponseObject() {

@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
+import com.nv.bookingservice.infrastructure.constants.BookingServiceStatus;
 import com.nv.bookingservice.infrastructure.constants.Constant;
 import com.nv.bookingservice.model.MailTemplate;
 import com.nv.bookingservice.model.document.BookingOrder;
@@ -23,6 +24,7 @@ import org.springframework.data.redis.core.ScanOptions;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -53,7 +55,7 @@ public class BookingOrderScan {
         log.info("Quét đơn hàng có vé nhưng chưa gửi cho khách hàng");
         Query query = new Query();
         query.addCriteria(new Criteria().andOperator(
-                Criteria.where(Constant.KeyAvailable.ORDER_STATUS).is(BookingOrderStatus.WAIT_EXPORT_INVOICED.getValue()),
+                Criteria.where(Constant.KeyAvailable.ORDER_SERVICE).is(BookingServiceStatus.PENDING.getCode()),
                 new Criteria().orOperator(
                         Criteria.where("files").ne(null),
                         Criteria.where("files").not().size(0)
@@ -81,7 +83,7 @@ public class BookingOrderScan {
                     .toList();
 
             Query updateQuery = new Query(Criteria.where("_id").in(ids));
-            Update update = new Update().set(Constant.KeyAvailable.ORDER_STATUS, BookingOrderStatus.INVOICED.getValue());
+            Update update = new Update().set(Constant.KeyAvailable.ORDER_SERVICE, BookingServiceStatus.IN_PROGRESS.getCode());
 
             mongoTemplate.updateMulti(updateQuery, update, BookingOrder.class);
         }
@@ -130,6 +132,19 @@ public class BookingOrderScan {
                 log.error("Lỗi xử lý key: {}", key, e);
             }
         }
+    }
+
+    @Scheduled(cron = "${cron.order.complete}")
+    public void orderComplete() {
+        String today = LocalDate.now().toString();
+        Query query = new Query();
+        query.addCriteria(new Criteria().andOperator(
+                Criteria.where(Constant.KeyAvailable.ORDER_SERVICE).is(BookingServiceStatus.IN_PROGRESS.getCode()),
+                Criteria.where(Constant.KeyAvailable.ORDER_STATUS).is(BookingOrderStatus.CONFIRM.getValue()),
+                Criteria.where("more_info.orders.checkInDate").lte(today)
+        ));
+        Update update = new Update().set(Constant.KeyAvailable.ORDER_SERVICE, BookingServiceStatus.COMPLETED.getCode());
+        mongoTemplate.updateMulti(query, update, BookingOrder.class);
     }
 
     private void handleAutoCancelOrder(String orderCode) {

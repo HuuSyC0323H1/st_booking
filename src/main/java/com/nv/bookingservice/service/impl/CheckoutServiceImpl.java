@@ -93,13 +93,6 @@ public class CheckoutServiceImpl implements CheckoutService {
 
             if (!coupons.isEmpty()) {
                 for (CreateBookingForm.Coupon coupon : coupons) {
-                    boolean valid = false;
-                    if (Objects.equals(coupon.getMaximumVoucherConditions(), BigDecimal.ZERO) && amount.compareTo(coupon.getMinimumVoucherConditions()) >= 0) {
-                        valid = true;
-                    } else if (amount.compareTo(coupon.getMinimumVoucherConditions()) >= 0 && amount.compareTo(coupon.getMaximumVoucherConditions()) <= 0)
-                        valid = true;
-                    log.info("valid: {}", valid);
-                    if (!valid) continue;
                     isCoupon = true;
                     BigDecimal discount = getBigDecimal(coupon, amount);
                     amount = amount.subtract(discount);
@@ -132,13 +125,34 @@ public class CheckoutServiceImpl implements CheckoutService {
     }
 
     private BigDecimal getBigDecimal(CreateBookingForm.Coupon coupon, BigDecimal currentAmount) {
-        BigDecimal discount;
+        if (coupon == null || currentAmount == null) {
+            return BigDecimal.ZERO;
+        }
+
+        BigDecimal discount = BigDecimal.ZERO;
+
+        BigDecimal min = coupon.getMinimumVoucherConditions() != null
+                ? coupon.getMinimumVoucherConditions()
+                : BigDecimal.ZERO;
+
+        BigDecimal max = coupon.getMaximumVoucherConditions();
+
+        boolean isValidMin = currentAmount.compareTo(min) >= 0;
+        boolean isValidMax = (max == null || max.compareTo(BigDecimal.ZERO) == 0)
+                || currentAmount.compareTo(max) <= 0;
+
+        boolean isValidRange = isValidMin && isValidMax;
+
         if ("DISCOUNT_AMOUNT".equals(coupon.getType())) {
-            discount = coupon.getDiscount();
+            if (isValidRange) {
+                discount = coupon.getDiscount();
+            }
         } else {
-            discount = currentAmount
-                    .multiply(coupon.getDiscount())
-                    .divide(BigDecimal.valueOf(100));
+            if (isValidRange) {
+                discount = currentAmount
+                        .multiply(coupon.getDiscount())
+                        .divide(BigDecimal.valueOf(100));
+            }
         }
         if (discount.compareTo(currentAmount) > 0) {
             discount = currentAmount;

@@ -22,10 +22,7 @@ import com.nv.bookingservice.api.view.user.UserInfo;
 import com.nv.bookingservice.api.view.user.UserMerchantInfoRes;
 import com.nv.bookingservice.api.view.user.UsersInfoView;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
-import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
-import com.nv.bookingservice.infrastructure.constants.Constant;
-import com.nv.bookingservice.infrastructure.constants.ErrorCode;
-import com.nv.bookingservice.infrastructure.constants.PaymentStatus;
+import com.nv.bookingservice.infrastructure.constants.*;
 import com.nv.bookingservice.infrastructure.exception.NVException;
 import com.nv.bookingservice.infrastructure.ezcloud.payload.request.CancelBookingRequest;
 import com.nv.bookingservice.infrastructure.ezcloud.payload.request.ConfirmPaymentRequest;
@@ -1038,6 +1035,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         mailInfo.setPaymentDeadline(paymentDeadLine);
         mailInfo.setPaymentTime(paymentLog.getPaymentDate() != null ? paymentLog.getPaymentDate().format(formatter) : "");
         mailInfo.setBookingOrder(bookingOrder.getBookingOrder());
+        mailInfo.setServiceStatus(bookingOrder.getServiceStatus());
 
         List<BookingTicketMailInfo.ItemOrder> itemOrders = new ArrayList<>();
         orderList.forEach(order -> {

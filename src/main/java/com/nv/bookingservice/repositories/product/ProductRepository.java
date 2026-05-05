@@ -26,6 +26,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     @Query(value = """
                 SELECT DISTINCT p
                 FROM Product p
+                JOIN ProductPackage pk ON p.id = pk.productId
                 JOIN ProductType pt ON pt.id = p.productTypeId
                 JOIN ProductPackageProgram ppp on ppp.productId = p.id
                 LEFT JOIN ProductLocation pl on pl.productId = p.id
@@ -37,7 +38,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
                 AND (:locationIds IS NULL OR pl.idLocation IN :locationIds)
                 AND (:productTypes IS NULL OR (pt.code IS NOT NULL AND pt.code IN :productTypes))
                 AND (:rate IS NULL OR (p.rate IN :rate))
-                AND ppp.status = 2 AND p.isShow = true
+                AND ppp.status = 2 AND p.isShow = true AND pk.isShow = true
             ORDER BY
                 CASE
                     WHEN (p.count1 + p.count2 + p.count3 + p.count4 + p.count5) > 0 THEN 0
@@ -56,12 +57,14 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             """, countQuery = """
                 SELECT COUNT(DISTINCT p.id)
                 FROM Product p
+                JOIN ProductPackage pk ON p.id = pk.productId
                 JOIN ProductPackageProgram ppp ON ppp.productId = p.id
                 JOIN ProductType pt ON pt.id = p.productTypeId
                 LEFT JOIN ProductLocation pl ON pl.productId = p.id
                 WHERE p.status = 2
                   AND p.isShow = true
                   AND ppp.status = 2
+                  AND pk.isShow = true
                   AND ( :keyword IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%')) OR LOWER(pl.nameLocation) LIKE LOWER(CONCAT('%', :keyword, '%')) )
                   AND ( :locationIds IS NULL OR pl.idLocation IN :locationIds )
                   AND ( :productTypes IS NULL OR (pt.code IS NOT NULL AND pt.code IN :productTypes) )

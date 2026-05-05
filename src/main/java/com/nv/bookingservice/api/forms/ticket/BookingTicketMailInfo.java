@@ -27,6 +27,7 @@ public class BookingTicketMailInfo {
     private String createdAt;
     private String status;
     private String statusCode;
+    private Integer serviceStatus;
     private Integer paymentStatus;
     private String paymentDeadline;
     private String paymentTime;
