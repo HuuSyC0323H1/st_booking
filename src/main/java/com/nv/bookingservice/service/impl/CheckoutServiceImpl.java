@@ -93,10 +93,12 @@ public class CheckoutServiceImpl implements CheckoutService {
 
             if (!coupons.isEmpty()) {
                 for (CreateBookingForm.Coupon coupon : coupons) {
-                    boolean valid =
-                            amount.compareTo(coupon.getMinimumVoucherConditions()) >= 0 &&
-                                    amount.compareTo(coupon.getMaximumVoucherConditions()) <= 0;
-
+                    boolean valid = false;
+                    if (Objects.equals(coupon.getMaximumVoucherConditions(), BigDecimal.ZERO) && amount.compareTo(coupon.getMinimumVoucherConditions()) >= 0) {
+                        valid = true;
+                    } else if (amount.compareTo(coupon.getMinimumVoucherConditions()) >= 0 && amount.compareTo(coupon.getMaximumVoucherConditions()) <= 0)
+                        valid = true;
+                    log.info("valid: {}", valid);
                     if (!valid) continue;
                     isCoupon = true;
                     BigDecimal discount = getBigDecimal(coupon, amount);

@@ -57,7 +57,9 @@ public class PaymentService {
             paymentLogRepository.save(paymentLog);
         } else {
             BookingOrder bookingOrder = bookingOrderRepository.findByOrderCode(orderCode);
-            if (bookingOrder != null && bookingOrder.getCreatedAt().plusMinutes(30).isAfter(LocalDateTime.now())) {
+            LocalDateTime expireTime = bookingOrder.getCreatedAt().plusMinutes(30);
+
+            if (expireTime.isBefore(LocalDateTime.now())) {
                 throw new NVException(ErrorCode.ORDER_EXPIRE);
             }
         }

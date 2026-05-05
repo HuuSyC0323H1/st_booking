@@ -899,7 +899,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                                             o.getProductId(), o.getPackageId(), LocalDate.parse(o.getCheckInDate()),2);
                             Map<Long, ObjectPriceDto> objectPriceMap = objectPrices.stream().collect(Collectors.toMap(ObjectPriceDto::getObjectId, op -> op));
                             if (objectPrices.isEmpty()) {
-                                throw new NVException(ErrorCode.PRODUCT_DATA_CHANGED.toString());
+                                throw new NVException(ErrorCode.SYSTEM_BUSY.toString());
                             }
 
                             Map<Long, List<CreateBookingForm.Ticket>> grouped = tickets.stream().collect(Collectors.groupingBy(CreateBookingForm.Ticket::getIdClassify));

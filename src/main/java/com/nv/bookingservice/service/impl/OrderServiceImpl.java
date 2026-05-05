@@ -230,7 +230,7 @@ public class OrderServiceImpl implements OrderService {
                     .lang(langCode)
                     .channel(bookingOrder.getChannel())
                     .build();
-            paymentService.createPaymentInfo(createPayment, orderCode, user.getId(), user.getUsername(), true);
+            paymentData = paymentService.createPaymentInfo(createPayment, orderCode, user.getId(), user.getUsername(), true);
         } else {
             PaymentLog paymentLog = new PaymentLog();
             paymentLog.setOrderCode(orderCode);
@@ -269,6 +269,7 @@ public class OrderServiceImpl implements OrderService {
             bookingOrderRepository.save(bookingOrder);
         }
         data.put("paymentData", paymentData);
+        data.put("orderCode", bookingOrder.getOrderCode());
         return data;
     }
 
