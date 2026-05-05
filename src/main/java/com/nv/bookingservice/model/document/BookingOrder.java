@@ -47,6 +47,11 @@ public class BookingOrder {
     @Field("order_status")
     private String orderStatus;         // trạng thái đơn hàng   0: chờ xác nhận     1: đã xác nhận     2: đã hủy
     //                       3: chưa xuất hóa đơn      4: đã xuất hóa đơn
+    @Indexed
+    @Field("service_status")
+    private Integer serviceStatus;       // trạng thái dịch vụ    Loại Vé + Spa:    0: chờ xuất vé       1: đã xuất vé      2: hoàn thành
+                                        //                       Loại Tour:        0: chờ xuất hành     1: đang khởi hành  2: hoàn thành
+    @Indexed
     @Field("payment_status")
     private Integer paymentStatus;
 

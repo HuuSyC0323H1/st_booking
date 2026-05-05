@@ -126,7 +126,7 @@ public class OrderServiceImpl implements OrderService {
 
         orderView.setTotalPrice(bo.getTotalPrice().toPlainString());
         orderView.setPaymentAmount(bo.getPaymentAmount().toPlainString());
-        orderView.setDiscountAmount(bo.getTotalPrice().compareTo(bo.getPaymentAmount()) < 0 ? "0" : bo.getTotalPrice().subtract(bo.getPaymentAmount()).toPlainString());
+        String discountAmount = bo.getTotalPrice().compareTo(bo.getPaymentAmount()) < 0 ? "0" : bo.getTotalPrice().subtract(bo.getPaymentAmount()).toPlainString();
         Map<String, Object> moreInfo = bo.getMoreInfo();
         if (moreInfo != null && moreInfo.containsKey(Constant.KeyAvailable.ORDERS)) {
             List<CreateBookingForm.Order> orders1 = objectMapper.convertValue(moreInfo.get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
@@ -141,6 +141,7 @@ public class OrderServiceImpl implements OrderService {
                     .map(entry -> entry.getKey() + " (x" + entry.getValue() + ")")
                     .collect(Collectors.joining(" - "));
             moreInfo.put("quantityTicketsText", quantityTicketsText);
+            moreInfo.put("discountAmount", discountAmount);
             Map<String, Object> updatedMoreInfo = new HashMap<>(moreInfo);
             updatedMoreInfo.put(Constant.KeyAvailable.ORDERS, orders1);
             orderView.setMoreInfo(updatedMoreInfo);

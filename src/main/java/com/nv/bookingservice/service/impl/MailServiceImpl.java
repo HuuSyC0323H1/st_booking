@@ -5,6 +5,7 @@ import com.nv.bookingservice.api.forms.ticket.BookingTicketMailInfo;
 import com.nv.bookingservice.api.forms.ticket.BookingTicketSuccessMailInfo;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
+import com.nv.bookingservice.infrastructure.constants.BookingServiceStatus;
 import com.nv.bookingservice.infrastructure.constants.MailType;
 import com.nv.bookingservice.infrastructure.constants.PaymentStatus;
 import com.nv.bookingservice.infrastructure.rabbitmq.message.MailInfoMessage;
@@ -337,7 +338,7 @@ public class MailServiceImpl implements MailService {
         } else {
             refundInfo = "Cảm ơn Quý khách đã tin tưởng và sử dụng dịch vụ của SenTrip.";
         }
-        if (BookingOrderStatus.EXPORT_TICKET.getValue().equals(bookingTicketMailInfo.getStatusCode())
+        if (BookingServiceStatus.IN_PROGRESS.getCode() == bookingTicketMailInfo.getServiceStatus()
                    && bookingTicketMailInfo.getPaymentStatus().equals(PaymentStatus.SUCCESS.getValue())
                    && !bookingTicketMailInfo.getAttachedFiles().isEmpty()) {
             Long productId = bookingTicketMailInfo.getItems().getFirst().getProductId();
