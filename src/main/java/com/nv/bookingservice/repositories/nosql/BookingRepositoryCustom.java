@@ -56,7 +56,7 @@ public class BookingRepositoryCustom {
         criteriaList.add(Criteria.where("user_id").is(userId));
 
         if (orderName != null && !orderName.isBlank()) {
-            Criteria criteria = new Criteria().orOperator(Criteria.where("order_name").regex(orderName, "i"),
+            Criteria criteria = new Criteria().orOperator(Criteria.where("order_code").regex(orderName, "i"),
                     Criteria.where("more_info.orders.productName").regex(orderName, "i"));
             criteriaList.add(criteria);
         }
