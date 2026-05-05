@@ -1,10 +1,13 @@
 package com.nv.bookingservice.service.order.impl;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nv.bookingservice.api.forms.order.BookingOrderMerchantConfirmForm;
+import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import com.nv.bookingservice.api.view.ResponseObject;
-import com.nv.bookingservice.api.view.order.BookingOrderMerchantPageView;
-import com.nv.bookingservice.api.view.order.BookingOrderMerchantView;
-import com.nv.bookingservice.api.view.order.InfoMerchantBankView;
+import com.nv.bookingservice.api.view.order.*;
+import com.nv.bookingservice.api.view.user.MerchantRes;
+import com.nv.bookingservice.api.view.user.UserInfo;
 import com.nv.bookingservice.api.view.user.UsersInfoView;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.constants.BookingOrderMerchantStatus;
@@ -12,10 +15,13 @@ import com.nv.bookingservice.infrastructure.constants.Constant;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import com.nv.bookingservice.infrastructure.constants.Message;
 import com.nv.bookingservice.infrastructure.exception.ResourceNotFound;
+import com.nv.bookingservice.infrastructure.object.JwtUser;
 import com.nv.bookingservice.infrastructure.proxy.UserProxy;
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.SendFileTransferProducer;
+import com.nv.bookingservice.model.document.BookingOrder;
 import com.nv.bookingservice.model.document.BookingOrderMerchant;
 import com.nv.bookingservice.repositories.nosql.BookingOrderMerchantRepository;
+import com.nv.bookingservice.repositories.nosql.BookingOrderRepository;
 import com.nv.bookingservice.service.order.SysBookingOrderMerchantService;
 import com.nv.bookingservice.utils.DateUtils;
 import lombok.RequiredArgsConstructor;
@@ -27,7 +33,11 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -47,6 +57,8 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
     private final ModelMapper modelMapper;
 
     private final SendFileTransferProducer sendFileTransferProducer;
+    private final BookingOrderRepository bookingOrderRepository;
+    private final ObjectMapper objectMapper;
 
     public BookingOrderMerchant findById(String orderId) throws ResourceNotFound {
         return bookingOrderMerchantRepository.findById(orderId).orElseThrow(() -> new ResourceNotFound(Message.NOT_FOUND));
@@ -116,6 +128,7 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
                     bookingOrderCustomerPageView.setCode(bookingOrderCustomer.getCode());
                     bookingOrderCustomerPageView.setTotalPrice(bookingOrderCustomer.getTotalPrice());
                     bookingOrderCustomerPageView.setTotalPriceMerchant(bookingOrderCustomer.getTotalPriceMerchant());
+                    bookingOrderCustomerPageView.setTotalPriceUser(bookingOrderCustomer.getTotalPriceUser());
                     bookingOrderCustomerPageView.setStatus(bookingOrderCustomer.getStatus());
                     bookingOrderCustomerPageView.setCreatedAt(bookingOrderCustomer.getCreatedAt());
                     bookingOrderCustomerPageView.setUpdatedAt(bookingOrderCustomer.getUpdatedAt());
@@ -149,7 +162,7 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
         return users.stream()
                 .filter(u -> StringUtils.hasText(u.getUuid()))
                 .collect(Collectors.toMap(
-                        UsersInfoView::getUuid,
+                        UsersInfoView::getUuidMerchant,
                         Function.identity(),
                         (u1, u2) -> u1   // nếu trùng key, lấy bản ghi đầu
                 ));
@@ -159,6 +172,37 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
     public BookingOrderMerchantView detailBookingOrderMerchant(String id) throws ResourceNotFound {
         BookingOrderMerchant bookingOrderMerchant = this.findById(id);
         BookingOrderMerchantView bookingOrderMerchantView = modelMapper.map(bookingOrderMerchant, BookingOrderMerchantView.class);
+
+        List<BookingOrder> bookingOrders = bookingOrderRepository.findAllByOrderCodeIn(bookingOrderMerchant.getOrderCode());
+        Set<Long> userIds = bookingOrders.stream().map(BookingOrder::getUserId).collect(Collectors.toSet());
+        List<UserInfo> userInfos = userProxy.getUserId(new ArrayList<>(userIds));
+        Map<Long, UserInfo> userInfoMap = userInfos.stream().collect(Collectors.toMap(UserInfo::getId, Function.identity()));
+
+        MerchantRes merchantRes = Optional.ofNullable(
+                        userProxy.getMerchantByUUid(List.of(bookingOrderMerchant.getPartnerCode()))
+                ).orElse(Collections.emptyList())
+                .stream()
+                .findFirst()
+                .orElse(null);
+
+        List<BookingOrderItemView> bookingOrderViews = bookingOrders.stream().map(b -> {
+            BookingOrderItemView bookingOrderItemView = modelMapper.map(b, BookingOrderItemView.class);
+            UserInfo userInfo = userInfoMap.get(b.getUserId());
+            if (userInfo != null) {
+                bookingOrderItemView.setUserName(userInfo.getFullname());
+            }
+            String dateTime = b.getCreatedAt().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+            bookingOrderItemView.setCreateOrder(dateTime);
+            List<CreateBookingForm.Order> orders = objectMapper.convertValue(b.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
+            bookingOrderItemView.setProductType(orders.getFirst().getProductType().getName());
+            if (merchantRes != null) {
+                bookingOrderItemView.setNameMerchant(merchantRes.getName());
+            }
+            bookingOrderItemView.setTotalPrice(b.getTotalPrice());
+            return bookingOrderItemView;
+        }).toList();
+
+        bookingOrderMerchantView.setBookingOrderViews(bookingOrderViews);
         bookingOrderMerchantView.setTransactionInfo(StringUtils.hasText(bookingOrderMerchant.getTransactionInfo()) ? applicationConfig.getBucketService() + "/" + bookingOrderMerchant.getTransactionInfo() : null);
         return bookingOrderMerchantView;
     }
@@ -179,13 +223,14 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
     }
 
     private String transferFile(String url) {
+        String cdn = applicationConfig.getCdnUrl();
         String bucketTmp = applicationConfig.getBucketTmp();
         String bucketService = applicationConfig.getBucketService();
-        String path = "";
-        if (url.startsWith(bucketTmp + "/")) {
-            path = url.substring(bucketTmp.length() + 1);
+        String datePath = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy/MM/dd"));
+        String path = "data_files/post_files/image/pay/" + datePath + "/" + url.substring(url.lastIndexOf("/") + 1);
+        if (url.startsWith(cdn)) {
             sendFileTransferProducer.sendToQueue(
-                    path,
+                    url.substring(cdn.length() + bucketTmp.length() + 1),
                     path,
                     bucketTmp,
                     bucketService

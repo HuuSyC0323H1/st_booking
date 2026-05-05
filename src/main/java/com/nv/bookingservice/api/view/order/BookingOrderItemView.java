@@ -5,6 +5,8 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
+
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
@@ -12,6 +14,18 @@ import lombok.NoArgsConstructor;
 public class BookingOrderItemView {
 
     private String id;
+
+    private String orderCode;
+
+    private String userName;
+
+    private String createOrder;
+
+    private String productType;
+
+    private String nameMerchant;
+
+    private BigDecimal totalPrice;
 
     private String productCode;
 

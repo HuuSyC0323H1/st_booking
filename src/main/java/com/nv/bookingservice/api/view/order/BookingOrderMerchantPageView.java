@@ -20,6 +20,8 @@ public class BookingOrderMerchantPageView {
 
     private BigDecimal totalPriceMerchant;
 
+    private BigDecimal totalPriceUser;
+
     private InfoMerchantBankView infoMerchantBank;
 
     private String nameMerchant;

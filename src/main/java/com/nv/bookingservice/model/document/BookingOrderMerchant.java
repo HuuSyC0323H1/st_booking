@@ -49,6 +49,9 @@ public class BookingOrderMerchant {
     @Field(value = "total_price_merchant", targetType = FieldType.DECIMAL128)
     private BigDecimal totalPriceMerchant;
 
+    @Field(value = "total_price_user", targetType = FieldType.DECIMAL128)
+    private BigDecimal totalPriceUser;
+
     @Field("status")
     private Integer status;
 

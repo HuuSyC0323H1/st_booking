@@ -25,6 +25,7 @@ public class OrderView {
     private String paymentMethod;
     private String paymentGateway;
     private String paymentAmount;
+    private Integer paymentStatus;
     private String discountAmount;
     private String paymentTransactionNo;
 

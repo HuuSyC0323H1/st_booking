@@ -16,5 +16,5 @@ public interface BookingOrderMerchantRepository extends MongoRepository<BookingO
     @Query(value = "{ 'orderCode': ?0 }" )
     BookingOrderMerchant findByOrderCode(String orderCode);
 
-    List<BookingOrderMerchant> findBookingOrderMerchantByCodeIn(Collection<String> codes);
+    List<BookingOrderMerchant> findBookingOrderMerchantByOrderCodeIn(Collection<String> codes);
 }
