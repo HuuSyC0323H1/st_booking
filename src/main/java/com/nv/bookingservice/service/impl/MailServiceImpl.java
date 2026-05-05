@@ -4,7 +4,6 @@ import com.nv.bookingservice.api.forms.product.ApproveForm;
 import com.nv.bookingservice.api.forms.ticket.BookingTicketMailInfo;
 import com.nv.bookingservice.api.forms.ticket.BookingTicketSuccessMailInfo;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
-import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
 import com.nv.bookingservice.infrastructure.constants.BookingServiceStatus;
 import com.nv.bookingservice.infrastructure.constants.MailType;
 import com.nv.bookingservice.infrastructure.constants.PaymentStatus;
@@ -199,9 +198,11 @@ public class MailServiceImpl implements MailService {
 
         Map<String, Object> data = new HashMap<>();
         String policy;
+        String productType;
         if (Objects.equals(bookingTicketMailInfo.getPaymentStatus(), PaymentStatus.PENDING.getValue())
                 || Objects.equals(bookingTicketMailInfo.getPaymentStatus(), PaymentStatus.SUCCESS.getValue())) {
             if (List.of("TICKET", "SPA").contains(bookingTicketMailInfo.getItems().getFirst().getProductTypeCode())) {
+                productType = bookingTicketMailInfo.getItems().getFirst().getProductTypeCode();
                 policy = "<tr>\n" +
                         "                <td colspan=\"2\" style=\"padding-bottom: 8px; padding-left: 24px; padding-right: 24px;\">\n" +
                         "                    <table width=\"100%\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\">\n" +
@@ -225,6 +226,7 @@ public class MailServiceImpl implements MailService {
                         "                </td>\n" +
                         "            </tr>";
             } else {
+                productType = "";
                 policy = "<tr>\n" +
                         "        <td colspan=\"2\" style=\"padding-bottom: 24px; padding-left: 24px; padding-right: 24px;\">\n" +
                         "            <table width=\"100%\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\">\n" +
@@ -269,6 +271,7 @@ public class MailServiceImpl implements MailService {
                         .replace("${dateNotRefund}", "26/01/2026");
             }
         } else {
+            productType = "";
             policy = "";
         }
         String itemsHtml = bookingTicketMailInfo.getItems().stream()
@@ -343,6 +346,8 @@ public class MailServiceImpl implements MailService {
                    && !bookingTicketMailInfo.getAttachedFiles().isEmpty()) {
             Long productId = bookingTicketMailInfo.getItems().getFirst().getProductId();
             List<ProductPolicies> productPolicies = productPoliciesRepository.findByProductId(productId);
+            BookingServiceStatus serviceStatus = BookingServiceStatus.fromValue(bookingTicketMailInfo.getServiceStatus());
+            bookingTicketMailInfo.setStatus(serviceStatus.getDisplayName(productType));
             termsPolicy = productPolicies.stream().map(pp -> {
                 String terms = "<tr>\n" +
                         "    <td colspan=\"2\" style=\"padding-bottom: 24px;  padding-left: 24px; padding-right: 24px;\">\n" +

@@ -141,8 +141,9 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     @Query("""
                 SELECT p
                 FROM Product p
+                JOIN ProductPackage pk ON p.id = pk.productId
                 JOIN ProductPackageProgram ppp ON ppp.productId = p.id
-                WHERE p.status = 2 AND p.isShow = true AND ppp.status = 2
+                WHERE p.status = 2 AND p.isShow = true AND ppp.status = 2 AND pk.isShow = true
                 ORDER BY function('RAND')
             """)
     Page<Product> searchRandom(Pageable pageable);

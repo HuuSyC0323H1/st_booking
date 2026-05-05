@@ -30,6 +30,8 @@ public class BookingOrderView {
 
     private String orderStatus;
 
+    private Integer serviceStatus;
+
     private Integer paymentStatus;
 
     private String nameMerchant;
