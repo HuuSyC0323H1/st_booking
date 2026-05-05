@@ -16,6 +16,4 @@ public interface PaymentLogRepository extends MongoRepository<PaymentLog, String
 
     @Query("{ 'orders': ?0 }")
     PaymentLog findByOrders(String orderCode);
-
-    PaymentLog findByOrderCode(String orderCode);
 }
