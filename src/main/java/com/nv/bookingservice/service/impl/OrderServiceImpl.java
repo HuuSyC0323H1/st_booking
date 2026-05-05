@@ -90,6 +90,8 @@ public class OrderServiceImpl implements OrderService {
                     moreInfo.put("ticketQuantity", orderInfo.get("ticketQuantity"));
                     moreInfo.put("tickets", order.getTickets());
                     moreInfo.put("surcharges", order.getSurcharges());
+                    moreInfo.put("cancelUnit", order.getCancelUnit());
+                    moreInfo.put("cancelDuration", order.getCancelDuration());
                     orderView.setMoreInfo(moreInfo);
                 }
                 orderViews.add(orderView);
