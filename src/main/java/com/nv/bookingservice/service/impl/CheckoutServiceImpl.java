@@ -123,7 +123,7 @@ public class CheckoutServiceImpl implements CheckoutService {
         paymentLog.setOrderCode(orderCode);
         paymentLogRepository.save(paymentLog);
 
-        paymentCartView.setPaymentData(paymentService.createPaymentInfo(form, orderCode, user.getId(), user.getUsername(), true));
+        paymentCartView.setPaymentData(paymentService.createPaymentInfo(form, orderCodes.getFirst(), user.getId(), user.getUsername(), true));
         paymentCartView.setOrderCode(orderCode);
         paymentCartView.setOrders(orderCodes);
         cartService.deleteTicketItem(ticketItemsDelete);
