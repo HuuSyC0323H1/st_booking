@@ -500,7 +500,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
 
     @Override
     public BookingDetailView getDetail(String code, String langCode) {
-        PaymentLog paymentLog = paymentLogRepository.findFirstByOrderCodeOrderByCreatedAtDesc(code);
+        PaymentLog paymentLog = paymentLogRepository.findByOrders(code);
         if (paymentLog == null) {
             throw new NVException(ErrorCode.PAYMENT_NOT_FOUND);
         }
@@ -1026,7 +1026,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         String formattedPrice = df.format(bookingOrder.getPaymentAmount()).replace(",", ".");
 
         mailInfo.setTotalPrice(formattedPrice);
-        PaymentLog paymentLog = paymentLogRepository.findByOrderCode(bookingOrder.getOrderCode());
+        PaymentLog paymentLog = paymentLogRepository.findByOrders(bookingOrder.getOrderCode());
         PaymentStatus status = PaymentStatus.fromValue(paymentLog.getStatus());
         mailInfo.setStatus(BookingOrderStatus.fromValue(bookingOrder.getOrderStatus()).getVietnamese());
         mailInfo.setPaymentStatus(status.getValue());

@@ -112,7 +112,7 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     public List<OrderView> getListDetail(String orderCode, String langCode) {
-        PaymentLog paymentLog = paymentLogRepository.findByOrderCode(orderCode);
+        PaymentLog paymentLog = paymentLogRepository.findByOrders(orderCode);
         if (paymentLog == null) throw new NVException(ErrorCode.ORDER_NOT_FOUND);
         List<BookingOrder> bookingOrders = bookingOrderRepository.findAllByOrderCodeIn(paymentLog.getOrders());
         if (bookingOrders.isEmpty()) throw new NVException(ErrorCode.ORDER_NOT_FOUND);
@@ -356,7 +356,7 @@ public class OrderServiceImpl implements OrderService {
     @Override
     public void updatePaymentStatus(String orderCode, String orderId, String transactionCode, String payDate, Integer status, Long amount, String paymentGateway) {
         LocalDateTime paymentDate;
-        PaymentLog paymentLog = paymentLogRepository.findFirstByOrderCodeOrderByCreatedAtDesc(orderCode);
+        PaymentLog paymentLog = paymentLogRepository.findByOrders(orderCode);
         if (paymentLog == null) return;
 
         if (!Objects.equals(amount, paymentLog.getTotalPrice().longValue())) return;
