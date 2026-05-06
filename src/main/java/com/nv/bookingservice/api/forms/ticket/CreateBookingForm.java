@@ -81,7 +81,7 @@ public class CreateBookingForm implements CreatePayment {
         private String reason;
         private String requestDate;
         private String type;
-        private String idUserRequest;
+        private Long idUserRequest;
     }
 
     @Getter
