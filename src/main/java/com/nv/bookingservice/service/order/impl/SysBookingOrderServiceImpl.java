@@ -475,13 +475,13 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
             }
             // trước 5h chiều thì gửi vé cho user. sau 5h chiều thì để 0h 1 phút ngày hôm sau gửi vé cho user
             if (!checkTimeHours) {
+                bookingOrder.setServiceStatus(BookingServiceStatus.IN_PROGRESS.getCode());
                 MailTemplate mailTemplate = mailTemplateRepository.findByCode("EXPORT_INFO");
                 BookingTicketMailInfo bookingTicketMailInfo = ticketBookingService.buildEmailProduct(bookingOrder,
                         objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {}),
                         false);
                 bookingTicketMailInfo.setStatus(BookingOrderStatus.EXPORT_TICKET.getVietnamese());
                 mailService.sendMailPaymentOrder(mailTemplate, bookingTicketMailInfo);
-                bookingOrder.setServiceStatus(BookingServiceStatus.IN_PROGRESS.getCode());
             } else {
                 bookingOrder.setServiceStatus(BookingServiceStatus.PENDING.getCode());
             }
