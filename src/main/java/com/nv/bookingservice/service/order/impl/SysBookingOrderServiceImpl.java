@@ -51,7 +51,6 @@ import org.springframework.data.mongodb.core.aggregation.Aggregation;
 import org.springframework.data.mongodb.core.aggregation.AggregationOperation;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
-import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -79,7 +78,6 @@ import java.util.stream.Stream;
 @SuppressWarnings({"java:S3011", "java:S1854", "java:S107"})
 public class SysBookingOrderServiceImpl implements SysBookingOrderService {
 
-    private final RedisTemplate<String, Object> redisTemplate;
     private final UserProxy userProxy;
     private final MongoTemplate mongoTemplate;
     private final ModelMapper modelMapper;
@@ -474,7 +472,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                 this.saveBookingOrderMerchant(bookingOrder);
             }
             // trước 5h chiều thì gửi vé cho user. sau 5h chiều thì để 0h 1 phút ngày hôm sau gửi vé cho user
-            if (!checkTimeHours) {
+            if (!checkTimeHours && ObjectUtils.isNotEmpty(productType)) {
                 bookingOrder.setServiceStatus(BookingServiceStatus.IN_PROGRESS.getCode());
                 MailTemplate mailTemplate = mailTemplateRepository.findByCode("EXPORT_INFO");
                 BookingTicketMailInfo bookingTicketMailInfo = ticketBookingService.buildEmailProduct(bookingOrder,
@@ -482,20 +480,17 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                         false);
                 bookingTicketMailInfo.setStatus(BookingOrderStatus.EXPORT_TICKET.getVietnamese());
                 mailService.sendMailPaymentOrder(mailTemplate, bookingTicketMailInfo);
-            } else {
+            } else if (ObjectUtils.isNotEmpty(productType)) {
                 bookingOrder.setServiceStatus(BookingServiceStatus.PENDING.getCode());
             }
         } else {
             bookingOrder.setOrderStatus(BookingOrderStatus.CONFIRM.getValue());
-            String key = "AWAIT_CONFIRM:" + bookingOrder.getOrderCode();
-            redisTemplate.delete(key);
         }
 
         bookingOrder.setUuidAccountStaff(request.getUuidAccountStaff());
         bookingOrder.setInvoiceNumber(request.getInvoiceNumber());
         bookingOrder.setUpdatedAt(LocalDateTime.now());
         this.saveBookingOrderInvoice(bookingOrder);
-        redisTemplate.delete("ORDER_PENDING_CONFIRM:" + bookingOrder.getOrderCode());
         bookingOrderRepository.save(bookingOrder);
         return new ResponseObject(ErrorCode.ERRORS.toString(), ErrorCode.SUCCESS.toString(), true);
     }

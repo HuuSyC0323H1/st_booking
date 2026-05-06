@@ -1,5 +1,7 @@
 package com.nv.bookingservice.utils;
 
+import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
@@ -38,5 +40,40 @@ public class PriceUtils {
         } catch (NumberFormatException e) {
             return markedUpPrice;
         }
+    }
+
+    public static BigDecimal getDiscount(CreateBookingForm.Coupon coupon, BigDecimal currentAmount) {
+        if (coupon == null || currentAmount == null) {
+            return BigDecimal.ZERO;
+        }
+
+        BigDecimal discount = BigDecimal.ZERO;
+
+        BigDecimal min = coupon.getMinimumVoucherConditions() != null
+                ? coupon.getMinimumVoucherConditions()
+                : BigDecimal.ZERO;
+
+        BigDecimal max = coupon.getMaximumDiscount();
+
+        boolean isValidMin = currentAmount.compareTo(min) >= 0;
+        boolean isValidMax = (max == null || max.compareTo(BigDecimal.ZERO) == 0);
+
+        if ("DISCOUNT_AMOUNT".equals(coupon.getType())) {
+            discount = coupon.getDiscount();
+        } else {
+            if (isValidMin) {
+                if (isValidMax) {
+                    discount = currentAmount
+                            .multiply(coupon.getDiscount())
+                            .divide(BigDecimal.valueOf(100));
+                } else {
+                    discount = coupon.getMaximumDiscount();
+                }
+            }
+        }
+        if (discount.compareTo(currentAmount) > 0) {
+            discount = currentAmount;
+        }
+        return discount;
     }
 }

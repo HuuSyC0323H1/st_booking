@@ -4,7 +4,6 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nv.bookingservice.api.forms.CreatePaymentForm;
 import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
-import com.nv.bookingservice.api.forms.ticket.CreatePayment;
 import com.nv.bookingservice.api.forms.ticket.CreatePaymentImpl;
 import com.nv.bookingservice.api.view.OrderView;
 import com.nv.bookingservice.api.view.PaymentInfoView;
@@ -216,7 +215,7 @@ public class OrderServiceImpl implements OrderService {
             throw new NVException(ErrorCode.ORDER_IN_PAYMENT_SESSION);
         }
         Map<String, Object> data = new HashMap<>();
-        String paymentData = "";
+        String paymentData;
         if (bookingOrder.getOrderType().equals(BookingType.PRODUCT.getValue())) {
             CreateBookingForm.Customer customer = objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.CUSTOMER_KEY), CreateBookingForm.Customer.class);
             CreatePaymentImpl createPayment = CreatePaymentImpl.builder()
@@ -284,75 +283,74 @@ public class OrderServiceImpl implements OrderService {
             throw new NVException(ErrorCode.BOOKING_NOT_FOUND);
         }
 
-        if (!bookingOrder.getPaymentStatus().equals(PaymentStatus.PENDING.getValue())) {
-            if ( Objects.isNull(reason) || reason.trim().isEmpty()) {
-                throw new NVException(ErrorCode.CANCEL_REASON_REQUIRED);
-            }
-
+        if (!bookingOrder.getPaymentStatus().equals(PaymentStatus.PENDING.getValue()) && Objects.isNull(reason)||reason.trim().isEmpty()) {
+            throw new NVException(ErrorCode.CANCEL_REASON_REQUIRED);
         }
 
         if (bookingOrder.getCancelAvailableAt() != null && LocalDateTime.now().isBefore(bookingOrder.getCancelAvailableAt())) {
             throw new NVException(ErrorCode.ORDER_IN_PAYMENT_SESSION);
         }
 
-            bookingOrder.setOrderStatus(BookingOrderStatus.CANCELED.getValue());
-            Map<String, Object> moreInfo = bookingOrder.getMoreInfo();
-            Map<String, Object> cancelInfo = new HashMap<>();
-            cancelInfo.put(Constant.KeyAvailable.REASON, reason);
-            cancelInfo.put(Constant.KeyAvailable.REQUEST_DATE, LocalDateTime.now());
-            cancelInfo.put(Constant.KeyAvailable.TYPE, "Khách hàng");
-            cancelInfo.put(Constant.KeyAvailable.ID_USER_REQUEST, jwtUser.getId());
-            moreInfo.put("cancel_info", cancelInfo);
+        bookingOrder.setOrderStatus(BookingOrderStatus.CANCELED.getValue());
+        Map<String, Object> moreInfo = bookingOrder.getMoreInfo();
+        Map<String, Object> cancelInfo = new HashMap<>();
+        cancelInfo.put(Constant.KeyAvailable.REASON, reason);
+        cancelInfo.put(Constant.KeyAvailable.REQUEST_DATE, LocalDateTime.now());
+        cancelInfo.put(Constant.KeyAvailable.TYPE, "Khách hàng");
+        cancelInfo.put(Constant.KeyAvailable.ID_USER_REQUEST, jwtUser.getId());
+        moreInfo.put("cancel_info", cancelInfo);
 
 
-            bookingOrder.setMoreInfo(moreInfo);
+        bookingOrder.setMoreInfo(moreInfo);
 
-            CreateBookingForm.Customer customer = Optional.ofNullable(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.CUSTOMER_KEY)).map(value -> objectMapper.convertValue(value, CreateBookingForm.Customer.class)).orElse(null);
+        CreateBookingForm.Customer customer = Optional.ofNullable(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.CUSTOMER_KEY)).map(value -> objectMapper.convertValue(value, CreateBookingForm.Customer.class)).orElse(null);
 
-            if (bookingOrder.getOrderType().equals(BookingType.TICKET.getValue())) {
-                bookingOrder.setPaymentDeadline(null);
+        if (bookingOrder.getOrderType().equals(BookingType.TICKET.getValue())) {
+            bookingOrder.setPaymentDeadline(null);
 
-                assert customer != null;
+            assert customer != null;
 
-                if (reason.length() > 255) {
-                    throw new NVException(ErrorCode.REASON_MAX_255_CHARACTER);
-                }
-
-
-                if (bookingOrder.getPartnerOrderCode() != null) {
-                    CancelBookingRequest cancelBookingRequest = new CancelBookingRequest();
-                    cancelBookingRequest.setBookingCode(bookingOrder.getPartnerOrderCode());
-                    cancelBookingRequest.setCustomerEmail(customer.getEmail());
-                    cancelBookingRequest.setNote(reason);
-                    ezCloudProxy.cancelBooking(cancelBookingRequest);
-                }
-
-                LocalDateTime cancelTime = LocalDateTime.now();
-
-                LocalDateTime endTime = cancelTime.plusDays(5);
-
-                DateTimeFormatter formatter = DateTimeFormatter.ofPattern("d/M/yyyy");
-
-                String timeRefund = "từ " + cancelTime.format(formatter) + " - " + endTime.format(formatter);
-
-                mailService.sendMailOrderTicketCanceled(customer.getName(), customer.getEmail(), bookingOrder.getOrderCode(), reason, timeRefund);
-            } else {
-                if (!bookingOrder.getPaymentStatus().equals(PaymentStatus.SUCCESS.getValue())) {
-                    bookingOrder.setPaymentStatus(PaymentStatus.NO_REFUND.getValue());
-                } else {
-                    bookingOrder.setPaymentStatus(PaymentStatus.AWAIT_REFUNDED.getValue());
-                }
-                sysBookingOrderService.saveBookingOrderCustomer(bookingOrder, LocalDateTime.now());
-                MailTemplate mailTemplate = mailTemplateRepository.findByCode("USER_CANCEL");
-                log.info("bookingOrder {}",bookingOrder);
-                mailService.sendMailPaymentOrder(mailTemplate, ticketBookingService.buildEmailProduct(bookingOrder, objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {
-                }), false));
-
-
+            if (reason.length() > 255) {
+                throw new NVException(ErrorCode.REASON_MAX_255_CHARACTER);
             }
-            bookingOrderRepository.save(bookingOrder);
+
+
+            if (bookingOrder.getPartnerOrderCode() != null) {
+                CancelBookingRequest cancelBookingRequest = new CancelBookingRequest();
+                cancelBookingRequest.setBookingCode(bookingOrder.getPartnerOrderCode());
+                cancelBookingRequest.setCustomerEmail(customer.getEmail());
+                cancelBookingRequest.setNote(reason);
+                ezCloudProxy.cancelBooking(cancelBookingRequest);
+            }
+
+            LocalDateTime cancelTime = LocalDateTime.now();
+
+            LocalDateTime endTime = cancelTime.plusDays(5);
+
+            DateTimeFormatter formatter = DateTimeFormatter.ofPattern("d/M/yyyy");
+
+            String timeRefund = "từ " + cancelTime.format(formatter) + " - " + endTime.format(formatter);
+
+            mailService.sendMailOrderTicketCanceled(customer.getName(), customer.getEmail(), bookingOrder.getOrderCode(), reason, timeRefund);
+        } else {
+            if (!bookingOrder.getPaymentStatus().equals(PaymentStatus.SUCCESS.getValue())) {
+                bookingOrder.setPaymentStatus(PaymentStatus.NO_REFUND.getValue());
+            } else {
+                bookingOrder.setPaymentStatus(PaymentStatus.AWAIT_REFUNDED.getValue());
+            }
+            sysBookingOrderService.saveBookingOrderCustomer(bookingOrder, LocalDateTime.now());
+            MailTemplate mailTemplate = mailTemplateRepository.findByCode("USER_CANCEL");
+            log.info("bookingOrder {}",bookingOrder);
+            mailService.sendMailPaymentOrder(mailTemplate, ticketBookingService.buildEmailProduct(bookingOrder, objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {
+            }), false));
+
+
+        }
+        bookingOrderRepository.save(bookingOrder);
         return "CANCELLED";
     }
+
+
 
     @Override
     public void updatePaymentStatus(String orderCode, String orderId, String transactionCode, String payDate, Integer status, Long amount, String paymentGateway) {
