@@ -487,6 +487,8 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
             }
         } else {
             bookingOrder.setOrderStatus(BookingOrderStatus.CONFIRM.getValue());
+            String key = "AWAIT_CONFIRM:" + bookingOrder.getOrderCode();
+            redisTemplate.delete(key);
         }
 
         bookingOrder.setUuidAccountStaff(request.getUuidAccountStaff());
