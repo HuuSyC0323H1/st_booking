@@ -10,6 +10,7 @@ import com.nv.bookingservice.infrastructure.proxy.UserProxy;
 import com.nv.bookingservice.model.document.BookingOrder;
 import com.nv.bookingservice.utils.DateUtils;
 import com.nv.bookingservice.utils.SecurityUtils;
+import com.nv.bookingservice.utils.StringUtilCustom;
 import jakarta.annotation.Resource;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -56,9 +57,18 @@ public class BookingRepositoryCustom {
         criteriaList.add(Criteria.where("user_id").is(userId));
 
         if (orderName != null && !orderName.isBlank()) {
-            Criteria criteria = new Criteria().orOperator(Criteria.where("order_code").regex(orderName, "i"),
-                    Criteria.where("more_info.orders.productName").regex(orderName, "i"));
-            criteriaList.add(criteria);
+            boolean isOrderCode = orderName.matches(".*\\d.*");
+
+            if (isOrderCode) {
+                criteriaList.add(
+                        Criteria.where("order_code").regex(orderName, "i")
+                );
+            } else {
+                criteriaList.add(
+                        Criteria.where("$text")
+                                .is(new Document("$search", orderName))
+                );
+            }
         }
 
         if (orderStatus != null && !orderStatus.isEmpty()) {
