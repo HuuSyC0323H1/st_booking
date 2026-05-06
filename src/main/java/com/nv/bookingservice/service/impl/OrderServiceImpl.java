@@ -285,7 +285,7 @@ public class OrderServiceImpl implements OrderService {
         }
 
         if (!bookingOrder.getPaymentStatus().equals(PaymentStatus.PENDING.getValue())) {
-            if (StringUtils.isBlank(reason)) {
+            if (reason.isEmpty()) {
                 throw new NVException(ErrorCode.CANCEL_REASON_REQUIRED);
             }
 
