@@ -618,8 +618,17 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                 checkAvailableQuantityOrder(order, orderBook.getFirst(), "vi", false);
             }
         } else {
+            String className = this.getClass().getSimpleName();
+            String methodName = Thread.currentThread().getStackTrace()[1].getMethodName();
             order.setPaymentStatus(PaymentStatus.FAILED.getValue());
             bookingOrderRepository.save(order);
+            notificationService.sendExternalNotification(NotificationForm.builder()
+                    .type(Constant.NotificationTypeSystem.CLIENT)
+                    .code(Constant.NotificationCode.USER_PAYMENT_ORDER_FAIL)
+                    .userId(order.getUserId())
+                    .orderCode(order.getOrderCode())
+                    .info(String.join(" - ", List.of(className, methodName)))
+                    .build());
         }
     }
 

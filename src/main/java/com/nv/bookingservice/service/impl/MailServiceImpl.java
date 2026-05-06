@@ -341,7 +341,7 @@ public class MailServiceImpl implements MailService {
         } else {
             refundInfo = "Cảm ơn Quý khách đã tin tưởng và sử dụng dịch vụ của SenTrip.";
         }
-        if (BookingServiceStatus.IN_PROGRESS.getCode() == bookingTicketMailInfo.getServiceStatus()
+        if (bookingTicketMailInfo.getServiceStatus() != null && BookingServiceStatus.IN_PROGRESS.getCode() == bookingTicketMailInfo.getServiceStatus()
                    && bookingTicketMailInfo.getPaymentStatus().equals(PaymentStatus.SUCCESS.getValue())
                    && !bookingTicketMailInfo.getAttachedFiles().isEmpty()) {
             Long productId = bookingTicketMailInfo.getItems().getFirst().getProductId();
