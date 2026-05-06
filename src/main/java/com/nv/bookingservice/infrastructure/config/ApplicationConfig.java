@@ -20,6 +20,9 @@ public class ApplicationConfig {
     @Value("${user.url}")
     public String userUrl;
 
+    @Value("${sys.user.url}")
+    public String sysUserUrl;
+
     @Value("${payment.url}")
     public String paymentUrl;
 

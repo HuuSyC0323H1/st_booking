@@ -342,8 +342,8 @@ public class MailServiceImpl implements MailService {
             refundInfo = "Cảm ơn Quý khách đã tin tưởng và sử dụng dịch vụ của SenTrip.";
         }
         if (bookingTicketMailInfo.getServiceStatus() != null && BookingServiceStatus.IN_PROGRESS.getCode() == bookingTicketMailInfo.getServiceStatus()
-                   && bookingTicketMailInfo.getPaymentStatus().equals(PaymentStatus.SUCCESS.getValue())
-                   && !bookingTicketMailInfo.getAttachedFiles().isEmpty()) {
+                && bookingTicketMailInfo.getPaymentStatus().equals(PaymentStatus.SUCCESS.getValue())
+                && !bookingTicketMailInfo.getAttachedFiles().isEmpty()) {
             Long productId = bookingTicketMailInfo.getItems().getFirst().getProductId();
             List<ProductPolicies> productPolicies = productPoliciesRepository.findByProductId(productId);
             BookingServiceStatus serviceStatus = BookingServiceStatus.fromValue(bookingTicketMailInfo.getServiceStatus());
@@ -361,6 +361,7 @@ public class MailServiceImpl implements MailService {
                 return terms.replace("${policyName}", pp.getProductTypePolicy().getName())
                         .replace("${contentPolicy}", pp.getValue());
             }).collect(Collectors.joining());
+
         }
 
         String contentHtml = mailTemplate.getContentHtml()

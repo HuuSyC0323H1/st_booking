@@ -81,7 +81,8 @@ public class OrderServiceImpl implements OrderService {
                 Map<String, Object> orderInfo = o.getMoreInfo();
                 Map<String, Object> moreInfo = new HashMap<>();
                 if (orderInfo != null) {
-                    List<CreateBookingForm.Order> orders = objectMapper.convertValue(orderInfo.get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
+                    List<CreateBookingForm.Order> orders = objectMapper.convertValue(orderInfo.get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {
+                    });
                     CreateBookingForm.Order order = orders.getFirst();
                     orderView.setOrderName(order.getProductName());
                     moreInfo.put("productType", order.getProductType());
@@ -134,7 +135,8 @@ public class OrderServiceImpl implements OrderService {
         String discountAmount = bo.getTotalPrice().compareTo(bo.getPaymentAmount()) < 0 ? "0" : bo.getTotalPrice().subtract(bo.getPaymentAmount()).toPlainString();
         Map<String, Object> moreInfo = bo.getMoreInfo();
         if (moreInfo != null && moreInfo.containsKey(Constant.KeyAvailable.ORDERS)) {
-            List<CreateBookingForm.Order> orders1 = objectMapper.convertValue(moreInfo.get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
+            List<CreateBookingForm.Order> orders1 = objectMapper.convertValue(moreInfo.get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {
+            });
             Map<String, Integer> ticketSummary = new LinkedHashMap<>();
             orders1.forEach(o -> {
                 List<CreateBookingForm.Ticket> tickets = o.getTickets();
@@ -142,21 +144,13 @@ public class OrderServiceImpl implements OrderService {
                     tickets.forEach(t -> ticketSummary.put(t.getClassify(), ticketSummary.getOrDefault(t.getClassify(), 0) + (t.getQuantity() != null ? t.getQuantity() : 1)));
                 }
             });
-            String quantityTicketsText = ticketSummary.entrySet().stream()
-                    .map(entry -> entry.getKey() + " (x" + entry.getValue() + ")")
-                    .collect(Collectors.joining(" - "));
+            String quantityTicketsText = ticketSummary.entrySet().stream().map(entry -> entry.getKey() + " (x" + entry.getValue() + ")").collect(Collectors.joining(" - "));
             moreInfo.put("quantityTicketsText", quantityTicketsText);
             moreInfo.put("discountAmount", discountAmount);
             Map<String, Object> updatedMoreInfo = new HashMap<>(moreInfo);
             updatedMoreInfo.put(Constant.KeyAvailable.ORDERS, orders1);
             orderView.setMoreInfo(updatedMoreInfo);
-            orderView.setFiles(
-                    bo.getFiles() == null || bo.getFiles().isEmpty()
-                            ? new ArrayList<>()
-                            : bo.getFiles().stream()
-                            .map(f -> applicationConfig.getCdnUrl() + "/service/" + f.getUrl())
-                            .toList()
-            );
+            orderView.setFiles(bo.getFiles() == null || bo.getFiles().isEmpty() ? new ArrayList<>() : bo.getFiles().stream().map(f -> applicationConfig.getCdnUrl() + "/service/" + f.getUrl()).toList());
         }
         return orderView;
     }
@@ -187,9 +181,7 @@ public class OrderServiceImpl implements OrderService {
 
         Map<String, Object> moreInfo = bookingOrder.getMoreInfo();
 
-        CreateBookingForm.Customer customer = Optional.ofNullable(moreInfo.get(Constant.KeyAvailable.CUSTOMER_KEY))
-                .map(value -> objectMapper.convertValue(value, CreateBookingForm.Customer.class))
-                .orElse(null);
+        CreateBookingForm.Customer customer = Optional.ofNullable(moreInfo.get(Constant.KeyAvailable.CUSTOMER_KEY)).map(value -> objectMapper.convertValue(value, CreateBookingForm.Customer.class)).orElse(null);
         paymentInfoView.setCustomer(customer);
         paymentInfoView.setNote(ObjectUtils.defaultIfNull((String) moreInfo.get("note"), null));
 
@@ -285,77 +277,80 @@ public class OrderServiceImpl implements OrderService {
     @Transactional(rollbackOn = Exception.class)
     public String cancelOrder(String orderCode, String reason, String langCode) {
         JwtUser jwtUser = jwtUserService.getUser();
-        if (StringUtils.isBlank(reason)) {
-            throw new NVException(ErrorCode.CANCEL_REASON_REQUIRED);
-        }
+
 
         BookingOrder bookingOrder = bookingOrderRepository.findByOrderCode(orderCode);
         if (bookingOrder == null) {
             throw new NVException(ErrorCode.BOOKING_NOT_FOUND);
         }
 
+        if (!bookingOrder.getPaymentStatus().equals(PaymentStatus.PENDING.getValue())) {
+            if (StringUtils.isBlank(reason)) {
+                throw new NVException(ErrorCode.CANCEL_REASON_REQUIRED);
+            }
+
+        }
+
         if (bookingOrder.getCancelAvailableAt() != null && LocalDateTime.now().isBefore(bookingOrder.getCancelAvailableAt())) {
             throw new NVException(ErrorCode.ORDER_IN_PAYMENT_SESSION);
         }
 
-        bookingOrder.setOrderStatus(BookingOrderStatus.CANCELED.getValue());
+            bookingOrder.setOrderStatus(BookingOrderStatus.CANCELED.getValue());
+            Map<String, Object> moreInfo = bookingOrder.getMoreInfo();
+            Map<String, Object> cancelInfo = new HashMap<>();
+            cancelInfo.put(Constant.KeyAvailable.REASON, reason);
+            cancelInfo.put(Constant.KeyAvailable.REQUEST_DATE, LocalDateTime.now());
+            cancelInfo.put(Constant.KeyAvailable.TYPE, "Khách hàng");
+            cancelInfo.put(Constant.KeyAvailable.ID_USER_REQUEST, jwtUser.getId());
+            moreInfo.put("cancel_info", cancelInfo);
 
-        Map<String, Object> moreInfo = bookingOrder.getMoreInfo();
 
-        Map<String, Object> cancelInfo = new HashMap<>();
-        cancelInfo.put(Constant.KeyAvailable.REASON, reason);
-        cancelInfo.put(Constant.KeyAvailable.REQUEST_DATE, LocalDateTime.now());
-        cancelInfo.put(Constant.KeyAvailable.TYPE, "Khách hàng");
-        cancelInfo.put(Constant.KeyAvailable.ID_USER_REQUEST, jwtUser.getId());
-        moreInfo.put("cancel_info", cancelInfo);
+            bookingOrder.setMoreInfo(moreInfo);
 
-        bookingOrder.setMoreInfo(moreInfo);
+            CreateBookingForm.Customer customer = Optional.ofNullable(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.CUSTOMER_KEY)).map(value -> objectMapper.convertValue(value, CreateBookingForm.Customer.class)).orElse(null);
 
-        CreateBookingForm.Customer customer = Optional.ofNullable(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.CUSTOMER_KEY))
-                .map(value -> objectMapper.convertValue(value, CreateBookingForm.Customer.class))
-                .orElse(null);
+            if (bookingOrder.getOrderType().equals(BookingType.TICKET.getValue())) {
+                bookingOrder.setPaymentDeadline(null);
 
-        if (bookingOrder.getOrderType().equals(BookingType.TICKET.getValue())) {
-            bookingOrder.setPaymentDeadline(null);
+                assert customer != null;
 
-            assert customer != null;
+                if (reason.length() > 255) {
+                    throw new NVException(ErrorCode.REASON_MAX_255_CHARACTER);
+                }
 
-            if (reason.length() > 255) {
-                throw new NVException(ErrorCode.REASON_MAX_255_CHARACTER);
-            }
 
-            if (bookingOrder.getPartnerOrderCode() != null) {
-                CancelBookingRequest cancelBookingRequest = new CancelBookingRequest();
-                cancelBookingRequest.setBookingCode(bookingOrder.getPartnerOrderCode());
-                cancelBookingRequest.setCustomerEmail(customer.getEmail());
-                cancelBookingRequest.setNote(reason);
-                ezCloudProxy.cancelBooking(cancelBookingRequest);
-            }
+                if (bookingOrder.getPartnerOrderCode() != null) {
+                    CancelBookingRequest cancelBookingRequest = new CancelBookingRequest();
+                    cancelBookingRequest.setBookingCode(bookingOrder.getPartnerOrderCode());
+                    cancelBookingRequest.setCustomerEmail(customer.getEmail());
+                    cancelBookingRequest.setNote(reason);
+                    ezCloudProxy.cancelBooking(cancelBookingRequest);
+                }
 
-            LocalDateTime cancelTime = LocalDateTime.now();
+                LocalDateTime cancelTime = LocalDateTime.now();
 
-            LocalDateTime endTime = cancelTime.plusDays(5);
+                LocalDateTime endTime = cancelTime.plusDays(5);
 
-            DateTimeFormatter formatter = DateTimeFormatter.ofPattern("d/M/yyyy");
+                DateTimeFormatter formatter = DateTimeFormatter.ofPattern("d/M/yyyy");
 
-            String timeRefund = "từ " + cancelTime.format(formatter) + " - " + endTime.format(formatter);
+                String timeRefund = "từ " + cancelTime.format(formatter) + " - " + endTime.format(formatter);
 
-            mailService.sendMailOrderTicketCanceled(customer.getName(), customer.getEmail(),
-                    bookingOrder.getOrderCode(), reason, timeRefund);
-        } else {
-            if (!bookingOrder.getPaymentStatus().equals(PaymentStatus.SUCCESS.getValue())) {
-                bookingOrder.setPaymentStatus(PaymentStatus.NO_REFUND.getValue());
+                mailService.sendMailOrderTicketCanceled(customer.getName(), customer.getEmail(), bookingOrder.getOrderCode(), reason, timeRefund);
             } else {
-                bookingOrder.setPaymentStatus(PaymentStatus.AWAIT_REFUNDED.getValue());
-            }
-            sysBookingOrderService.saveBookingOrderCustomer(bookingOrder, LocalDateTime.now());
-            MailTemplate mailTemplate = mailTemplateRepository.findByCode("USER_CANCEL");
-            mailService.sendMailPaymentOrder(mailTemplate, ticketBookingService.buildEmailProduct(bookingOrder,
-                    objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {}),
-                    false));
-        }
+                if (!bookingOrder.getPaymentStatus().equals(PaymentStatus.SUCCESS.getValue())) {
+                    bookingOrder.setPaymentStatus(PaymentStatus.NO_REFUND.getValue());
+                } else {
+                    bookingOrder.setPaymentStatus(PaymentStatus.AWAIT_REFUNDED.getValue());
+                }
+                sysBookingOrderService.saveBookingOrderCustomer(bookingOrder, LocalDateTime.now());
+                MailTemplate mailTemplate = mailTemplateRepository.findByCode("USER_CANCEL");
+                log.info("bookingOrder {}",bookingOrder);
+                mailService.sendMailPaymentOrder(mailTemplate, ticketBookingService.buildEmailProduct(bookingOrder, objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {
+                }), false));
 
-        bookingOrderRepository.save(bookingOrder);
+
+            }
+            bookingOrderRepository.save(bookingOrder);
         return "CANCELLED";
     }
 
@@ -386,8 +381,7 @@ public class OrderServiceImpl implements OrderService {
 
         List<BookingOrder> orders = bookingOrderRepository.findAllByOrderCodeIn(paymentLog.getOrders());
         if (!CollectionUtils.isEmpty(orders)) {
-            orders.forEach(order -> ticketBookingService.confirmPayment(order, orderId,
-                    transactionCode, payDate, status, paymentDate));
+            orders.forEach(order -> ticketBookingService.confirmPayment(order, orderId, transactionCode, payDate, status, paymentDate));
         }
     }
 

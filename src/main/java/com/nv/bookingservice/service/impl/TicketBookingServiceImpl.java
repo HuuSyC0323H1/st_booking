@@ -1076,7 +1076,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
             mailInfo.setRequestTime(requestTime);
             mailInfo.setReason(cancelInfo.getReason());
             if ("Khách hàng".equals(cancelInfo.getType())) {
-                List<UserInfo> usersInfoViews = userProxy.getUserId(List.of(Long.valueOf(cancelInfo.getIdUserRequest())));
+                List<UserInfo> usersInfoViews = userProxy.getUserId(List.of(cancelInfo.getIdUserRequest()));
                 mailInfo.setRequester(usersInfoViews.getFirst().getFullname());
             } else {
                 mailInfo.setRequester("Sentrip");
@@ -1098,6 +1098,8 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                 advertises.addAll(bookingOrder.getFiles().stream().map(f -> applicationConfig.getCdnUrl() + "/service/" + f.getUrl()).toList());
             }
         }
+
+        log.info("bookingOrder134 {}",bookingOrder);
         mailInfo.setAttachedFiles(advertises);
         return mailInfo;
     }

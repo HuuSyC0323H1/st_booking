@@ -71,12 +71,13 @@ public class UserProxy implements UserRepository {
         requestForm.setData(data);
         ResponseObject body;
         try {
-            body = restTemplate.postForObject(applicationConfig.getUserUrl() + GET_INFO_USER_BY_IDS, requestForm, ResponseObject.class);
+            body = restTemplate.postForObject(applicationConfig.getSysUserUrl() + GET_INFO_USER_BY_IDS, requestForm, ResponseObject.class);
             if (body != null) {
                 return mapper.convertValue(body.getData(), new TypeReference<>() {
                 });
             }
-        } catch (RestClientException ignored) {
+        } catch (RestClientException e) {
+            log.info(e.getMessage());
         }
         return Collections.emptyList();
     }
