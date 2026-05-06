@@ -65,10 +65,4 @@ public class BookingCommandService {
         String xfHeader = request.getHeader("X-Forwarded-For");
         return xfHeader != null ? xfHeader.split(",")[0] : request.getRemoteAddr();
     }
-
-    public void cacheOrderAwaitConfirm(String orderCode){
-        long timestamp = System.currentTimeMillis();
-        String redisKey = "AWAIT_CONFIRM:" + orderCode;
-        redisTemplate.opsForValue().set(redisKey, String.valueOf(timestamp));
-    }
 }

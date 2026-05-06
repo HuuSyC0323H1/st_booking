@@ -4,7 +4,6 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nv.bookingservice.api.forms.CreatePaymentForm;
 import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
-import com.nv.bookingservice.api.forms.ticket.CreatePayment;
 import com.nv.bookingservice.api.forms.ticket.CreatePaymentImpl;
 import com.nv.bookingservice.api.view.OrderView;
 import com.nv.bookingservice.api.view.PaymentInfoView;
@@ -216,7 +215,7 @@ public class OrderServiceImpl implements OrderService {
             throw new NVException(ErrorCode.ORDER_IN_PAYMENT_SESSION);
         }
         Map<String, Object> data = new HashMap<>();
-        String paymentData = "";
+        String paymentData;
         if (bookingOrder.getOrderType().equals(BookingType.PRODUCT.getValue())) {
             CreateBookingForm.Customer customer = objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.CUSTOMER_KEY), CreateBookingForm.Customer.class);
             CreatePaymentImpl createPayment = CreatePaymentImpl.builder()
@@ -284,11 +283,8 @@ public class OrderServiceImpl implements OrderService {
             throw new NVException(ErrorCode.BOOKING_NOT_FOUND);
         }
 
-        if (!bookingOrder.getPaymentStatus().equals(PaymentStatus.PENDING.getValue())) {
-            if (StringUtils.isBlank(reason)) {
+        if (!bookingOrder.getPaymentStatus().equals(PaymentStatus.PENDING.getValue()) && StringUtils.isBlank(reason)) {
                 throw new NVException(ErrorCode.CANCEL_REASON_REQUIRED);
-            }
-
         }
 
         if (bookingOrder.getCancelAvailableAt() != null && LocalDateTime.now().isBefore(bookingOrder.getCancelAvailableAt())) {

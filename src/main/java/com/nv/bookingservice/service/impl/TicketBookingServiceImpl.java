@@ -108,7 +108,6 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     private final CartRepository cartRepository;
     private final MailService mailService;
     private final FileService fileService;
-    private final BookingCommandService bookingCommandService;
     private final SendFileTransferProducer fileTransferProducer;
     private final MailTemplateRepository mailTemplateRepository;
     private final FileProxy fileProxy;
@@ -226,13 +225,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                 BigDecimal currentAmount = form.getPaymentAmount();
 
                 for (CreateBookingForm.Coupon coupon : form.getCoupons()) {
-                    boolean valid =
-                            currentAmount.compareTo(coupon.getMinimumVoucherConditions()) >= 0 &&
-                                    currentAmount.compareTo(coupon.getMaximumVoucherConditions()) <= 0;
-
-                    if (!valid) continue;
-
-                    BigDecimal discount = getBigDecimal(coupon, currentAmount);
+                    BigDecimal discount = PriceUtils.getDiscount(coupon, currentAmount);
                     currentAmount = currentAmount.subtract(discount);
                 }
                 form.setPaymentAmount(currentAmount);
@@ -254,21 +247,6 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         }
         createBookingView.setOrderCode(orderCode);
         return createBookingView;
-    }
-
-    private BigDecimal getBigDecimal(CreateBookingForm.Coupon coupon, BigDecimal currentAmount) {
-        BigDecimal discount;
-        if ("DISCOUNT_AMOUNT".equals(coupon.getType())) {
-            discount = coupon.getDiscount();
-        } else {
-            discount = currentAmount
-                    .multiply(coupon.getDiscount())
-                    .divide(BigDecimal.valueOf(100));
-        }
-        if (discount.compareTo(currentAmount) > 0) {
-            discount = currentAmount;
-        }
-        return discount;
     }
 
     private void validCreateOrder(CreateBookingForm form, String langCode) {
@@ -363,9 +341,6 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                 // gửi mail cho nhà bán có đơn mới cần xcas nhận
                 findUserToolNotificationRecipient(List.of(order), order.getOrderCode(), className, methodName, false,
                         Constant.NotificationCode.ADMIN_ORDER_MERCHANT_CONFIRM, Constant.NotificationCode.MERCHANT_ORDER_CONFIRM_REQUEST);
-                // cache đơn vừa thanh toán xong đang chờ xác nhận
-                // nếu nhà bán ko xác nhận trong 1h kể từ khi thanh toán xong sẽ hủy đơn
-                bookingCommandService.cacheOrderAwaitConfirm(order.getOrderCode());
             }
             mailService.sendMailPaymentOrder(mailTemplate, buildEmailProduct(order,
                     objectMapper.convertValue(order.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {}), true));

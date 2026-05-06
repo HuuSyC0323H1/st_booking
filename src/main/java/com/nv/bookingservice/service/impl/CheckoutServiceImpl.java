@@ -17,6 +17,7 @@ import com.nv.bookingservice.model.document.Cart;
 import com.nv.bookingservice.model.document.PaymentLog;
 import com.nv.bookingservice.repositories.PaymentLogRepository;
 import com.nv.bookingservice.service.*;
+import com.nv.bookingservice.utils.PriceUtils;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -94,7 +95,7 @@ public class CheckoutServiceImpl implements CheckoutService {
             if (!coupons.isEmpty()) {
                 for (CreateBookingForm.Coupon coupon : coupons) {
                     isCoupon = true;
-                    BigDecimal discount = getBigDecimal(coupon, amount);
+                    BigDecimal discount = PriceUtils.getDiscount(coupon, amount);
                     amount = amount.subtract(discount);
                 }
                 totalAmount = totalAmount.add(amount);
@@ -122,42 +123,6 @@ public class CheckoutServiceImpl implements CheckoutService {
         cartService.deleteTicketItem(ticketItemsDelete);
 
         return paymentCartView;
-    }
-
-    private BigDecimal getBigDecimal(CreateBookingForm.Coupon coupon, BigDecimal currentAmount) {
-        if (coupon == null || currentAmount == null) {
-            return BigDecimal.ZERO;
-        }
-
-        BigDecimal discount = BigDecimal.ZERO;
-
-        BigDecimal min = coupon.getMinimumVoucherConditions() != null
-                ? coupon.getMinimumVoucherConditions()
-                : BigDecimal.ZERO;
-
-        BigDecimal max = coupon.getMaximumVoucherConditions();
-
-        boolean isValidMin = currentAmount.compareTo(min) >= 0;
-        boolean isValidMax = (max == null || max.compareTo(BigDecimal.ZERO) == 0)
-                || currentAmount.compareTo(max) <= 0;
-
-        boolean isValidRange = isValidMin && isValidMax;
-
-        if ("DISCOUNT_AMOUNT".equals(coupon.getType())) {
-            if (isValidRange) {
-                discount = coupon.getDiscount();
-            }
-        } else {
-            if (isValidRange) {
-                discount = currentAmount
-                        .multiply(coupon.getDiscount())
-                        .divide(BigDecimal.valueOf(100));
-            }
-        }
-        if (discount.compareTo(currentAmount) > 0) {
-            discount = currentAmount;
-        }
-        return discount;
     }
 
     private BigDecimal processOrderInForm(Cart.Item item, CreateBookingForm bookingForm, List<CreateBookingForm.Order> orders, List<CreateBookingForm.Coupon> coupons,
