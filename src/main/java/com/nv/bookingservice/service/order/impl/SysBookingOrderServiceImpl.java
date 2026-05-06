@@ -420,8 +420,10 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         modelMapper.map(bookingOrder, bookingOrderView);
         bookingOrderView.setDiscountAmount(bookingOrder.getTotalPrice().compareTo(bookingOrder.getPaymentAmount()) < 0 ? BigDecimal.ZERO : bookingOrder.getTotalPrice().subtract(bookingOrder.getPaymentAmount()));
         List<CreateBookingForm.Order> orders = objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
-        BookingServiceStatus serviceStatus = BookingServiceStatus.fromValue(bookingOrder.getServiceStatus());
-        bookingOrderView.setServiceStatus(serviceStatus.getDisplayName(orders.getFirst().getProductType().getCode()));
+        if (bookingOrder.getServiceStatus() != null) {
+            BookingServiceStatus serviceStatus = BookingServiceStatus.fromValue(bookingOrder.getServiceStatus());
+            bookingOrderView.setServiceStatus(serviceStatus.getDisplayName(orders.getFirst().getProductType().getCode()));
+        }
         if (StringUtils.hasText(bookingOrder.getPartnerCode())) {
             MerchantRes usersInfoView = Optional.ofNullable(
                             userProxy.getMerchantByUUid(List.of(bookingOrder.getPartnerCode()))
@@ -453,6 +455,9 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
     public ResponseObject confirmBookingOrder(ConfirmBookingOrderForm request) throws ResourceNotFound {
         log.info("confirmBookingOrder: Call API confirmBookingOrder Success!");
         BookingOrder bookingOrder = this.findById(request.getId());
+        if (bookingOrder.getPaymentStatus() == null || bookingOrder.getPaymentStatus() == 0) {
+            throw new ResourceNotFound("User chưa thanh toán không thể xác nhận");
+        }
         List<CreateBookingForm.Order> orders = objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
         if (ObjectUtils.isEmpty(orders)) {
             return new ResponseObject(ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), true);

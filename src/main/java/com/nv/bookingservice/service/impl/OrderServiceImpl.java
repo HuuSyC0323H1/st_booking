@@ -112,7 +112,12 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     public List<OrderView> getListDetail(String orderCode, String langCode) {
-        PaymentLog paymentLog = paymentLogRepository.findByOrders(orderCode);
+        PaymentLog paymentLog;
+        if (orderCode.startsWith("CART_")) {
+            paymentLog = paymentLogRepository.findFirstByOrderCodeOrderByCreatedAtDesc(orderCode);
+        } else {
+            paymentLog = paymentLogRepository.findByOrders(orderCode);
+        }
         if (paymentLog == null) throw new NVException(ErrorCode.ORDER_NOT_FOUND);
         List<BookingOrder> bookingOrders = bookingOrderRepository.findAllByOrderCodeIn(paymentLog.getOrders());
         if (bookingOrders.isEmpty()) throw new NVException(ErrorCode.ORDER_NOT_FOUND);
