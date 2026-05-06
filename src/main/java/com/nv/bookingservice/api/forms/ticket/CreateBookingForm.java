@@ -166,7 +166,7 @@ public class CreateBookingForm implements CreatePayment {
         private String type; // DISCOUNT_PERCENT - DISCOUNT_AMOUNT
         private BigDecimal discount;
         private BigDecimal minimumVoucherConditions;
-        private BigDecimal maximumVoucherConditions;
+        private BigDecimal maximumDiscount;
     }
 
     @Getter
