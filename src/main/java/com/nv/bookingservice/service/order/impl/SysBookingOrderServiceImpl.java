@@ -468,17 +468,18 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
             List<FileBookingOrder> pathFileTicket = this.transferPathFile(request.getFiles());
             log.info("pathFileTicket {}", pathFileTicket);
             bookingOrder.setFiles(pathFileTicket);
-            if (ObjectUtils.isNotEmpty(productType)) {
-                this.saveBookingOrderMerchant(bookingOrder);
-            }
+
             // trước 5h chiều thì gửi vé cho user. sau 5h chiều thì để 0h 1 phút ngày hôm sau gửi vé cho user
             if (!checkTimeHours && ObjectUtils.isNotEmpty(productType)) {
+                this.saveBookingOrderMerchant(bookingOrder);
+
                 bookingOrder.setServiceStatus(BookingServiceStatus.IN_PROGRESS.getCode());
+                bookingOrder.setOrderStatus(BookingOrderStatus.WAIT_EXPORT_INVOICED.getValue());
                 MailTemplate mailTemplate = mailTemplateRepository.findByCode("EXPORT_INFO");
                 BookingTicketMailInfo bookingTicketMailInfo = ticketBookingService.buildEmailProduct(bookingOrder,
                         objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {}),
                         false);
-                bookingTicketMailInfo.setStatus(BookingOrderStatus.EXPORT_TICKET.getVietnamese());
+                bookingTicketMailInfo.setPaymentStatus(Integer.valueOf(BookingOrderStatus.EXPORT_TICKET.getValue()));
                 mailService.sendMailPaymentOrder(mailTemplate, bookingTicketMailInfo);
             } else if (ObjectUtils.isNotEmpty(productType)) {
                 bookingOrder.setServiceStatus(BookingServiceStatus.PENDING.getCode());
@@ -492,7 +493,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         bookingOrder.setUpdatedAt(LocalDateTime.now());
         this.saveBookingOrderInvoice(bookingOrder);
         bookingOrderRepository.save(bookingOrder);
-        return new ResponseObject(ErrorCode.ERRORS.toString(), ErrorCode.SUCCESS.toString(), true);
+        return new ResponseObject(ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), true);
     }
 
     private List<FileBookingOrder> transferPathFile(List<FileBookingOrderForm> request) {

@@ -993,6 +993,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     public BookingTicketMailInfo buildEmailProduct(BookingOrder bookingOrder, List<CreateBookingForm.Order> orderList, Boolean createFile) {
         BookingTicketMailInfo mailInfo = new BookingTicketMailInfo();
         CreateBookingForm.Customer customer = objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.CUSTOMER_KEY), CreateBookingForm.Customer.class);
+        List<CreateBookingForm.Coupon> coupons = objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.COUPONS), new TypeReference<>() {});
         CreateBookingForm.CancelInfo cancelInfo = objectMapper.convertValue(bookingOrder.getMoreInfo().get("cancel_info"), CreateBookingForm.CancelInfo.class);
         mailInfo.setOrderCode(bookingOrder.getOrderCode());
         mailInfo.setEmail(customer.getEmail());
@@ -1044,6 +1045,10 @@ public class TicketBookingServiceImpl implements TicketBookingService {
             itemOrder.setObjects(objects);
             itemOrders.add(itemOrder);
         });
+        if (ObjectUtils.isNotEmpty(coupons)) {
+            mailInfo.setDiscountAmount(bookingOrder.getTotalPrice().subtract(bookingOrder.getPaymentAmount()).toPlainString());
+            mailInfo.setSavingAmount(bookingOrder.getTotalPrice().subtract(bookingOrder.getPaymentAmount()).toPlainString());
+        }
 
         if (cancelInfo != null) {
             LocalDateTime dateRequestTime = LocalDateTime.parse(String.valueOf(cancelInfo.getRequestDate()));

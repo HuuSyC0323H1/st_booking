@@ -14,7 +14,7 @@ public enum BookingOrderStatus {
     CANCELED("CANCELED"),
     WAIT_EXPORT_INVOICED("WAIT_EXPORT_INVOICED"),
     INVOICED("INVOICED"),
-    EXPORT_TICKET("EXPORT_TICKET"),;
+    EXPORT_TICKET("999"),;
 
     private String value;
 

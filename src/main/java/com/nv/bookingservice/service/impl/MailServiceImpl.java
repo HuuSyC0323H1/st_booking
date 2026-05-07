@@ -4,6 +4,7 @@ import com.nv.bookingservice.api.forms.product.ApproveForm;
 import com.nv.bookingservice.api.forms.ticket.BookingTicketMailInfo;
 import com.nv.bookingservice.api.forms.ticket.BookingTicketSuccessMailInfo;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
+import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
 import com.nv.bookingservice.infrastructure.constants.BookingServiceStatus;
 import com.nv.bookingservice.infrastructure.constants.MailType;
 import com.nv.bookingservice.infrastructure.constants.PaymentStatus;
@@ -342,7 +343,7 @@ public class MailServiceImpl implements MailService {
             refundInfo = "Cảm ơn Quý khách đã tin tưởng và sử dụng dịch vụ của SenTrip.";
         }
         if (bookingTicketMailInfo.getServiceStatus() != null && BookingServiceStatus.IN_PROGRESS.getCode() == bookingTicketMailInfo.getServiceStatus()
-                && bookingTicketMailInfo.getPaymentStatus().equals(PaymentStatus.SUCCESS.getValue())
+                && Objects.equals(Integer.valueOf(BookingOrderStatus.EXPORT_TICKET.getValue()), bookingTicketMailInfo.getPaymentStatus())
                 && !bookingTicketMailInfo.getAttachedFiles().isEmpty()) {
             Long productId = bookingTicketMailInfo.getItems().getFirst().getProductId();
             List<ProductPolicies> productPolicies = productPoliciesRepository.findByProductId(productId);
@@ -367,7 +368,8 @@ public class MailServiceImpl implements MailService {
         String contentHtml = mailTemplate.getContentHtml()
                 .replace("${linkLogo}", applicationConfig.getCdnUrl() + "/" + mailTemplate.getLogo())
                 .replace("${orderCode}", resultVariable(bookingTicketMailInfo.getOrderCode()))
-                .replace("${orderStatusText}", resultVariable(PaymentStatus.fromValue(bookingTicketMailInfo.getPaymentStatus()).getVietnamese()))
+                .replace("${orderStatusText}", Objects.equals(Integer.valueOf(BookingOrderStatus.EXPORT_TICKET.getValue()), bookingTicketMailInfo.getPaymentStatus()) ?
+                        BookingOrderStatus.EXPORT_TICKET.getVietnamese() : resultVariable(PaymentStatus.fromValue(bookingTicketMailInfo.getPaymentStatus()).getVietnamese()))
                 .replace("${checkInDate}", resultVariable(bookingTicketMailInfo.getCheckInDate()))
                 .replace("${fullName}", resultVariable(bookingTicketMailInfo.getFullName()))
                 .replace("${phone}", resultVariable(bookingTicketMailInfo.getPhone()))
