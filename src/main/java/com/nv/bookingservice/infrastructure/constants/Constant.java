@@ -81,6 +81,7 @@ public class Constant {
         String IS_SUED_TICKET = "issuedTicket";
         String COUPONS = "coupons";
         String ORDERS = "orders";
+        String UP_POINTS = "upPoints";
         String ORDER_STATUS = "order_status";
         String ORDER_SERVICE = "service_status";
         String PAYMENT_STATUS = "payment_status";

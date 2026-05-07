@@ -20,6 +20,7 @@ import com.nv.bookingservice.infrastructure.rabbitmq.message.UpdateRateMessage;
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.SendFileTransferProducer;
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.UpdateRateProducer;
 import com.nv.bookingservice.infrastructure.security.JwtTokenUtil;
+import com.nv.bookingservice.infrastructure.validate.validator.UpPointValidator;
 import com.nv.bookingservice.model.MailTemplate;
 import com.nv.bookingservice.model.Province;
 import com.nv.bookingservice.model.Ward;
@@ -46,6 +47,8 @@ import com.nv.bookingservice.utils.ValidationUtils;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validator;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -371,10 +374,19 @@ public class ProductServiceImpl implements ProductService {
         }
     }
 
+    @Resource
+    private Validator validator;
     void validateProductPackages(Integer status, Integer timeDay, List<ProductPackageForm> packages, Boolean productTicketAndSpa) {
         for (ProductPackageForm pkg : packages) {
             if (Boolean.FALSE.equals(productTicketAndSpa)) {
                 ValidationUtils.validate(status, pkg.getUpPoints(), ErrorCode.PRODUCT_UP_POINT_NOT_EMPTY, null, null);
+                Set<ConstraintViolation<List<ProductPackageUpPointForm>>> violations =
+                        validator.validate(pkg.getUpPoints(), UpPointValidator.class);
+                if (!violations.isEmpty()) {
+                    throw new NVException(
+                            violations.iterator().next().getMessage(), true
+                    );
+                }
                 ValidationUtils.validate(status, pkg.getGroupPackageScheduleForms(), ErrorCode.GROUP_PACKAGE_SCHEDULE_NOT_EMPTY, null, null);
                 if (timeDay != null
                         && pkg.getGroupPackageScheduleForms() != null
