@@ -30,6 +30,7 @@ import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -67,7 +68,7 @@ public class CheckoutServiceImpl implements CheckoutService {
         List<DeleteCartTicketItemForm> ticketItemsDelete = new ArrayList<>();
 
         Map<Key, List<Cart.Item>> result = findItemsDifferentPackageSameSlot(form.getItems());
-        List<CreateBookingForm.Coupon> coupons = new ArrayList<>();
+        Set<CreateBookingForm.Coupon> coupons = new HashSet<>();
         List<CreateBookingForm> bookingForms = new ArrayList<>();
         boolean isCoupon = false;
         for (Map.Entry<Key, List<Cart.Item>> entry : result.entrySet()) {
@@ -79,7 +80,7 @@ public class CheckoutServiceImpl implements CheckoutService {
             }
 
             bookingForm.setOrders(orders);
-            bookingForm.setCoupons(coupons);
+            bookingForm.setCoupons(new ArrayList<>(coupons));
             bookingForm.setCheckInDate(entry.getKey().checkInDate);
             bookingForm.setCustomer(form.getCustomer());
             bookingForm.setInvoice(form.getInvoice());
@@ -102,7 +103,6 @@ public class CheckoutServiceImpl implements CheckoutService {
                 isCoupon = true;
                 BigDecimal discount = PriceUtils.getDiscount(coupon, totalPriceOrder);
                 totalDiscount = totalDiscount.add(discount);
-                totalPriceOrder = totalPriceOrder.subtract(discount);
             }
         }
 
@@ -111,7 +111,7 @@ public class CheckoutServiceImpl implements CheckoutService {
             CreateBookingForm bookingForm = bookingForms.get(i);
             BigDecimal amountDiscount;
             if (i == bookingForms.size() - 1) {
-                amountDiscount = totalPriceOrder.subtract(countDiscount);
+                amountDiscount = totalDiscount.subtract(countDiscount);
             } else {
                 amountDiscount = bookingForm.getTotalAmount()
                         .divide(totalPriceOrder, 10, RoundingMode.HALF_UP)
@@ -146,7 +146,7 @@ public class CheckoutServiceImpl implements CheckoutService {
         return paymentCartView;
     }
 
-    private BigDecimal processOrderInForm(Cart.Item item, CreateBookingForm bookingForm, List<CreateBookingForm.Order> orders, List<CreateBookingForm.Coupon> coupons,
+    private BigDecimal processOrderInForm(Cart.Item item, CreateBookingForm bookingForm, List<CreateBookingForm.Order> orders, Set<CreateBookingForm.Coupon> coupons,
                                        List<DeleteCartTicketItemForm> ticketItemsDelete) {
         BigDecimal totalAmount = BigDecimal.ZERO;
         if (item.getType().equals(BookingType.TICKET.getValue())) {
@@ -190,10 +190,15 @@ public class CheckoutServiceImpl implements CheckoutService {
             ticketItemsDelete.add(deleteCartTicketItemForm);
 
             if (!CollectionUtils.isEmpty(item.getCoupons())) {
-                Set<CreateBookingForm.Coupon> couponList = item.getCoupons().stream()
-                        .map(coupon -> modelMapper.map(coupon, CreateBookingForm.Coupon.class))
+                Set<String> existingCodes = coupons.stream()
+                        .map(CreateBookingForm.Coupon::getCode)
+                        .filter(Objects::nonNull)
                         .collect(Collectors.toSet());
-                coupons.addAll(couponList);
+
+                item.getCoupons().stream()
+                        .filter(c -> c.getCode() != null)
+                        .filter(c -> !existingCodes.contains(c.getCode()))
+                        .forEach(coupons::add);
             }
 
             totalAmount = order.getTickets().stream()
