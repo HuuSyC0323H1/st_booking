@@ -342,13 +342,13 @@ public class OrderServiceImpl implements OrderService {
         } else {
             List<CreateBookingForm.Order> orders = objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
             if (!bookingOrder.getPaymentStatus().equals(PaymentStatus.SUCCESS.getValue())) {
+                bookingOrder.setPaymentStatus(PaymentStatus.NO_REFUND.getValue());
+            } else {
                 if (!List.of(Constant.ProductType.SPA, Constant.ProductType.TICKET).contains(orders.getFirst().getProductType().getCode())) {
-                    bookingOrder.setPaymentStatus(PaymentStatus.NO_REFUND.getValue());
+                    bookingOrder.setPaymentStatus(PaymentStatus.AWAIT_REFUNDED.getValue());
                 } else {
                     throw new NVException(ErrorCode.CANCEL_FAIL_WITH_TICKET_SPA);
                 }
-            } else {
-                bookingOrder.setPaymentStatus(PaymentStatus.AWAIT_REFUNDED.getValue());
                 sysBookingOrderService.saveBookingOrderCustomer(bookingOrder, LocalDateTime.now());
 
                 // trả lại số lượng mà user đã đặt
