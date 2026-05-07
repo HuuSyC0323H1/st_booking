@@ -38,7 +38,7 @@ public enum PaymentStatus {
     public String getVietnamese() {
         return switch (this) {
             case PENDING -> "Chờ thành toán";
-            case SUCCESS -> "Thánh toán thành công";
+            case SUCCESS -> "Đã thành công";
             case FAILED -> "Thánh toán thất bại";
             case NO_REFUND -> "Chưa hoàn tiền";
             case REFUNDED -> "Đã hoàn tiền";

@@ -367,7 +367,7 @@ public class MailServiceImpl implements MailService {
         String contentHtml = mailTemplate.getContentHtml()
                 .replace("${linkLogo}", applicationConfig.getCdnUrl() + "/" + mailTemplate.getLogo())
                 .replace("${orderCode}", resultVariable(bookingTicketMailInfo.getOrderCode()))
-                .replace("${orderStatusText}", resultVariable(bookingTicketMailInfo.getStatus()))
+                .replace("${orderStatusText}", resultVariable(PaymentStatus.fromValue(bookingTicketMailInfo.getPaymentStatus()).getVietnamese()))
                 .replace("${checkInDate}", resultVariable(bookingTicketMailInfo.getCheckInDate()))
                 .replace("${fullName}", resultVariable(bookingTicketMailInfo.getFullName()))
                 .replace("${phone}", resultVariable(bookingTicketMailInfo.getPhone()))

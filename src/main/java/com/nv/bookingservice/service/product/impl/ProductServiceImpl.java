@@ -21,7 +21,6 @@ import com.nv.bookingservice.infrastructure.rabbitmq.producer.SendFileTransferPr
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.UpdateRateProducer;
 import com.nv.bookingservice.infrastructure.security.JwtTokenUtil;
 import com.nv.bookingservice.infrastructure.validate.validator.UpPointGroup;
-import com.nv.bookingservice.infrastructure.validate.validator.UpPointValidator;
 import com.nv.bookingservice.model.MailTemplate;
 import com.nv.bookingservice.model.Province;
 import com.nv.bookingservice.model.Ward;
@@ -55,8 +54,6 @@ import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.bson.types.ObjectId;
 import org.modelmapper.ModelMapper;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
 import org.springframework.data.domain.*;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.mongodb.core.query.Query;
@@ -1992,19 +1989,6 @@ public class ProductServiceImpl implements ProductService {
         }).toList();
     }
 
-    @EventListener(ApplicationReadyEvent.class)
-    public void init() {
-        UpdateRateMessage message = new UpdateRateMessage();
-        message.setContentId("426");
-        message.setContentType("services");
-        message.setPostRate(3);
-        message.setCommentId(null);
-        message.setCountType("comment_count");
-        message.setOrderCode("1770430191463jt");
-        message.setType(1);
-        updateInfoProduct(message);
-    }
-
     @Override
     public void updateInfoProduct(UpdateRateMessage message) {
         try {
@@ -2051,6 +2035,7 @@ public class ProductServiceImpl implements ProductService {
 
             List<CreateBookingForm.Order> orderList = objectMapper.convertValue(ordersObj, new TypeReference<List<CreateBookingForm.Order>>() {
             });
+
             orderList.forEach(o -> o.setIsRate(false));
             bookingOrder.getMoreInfo().remove(Constant.KeyAvailable.ORDERS);
             bookingOrder.getMoreInfo().put(Constant.KeyAvailable.ORDERS, orderList);
@@ -2669,7 +2654,7 @@ public class ProductServiceImpl implements ProductService {
         ProductElk productElk = productServiceElkRepository.findById(p.getId()).orElse(null);
         int discountPercent = Optional.ofNullable(productElk).map(ProductElk::getDiscountPercent).orElse(0);
 
-        BigDecimal safeMinPrice = Optional.ofNullable(minPrice).orElse(BigDecimal.ZERO);
+        BigDecimal safeMinPrice = Optional.of(minPrice).orElse(BigDecimal.ZERO);
         BigDecimal discountAmount = safeMinPrice.multiply(BigDecimal.valueOf(discountPercent)).divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP);
         BigDecimal priceAfterDiscount = safeMinPrice.subtract(discountAmount);
 
@@ -2686,10 +2671,8 @@ public class ProductServiceImpl implements ProductService {
                     dto.setThumbnailUrl(getLinkFullCdn(applicationConfig.getBucketService(), region.getLogo()));
                 }
             } else {
-                Content content = contentRepository.findById(firstLocation.getIdLocation()).orElse(null);
-                if (content != null) {
-                    dto.setThumbnailUrl(getLinkFullCdn(applicationConfig.getBucketService(), content.getLogo()));
-                }
+                contentRepository.findById(firstLocation.getIdLocation()).ifPresent(content
+                        -> dto.setThumbnailUrl(getLinkFullCdn(applicationConfig.getBucketService(), content.getLogo())));
             }
         } else {
             dto.setThumbnailUrl(getLinkFullCdn(applicationConfig.getBucketService(), p.getThumbnail()));
