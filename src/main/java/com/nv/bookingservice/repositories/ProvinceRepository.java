@@ -21,6 +21,6 @@ public interface ProvinceRepository extends JpaRepository<Province, Long> {
     @Query("""
     SELECT p FROM Province p where p.code = :code
     """)
-    Province findByCodeRegion(String code);
+    Province findByCodeRegion( List<String> code);
 
 }
