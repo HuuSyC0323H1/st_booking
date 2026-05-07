@@ -222,7 +222,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
             String className = this.getClass().getSimpleName();
             String methodName = Thread.currentThread().getStackTrace()[1].getMethodName();
             if (form.getCoupons() != null && !form.getCoupons().isEmpty()) {
-                BigDecimal currentAmount = form.getPaymentAmount();
+                BigDecimal currentAmount = form.getTotalAmount();
 
                 for (CreateBookingForm.Coupon coupon : form.getCoupons()) {
                     BigDecimal discount = PriceUtils.getDiscount(coupon, currentAmount);

@@ -12,7 +12,7 @@ public class Message {
 
     public static final String CHECK_IN_DATE_IS_REQUIRED = "CHECK_IN_DATE_IS_REQUIRED";
     public static final String CHECK_IN_TIME_IS_REQUIRED = "CHECK_IN_TIME_IS_REQUIRED";
-    public static final String CITY_IS_REQUIRED = "CITY_IS_REQUIRED";
+    public static final String CITY_IS_REQUIRED = "Tỉnh/Thành phố điểm đón chưa được chọn";
     public static final String CHANNEL = "CHANNEL_NOT_NULL";
     public static final String CUSTOMER_IS_REQUIRED = "CUSTOMER_IS_REQUIRED";
     public static final String CUSTOMER_FIRSTNAME_IS_REQUIRED = "CUSTOMER_FIRSTNAME_IS_REQUIRED";
@@ -57,5 +57,5 @@ public class Message {
 
     public static final String NOT_FOUND = "NOT_FOUND";
 
-    public static final String WARD_IS_REQUIRED = "WARD_IS_REQUIRED";
+    public static final String WARD_IS_REQUIRED = "Xã/phường điểm đón chưa được chọn";
 }
