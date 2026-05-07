@@ -188,6 +188,7 @@ public class ProductServiceImpl implements ProductService {
 
         ValidateDto validateDto = validateCreateProduct(request, now);
 
+
         Product product = modelMapper.map(request, Product.class);
 
         product.setCode(validateDto.getCode());
@@ -207,6 +208,8 @@ public class ProductServiceImpl implements ProductService {
             product.setVideo(videoPath);
             urlFile.add(videoPath);
         }
+
+
         product = productRepository.save(product);
         Long productId = product.getId();
 
@@ -255,6 +258,7 @@ public class ProductServiceImpl implements ProductService {
         urlFile.forEach(url -> sendFileTransferProducer.sendToQueue(url, url, applicationConfig.getBucketTmp(), applicationConfig.getBucketService()));
         //Gửi thông báo đến admin, nếu là admin thì duyệt luôn
         productWithAdminAndCreateElk(product, request, httpServletRequest);
+
         return product;
     }
 
@@ -390,6 +394,7 @@ public class ProductServiceImpl implements ProductService {
                     up.setCreatedBy(request.getCreatedBy());
                     return up;
                 }).toList();
+
                 productPackage.setUpPoints(upPoints);
                 List<ProductGroupPackageSchedule> groups = packageForm.getGroupPackageScheduleForms().stream().map(gf -> {
                     ProductGroupPackageSchedule group = modelMapper.map(gf, ProductGroupPackageSchedule.class);
@@ -466,7 +471,16 @@ public class ProductServiceImpl implements ProductService {
                 productPackage.setPackageSurcharges(surcharges);
             }
 
+
+
             productPackageList.add(productPackage);
+        }
+        List<Long> packageIds = productPackageList.stream().map(ProductPackage::getId).toList();
+        List<ProductPackageUpPoint> productPackageUpPoint = productPackageUpPointRepository.findByProductPackageIdIn(packageIds);
+        List<Integer> cityId = productPackageUpPoint.stream().map(ProductPackageUpPoint::getCity).toList();
+        List<Integer> wardId = productPackageUpPoint.stream().map(ProductPackageUpPoint::getWard).toList();
+        if (cityId.isEmpty() || wardId.isEmpty()) {
+            throw new NVException(ErrorCode.EMPTY_CITY_OR_WARD);
         }
     }
 
@@ -1520,7 +1534,7 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
-    public DetailProductViewApp getDetailProduct(Long id, String langCode, HttpServletRequest header, Integer city, Integer ward) {
+    public DetailProductViewApp getDetailProduct(Long id, String langCode, HttpServletRequest header, Integer cityId, Integer wardId) {
         Product product = productRepository.findById(id).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
         product.setViewCount(product.getViewCount() != null ? product.getViewCount() + 1 : 1);
         productRepository.save(product);
@@ -1554,7 +1568,7 @@ public class ProductServiceImpl implements ProductService {
         }
         DetailProductViewApp detailProductViewApp = modelMapper.map(product, DetailProductViewApp.class);
         // Lấy thông tin riêng theo từng loại dịch vụ
-        Map<Long, List<PackageScheduleView>> map = specificInformationForEachType(product, detailProductViewApp, langCode, city, ward);
+        Map<Long, List<PackageScheduleView>> map = specificInformationForEachType(product, detailProductViewApp, langCode, cityId, wardId);
 
         List<ProductImagesDescription> imagesDescriptions = productImagesDescriptionRepository.findAByProductId(id);
         List<ProductImagesView> imagesViews = imagesDescriptions.stream().map(cp -> {
@@ -1715,26 +1729,12 @@ public class ProductServiceImpl implements ProductService {
         } else {
             List<ProductPackageUpPointView> upPointViews = product.getProductPackages().stream().flatMap(productPackage -> productPackage.getUpPoints().stream()).map(upPoint -> {
                 ProductPackageUpPointView productPackageUpPointView = modelMapper.map(upPoint, ProductPackageUpPointView.class);
-                if ((upPoint.getWard() == null || upPoint.getCity() == null) && (cityId == null || wardId == null)) {
-                    throw new NVException(ErrorCode.EMPTY_CITY_OR_WARD);
-                }
 
-                if (upPoint.getWard() != null && upPoint.getCity() != null) {
-                    Province province = provinceRepository.findById(upPoint.getCity().longValue()).orElse(null);
-                    productPackageUpPointView.setCity(province);
+                Province province = provinceRepository.findById(upPoint.getCity().longValue()).orElse(null);
+                productPackageUpPointView.setCity(province);
 
-                    Ward ward = wardRepository.findById(upPoint.getWard().longValue()).orElse(null);
-                    productPackageUpPointView.setWard(ward);
-                }
-
-                if (cityId != null && wardId != null) {
-                    Province province = provinceRepository.findById(Long.valueOf(cityId)).orElse(null);
-                    productPackageUpPointView.setCity(province);
-
-                    Ward ward = wardRepository.findById(Long.valueOf(wardId)).orElse(null);
-                    productPackageUpPointView.setWard(ward);
-
-                }
+                Ward ward = wardRepository.findById(upPoint.getWard().longValue()).orElse(null);
+                productPackageUpPointView.setWard(ward);
 
                 return productPackageUpPointView;
             }).sorted(Comparator.comparing(ProductPackageUpPointView::getCheckInTime)).toList();

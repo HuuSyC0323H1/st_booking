@@ -61,7 +61,7 @@ public interface ProductService {
     Page<ProductCardView> getPageProduct(String keyword, List<String> productType, Long minPrice, Long maxPrice, List<Double> rate, String locationName,
                                          Integer filterSort, Boolean isFavorite, String langCode, Pageable pageable, HttpServletRequest request);
 
-    DetailProductViewApp getDetailProduct(Long id, String langCode, HttpServletRequest header,Integer city,Integer ward);
+    DetailProductViewApp getDetailProduct(Long id, String langCode, HttpServletRequest header,Integer cityId,Integer wardId);
 
     Boolean approveProduct(@Valid ApproveForm request);
 
