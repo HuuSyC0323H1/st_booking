@@ -391,6 +391,7 @@ public class ProductServiceImpl implements ProductService {
     }
 
     private void mapProductPackageWhenCreateProduct(ProductForm request, ValidateDto validateDto, Long productId, List<String> urlFile, List<ProductPackage> productPackageList, LocalDateTime now) {
+        List<ProductPackageUpPoint> upPoints = new ArrayList<>();
         for (ProductPackageForm packageForm : request.getPackages()) {
             String codePackage = generateCode(now, validateDto.getProductType().getCode(), true);
             ProductPackage productPackage = modelMapper.map(packageForm, ProductPackage.class);
@@ -400,14 +401,17 @@ public class ProductServiceImpl implements ProductService {
             productPackage.setCreatedAt(now);
             productPackage.setCreatedBy(request.getCreatedBy());
 
+
             if (Boolean.FALSE.equals(validateDto.getIsTicketOrSpa())) {
-                List<ProductPackageUpPoint> upPoints = packageForm.getUpPoints().stream().map(p -> {
+                upPoints = packageForm.getUpPoints().stream().map(p -> {
                     ProductPackageUpPoint up = modelMapper.map(p, ProductPackageUpPoint.class);
                     up.setProductPackage(productPackage);
                     up.setCreatedAt(now);
                     up.setCreatedBy(request.getCreatedBy());
                     return up;
                 }).toList();
+
+
 
                 productPackage.setUpPoints(upPoints);
                 List<ProductGroupPackageSchedule> groups = packageForm.getGroupPackageScheduleForms().stream().map(gf -> {
@@ -489,11 +493,9 @@ public class ProductServiceImpl implements ProductService {
 
             productPackageList.add(productPackage);
         }
-        List<Long> packageIds = productPackageList.stream().map(ProductPackage::getId).toList();
-        List<ProductPackageUpPoint> productPackageUpPoint = productPackageUpPointRepository.findByProductPackageIdIn(packageIds);
-        List<Integer> cityId = productPackageUpPoint.stream().map(ProductPackageUpPoint::getCity).toList();
-        List<Integer> wardId = productPackageUpPoint.stream().map(ProductPackageUpPoint::getWard).toList();
-        if (cityId.isEmpty() || wardId.isEmpty()) {
+        boolean City = upPoints.stream().anyMatch(up -> up.getCity() != null);
+        boolean Ward = upPoints.stream().anyMatch(up -> up.getWard() != null);
+        if (!City || !Ward) {
             throw new NVException(ErrorCode.EMPTY_CITY_OR_WARD);
         }
     }
