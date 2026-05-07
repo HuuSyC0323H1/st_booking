@@ -26,9 +26,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -63,22 +65,22 @@ public class CheckoutServiceImpl implements CheckoutService {
         String random = UUID.randomUUID().toString().substring(0, 6).toUpperCase();
         String group = "G" + timestamp + "_" + random;
 
-        BigDecimal totalAmount = BigDecimal.ZERO;
         List<DeleteCartTicketItemForm> ticketItemsDelete = new ArrayList<>();
 
         Map<Key, List<Cart.Item>> result = findItemsDifferentPackageSameSlot(form.getItems());
+        Set<CreateBookingForm.Coupon> coupons = new HashSet<>();
+        List<CreateBookingForm> bookingForms = new ArrayList<>();
         boolean isCoupon = false;
         for (Map.Entry<Key, List<Cart.Item>> entry : result.entrySet()) {
             CreateBookingForm bookingForm = new CreateBookingForm();
             List<CreateBookingForm.Order> orders = new ArrayList<>();
-            List<CreateBookingForm.Coupon> coupons = new ArrayList<>();
             BigDecimal amount = BigDecimal.ZERO;
             for (Cart.Item item : entry.getValue()) {
                 amount = amount.add(processOrderInForm(item, bookingForm, orders, coupons, ticketItemsDelete));
             }
 
             bookingForm.setOrders(orders);
-            bookingForm.setCoupons(coupons);
+            bookingForm.setCoupons(new ArrayList<>(coupons));
             bookingForm.setCheckInDate(entry.getKey().checkInDate);
             bookingForm.setCustomer(form.getCustomer());
             bookingForm.setInvoice(form.getInvoice());
@@ -91,29 +93,48 @@ public class CheckoutServiceImpl implements CheckoutService {
             bookingForm.setGroup(group);
             bookingForm.setType(BookingType.PRODUCT.getValue());
             bookingForm.setTotalAmount(amount);
+            bookingForms.add(bookingForm);
+        }
 
-            if (!coupons.isEmpty()) {
-                for (CreateBookingForm.Coupon coupon : coupons) {
-                    isCoupon = true;
-                    BigDecimal discount = PriceUtils.getDiscount(coupon, amount);
-                    amount = amount.subtract(discount);
-                }
-                totalAmount = totalAmount.add(amount);
+        BigDecimal totalPriceOrder = bookingForms.stream().map(CreateBookingForm::getTotalAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal totalDiscount = BigDecimal.ZERO;
+        if (!coupons.isEmpty()) {
+            for (CreateBookingForm.Coupon coupon : coupons) {
+                isCoupon = true;
+                BigDecimal discount = PriceUtils.getDiscount(coupon, totalPriceOrder);
+                totalDiscount = totalDiscount.add(discount);
             }
-            bookingForm.setPaymentAmount(amount);
+        }
+
+        BigDecimal countDiscount = BigDecimal.ZERO;
+        for (int i = 0; i < bookingForms.size(); i++) {
+            CreateBookingForm bookingForm = bookingForms.get(i);
+            BigDecimal amountDiscount;
+            if (i == bookingForms.size() - 1) {
+                amountDiscount = totalDiscount.subtract(countDiscount);
+            } else {
+                amountDiscount = bookingForm.getTotalAmount()
+                        .divide(totalPriceOrder, 10, RoundingMode.HALF_UP)
+                        .multiply(totalDiscount).setScale(0, RoundingMode.DOWN);
+                countDiscount = countDiscount.add(amountDiscount);
+            }
+            bookingForm.setPaymentAmount(bookingForm.getTotalAmount().subtract(amountDiscount));
             CreateBookingView createBookingView = ticketBookingService.createBooking(bookingForm, true, request);
             orderCodes.add(createBookingView.getOrderCode());
         }
+
         if (Boolean.TRUE.equals(isCoupon)) {
-            form.setPaymentAmount(totalAmount);
-            form.setTotalAmount(totalAmount);
+            form.setPaymentAmount(totalPriceOrder.subtract(totalDiscount));
+        } else {
+            form.setPaymentAmount(totalPriceOrder);
         }
+        form.setTotalAmount(totalPriceOrder);
 
         String orderCode = "CART_" + timestamp + "_" + random;
         paymentLog.setOrders(orderCodes);
         paymentLog.setStatus(PaymentStatus.PENDING.getValue());
         paymentLog.setUserId(user.getId());
-        paymentLog.setTotalPrice(totalAmount);
+        paymentLog.setTotalPrice(totalPriceOrder);
         paymentLog.setOrderCode(orderCode);
         paymentLogRepository.save(paymentLog);
 
@@ -125,7 +146,7 @@ public class CheckoutServiceImpl implements CheckoutService {
         return paymentCartView;
     }
 
-    private BigDecimal processOrderInForm(Cart.Item item, CreateBookingForm bookingForm, List<CreateBookingForm.Order> orders, List<CreateBookingForm.Coupon> coupons,
+    private BigDecimal processOrderInForm(Cart.Item item, CreateBookingForm bookingForm, List<CreateBookingForm.Order> orders, Set<CreateBookingForm.Coupon> coupons,
                                        List<DeleteCartTicketItemForm> ticketItemsDelete) {
         BigDecimal totalAmount = BigDecimal.ZERO;
         if (item.getType().equals(BookingType.TICKET.getValue())) {
@@ -169,10 +190,15 @@ public class CheckoutServiceImpl implements CheckoutService {
             ticketItemsDelete.add(deleteCartTicketItemForm);
 
             if (!CollectionUtils.isEmpty(item.getCoupons())) {
-                Set<CreateBookingForm.Coupon> couponList = item.getCoupons().stream()
-                        .map(coupon -> modelMapper.map(coupon, CreateBookingForm.Coupon.class))
+                Set<String> existingCodes = coupons.stream()
+                        .map(CreateBookingForm.Coupon::getCode)
+                        .filter(Objects::nonNull)
                         .collect(Collectors.toSet());
-                coupons.addAll(couponList);
+
+                item.getCoupons().stream()
+                        .filter(c -> c.getCode() != null)
+                        .filter(c -> !existingCodes.contains(c.getCode()))
+                        .forEach(coupons::add);
             }
 
             totalAmount = order.getTickets().stream()

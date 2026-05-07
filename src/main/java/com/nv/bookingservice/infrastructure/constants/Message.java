@@ -8,7 +8,11 @@ public class Message {
     public static final String NOT_EMPTY = "NOT_EMPTY";
     public static final String NOT_NULL = "NOT_NULL";
 
+    public static final String ADDRESS_IS_REQUIRED = "ADDRESS_IS_REQUIRED";
+
     public static final String CHECK_IN_DATE_IS_REQUIRED = "CHECK_IN_DATE_IS_REQUIRED";
+    public static final String CHECK_IN_TIME_IS_REQUIRED = "CHECK_IN_TIME_IS_REQUIRED";
+    public static final String CITY_IS_REQUIRED = "Tỉnh/Thành phố điểm đón chưa được chọn";
     public static final String CHANNEL = "CHANNEL_NOT_NULL";
     public static final String CUSTOMER_IS_REQUIRED = "CUSTOMER_IS_REQUIRED";
     public static final String CUSTOMER_FIRSTNAME_IS_REQUIRED = "CUSTOMER_FIRSTNAME_IS_REQUIRED";
@@ -22,6 +26,8 @@ public class Message {
 
     public static final String FIRSTNAME_IS_REQUIRED = "FIRSTNAME_IS_REQUIRED";
 
+    public static final String LATITUDE_IS_REQUIRED = "LATITUDE_IS_REQUIRED";
+    public static final String LONGITUDE_IS_REQUIRED = "LONGITUDE_IS_REQUIRED";
     public static final String LASTNAME_IS_REQUIRED = "LASTNAME_IS_REQUIRED";
 
     public static final String REQUEST_INVOICE = "REQUEST_INVOICE_NOT_NULL";
@@ -36,6 +42,7 @@ public class Message {
     public static final String PRODUCT_TYPE_IS_REQUIRED = "PRODUCT_TYPE_IS_REQUIRED";
     public static final String PRODUCT_ID_IS_REQUIRED = "PRODUCT_ID_IS_REQUIRED";
     public static final String PRODUCT_NAME_IS_REQUIRED = "PRODUCT_NAME_IS_REQUIRED";
+    public static final String PICK_UP_METHOD_IS_REQUIRED = "PICK_UP_METHOD_IS_REQUIRED";
 
     public static final String THUMBNAIL_IS_REQUIRED = "THUMBNAIL_IS_REQUIRED";
     public static final String TIME_DAY_IS_REQUIRED = "TIME_DAY_IS_REQUIRED";
@@ -49,4 +56,6 @@ public class Message {
     public static final String ID_CLASSIFY_IS_REQUIRED = "ID_CLASSIFY_IS_REQUIRED";
 
     public static final String NOT_FOUND = "NOT_FOUND";
+
+    public static final String WARD_IS_REQUIRED = "Xã/phường điểm đón chưa được chọn";
 }
