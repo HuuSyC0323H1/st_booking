@@ -1736,12 +1736,6 @@ public class ProductServiceImpl implements ProductService {
 
                 }
 
-                Province province = provinceRepository.findById(upPoint.getCity().longValue()).orElse(null);
-                productPackageUpPointView.setCity(province);
-
-                Ward ward = wardRepository.findById(upPoint.getWard().longValue()).orElse(null);
-                productPackageUpPointView.setWard(ward);
-
                 return productPackageUpPointView;
             }).sorted(Comparator.comparing(ProductPackageUpPointView::getCheckInTime)).toList();
             detailProductViewApp.setProductUpPoints(upPointViews);
