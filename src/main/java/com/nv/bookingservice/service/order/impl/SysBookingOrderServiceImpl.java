@@ -904,7 +904,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
 
                                 List<ObjectPriceDto> objectPrices =
                                         productPackageProgramRepository.findByProductIdAndProductPackageIdContainingAndStatus(
-                                                o.getProductId(), o.getPackageId(), LocalDate.parse(o.getCheckInDate()), List.of(2,4,5));
+                                                o.getProductId(), o.getPackageId(), LocalDate.parse(o.getCheckInDate()), List.of(2,4,5), null);
                                 Map<Long, ObjectPriceDto> objectPriceMap = objectPrices.stream().collect(Collectors.toMap(ObjectPriceDto::getObjectId, op -> op));
                                 if (objectPrices.isEmpty()) {
                                     throw new NVException(ErrorCode.SYSTEM_BUSY.toString());

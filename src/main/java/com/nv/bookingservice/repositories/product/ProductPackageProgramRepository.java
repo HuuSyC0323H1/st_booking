@@ -233,6 +233,7 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
     JOIN ObjectEntity oe on oe.id = op.objectId
     where ppps.productPackageId = :productPackageId and ppp.status in :status and ppp.productId  = :productId and pp.isShow = true
         and :checkInDate between dtop.startDate and dtop.endDate
+        and (:hour IS NULL OR dtop.hour LIKE CONCAT('%', :hour, '%'))
     """)
-    List<ObjectPriceDto> findByProductIdAndProductPackageIdContainingAndStatus(Long productId, Long productPackageId, LocalDate checkInDate, List<Integer> status);
+    List<ObjectPriceDto> findByProductIdAndProductPackageIdContainingAndStatus(Long productId, Long productPackageId, LocalDate checkInDate, List<Integer> status, String hour);
 }

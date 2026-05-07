@@ -259,7 +259,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     }
 
     private void checkAvailableQuantityOrder(BookingOrder order, CreateBookingForm.Order orderBook, String langCode, Boolean isCreateOrder) {
-        List<ObjectPriceDto> objectPrices = productPackageProgramRepository.findByProductIdAndProductPackageIdContainingAndStatus(orderBook.getProductId(), orderBook.getPackageId(), LocalDate.parse(orderBook.getCheckInDate()), List.of(2));
+        List<ObjectPriceDto> objectPrices = productPackageProgramRepository.findByProductIdAndProductPackageIdContainingAndStatus(orderBook.getProductId(), orderBook.getPackageId(), LocalDate.parse(orderBook.getCheckInDate()), List.of(2), null);
         if (objectPrices.isEmpty()) {
             throw new NVException(ErrorCode.PRODUCT_DATA_CHANGED.toString());
         }
