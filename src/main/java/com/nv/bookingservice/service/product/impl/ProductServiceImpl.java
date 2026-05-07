@@ -2031,10 +2031,16 @@ public class ProductServiceImpl implements ProductService {
                             .stream())
                     .map(upPoint -> {
                         ProductPackageUpPointView productPackageUpPointView = modelMapper.map(upPoint, ProductPackageUpPointView.class);
-                        Province province = provinceRepository.findById(upPoint.getCity().longValue()).orElse(null);
-                        Ward ward = wardRepository.findById(upPoint.getWard().longValue()).orElse(null);
-                        productPackageUpPointView.setCity(province);
-                        productPackageUpPointView.setWard(ward);
+
+                        if (upPoint.getCity() != null) {
+                            Province province = provinceRepository.findById(upPoint.getCity().longValue()).orElse(null);
+                            productPackageUpPointView.setCity(province);
+                        }
+
+                        if (upPoint.getWard() != null) {
+                            Ward  ward = wardRepository.findById(upPoint.getWard().longValue()).orElse(null);
+                            productPackageUpPointView.setWard(ward);
+                        }
                         return productPackageUpPointView;
                     }).sorted(Comparator.comparing(ProductPackageUpPointView::getCheckInTime)).toList();
             detailProductViewApp.setProductUpPoints(upPointViews);

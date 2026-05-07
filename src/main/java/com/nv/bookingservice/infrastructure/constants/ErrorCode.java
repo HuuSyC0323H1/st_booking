@@ -11,6 +11,7 @@ public enum ErrorCode implements Serializable {
     SYSTEM_ERROR,
     SC_UNAUTHORIZED,
     USER_NOT_FOUND,
+    UNAUTHORIZED_ACTION,
 
     //BOOKING
     EXPIRED_JWT,

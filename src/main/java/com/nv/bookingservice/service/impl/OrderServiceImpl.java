@@ -283,9 +283,15 @@ public class OrderServiceImpl implements OrderService {
             throw new NVException(ErrorCode.BOOKING_NOT_FOUND);
         }
 
-        if (!bookingOrder.getPaymentStatus().equals(PaymentStatus.PENDING.getValue()) && Objects.isNull(reason)||reason.trim().isEmpty()) {
+        if (!Objects.equals(bookingOrder.getUserId(), jwtUser.getId())) {
+            throw new NVException(ErrorCode.UNAUTHORIZED_ACTION);
+        }
+
+        if (!bookingOrder.getPaymentStatus().equals(PaymentStatus.PENDING.getValue())
+                && (Objects.isNull(reason) || reason.trim().isEmpty())) {
             throw new NVException(ErrorCode.CANCEL_REASON_REQUIRED);
         }
+
 
         if (bookingOrder.getCancelAvailableAt() != null && LocalDateTime.now().isBefore(bookingOrder.getCancelAvailableAt())) {
             throw new NVException(ErrorCode.ORDER_IN_PAYMENT_SESSION);
