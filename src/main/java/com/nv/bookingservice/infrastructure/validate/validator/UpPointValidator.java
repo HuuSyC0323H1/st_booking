@@ -6,11 +6,12 @@ import com.nv.bookingservice.infrastructure.constants.Message;
 import com.nv.bookingservice.infrastructure.validate.UpPointRequired;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
-import org.apache.commons.lang3.StringUtils;
 
 import java.util.List;
 
+@Slf4j
 public class UpPointValidator implements ConstraintValidator<UpPointRequired, List<ProductPackageUpPointForm>> {
 
     @Override
