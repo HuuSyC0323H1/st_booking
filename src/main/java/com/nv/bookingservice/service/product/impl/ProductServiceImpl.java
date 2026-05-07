@@ -262,6 +262,14 @@ public class ProductServiceImpl implements ProductService {
         urlFile.forEach(url -> sendFileTransferProducer.sendToQueue(url, url, applicationConfig.getBucketTmp(), applicationConfig.getBucketService()));
         //Gửi thông báo đến admin, nếu là admin thì duyệt luôn
         productWithAdminAndCreateElk(product, request, httpServletRequest);
+        List<Long> packageIds = productPackageList.stream().map(ProductPackage::getId).toList();
+        List<ProductPackageUpPoint> productPackageUpPoint = productPackageUpPointRepository.findByProductPackageIdIn(packageIds);
+        List<Integer> cityId = productPackageUpPoint.stream().map(ProductPackageUpPoint::getCity).filter(Objects::nonNull).toList();
+        List<Integer> wardId = productPackageUpPoint.stream().map(ProductPackageUpPoint::getWard).filter(Objects::nonNull).toList();
+        if (cityId.isEmpty() || wardId.isEmpty()) {
+            throw new NVException(ErrorCode.EMPTY_CITY_OR_WARD);
+        }
+
 
         return product;
     }
@@ -391,7 +399,6 @@ public class ProductServiceImpl implements ProductService {
     }
 
     private void mapProductPackageWhenCreateProduct(ProductForm request, ValidateDto validateDto, Long productId, List<String> urlFile, List<ProductPackage> productPackageList, LocalDateTime now) {
-        List<ProductPackageUpPoint> upPoints = new ArrayList<>();
         for (ProductPackageForm packageForm : request.getPackages()) {
             String codePackage = generateCode(now, validateDto.getProductType().getCode(), true);
             ProductPackage productPackage = modelMapper.map(packageForm, ProductPackage.class);
@@ -403,7 +410,7 @@ public class ProductServiceImpl implements ProductService {
 
 
             if (Boolean.FALSE.equals(validateDto.getIsTicketOrSpa())) {
-                upPoints = packageForm.getUpPoints().stream().map(p -> {
+                List<ProductPackageUpPoint> upPoints = packageForm.getUpPoints().stream().map(p -> {
                     ProductPackageUpPoint up = modelMapper.map(p, ProductPackageUpPoint.class);
                     up.setProductPackage(productPackage);
                     up.setCreatedAt(now);
@@ -493,11 +500,7 @@ public class ProductServiceImpl implements ProductService {
 
             productPackageList.add(productPackage);
         }
-        boolean City = upPoints.stream().anyMatch(up -> up.getCity() != null);
-        boolean Ward = upPoints.stream().anyMatch(up -> up.getWard() != null);
-        if (!City || !Ward) {
-            throw new NVException(ErrorCode.EMPTY_CITY_OR_WARD);
-        }
+
     }
 
     // Cập nhật product lên elk
