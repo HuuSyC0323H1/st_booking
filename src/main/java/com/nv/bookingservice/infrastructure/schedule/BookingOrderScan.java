@@ -13,6 +13,7 @@ import com.nv.bookingservice.service.TicketBookingService;
 import com.nv.bookingservice.utils.Utils;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.mongodb.core.BulkOperations;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
@@ -149,7 +150,16 @@ public class BookingOrderScan {
         }).toList();
 
         orderComplete.forEach(oc -> oc.setServiceStatus(2));
-        mongoTemplate.save(orderComplete);
+
+        if (!orderComplete.isEmpty()) {
+            BulkOperations bulkOps = mongoTemplate.bulkOps(BulkOperations.BulkMode.UNORDERED, BookingOrder.class);
+            for (BookingOrder oc : orderComplete) {
+                Query q = new Query(Criteria.where("_id").is(oc.getId()));
+                Update u = new Update().set("service_status", 2);
+                bulkOps.updateOne(q, u);
+            }
+            bulkOps.execute();
+        }
     }
 }
 
