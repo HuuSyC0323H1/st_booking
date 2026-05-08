@@ -3,6 +3,9 @@
  */
 package com.nv.bookingservice.utils;
 
+import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
+import com.nv.bookingservice.infrastructure.constants.Constant;
+
 import java.security.SecureRandom;
 import java.text.DecimalFormat;
 import java.text.Normalizer;
@@ -140,6 +143,15 @@ public class StringUtilCustom {
         noAccent = noAccent.replace("đ", "d")
                 .replace("Đ", "D");
         return noAccent;
+    }
+
+    public static String createLinkDetailProduct(ApplicationConfig applicationConfig, String productTypeCode, Long productId) {
+        String link = "";
+        switch (productTypeCode) {
+            case Constant.ProductType.TICKET, Constant.ProductType.SPA -> link = applicationConfig.getWebUrl() + "/services/ticket/" + productId;
+            default -> link = applicationConfig.getWebUrl() + "/services/tour/" + productId;
+        }
+        return link;
     }
 
 }

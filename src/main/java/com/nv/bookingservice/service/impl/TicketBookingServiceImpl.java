@@ -14,6 +14,7 @@ import com.nv.bookingservice.api.forms.ticket.*;
 import com.nv.bookingservice.api.view.CartView;
 import com.nv.bookingservice.api.view.PaymentGatewayView;
 import com.nv.bookingservice.api.view.product.PackageSurchargeView;
+import com.nv.bookingservice.api.view.product.ProductTypeView;
 import com.nv.bookingservice.api.view.ticket.BookingDetailView;
 import com.nv.bookingservice.api.view.ticket.CreateBookingView;
 import com.nv.bookingservice.api.view.ticket.TicketBookingDetailView;
@@ -1415,5 +1416,22 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     public String regeneratePaymentCode(CreateBookingForm form, String orderCode) {
         JwtUser user = jwtUserService.getUser();
         return paymentService.createPaymentInfo(form, orderCode, user.getId(), user.getUsername(), true);
+    }
+
+    @Override
+    public String reCreate(String orderCode) {
+        BookingOrder bookingOrder = bookingOrderRepository.findByOrderCode(orderCode);
+        if (bookingOrder == null) {
+            throw new NVException(ErrorCode.ORDER_PRODUCT_FOUND);
+        }
+        try {
+            List<CreateBookingForm.Order> orders = objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
+            ProductTypeView typeView = orders.getFirst().getProductType();
+            Long productId = orders.getFirst().getProductId();
+            return StringUtilCustom.createLinkDetailProduct(applicationConfig, typeView.getCode(), productId);
+        } catch (Exception e) {
+            log.error(e.getMessage());
+            throw new NVException(ErrorCode.SYSTEM_ERROR);
+        }
     }
 }
