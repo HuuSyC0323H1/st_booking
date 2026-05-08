@@ -17,7 +17,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/sys/v1/booking/product/order-merchant")
+@RequestMapping("/sys/v1/booking/product/order/merchant")
 @Tag(name = "Danh sách API thanh toán nhà bán")
 @RequiredArgsConstructor
 public class SysBookingOrderMerchantController {
