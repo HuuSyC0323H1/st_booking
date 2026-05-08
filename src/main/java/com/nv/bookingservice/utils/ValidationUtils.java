@@ -18,9 +18,11 @@ public class ValidationUtils {
         return s == null || s.trim().isEmpty();
     }
 
-    public static boolean isEmpty(List<?> l) {
+    public static boolean isEmpty( List<?> l) {
         return l == null || l.isEmpty();
     }
+
+
 
     public static void validateText(Integer status, String value, ErrorCode error, ErrorCode errorFormat, ErrorCode errorSize, Integer size, Boolean isName) {
         if (status != null && status > 0 && StringUtils.isEmpty(value)) {
@@ -35,6 +37,8 @@ public class ValidationUtils {
         }
     }
 
+
+
     public static void validateFormatText(String value, ErrorCode errorCode) {
         if (StringUtils.isNotBlank(value)) {
             String trimmed = value.trim();
@@ -44,6 +48,7 @@ public class ValidationUtils {
             }
         }
     }
+
 
     public static void validateTime(Integer day, Integer night, Integer status) {
         if (status != null && status > 0) {

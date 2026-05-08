@@ -19,28 +19,20 @@ import java.time.LocalTime;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class ProductPackageUpPointForm {
 
-    @NotNull
     private Long id;
 
-    @NotNull
     private Integer city;
 
-    @NotNull
     private Integer ward;
 
-    @NotBlank
     private String address;
 
-    @NotNull
     @JsonFormat(pattern = "HH:mm")
     private LocalTime checkInTime;
 
-    @NotNull
     private BigDecimal latitude;
 
-    @NotNull
     private BigDecimal longitude;
 
-    @NotBlank
     private String pickupMethod;
 }
