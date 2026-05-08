@@ -581,7 +581,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
             bookingOrderMerchant.setTotalPrice(bookingOrder.getTotalPrice());
             bookingOrderMerchant.setTotalPriceUser(bookingOrder.getPaymentAmount());
             bookingOrderMerchant.setTotalPriceMerchant(bookingOrder.getTotalPrice());
-            bookingOrderMerchant.setStatus(BookingOrderMerchantStatus.WAIT_PAYMENT.getValue());
+            bookingOrderMerchant.setStatus(PaymentStatus.PENDING.getValue());
             bookingOrderMerchant.setCreatedAt(now);
             bookingOrderMerchant.setUpdatedAt(now);
             bookingOrderMerchantRepository.save(bookingOrderMerchant);
@@ -894,7 +894,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                         bookingOrderMerchant.setPartnerCode(bookingOrder.getPartnerCode());
                         bookingOrderMerchant.setTotalPrice(bookingOrder.getTotalPrice());
                         bookingOrderMerchant.setTotalPriceUser(bookingOrder.getPaymentAmount());
-                        bookingOrderMerchant.setStatus(BookingOrderMerchantStatus.WAIT_PAYMENT.getValue());
+                        bookingOrderMerchant.setStatus(PaymentStatus.PENDING.getValue());
                         bookingOrderMerchant.setCreatedAt(now);
                         bookingOrderMerchant.setUpdatedAt(now);
                         List<CreateBookingForm.Order> orderBook = objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
