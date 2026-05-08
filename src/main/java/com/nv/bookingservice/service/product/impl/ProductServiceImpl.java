@@ -301,12 +301,15 @@ public class ProductServiceImpl implements ProductService {
             List<BigDecimal> longitude = allUpPoints.stream().map(ProductPackageUpPointForm::getLongitude).filter(Objects::nonNull).toList();
             List<String> pickupMethod = allUpPoints.stream().map(ProductPackageUpPointForm::getPickupMethod).filter(Objects::nonNull).toList();
 
+
             if (ValidationUtils.isEmpty(city)) throw new NVException(ErrorCode.CITY_NOT_EMPTY);
             if (ValidationUtils.isEmpty(ward)) throw new NVException(ErrorCode.WARD_NOT_EMPTY);
-            if (ValidationUtils.isEmpty(address)) throw new NVException(ErrorCode.ADDRESS_NOT_EMPTY);
+            boolean validAddress = address.stream().anyMatch(a -> a == null || a.isBlank());
+            if (validAddress) throw new NVException(ErrorCode.ADDRESS_NOT_EMPTY);
             if (ValidationUtils.isEmpty(latitude)) throw new NVException(ErrorCode.LATITUDE_NOT_EMPTY);
             if (ValidationUtils.isEmpty(longitude)) throw new NVException(ErrorCode.LONGTITUDE_NOT_EMPTY);
-            if (ValidationUtils.isEmpty(pickupMethod)) throw new NVException(ErrorCode.PICKUPMETHOD_NOT_EMPTY);
+            boolean validpickupMethod = pickupMethod.stream().anyMatch(p -> p == null || p.isBlank());
+            if(validpickupMethod)throw new NVException(ErrorCode.PICKUPMETHOD_NOT_EMPTY);
             if (ValidationUtils.isEmpty(checkInTime)) throw new NVException(ErrorCode.CHECKINTIME_NOT_EMPTY);
         }
 

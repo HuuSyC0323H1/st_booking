@@ -18,11 +18,9 @@ public class ValidationUtils {
         return s == null || s.trim().isEmpty();
     }
 
-    public static boolean isEmpty( List<?> l) {
+    public static boolean isEmpty(Integer status, List<?> l) {
         return l == null || l.isEmpty();
     }
-
-
 
     public static void validateText(Integer status, String value, ErrorCode error, ErrorCode errorFormat, ErrorCode errorSize, Integer size, Boolean isName) {
         if (status != null && status > 0 && StringUtils.isEmpty(value)) {
@@ -36,8 +34,6 @@ public class ValidationUtils {
             throw new NVException(errorSize);
         }
     }
-
-
 
     public static void validateFormatText(String value, ErrorCode errorCode) {
         if (StringUtils.isNotBlank(value)) {
