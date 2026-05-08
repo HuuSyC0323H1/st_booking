@@ -4,6 +4,8 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nv.bookingservice.api.forms.NotificationForm;
 import com.nv.bookingservice.api.forms.dto.ValidateDto;
+import com.nv.bookingservice.api.forms.order.BookingOrderExportForm;
+import com.nv.bookingservice.api.forms.order.BookingOrderFilterForm;
 import com.nv.bookingservice.api.forms.product.*;
 import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import com.nv.bookingservice.api.view.product.*;
@@ -64,6 +66,7 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.CollectionUtils;
 
+import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.math.RoundingMode;
@@ -184,6 +187,13 @@ public class ProductServiceImpl implements ProductService {
     @Override
     @Transactional
     public Product createProduct(ProductForm request, HttpServletRequest httpServletRequest) {
+        log.info("call api thành công");
+
+        if (this.isComplete(request)){
+            log.info("đã vào");
+            throw new NVException(ErrorCode.EMPTY_CITY_OR_WARD);
+        }
+
         LocalDateTime now = LocalDateTime.now();
         List<String> urlFile = new ArrayList<>();
 
@@ -259,16 +269,28 @@ public class ProductServiceImpl implements ProductService {
         urlFile.forEach(url -> sendFileTransferProducer.sendToQueue(url, url, applicationConfig.getBucketTmp(), applicationConfig.getBucketService()));
         //Gửi thông báo đến admin, nếu là admin thì duyệt luôn
         productWithAdminAndCreateElk(product, request, httpServletRequest);
-        List<Long> packageIds = productPackageList.stream().map(ProductPackage::getId).toList();
-        List<ProductPackageUpPoint> productPackageUpPoint = productPackageUpPointRepository.findByProductPackageIdIn(packageIds);
-        List<Integer> cityId = productPackageUpPoint.stream().map(ProductPackageUpPoint::getCity).filter(Objects::nonNull).toList();
-        List<Integer> wardId = productPackageUpPoint.stream().map(ProductPackageUpPoint::getWard).filter(Objects::nonNull).toList();
-        if (cityId.isEmpty() || wardId.isEmpty()) {
-            throw new NVException(ErrorCode.EMPTY_CITY_OR_WARD);
-        }
-
-
         return product;
+    }
+
+    public boolean isComplete(ProductForm request) {
+        List<ProductPackageUpPointForm> allUpPoints = request.getPackages().stream()
+                .flatMap(pkg -> pkg.getUpPoints().stream())
+                .toList();
+        for (ProductPackageUpPointForm upPoint : allUpPoints) {
+            for (Field field : ProductPackageUpPointForm.class.getDeclaredFields()) {
+                field.setAccessible(true);
+                try {
+                    Object value = field.get(upPoint);
+                    if (value == null) {
+                        return false;
+                    }
+                } catch (IllegalAccessException e) {
+                    log.error("Error accessing field {}: {}", field.getName(), e.getMessage());
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     private ValidateDto validateCreateProduct(ProductForm request, LocalDateTime now) {
