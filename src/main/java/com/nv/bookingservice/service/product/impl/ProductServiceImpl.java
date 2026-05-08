@@ -194,7 +194,7 @@ public class ProductServiceImpl implements ProductService {
 
         log.info("allUpPoints {}",allUpPoints);
 
-        if (!this.isComplete(request)){
+        if (!this.isComplete(allUpPoints)){
             log.info("đã vào");
             throw new NVException(ErrorCode.UP_POINT_NOT_FOUND);
         }
@@ -277,10 +277,7 @@ public class ProductServiceImpl implements ProductService {
         return product;
     }
 
-    public boolean isComplete(ProductForm request) {
-        List<ProductPackageUpPointForm> allUpPoints = request.getPackages().stream()
-                .flatMap(pkg -> pkg.getUpPoints().stream())
-                .toList();
+    public boolean isComplete( List<ProductPackageUpPointForm> allUpPoints) {
         for (ProductPackageUpPointForm upPoint : allUpPoints) {
             for (Field field : ProductPackageUpPointForm.class.getDeclaredFields()) {
                 field.setAccessible(true);
