@@ -4,8 +4,6 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nv.bookingservice.api.forms.NotificationForm;
 import com.nv.bookingservice.api.forms.dto.ValidateDto;
-import com.nv.bookingservice.api.forms.order.BookingOrderExportForm;
-import com.nv.bookingservice.api.forms.order.BookingOrderFilterForm;
 import com.nv.bookingservice.api.forms.product.*;
 import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import com.nv.bookingservice.api.view.product.*;
@@ -58,7 +56,6 @@ import org.bson.types.ObjectId;
 import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.*;
 import org.springframework.data.jpa.domain.Specification;
-import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -187,17 +184,6 @@ public class ProductServiceImpl implements ProductService {
     @Override
     @Transactional
     public Product createProduct(ProductForm request, HttpServletRequest httpServletRequest) {
-        log.info("call api thành công");
-        List<ProductPackageUpPointForm> allUpPoints = request.getPackages().stream()
-                .flatMap(pkg -> pkg.getUpPoints().stream())
-                .toList();
-
-        log.info("allUpPoints {}",allUpPoints);
-
-        if (!this.isComplete(allUpPoints)){
-            log.info("đã vào");
-            throw new NVException(ErrorCode.UP_POINT_NOT_FOUND);
-        }
 
         LocalDateTime now = LocalDateTime.now();
         List<String> urlFile = new ArrayList<>();
@@ -306,6 +292,13 @@ public class ProductServiceImpl implements ProductService {
         } else {
             throw new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND);
         }
+        List<ProductPackageUpPointForm> allUpPoints = request.getPackages().stream()
+                .flatMap(pkg -> pkg.getUpPoints().stream())
+                .toList();
+
+        if (!this.isComplete(allUpPoints)){
+            throw new NVException(ErrorCode.UP_POINT_NOT_FOUND);
+        }
 
         if (request.getStatus() != null && request.getStatus() != 0 && !isTicketOrSpa) {
             ValidationUtils.validateTime(request.getTimeDay(), request.getTimeNight(), request.getStatus());
@@ -313,6 +306,7 @@ public class ProductServiceImpl implements ProductService {
             ValidationUtils.validate(request.getStatus(), request.getThumbnail(), ErrorCode.NOT_EMPTY, 1, ErrorCode.ONLY_ONE_FILE_IMAGE);
             ValidationUtils.validate(request.getStatus(), request.getProductImagesDescription(), ErrorCode.PRODUCT_IMAGE_NOT_EMPTY, 20, ErrorCode.MAX_FILE_IMAGE_20);
         }
+
 
 
         ValidationUtils.validateText(request.getStatus(), request.getName(), ErrorCode.PRODUCT_NAME_REQUIRED, ErrorCode.PRODUCT_NAME_INVALID_FORMAT, ErrorCode.PRODUCT_NAME_REQUIRED_SIZE_255, 255, true);
