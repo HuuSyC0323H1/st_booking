@@ -186,8 +186,8 @@ public class Utils {
 
     public static String generateTTNBCode() {
         String datePart = LocalDate.now().format(DateTimeFormatter.ofPattern("ddMMyy"));
-        int random = ThreadLocalRandom.current().nextInt(0, 100000);
-        return String.format("TTNB_%s_%05d", datePart, random);
+        int random = ThreadLocalRandom.current().nextInt(0, 1000000);
+        return String.format("TTNB_%s_%06d", datePart, random);
     }
 
     public static String generateTTKHCode(String orderCode) {

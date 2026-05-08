@@ -3,6 +3,8 @@ package com.nv.bookingservice.service.impl;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nv.bookingservice.api.forms.CreatePaymentForm;
+import com.nv.bookingservice.api.forms.dto.ObjectPriceDto;
+import com.nv.bookingservice.api.forms.ticket.BookingTicketMailInfo;
 import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import com.nv.bookingservice.api.forms.ticket.CreatePaymentImpl;
 import com.nv.bookingservice.api.view.OrderView;
@@ -25,6 +27,8 @@ import com.nv.bookingservice.repositories.MailTemplateRepository;
 import com.nv.bookingservice.repositories.PaymentLogRepository;
 import com.nv.bookingservice.repositories.nosql.BookingOrderRepository;
 import com.nv.bookingservice.repositories.nosql.BookingRepositoryCustom;
+import com.nv.bookingservice.repositories.product.ObjectPriceRepository;
+import com.nv.bookingservice.repositories.product.ProductPackageProgramRepository;
 import com.nv.bookingservice.service.*;
 import com.nv.bookingservice.service.order.SysBookingOrderService;
 import jakarta.transaction.Transactional;
@@ -39,6 +43,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
@@ -67,6 +72,8 @@ public class OrderServiceImpl implements OrderService {
     private final ApplicationConfig applicationConfig;
 
     private final MailTemplateRepository mailTemplateRepository;
+    private final ProductPackageProgramRepository productPackageProgramRepository;
+    private final ObjectPriceRepository objectPriceRepository;
 
     @Override
     public Page<OrderView> search(String orderName, List<String> orderStatus, String orderType, String langCode, Integer page, Integer size) {
@@ -339,22 +346,62 @@ public class OrderServiceImpl implements OrderService {
 
             mailService.sendMailOrderTicketCanceled(customer.getName(), customer.getEmail(), bookingOrder.getOrderCode(), reason, timeRefund);
         } else {
+            List<CreateBookingForm.Order> orders = objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
             if (!bookingOrder.getPaymentStatus().equals(PaymentStatus.SUCCESS.getValue())) {
                 bookingOrder.setPaymentStatus(PaymentStatus.NO_REFUND.getValue());
             } else {
-                bookingOrder.setPaymentStatus(PaymentStatus.AWAIT_REFUNDED.getValue());
+                if (!List.of(Constant.ProductType.SPA, Constant.ProductType.TICKET).contains(orders.getFirst().getProductType().getCode())) {
+                    bookingOrder.setPaymentStatus(PaymentStatus.AWAIT_REFUNDED.getValue());
+                } else {
+                    throw new NVException(ErrorCode.CANCEL_FAIL_WITH_TICKET_SPA);
+                }
+                sysBookingOrderService.saveBookingOrderCustomer(bookingOrder, LocalDateTime.now());
+
+                // trả lại số lượng mà user đã đặt
+                orders.forEach(order -> {
+                    Long productId = order.getProductId();
+                    Long productPackageId = order.getPackageId();
+                    String hour = order.getHour();
+                    String checkInDate = order.getCheckInDate();
+                    List<CreateBookingForm.Ticket> tickets = order.getTickets();
+                    Map<Long, Integer> mapQuantityTicket = tickets.stream()
+                            .collect(Collectors.groupingBy(
+                                    CreateBookingForm.Ticket::getIdClassify,
+                                    Collectors.summingInt(CreateBookingForm.Ticket::getQuantity)
+                            ));
+                    List<ObjectPriceDto> objectPriceDtos = productPackageProgramRepository.findByProductIdAndProductPackageIdContainingAndStatus(productId, productPackageId, LocalDate.parse(checkInDate), List.of(2), hour);
+                    Map<Long, ObjectPriceDto> priceDtoMap = objectPriceDtos.stream().collect(Collectors.toMap(ObjectPriceDto::getObjectId, o -> o));
+                    if (objectPriceDtos.isEmpty()) {
+                        for (Map.Entry<Long, Integer> entry : mapQuantityTicket.entrySet()) {
+                            Integer quantity = entry.getValue();
+                            Long idObject = entry.getKey();
+                            ObjectPriceDto objectPriceDto = priceDtoMap.get(idObject);
+                            if (objectPriceDto == null) {
+                                log.error("Lỗi lấy object: {}", idObject);
+                                throw new NVException(ErrorCode.SYSTEM_ERROR);
+                            }
+                            int updateSuccess = objectPriceRepository.updateQuantityById(objectPriceDto.getId(), quantity);
+                            if (updateSuccess == 0) {
+                                log.error("Lỗi lấy objectPrice: {}", objectPriceDto.getId());
+                                throw new NVException(ErrorCode.SYSTEM_ERROR);
+                            }
+                        }
+                    } else {
+                        log.error("Lỗi cập nhật lại số lượng vé của: {} - tại: {} - vào: {} + {} - với: {} | {}", productId, productPackageId, checkInDate, hour, bookingOrder.getOrderCode(), tickets);
+                        throw new NVException(ErrorCode.SYSTEM_ERROR);
+                    }
+                });
             }
-            sysBookingOrderService.saveBookingOrderCustomer(bookingOrder, LocalDateTime.now());
             MailTemplate mailTemplate = mailTemplateRepository.findByCode("USER_CANCEL");
             log.info("bookingOrder {}",bookingOrder);
-            mailService.sendMailPaymentOrder(mailTemplate, ticketBookingService.buildEmailProduct(bookingOrder, objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {
-            }), false));
-
-
+            BookingTicketMailInfo mailInfo = ticketBookingService.buildEmailProduct(bookingOrder, orders, false);
+            mailInfo.setPaymentStatus(PaymentStatus.CANCELED.getValue());
+            mailService.sendMailPaymentOrder(mailTemplate, mailInfo);
         }
         bookingOrderRepository.save(bookingOrder);
         return "CANCELLED";
     }
+
 
 
 

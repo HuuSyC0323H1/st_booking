@@ -3,17 +3,17 @@ package com.nv.bookingservice.infrastructure.schedule;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
-import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
-import com.nv.bookingservice.infrastructure.constants.BookingServiceStatus;
-import com.nv.bookingservice.infrastructure.constants.Constant;
-import com.nv.bookingservice.infrastructure.constants.PaymentStatus;
+import com.nv.bookingservice.infrastructure.constants.*;
 import com.nv.bookingservice.model.MailTemplate;
 import com.nv.bookingservice.model.document.BookingOrder;
+import com.nv.bookingservice.model.document.BookingOrderMerchant;
 import com.nv.bookingservice.repositories.MailTemplateRepository;
 import com.nv.bookingservice.service.MailService;
 import com.nv.bookingservice.service.TicketBookingService;
+import com.nv.bookingservice.utils.Utils;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.mongodb.core.BulkOperations;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
@@ -22,7 +22,9 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -67,12 +69,27 @@ public class BookingOrderScan {
                             return customer.getEmail();
                         }));
 
+        List<BookingOrderMerchant> bookingOrderMerchants = new ArrayList<>();
         for (Map.Entry<String, List<BookingOrder>> entry : bookingOrderMap.entrySet()) {
             List<BookingOrder> bookingOrderList = entry.getValue();
             MailTemplate mailTemplate = mailTemplateRepository.findByCode("EXPORT_INFO");
-            bookingOrderList.forEach(order -> mailService.sendMailPaymentOrder(mailTemplate, ticketBookingService.buildEmailProduct(order,
-                    objectMapper.convertValue(order.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {}),
-                    false)));
+            bookingOrderList.forEach(order -> {
+                LocalDateTime now = LocalDateTime.now();
+                mailService.sendMailPaymentOrder(mailTemplate, ticketBookingService.buildEmailProduct(order,
+                        objectMapper.convertValue(order.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {}),false));
+
+                BookingOrderMerchant bookingOrderMerchant = new BookingOrderMerchant();
+                bookingOrderMerchant.setOrderCode(List.of(order.getOrderCode()));
+                bookingOrderMerchant.setCode(Utils.generateTTNBCode());
+                bookingOrderMerchant.setPartnerCode(order.getPartnerCode());
+                bookingOrderMerchant.setTotalPrice(order.getTotalPrice());
+                bookingOrderMerchant.setTotalPriceUser(order.getPaymentAmount());
+                bookingOrderMerchant.setTotalPriceMerchant(order.getTotalPrice());
+                bookingOrderMerchant.setStatus(BookingOrderMerchantStatus.WAIT_PAYMENT.getValue());
+                bookingOrderMerchant.setCreatedAt(now);
+                bookingOrderMerchant.setUpdatedAt(now);
+                bookingOrderMerchants.add(bookingOrderMerchant);
+            });
 
             List<String> ids = bookingOrderList.stream()
                     .map(BookingOrder::getId)
@@ -82,8 +99,8 @@ public class BookingOrderScan {
             Update update = new Update().set(Constant.KeyAvailable.ORDER_SERVICE, BookingServiceStatus.IN_PROGRESS.getCode());
 
             mongoTemplate.updateMulti(updateQuery, update, BookingOrder.class);
+            mongoTemplate.save(bookingOrderMerchants);
         }
-
     }
 
     // update đơn hàng TOUR đến ngày khởi hành
@@ -133,7 +150,16 @@ public class BookingOrderScan {
         }).toList();
 
         orderComplete.forEach(oc -> oc.setServiceStatus(2));
-        mongoTemplate.save(orderComplete);
+
+        if (!orderComplete.isEmpty()) {
+            BulkOperations bulkOps = mongoTemplate.bulkOps(BulkOperations.BulkMode.UNORDERED, BookingOrder.class);
+            for (BookingOrder oc : orderComplete) {
+                Query q = new Query(Criteria.where("_id").is(oc.getId()));
+                Update u = new Update().set("service_status", 2);
+                bulkOps.updateOne(q, u);
+            }
+            bulkOps.execute();
+        }
     }
 }
 

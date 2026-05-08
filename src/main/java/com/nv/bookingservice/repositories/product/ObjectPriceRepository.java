@@ -36,6 +36,10 @@ public interface ObjectPriceRepository extends JpaRepository<ObjectPrice, Long> 
             @Param("updatedBy") String updatedBy
     );
 
+    @Modifying
+    @Transactional
+    @Query("UPDATE ObjectPrice op SET op.quantity = op.quantity + :quantity WHERE op.id = :id")
+    int updateQuantityById(Long id, Integer quantity);
 
     List<ObjectPrice> findObjectPricesByProductPackageProgramStageIdIn(List<Long> productPackageProgramStageIds);
 
