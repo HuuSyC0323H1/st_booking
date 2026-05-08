@@ -3240,13 +3240,13 @@ public class ProductServiceImpl implements ProductService {
             String orderCode = entry.getKey();
             List<CreateBookingForm.Order> orderList = entry.getValue();
             List<Long> productIds = orderList.stream().map(CreateBookingForm.Order::getProductId).distinct().toList();
-            List<ProductElk> productList = productServiceElkRepositoryCustom.getListProductByIds(productIds, pageable);
-            Map<Long, ProductElk> productMap = productList.stream()
-                    .collect(Collectors.toMap(ProductElk::getId, p -> p, (p1, p2) -> p1));
+            Page<Product> productList = productRepository.findByProductId(productIds, pageable);
+            Map<Long, Product> productMap = productList.stream()
+                    .collect(Collectors.toMap(Product::getId, p -> p, (p1, p2) -> p1));
 
             finalView.addAll(orderList.stream().map(order -> {
                 UnratedProductView view = new UnratedProductView();
-                ProductElk product = productMap.get(order.getProductId());
+                Product product = productMap.get(order.getProductId());
                 if (product != null) {
                     view.setId(product.getId());
                     view.setName(product.getName());

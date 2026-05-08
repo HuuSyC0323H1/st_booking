@@ -91,7 +91,6 @@ public class SysProductController {
         return new ResponseObject(productService.listProductItemSelect(header, name,type, pageable));
     }
     @GetMapping("/list/productType")
-    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$Product).PAGE)")
     public ResponseObject getProductTypeList(
             @RequestParam(required = false) String type,
             @PageableDefault() Pageable pageable
