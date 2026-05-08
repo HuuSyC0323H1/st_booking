@@ -188,10 +188,15 @@ public class ProductServiceImpl implements ProductService {
     @Transactional
     public Product createProduct(ProductForm request, HttpServletRequest httpServletRequest) {
         log.info("call api thành công");
+        List<ProductPackageUpPointForm> allUpPoints = request.getPackages().stream()
+                .flatMap(pkg -> pkg.getUpPoints().stream())
+                .toList();
 
-        if (this.isComplete(request)){
+        log.info("allUpPoints {}",allUpPoints);
+
+        if (!this.isComplete(request)){
             log.info("đã vào");
-            throw new NVException(ErrorCode.EMPTY_CITY_OR_WARD);
+            throw new NVException(ErrorCode.UP_POINT_NOT_FOUND);
         }
 
         LocalDateTime now = LocalDateTime.now();
