@@ -85,7 +85,7 @@ public class BookingOrderScan {
                 bookingOrderMerchant.setTotalPrice(order.getTotalPrice());
                 bookingOrderMerchant.setTotalPriceUser(order.getPaymentAmount());
                 bookingOrderMerchant.setTotalPriceMerchant(order.getTotalPrice());
-                bookingOrderMerchant.setStatus(BookingOrderMerchantStatus.WAIT_PAYMENT.getValue());
+                bookingOrderMerchant.setStatus(PaymentStatus.PENDING.getValue());
                 bookingOrderMerchant.setCreatedAt(now);
                 bookingOrderMerchant.setUpdatedAt(now);
                 bookingOrderMerchants.add(bookingOrderMerchant);
