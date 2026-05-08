@@ -563,7 +563,11 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                     fileBookingOrderView.setUrl(applicationConfig.getBucketService() + "/" + files.getUrl());
                     fileBookingOrderView.setName(files.getName());
                     fileBookingOrderView.setUuidAccount(files.getUuidAccount());
-                    fileBookingOrderView.setCreatedAt(files.getCreatedAt());
+                    LocalDateTime vnLocal = files.getCreatedAt()
+                            .atOffset(ZoneOffset.UTC)
+                            .atZoneSameInstant(ZoneId.of("Asia/Ho_Chi_Minh"))
+                            .toLocalDateTime();
+                    fileBookingOrderView.setCreatedAt(vnLocal);
                     fileBookingOrderView.setNameUpload(nameMap.getOrDefault(files.getUuidAccount(), ""));
                     return fileBookingOrderView;
                 })
