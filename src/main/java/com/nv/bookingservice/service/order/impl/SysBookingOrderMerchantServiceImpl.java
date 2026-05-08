@@ -5,17 +5,19 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nv.bookingservice.api.forms.order.BookingOrderMerchantConfirmForm;
 import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import com.nv.bookingservice.api.view.ResponseObject;
-import com.nv.bookingservice.api.view.order.*;
+import com.nv.bookingservice.api.view.order.BookingOrderItemView;
+import com.nv.bookingservice.api.view.order.BookingOrderMerchantPageView;
+import com.nv.bookingservice.api.view.order.BookingOrderMerchantView;
+import com.nv.bookingservice.api.view.order.InfoMerchantBankView;
 import com.nv.bookingservice.api.view.user.MerchantRes;
 import com.nv.bookingservice.api.view.user.UserInfo;
 import com.nv.bookingservice.api.view.user.UsersInfoView;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
-import com.nv.bookingservice.infrastructure.constants.BookingOrderMerchantStatus;
 import com.nv.bookingservice.infrastructure.constants.Constant;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import com.nv.bookingservice.infrastructure.constants.Message;
+import com.nv.bookingservice.infrastructure.constants.PaymentStatus;
 import com.nv.bookingservice.infrastructure.exception.ResourceNotFound;
-import com.nv.bookingservice.infrastructure.object.JwtUser;
 import com.nv.bookingservice.infrastructure.proxy.UserProxy;
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.SendFileTransferProducer;
 import com.nv.bookingservice.model.document.BookingOrder;
@@ -33,8 +35,6 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -211,7 +211,7 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
     public ResponseObject confirmBookingOrderMerchant(BookingOrderMerchantConfirmForm request) throws ResourceNotFound {
         BookingOrderMerchant bookingOrderMerchant = this.findById(request.getId());
         bookingOrderMerchant.setTransactionCode(request.getTransactionCode());
-        bookingOrderMerchant.setStatus(BookingOrderMerchantStatus.PAYMENT.getValue());
+        bookingOrderMerchant.setStatus(PaymentStatus.SUCCESS.getValue());
         bookingOrderMerchant.setUpdatedAt(LocalDateTime.now());
         if (StringUtils.hasText(request.getTransactionInfo())) {
             String pathFile = this.transferFile(request.getTransactionInfo());

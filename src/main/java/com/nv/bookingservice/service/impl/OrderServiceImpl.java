@@ -37,6 +37,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.modelmapper.ModelMapper;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -299,7 +301,6 @@ public class OrderServiceImpl implements OrderService {
             throw new NVException(ErrorCode.CANCEL_REASON_REQUIRED);
         }
 
-
         if (bookingOrder.getCancelAvailableAt() != null && LocalDateTime.now().isBefore(bookingOrder.getCancelAvailableAt())) {
             throw new NVException(ErrorCode.ORDER_IN_PAYMENT_SESSION);
         }
@@ -371,7 +372,7 @@ public class OrderServiceImpl implements OrderService {
                             ));
                     List<ObjectPriceDto> objectPriceDtos = productPackageProgramRepository.findByProductIdAndProductPackageIdContainingAndStatus(productId, productPackageId, LocalDate.parse(checkInDate), List.of(2), hour);
                     Map<Long, ObjectPriceDto> priceDtoMap = objectPriceDtos.stream().collect(Collectors.toMap(ObjectPriceDto::getObjectId, o -> o));
-                    if (objectPriceDtos.isEmpty()) {
+                    if (!objectPriceDtos.isEmpty()) {
                         for (Map.Entry<Long, Integer> entry : mapQuantityTicket.entrySet()) {
                             Integer quantity = entry.getValue();
                             Long idObject = entry.getKey();
@@ -402,8 +403,11 @@ public class OrderServiceImpl implements OrderService {
         return "CANCELLED";
     }
 
-
-
+    @EventListener(ApplicationReadyEvent.class)
+    public void init() {
+        List<ObjectPriceDto> objectPriceDtos = productPackageProgramRepository.findByProductIdAndProductPackageIdContainingAndStatus(635L, 804L, LocalDate.parse("2026-05-12"), List.of(2), "00:30");
+        log.info("objectPriceDtos {}",objectPriceDtos);
+    }
 
     @Override
     public void updatePaymentStatus(String orderCode, String orderId, String transactionCode, String payDate, Integer status, Long amount, String paymentGateway) {
