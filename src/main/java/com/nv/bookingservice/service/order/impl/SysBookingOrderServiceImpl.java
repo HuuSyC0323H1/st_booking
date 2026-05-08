@@ -481,7 +481,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                         false);
                 bookingTicketMailInfo.setPaymentStatus(Integer.valueOf(BookingOrderStatus.EXPORT_TICKET.getValue()));
                 mailService.sendMailPaymentOrder(mailTemplate, bookingTicketMailInfo);
-            } else if (ObjectUtils.isNotEmpty(productType)) {
+            } else if (ObjectUtils.isEmpty(productType)) {
                 bookingOrder.setServiceStatus(BookingServiceStatus.PENDING.getCode());
             }
         } else {

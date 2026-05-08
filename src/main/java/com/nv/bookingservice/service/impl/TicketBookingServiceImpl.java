@@ -1428,7 +1428,10 @@ public class TicketBookingServiceImpl implements TicketBookingService {
             List<CreateBookingForm.Order> orders = objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
             ProductTypeView typeView = orders.getFirst().getProductType();
             Long productId = orders.getFirst().getProductId();
-
+            Boolean checkProductIsActiveAndProgramRunning = productRepository.existsProductActiveWithProgramRunningById(productId);
+            if (!checkProductIsActiveAndProgramRunning) {
+                throw new NVException(ErrorCode.PRODUCT_NOT_ACTIVE_SALE);
+            }
             return StringUtilCustom.createLinkDetailProduct(applicationConfig, typeView.getCode(), productId);
         } catch (Exception e) {
             log.error(e.getMessage());

@@ -10,10 +10,7 @@ import com.nv.bookingservice.api.forms.ticket.CreatePaymentImpl;
 import com.nv.bookingservice.api.view.OrderView;
 import com.nv.bookingservice.api.view.PaymentInfoView;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
-import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
-import com.nv.bookingservice.infrastructure.constants.Constant;
-import com.nv.bookingservice.infrastructure.constants.ErrorCode;
-import com.nv.bookingservice.infrastructure.constants.PaymentStatus;
+import com.nv.bookingservice.infrastructure.constants.*;
 import com.nv.bookingservice.infrastructure.exception.NVException;
 import com.nv.bookingservice.infrastructure.ezcloud.payload.request.CancelBookingRequest;
 import com.nv.bookingservice.infrastructure.object.JwtUser;
@@ -148,6 +145,7 @@ public class OrderServiceImpl implements OrderService {
             });
             Map<String, Integer> ticketSummary = new LinkedHashMap<>();
             orders1.forEach(o -> {
+                orderView.setServiceStatus(ObjectUtils.isNotEmpty(bo.getServiceStatus()) ? BookingServiceStatus.fromValue(bo.getServiceStatus()).getDisplayName(o.getProductType().getCode()) : null);
                 List<CreateBookingForm.Ticket> tickets = o.getTickets();
                 if (!CollectionUtils.isEmpty(tickets)) {
                     tickets.forEach(t -> ticketSummary.put(t.getClassify(), ticketSummary.getOrDefault(t.getClassify(), 0) + (t.getQuantity() != null ? t.getQuantity() : 1)));
