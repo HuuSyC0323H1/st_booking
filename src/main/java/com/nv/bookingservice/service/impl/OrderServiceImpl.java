@@ -10,10 +10,7 @@ import com.nv.bookingservice.api.forms.ticket.CreatePaymentImpl;
 import com.nv.bookingservice.api.view.OrderView;
 import com.nv.bookingservice.api.view.PaymentInfoView;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
-import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
-import com.nv.bookingservice.infrastructure.constants.Constant;
-import com.nv.bookingservice.infrastructure.constants.ErrorCode;
-import com.nv.bookingservice.infrastructure.constants.PaymentStatus;
+import com.nv.bookingservice.infrastructure.constants.*;
 import com.nv.bookingservice.infrastructure.exception.NVException;
 import com.nv.bookingservice.infrastructure.ezcloud.payload.request.CancelBookingRequest;
 import com.nv.bookingservice.infrastructure.object.JwtUser;
@@ -31,6 +28,7 @@ import com.nv.bookingservice.repositories.product.ObjectPriceRepository;
 import com.nv.bookingservice.repositories.product.ProductPackageProgramRepository;
 import com.nv.bookingservice.service.*;
 import com.nv.bookingservice.service.order.SysBookingOrderService;
+import com.nv.bookingservice.utils.StringUtilCustom;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -89,8 +87,7 @@ public class OrderServiceImpl implements OrderService {
                 Map<String, Object> orderInfo = o.getMoreInfo();
                 Map<String, Object> moreInfo = new HashMap<>();
                 if (orderInfo != null) {
-                    List<CreateBookingForm.Order> orders = objectMapper.convertValue(orderInfo.get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {
-                    });
+                    List<CreateBookingForm.Order> orders = objectMapper.convertValue(orderInfo.get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
                     CreateBookingForm.Order order = orders.getFirst();
                     orderView.setOrderName(order.getProductName());
                     moreInfo.put("productType", order.getProductType());
@@ -101,6 +98,7 @@ public class OrderServiceImpl implements OrderService {
                     moreInfo.put("surcharges", order.getSurcharges());
                     moreInfo.put("cancelUnit", order.getCancelUnit());
                     moreInfo.put("cancelDuration", order.getCancelDuration());
+                    moreInfo.put("detailServiceUrl", StringUtilCustom.createLinkDetailProduct(applicationConfig, order.getProductType().getCode(), order.getProductId()));
                     orderView.setMoreInfo(moreInfo);
                 }
                 orderViews.add(orderView);
@@ -147,6 +145,7 @@ public class OrderServiceImpl implements OrderService {
             });
             Map<String, Integer> ticketSummary = new LinkedHashMap<>();
             orders1.forEach(o -> {
+                orderView.setServiceStatus(ObjectUtils.isNotEmpty(bo.getServiceStatus()) ? BookingServiceStatus.fromValue(bo.getServiceStatus()).getDisplayName(o.getProductType().getCode()) : null);
                 List<CreateBookingForm.Ticket> tickets = o.getTickets();
                 if (!CollectionUtils.isEmpty(tickets)) {
                     tickets.forEach(t -> ticketSummary.put(t.getClassify(), ticketSummary.getOrDefault(t.getClassify(), 0) + (t.getQuantity() != null ? t.getQuantity() : 1)));
@@ -401,12 +400,6 @@ public class OrderServiceImpl implements OrderService {
         }
         bookingOrderRepository.save(bookingOrder);
         return "CANCELLED";
-    }
-
-    @EventListener(ApplicationReadyEvent.class)
-    public void init() {
-        List<ObjectPriceDto> objectPriceDtos = productPackageProgramRepository.findByProductIdAndProductPackageIdContainingAndStatus(635L, 804L, LocalDate.parse("2026-05-12"), List.of(2), "00:30");
-        log.info("objectPriceDtos {}",objectPriceDtos);
     }
 
     @Override

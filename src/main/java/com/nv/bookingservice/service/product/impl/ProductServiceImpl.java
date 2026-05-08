@@ -2710,18 +2710,31 @@ public class ProductServiceImpl implements ProductService {
         String requestTokenHeader = request.getHeader(applicationConfig.getTokenKey());
         JwtUser jwtUser = jwtTokenUtil.getJwUserFromToken(requestTokenHeader);
         List<BookingOrder> orders = bookingOrderRepositoryCustom.getListPaidOrders(jwtUser.getId(), pageable);
-        Map<String, List<CreateBookingForm.Order>> orderGroup = orders.stream().map(p -> Map.entry(p.getOrderCode(), objectMapper.convertValue(p.getMoreInfo().get(Constant.KeyAvailable.ORDERS), CreateBookingForm.Order.class))).collect(Collectors.groupingBy(Map.Entry::getKey, Collectors.mapping(Map.Entry::getValue, Collectors.toList())));
+        Map<String, List<CreateBookingForm.Order>> orderGroup =
+                orders.stream()
+                        .map(p -> Map.entry(
+                                p.getOrderCode(),
+                                objectMapper.convertValue(
+                                        p.getMoreInfo().get(Constant.KeyAvailable.ORDERS),
+                                        CreateBookingForm.Order.class
+                                )
+                        ))
+                        .collect(Collectors.groupingBy(
+                                Map.Entry::getKey,
+                                Collectors.mapping(Map.Entry::getValue, Collectors.toList())
+                        ));
         List<UnratedProductView> finalView = new ArrayList<>();
         for (Map.Entry<String, List<CreateBookingForm.Order>> entry : orderGroup.entrySet()) {
             String orderCode = entry.getKey();
             List<CreateBookingForm.Order> orderList = entry.getValue();
             List<Long> productIds = orderList.stream().map(CreateBookingForm.Order::getProductId).distinct().toList();
-            List<ProductElk> productList = productServiceElkRepositoryCustom.getListProductByIds(productIds, pageable);
-            Map<Long, ProductElk> productMap = productList.stream().collect(Collectors.toMap(ProductElk::getId, p -> p, (p1, p2) -> p1));
+            Page<Product> productList = productRepository.findByProductId(productIds, pageable);
+            Map<Long, Product> productMap = productList.stream()
+                    .collect(Collectors.toMap(Product::getId, p -> p, (p1, p2) -> p1));
 
             finalView.addAll(orderList.stream().map(order -> {
                 UnratedProductView view = new UnratedProductView();
-                ProductElk product = productMap.get(order.getProductId());
+                Product product = productMap.get(order.getProductId());
                 if (product != null) {
                     view.setId(product.getId());
                     view.setName(product.getName());
@@ -2741,6 +2754,7 @@ public class ProductServiceImpl implements ProductService {
 
         return new PageImpl<>(finalView, pageable, finalView.size());
     }
+
 
     private LocalDate calculateEndDate(String checkInDateStr, Integer timeDay, Integer timeNight) {
         if (checkInDateStr == null || checkInDateStr.isEmpty()) {
