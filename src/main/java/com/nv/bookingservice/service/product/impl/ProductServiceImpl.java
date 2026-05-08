@@ -186,6 +186,7 @@ public class ProductServiceImpl implements ProductService {
     public Product createProduct(ProductForm request, HttpServletRequest httpServletRequest) {
 
         LocalDateTime now = LocalDateTime.now();
+        log.info("now {}",now);
         List<String> urlFile = new ArrayList<>();
         ValidateDto validateDto = validateCreateProduct(request, now);
 
@@ -279,24 +280,27 @@ public class ProductServiceImpl implements ProductService {
             throw new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND);
         }
 
-        List<ProductPackageUpPointForm> allUpPoints = request.getPackages().stream()
-                .flatMap(pkg -> pkg.getUpPoints().stream())
-                .toList();
-
-        List<Integer> city = allUpPoints.stream().map(ProductPackageUpPointForm::getCity).filter(Objects::nonNull).toList();
-        List<Integer> ward = allUpPoints.stream().map(ProductPackageUpPointForm::getWard).filter(Objects::nonNull).toList();
-        List<String> address = allUpPoints.stream().map(ProductPackageUpPointForm::getAddress).filter(Objects::nonNull).toList();
-        List<LocalTime> checkInTime = allUpPoints.stream().map(ProductPackageUpPointForm::getCheckInTime).filter(Objects::nonNull).toList();
-        List<BigDecimal> latitude = allUpPoints.stream().map(ProductPackageUpPointForm::getLatitude).filter(Objects::nonNull).toList();
-        List<BigDecimal> longitude = allUpPoints.stream().map(ProductPackageUpPointForm::getLongitude).filter(Objects::nonNull).toList();
-        List<String> pickupMethod = allUpPoints.stream().map(ProductPackageUpPointForm::getPickupMethod).filter(Objects::nonNull).toList();
 
 
         if (request.getStatus() != null && request.getStatus() != 0 && !isTicketOrSpa) {
+            log.info("đi vào");
             ValidationUtils.validateTime(request.getTimeDay(), request.getTimeNight(), request.getStatus());
             ValidationUtils.validateText(request.getStatus(), request.getShortDescription(), ErrorCode.SHORT_DESCRIPTION_REQUIRED, null, ErrorCode.SHORT_DESCRIPTION_REQUIRED_SIZE_500, 500, false);
             ValidationUtils.validate(request.getStatus(), request.getThumbnail(), ErrorCode.NOT_EMPTY, 1, ErrorCode.ONLY_ONE_FILE_IMAGE);
             ValidationUtils.validate(request.getStatus(), request.getProductImagesDescription(), ErrorCode.PRODUCT_IMAGE_NOT_EMPTY, 20, ErrorCode.MAX_FILE_IMAGE_20);
+
+            List<ProductPackageUpPointForm> allUpPoints = request.getPackages().stream()
+                    .flatMap(pkg -> pkg.getUpPoints().stream())
+                    .toList();
+
+            List<Integer> city = allUpPoints.stream().map(ProductPackageUpPointForm::getCity).filter(Objects::nonNull).toList();
+            List<Integer> ward = allUpPoints.stream().map(ProductPackageUpPointForm::getWard).filter(Objects::nonNull).toList();
+            List<String> address = allUpPoints.stream().map(ProductPackageUpPointForm::getAddress).filter(Objects::nonNull).toList();
+            List<LocalTime> checkInTime = allUpPoints.stream().map(ProductPackageUpPointForm::getCheckInTime).filter(Objects::nonNull).toList();
+            List<BigDecimal> latitude = allUpPoints.stream().map(ProductPackageUpPointForm::getLatitude).filter(Objects::nonNull).toList();
+            List<BigDecimal> longitude = allUpPoints.stream().map(ProductPackageUpPointForm::getLongitude).filter(Objects::nonNull).toList();
+            List<String> pickupMethod = allUpPoints.stream().map(ProductPackageUpPointForm::getPickupMethod).filter(Objects::nonNull).toList();
+
             if (ValidationUtils.isEmpty(city)) throw new NVException(ErrorCode.CITY_NOT_EMPTY);
             if (ValidationUtils.isEmpty(ward)) throw new NVException(ErrorCode.WARD_NOT_EMPTY);
             if (ValidationUtils.isEmpty(address)) throw new NVException(ErrorCode.ADDRESS_NOT_EMPTY);
