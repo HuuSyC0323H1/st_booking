@@ -100,7 +100,7 @@ public class BookingRepositoryCustom {
         Aggregation aggregation = Aggregation.newAggregation(
                 Aggregation.match(matchOrderCriteria),
                 Aggregation.unwind("more_info.orders"),
-                Aggregation.match(Criteria.where("more_info.orders.isRate").ne(false)),
+                Aggregation.match(new Criteria().orOperator(Criteria.where("more_info.orders.isRate").ne(false), Criteria.where("more_info.orders.isRate").isNull())),
                 Aggregation.sort(Sort.Direction.DESC, "createdAt"),
 
                 Aggregation.facet()

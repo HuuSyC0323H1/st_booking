@@ -31,6 +31,7 @@ import com.nv.bookingservice.repositories.product.ObjectPriceRepository;
 import com.nv.bookingservice.repositories.product.ProductPackageProgramRepository;
 import com.nv.bookingservice.service.*;
 import com.nv.bookingservice.service.order.SysBookingOrderService;
+import com.nv.bookingservice.utils.StringUtilCustom;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -89,8 +90,7 @@ public class OrderServiceImpl implements OrderService {
                 Map<String, Object> orderInfo = o.getMoreInfo();
                 Map<String, Object> moreInfo = new HashMap<>();
                 if (orderInfo != null) {
-                    List<CreateBookingForm.Order> orders = objectMapper.convertValue(orderInfo.get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {
-                    });
+                    List<CreateBookingForm.Order> orders = objectMapper.convertValue(orderInfo.get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
                     CreateBookingForm.Order order = orders.getFirst();
                     orderView.setOrderName(order.getProductName());
                     moreInfo.put("productType", order.getProductType());
@@ -101,6 +101,7 @@ public class OrderServiceImpl implements OrderService {
                     moreInfo.put("surcharges", order.getSurcharges());
                     moreInfo.put("cancelUnit", order.getCancelUnit());
                     moreInfo.put("cancelDuration", order.getCancelDuration());
+                    moreInfo.put("detailServiceUrl", StringUtilCustom.createLinkDetailProduct(applicationConfig, order.getProductType().getCode(), order.getProductId()));
                     orderView.setMoreInfo(moreInfo);
                 }
                 orderViews.add(orderView);
@@ -396,12 +397,6 @@ public class OrderServiceImpl implements OrderService {
         }
         bookingOrderRepository.save(bookingOrder);
         return "CANCELLED";
-    }
-
-    @EventListener(ApplicationReadyEvent.class)
-    public void init() {
-        List<ObjectPriceDto> objectPriceDtos = productPackageProgramRepository.findByProductIdAndProductPackageIdContainingAndStatus(635L, 804L, LocalDate.parse("2026-05-12"), List.of(2), "00:30");
-        log.info("objectPriceDtos {}",objectPriceDtos);
     }
 
     @Override

@@ -1,5 +1,6 @@
 package com.nv.bookingservice.api.controllers.api.ticket;
 
+import com.nv.bookingservice.api.forms.CancelOrderForm;
 import com.nv.bookingservice.api.forms.ticket.AddTicketCartForm;
 import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import com.nv.bookingservice.api.view.ResponseObject;
@@ -103,5 +104,15 @@ public class TicketBookingController {
     @PostMapping("/add-to-cart")
     public ResponseObject addBookingToCart(@RequestBody @Valid AddTicketCartForm request, HttpServletRequest httpRequest) {
         return new ResponseObject(ticketBookingService.addToCart(request, httpRequest));
+    }
+
+    @Operation(summary = "API đặt lại dịch vụ.")
+    @ApiResponse(
+            responseCode = "200",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE)
+    )
+    @PostMapping("/{orderCode}/recreate")
+    public ResponseObject reCreate(@PathVariable String orderCode) {
+        return new ResponseObject(ticketBookingService.reCreate(orderCode));
     }
 }
