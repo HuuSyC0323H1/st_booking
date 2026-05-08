@@ -18,7 +18,7 @@ public class ValidationUtils {
         return s == null || s.trim().isEmpty();
     }
 
-    public static boolean isEmpty(Integer status, List<?> l) {
+    public static boolean isEmpty( List<?> l) {
         return l == null || l.isEmpty();
     }
 
