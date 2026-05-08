@@ -263,23 +263,7 @@ public class ProductServiceImpl implements ProductService {
         return product;
     }
 
-    public boolean isComplete( List<ProductPackageUpPointForm> allUpPoints) {
-        for (ProductPackageUpPointForm upPoint : allUpPoints) {
-            for (Field field : ProductPackageUpPointForm.class.getDeclaredFields()) {
-                field.setAccessible(true);
-                try {
-                    Object value = field.get(upPoint);
-                    if (value == null) {
-                        return false;
-                    }
-                } catch (IllegalAccessException e) {
-                    log.error("Error accessing field {}: {}", field.getName(), e.getMessage());
-                    return false;
-                }
-            }
-        }
-        return true;
-    }
+
 
     private ValidateDto validateCreateProduct(ProductForm request, LocalDateTime now) {
         ProductType productType;
@@ -292,13 +276,7 @@ public class ProductServiceImpl implements ProductService {
         } else {
             throw new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND);
         }
-        List<ProductPackageUpPointForm> allUpPoints = request.getPackages().stream()
-                .flatMap(pkg -> pkg.getUpPoints().stream())
-                .toList();
 
-        if (!this.isComplete(allUpPoints)){
-            throw new NVException(ErrorCode.UP_POINT_NOT_FOUND);
-        }
 
         if (request.getStatus() != null && request.getStatus() != 0 && !isTicketOrSpa) {
             ValidationUtils.validateTime(request.getTimeDay(), request.getTimeNight(), request.getStatus());
