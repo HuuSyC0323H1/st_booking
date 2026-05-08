@@ -382,4 +382,18 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
         )
     """)
     Page<Product> findByProductId(@Param("listIds") List<Long> listIds, Pageable pageable);
+
+    @Query("""
+    SELECT CASE WHEN COUNT(p) > 0 THEN true ELSE false END
+    FROM Product p
+    WHERE p.id = :id
+       AND p.status = 2
+       AND p.isShow = true
+       AND EXISTS (
+           SELECT 1 FROM ProductPackageProgram ppp
+           WHERE ppp.productId = p.id
+             AND ppp.status = 2
+    )
+    """)
+    Boolean existsProductActiveWithProgramRunningById(@Param("id") Long id);
 }

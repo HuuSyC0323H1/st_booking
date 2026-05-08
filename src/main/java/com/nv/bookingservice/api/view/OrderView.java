@@ -21,6 +21,7 @@ public class OrderView {
     private String orderCode;
     private String orderType;
     private String orderStatus;
+    private String serviceStatus;
     private String totalPrice;
     private String paymentMethod;
     private String paymentGateway;
