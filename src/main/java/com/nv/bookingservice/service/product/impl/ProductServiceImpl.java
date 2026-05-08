@@ -1550,7 +1550,7 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
-    public DetailProductViewApp getDetailProduct(Long id, String langCode, HttpServletRequest header, Integer cityId, Integer wardId) {
+    public DetailProductViewApp getDetailProduct(Long id, String langCode, HttpServletRequest header) {
         Product product = productRepository.findById(id).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
         product.setViewCount(product.getViewCount() != null ? product.getViewCount() + 1 : 1);
         productRepository.save(product);
@@ -1584,7 +1584,7 @@ public class ProductServiceImpl implements ProductService {
         }
         DetailProductViewApp detailProductViewApp = modelMapper.map(product, DetailProductViewApp.class);
         // Lấy thông tin riêng theo từng loại dịch vụ
-        Map<Long, List<PackageScheduleView>> map = specificInformationForEachType(product, detailProductViewApp, langCode, cityId, wardId);
+        Map<Long, List<PackageScheduleView>> map = specificInformationForEachType(product, detailProductViewApp, langCode);
 
         List<ProductImagesDescription> imagesDescriptions = productImagesDescriptionRepository.findAByProductId(id);
         List<ProductImagesView> imagesViews = imagesDescriptions.stream().map(cp -> {
@@ -1724,7 +1724,7 @@ public class ProductServiceImpl implements ProductService {
         return null;
     }
 
-    private Map<Long, List<PackageScheduleView>> specificInformationForEachType(Product product, DetailProductViewApp detailProductViewApp, String langCode, Integer cityId, Integer wardId) {
+    private Map<Long, List<PackageScheduleView>> specificInformationForEachType(Product product, DetailProductViewApp detailProductViewApp, String langCode) {
         Map<Long, List<PackageScheduleView>> map = new HashMap<>();
         String contentTypeProduct = "tour";
         if (List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(product.getProductType().getCode())) {
