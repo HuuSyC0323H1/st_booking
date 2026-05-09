@@ -10,7 +10,6 @@ import com.nv.bookingservice.infrastructure.proxy.UserProxy;
 import com.nv.bookingservice.model.document.BookingOrder;
 import com.nv.bookingservice.utils.DateUtils;
 import com.nv.bookingservice.utils.SecurityUtils;
-import com.nv.bookingservice.utils.StringUtilCustom;
 import jakarta.annotation.Resource;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -356,6 +355,55 @@ public class BookingRepositoryCustom {
                             .elemMatch(
                                     new Criteria().andOperator(
                                             orderElemCriteria.toArray(new Criteria[0]))));
+        }
+    }
+
+    public void findBookingOrderMerchant(Query query, String code, String transactionCode, String startDate, String endDate, Integer status, String orderCode) {
+        List<Criteria> rootCriteria = new ArrayList<>();
+
+        if (status != null) {
+            rootCriteria.add(
+                    Criteria.where("status").is(status)
+            );
+        }
+
+        if (StringUtils.hasText(code)) {
+            rootCriteria.add(
+                    Criteria.where("code")
+                            .regex(code, "i")
+            );
+        }
+
+        if (StringUtils.hasText(startDate) && StringUtils.hasText(endDate)) {
+            LocalDateTime startUpdated = DateUtils.formatToStartOfDay(startDate);
+            LocalDateTime endUpdated = DateUtils.formatToEndOfDay(endDate);
+            query.addCriteria(
+                    Criteria.where(Constant.KeyAvailable.UPDATE_AT)
+                            .gte(startUpdated)
+                            .lte(endUpdated)
+            );
+        }
+
+        if (StringUtils.hasText(transactionCode)) {
+            rootCriteria.add(
+                    Criteria.where(Constant.KeyAvailable.TRANSACTION_CODE)
+                            .regex(transactionCode, "i")
+            );
+        }
+
+        if (StringUtils.hasText(orderCode)) {
+            rootCriteria.add(
+                    Criteria.where(Constant.KeyAvailable.ORDER_CODE)
+                            .regex(orderCode, "i")
+            );
+        }
+
+        if (!rootCriteria.isEmpty()) {
+            query.addCriteria(
+                    new Criteria().andOperator(
+                            rootCriteria.toArray(new Criteria[0])
+                    )
+            );
         }
     }
 }
