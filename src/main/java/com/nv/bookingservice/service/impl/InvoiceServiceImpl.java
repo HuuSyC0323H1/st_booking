@@ -24,6 +24,7 @@ import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -83,6 +84,11 @@ public class InvoiceServiceImpl implements InvoiceService {
         Integer typeRole = SecurityUtils.getTypeRole();
         if (Objects.equals(typeRole, Constant.Account.ACCOUNTANT_INTERNAL)) {
             Invoice invoice = invoiceRepository.findById(id).orElseThrow(() -> new NVException(ErrorCode.INVOICE_NOT_FOUND));
+
+            if (!StringUtils.hasText(form.getFile()) || !StringUtils.hasText(form.getNumber())) {
+                throw new NVException(ErrorCode.INVOICE_FILE_AND_NUMBER_REQUIRED);
+            }
+
             if (invoiceRepository.existsByOutputInvoiceNumber(form.getNumber()) || bookingOrderRepository.existsByInvoiceNumber(form.getNumber())) {
                 throw new NVException(ErrorCode.INVOICE_NUMBER_ALREADY_EXISTS);
             }

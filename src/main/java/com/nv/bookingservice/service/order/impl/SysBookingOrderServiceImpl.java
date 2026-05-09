@@ -461,6 +461,20 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
             return new ResponseObject(ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), true);
         }
 
+        boolean ticketValid = bookingOrder.getFiles() != null
+                && bookingOrder.getFiles().stream().anyMatch(file ->
+                file.getUrl() != null
+                        && file.getName() != null
+                        && file.getUuidAccount() != null
+                        && file.getCreatedAt() != null
+        );
+
+        if (ticketValid){
+            return new ResponseObject(ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), true);
+        }
+
+
+
         boolean checkTimeHours = this.ifAfter5PM();
         List<String> productType = orders.stream().filter(o -> o.getProductType().getCode().equals(Constant.ProductType.TICKET) || o.getProductType().getCode().equals(Constant.ProductType.SPA))
                 .map(o -> o.getProductType().getCode()).toList();
@@ -804,6 +818,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
             bookingOrderInvoice.setOrderCode(bookingOrder.getOrderCode());
             bookingOrderInvoice.setInvoiceStatus(0);
             bookingOrderInvoice.setCreatedAt(LocalDateTime.now());
+
         } else {
             bookingOrderInvoice.setInvoiceStatus(StringUtils.hasText(bookingOrder.getInvoiceNumber()) ? 1 : 0);
             bookingOrderInvoice.setUpdatedAt(LocalDateTime.now());
