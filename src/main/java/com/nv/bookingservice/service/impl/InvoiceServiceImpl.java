@@ -3,6 +3,7 @@ package com.nv.bookingservice.service.impl;
 import com.nv.bookingservice.api.forms.EnterOutputInvoiceForm;
 import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
 import com.nv.bookingservice.infrastructure.constants.Constant;
+import com.nv.bookingservice.model.document.BookingOrderMerchant;
 import com.nv.bookingservice.service.order.impl.SysBookingOrderCustomerServiceImpl;
 import com.nv.bookingservice.api.view.InvoiceListView;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
@@ -58,7 +59,7 @@ public class InvoiceServiceImpl implements InvoiceService {
                     if (order.getAttachFileUrls() != null && order.getInvoiceNumber() != null) {
                         String fullUrls = order.getAttachFileUrls().stream().map(url -> applicationConfig.getCdnUrl() + "/" + url).collect(Collectors.joining(","));
                         view.setOrderInfo(fullUrls);
-                        view.setInputInvoiceNumber(order.getInvoiceNumber());
+//                        view.setInputInvoiceNumber(order.getInvoiceNumber());
                     }
                     view.setTotalPrice(order.getTotalPrice());
                 }
@@ -82,8 +83,9 @@ public class InvoiceServiceImpl implements InvoiceService {
     @Transactional
     public InvoiceListView enterOutPutInvoice(String id, EnterOutputInvoiceForm form) {
         Integer typeRole = SecurityUtils.getTypeRole();
-        if (Objects.equals(typeRole, Constant.Account.ACCOUNTANT_INTERNAL)) {
-            Invoice invoice = invoiceRepository.findById(id).orElseThrow(() -> new NVException(ErrorCode.INVOICE_NOT_FOUND));
+        Invoice invoice = invoiceRepository.findById(id).orElseThrow(() -> new NVException(ErrorCode.INVOICE_NOT_FOUND));
+
+        if (Objects.equals(typeRole, Constant.Account.ACCOUNTANT_INTERNAL) && invoice.getInvoiceStatus().equals(0) ) {
 
             if (!StringUtils.hasText(form.getFile()) || !StringUtils.hasText(form.getNumber())) {
                 throw new NVException(ErrorCode.INVOICE_FILE_AND_NUMBER_REQUIRED);

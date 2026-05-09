@@ -62,4 +62,7 @@ public class BookingOrderMerchant {
     @LastModifiedDate
     @Field(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    @Field (value = "time_update_status")
+    private LocalDateTime timeUpdateStatus;
 }
