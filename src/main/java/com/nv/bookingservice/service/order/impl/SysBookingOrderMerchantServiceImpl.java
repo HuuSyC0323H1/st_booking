@@ -67,7 +67,8 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
     @Override
     public Page<BookingOrderMerchantPageView> searchBookingOrderMerchant(String code,
                                                                          String transactionCode,
-                                                                         String updatedAt,
+                                                                         String startDate,
+                                                                         String endDate,
                                                                          Integer status,
                                                                          Pageable pageable) {
         Query query = new Query();
@@ -86,9 +87,9 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
             );
         }
 
-        if (StringUtils.hasText(updatedAt)) {
-            LocalDateTime startUpdated = DateUtils.formatToStartOfDay(updatedAt);
-            LocalDateTime endUpdated = DateUtils.formatToEndOfDay(updatedAt);
+        if (StringUtils.hasText(startDate) && StringUtils.hasText(endDate)) {
+            LocalDateTime startUpdated = DateUtils.formatToStartOfDay(startDate);
+            LocalDateTime endUpdated = DateUtils.formatToEndOfDay(endDate);
             query.addCriteria(
                     Criteria.where(Constant.KeyAvailable.UPDATE_AT)
                             .gte(startUpdated)
@@ -98,7 +99,7 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
 
         if (StringUtils.hasText(transactionCode)) {
             rootCriteria.add(
-                    Criteria.where("transaction_code")
+                    Criteria.where(Constant.KeyAvailable.TRANSACTION_CODE)
                             .regex(transactionCode, "i")
             );
         }
@@ -115,7 +116,7 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
                 PageRequest.of(
                         pageable.getPageNumber(),
                         pageable.getPageSize(),
-                        Sort.by(Sort.Direction.DESC, Constant.KeyAvailable.UPDATE_AT)
+                        Sort.by(Sort.Direction.ASC, Constant.KeyAvailable.UPDATE_AT)
                 )
         );
         List<BookingOrderMerchant> data = mongoTemplate.find(query, BookingOrderMerchant.class);

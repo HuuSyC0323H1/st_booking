@@ -97,6 +97,7 @@ public class Constant {
         String TYPE = "type";
         String REQUEST_DATE = "requestDate";
         String ID_USER_REQUEST = "idUserRequest";
+        String TRANSACTION_CODE = "transaction_code";
     }
 
     public interface ActionCode {

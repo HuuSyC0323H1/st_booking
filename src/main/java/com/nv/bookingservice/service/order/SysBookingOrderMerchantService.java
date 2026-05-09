@@ -12,7 +12,8 @@ public interface SysBookingOrderMerchantService {
 
     Page<BookingOrderMerchantPageView> searchBookingOrderMerchant(String code,
                                                                   String transactionCode,
-                                                                  String updatedAt,
+                                                                  String startDate,
+                                                                  String endDate,
                                                                   Integer status,
                                                                   Pageable pageable);
 
