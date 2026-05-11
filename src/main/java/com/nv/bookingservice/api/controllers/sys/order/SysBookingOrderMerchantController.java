@@ -1,5 +1,6 @@
 package com.nv.bookingservice.api.controllers.sys.order;
 
+import com.nv.bookingservice.api.forms.order.BookingOrderExportForm;
 import com.nv.bookingservice.api.forms.order.BookingOrderMerchantConfirmForm;
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.api.view.order.BookingOrderMerchantPageView;
@@ -13,8 +14,11 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+
+import java.io.IOException;
 
 @RestController
 @RequestMapping("/sys/v1/booking/product/order/merchant")
@@ -46,5 +50,17 @@ public class SysBookingOrderMerchantController {
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$BookingOrderMerchantManagement).CONFIRM_PAYMENT_MERCHANT)")
     public ResponseObject confirmBookingOrderMerchant(@RequestBody @Valid BookingOrderMerchantConfirmForm request) throws ResourceNotFound {
         return sysBookingOrderMerchantService.confirmBookingOrderMerchant(request);
+    }
+
+    @PostMapping("/export-excel")
+    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$BookingOrderManagement).EXPORT_EXCEL_ORDER_MANAGEMENT)")
+    public ResponseEntity<byte[]> exportExcel(@org.springframework.web.bind.annotation.RequestBody @Valid BookingOrderExportForm request) throws IOException {
+        return sysBookingOrderMerchantService.exportExcel(request);
+    }
+
+    @PostMapping("/export-excel/{id}")
+    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$BookingOrderManagement).EXPORT_EXCEL_ORDER_MANAGEMENT)")
+    public ResponseEntity<byte[]> exportInDetail( @PathVariable String id) throws ResourceNotFound {
+        return sysBookingOrderMerchantService.exportInDetail(id);
     }
 }

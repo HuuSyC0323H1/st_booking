@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.springframework.data.domain.Page;
 
 import java.time.LocalDateTime;
 
@@ -36,4 +37,6 @@ public class BookingOrderCustomerView {
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;
+
+    private Page<BookingOrderItemView> bookingOrderViews;
 }

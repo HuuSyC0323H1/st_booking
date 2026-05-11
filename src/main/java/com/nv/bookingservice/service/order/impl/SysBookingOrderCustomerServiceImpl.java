@@ -1,13 +1,21 @@
 package com.nv.bookingservice.service.order.impl;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nv.bookingservice.api.forms.order.BookingOrderCustomerConfirmForm;
 import com.nv.bookingservice.api.forms.order.BookingOrderCustomerUpdateForm;
+import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.api.view.order.BookingOrderCustomerPageView;
 import com.nv.bookingservice.api.view.order.BookingOrderCustomerView;
+import com.nv.bookingservice.api.view.order.BookingOrderItemView;
+import com.nv.bookingservice.api.view.user.MerchantRes;
+import com.nv.bookingservice.api.view.user.UserInfo;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.constants.*;
+import com.nv.bookingservice.infrastructure.exception.NVException;
 import com.nv.bookingservice.infrastructure.exception.ResourceNotFound;
+import com.nv.bookingservice.infrastructure.proxy.UserProxy;
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.SendFileTransferProducer;
 import com.nv.bookingservice.model.document.BookingOrder;
 import com.nv.bookingservice.model.document.BookingOrderCustomer;
@@ -27,9 +35,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -38,6 +47,8 @@ public class SysBookingOrderCustomerServiceImpl implements SysBookingOrderCustom
     private final MongoTemplate mongoTemplate;
 
     private final ModelMapper modelMapper;
+
+    private final ObjectMapper objectMapper;
 
     private final BookingOrderCustomerRepository bookingOrderCustomerRepository;
 
@@ -49,7 +60,7 @@ public class SysBookingOrderCustomerServiceImpl implements SysBookingOrderCustom
 
     private final SysBookingOrderServiceImpl sysBookingOrderServiceImpl;
 
-
+    private final UserProxy userProxy;
 
     public BookingOrderCustomer findById(String orderId) throws ResourceNotFound {
         return bookingOrderCustomerRepository.findById(orderId).orElseThrow(() -> new ResourceNotFound(Message.NOT_FOUND));
@@ -58,7 +69,8 @@ public class SysBookingOrderCustomerServiceImpl implements SysBookingOrderCustom
     @Override
     public Page<BookingOrderCustomerPageView> searchBookingOrderCustomer(String code,
                                                                          String orderCode,
-                                                                         String updatedAt,
+                                                                         String startDate,
+                                                                         String endDate,
                                                                          Integer status,
                                                                          Pageable pageable) {
         Query query = new Query();
@@ -84,9 +96,9 @@ public class SysBookingOrderCustomerServiceImpl implements SysBookingOrderCustom
             );
         }
 
-        if (StringUtils.hasText(updatedAt)) {
-            LocalDateTime startUpdated = DateUtils.formatToStartOfDay(updatedAt);
-            LocalDateTime endUpdated = DateUtils.formatToEndOfDay(updatedAt);
+        if (StringUtils.hasText(startDate) && StringUtils.hasText(endDate)) {
+            LocalDateTime startUpdated = DateUtils.formatToStartOfDay(startDate);
+            LocalDateTime endUpdated = DateUtils.formatToEndOfDay(endDate);
             query.addCriteria(
                     Criteria.where("updated_at")
                             .gte(startUpdated)
@@ -106,7 +118,7 @@ public class SysBookingOrderCustomerServiceImpl implements SysBookingOrderCustom
                 PageRequest.of(
                         pageable.getPageNumber(),
                         pageable.getPageSize(),
-                        Sort.by(Sort.Direction.DESC, Constant.KeyAvailable.UPDATE_AT)
+                        Sort.by(Sort.Direction.ASC, Constant.KeyAvailable.UPDATE_AT)
                 )
         );
         List<BookingOrderCustomer> data = mongoTemplate.find(query, BookingOrderCustomer.class);
@@ -129,6 +141,28 @@ public class SysBookingOrderCustomerServiceImpl implements SysBookingOrderCustom
         BookingOrderCustomerView bookingOrderCustomerView = new BookingOrderCustomerView();
         modelMapper.map(bookingOrderCustomer, bookingOrderCustomerView);
         bookingOrderCustomerView.setTransactionInfo(StringUtils.hasText(bookingOrderCustomer.getTransactionInfo()) ? applicationConfig.getBucketService() + "/" + bookingOrderCustomer.getTransactionInfo() : null);
+
+        BookingOrder bookingOrder = bookingOrderRepository.findByOrderCode(bookingOrderCustomer.getOrderCode());
+        List<UserInfo> userInfos = userProxy.getUserId(List.of(bookingOrder.getUserId()));
+        Map<Long, UserInfo> userInfoMap = userInfos.stream().collect(Collectors.toMap(UserInfo::getId, Function.identity()));
+        UserInfo userInfo = userInfoMap.get(bookingOrder.getUserId());
+        MerchantRes merchantRes = Optional.ofNullable(
+                        userProxy.getMerchantByUUid(List.of(bookingOrder.getPartnerCode()))
+                ).orElse(Collections.emptyList())
+                .stream()
+                .findFirst()
+                .orElseThrow(() -> new NVException(Message.NOT_FOUND));
+        List<CreateBookingForm.Order> orders = objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
+        BookingOrderItemView bookingOrderItemView = BookingOrderItemView.builder()
+                .id(bookingOrder.getId())
+                .orderCode(bookingOrder.getOrderCode())
+                .createOrder(bookingOrder.getCreatedAt().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")))
+                .productType(orders.getFirst().getProductType().getName())
+                .nameMerchant(merchantRes.getName())
+                .totalPrice(bookingOrder.getTotalPrice())
+                .userName(userInfo != null ? userInfo.getFullname() : null)
+                .build();
+        bookingOrderCustomerView.setBookingOrderViews(new PageImpl<>(Collections.singletonList(bookingOrderItemView)));
         return bookingOrderCustomerView;
     }
 
@@ -137,10 +171,10 @@ public class SysBookingOrderCustomerServiceImpl implements SysBookingOrderCustom
     public ResponseObject confirmBookingOrderCustomer(BookingOrderCustomerConfirmForm request) throws ResourceNotFound {
         BookingOrderCustomer bookingOrderCustomer = this.findById(request.getId());
         bookingOrderCustomer.setTransactionCode(request.getTransactionCode());
-        bookingOrderCustomer.setStatus(BookingOrderCustomerStatus.PAYMENT.getValue());
+        bookingOrderCustomer.setStatus(PaymentStatus.SUCCESS.getValue());
         bookingOrderCustomer.setUpdatedAt(LocalDateTime.now());
         if (StringUtils.hasText(request.getTransactionInfo())) {
-            String pathFile = this.transferFile(bookingOrderCustomer.getTransactionInfo());
+            String pathFile = sendFileTransferProducer.transferFile(bookingOrderCustomer.getTransactionInfo());
             if (StringUtils.hasText(pathFile)) {
                 bookingOrderCustomer.setTransactionInfo(pathFile);
                 bookingOrderCustomer.setNameTransactionInfo(request.getNameTransactionInfo());
@@ -156,22 +190,6 @@ public class SysBookingOrderCustomerServiceImpl implements SysBookingOrderCustom
         return new ResponseObject(ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), true);
     }
 
-    private String transferFile(String url) {
-        String path = "";
-        String bucketTmp = applicationConfig.getBucketTmp();
-        String bucketService = applicationConfig.getBucketService();
-        if (url.startsWith(bucketTmp + "/")) {
-            path = url.substring(bucketTmp.length() + 1);
-            sendFileTransferProducer.sendToQueue(
-                    path,
-                    path,
-                    bucketTmp,
-                    bucketService
-            );
-        }
-        return path;
-    }
-
     @Override
     public ResponseObject updateBookingOrderCustomer(BookingOrderCustomerUpdateForm request) throws ResourceNotFound {
         BookingOrderCustomer bookingOrderCustomer = this.findById(request.getId());
@@ -181,7 +199,7 @@ public class SysBookingOrderCustomerServiceImpl implements SysBookingOrderCustom
         infoCustomer.setNumberBank(request.getNumberBank());
         infoCustomer.setUserNameBank(request.getUserNameBank());
         bookingOrderCustomer.setInfoCustomer(infoCustomer);
-        bookingOrderCustomer.setStatus(BookingOrderCustomerStatus.WAIT_PAYMENT.getValue());
+        bookingOrderCustomer.setStatus(PaymentStatus.PENDING.getValue());
         bookingOrderCustomer.setUpdatedAt(LocalDateTime.now());
         bookingOrderCustomerRepository.save(bookingOrderCustomer);
         return new ResponseObject(ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), true);

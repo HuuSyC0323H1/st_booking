@@ -1,4 +1,5 @@
 package com.nv.bookingservice.api.forms.order;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -10,9 +11,14 @@ import java.util.List;
 @Builder
 @AllArgsConstructor
 @NoArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class BookingOrderFilterForm {
 
     private List<String> code;
+
+    private String transactionCode;
+
+    private String orderCode;
 
     private String regionId;
 

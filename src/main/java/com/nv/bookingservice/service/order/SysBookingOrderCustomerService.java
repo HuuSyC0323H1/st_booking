@@ -13,7 +13,8 @@ public interface SysBookingOrderCustomerService {
 
     Page<BookingOrderCustomerPageView> searchBookingOrderCustomer(String code,
                                                                   String orderCode,
-                                                                  String updatedAt,
+                                                                  String startDate,
+                                                                  String endDate,
                                                                   Integer status,
                                                                   Pageable pageable);
 

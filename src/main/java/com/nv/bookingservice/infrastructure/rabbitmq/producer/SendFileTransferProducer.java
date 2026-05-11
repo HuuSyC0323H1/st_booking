@@ -5,10 +5,12 @@ import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.AmqpException;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import java.io.File;
+import java.nio.file.Paths;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 /**
@@ -39,5 +41,25 @@ public class SendFileTransferProducer {
                 AmqpException e) {
             log.error(e.getMessage(), e);
         }
+    }
+
+    public String transferFile(String url) {
+        String cdn = applicationConfig.getCdnUrl();
+        String bucketTmp = applicationConfig.getBucketTmp();
+        String bucketService = applicationConfig.getBucketService();
+        String datePath = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy/MM/dd"));
+        String fileName = url.substring(url.lastIndexOf("/") + 1);
+        String path = Paths.get("data_files/post_files/image/pay", datePath, fileName)
+                .toString()
+                .replace(File.separator, "/");
+        if (url.startsWith(cdn)) {
+            sendToQueue(
+                    url.substring(cdn.length() + bucketTmp.length() + 1),
+                    path,
+                    bucketTmp,
+                    bucketService
+            );
+        }
+        return path;
     }
 }
