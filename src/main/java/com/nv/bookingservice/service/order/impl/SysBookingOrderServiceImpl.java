@@ -463,7 +463,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         }
 
         boolean ticketValid = bookingOrder.getFiles() != null
-                && bookingOrder.getFiles().stream().anyMatch(file ->
+                && bookingOrder.getFiles().stream().allMatch(file ->
                 file.getUrl() != null
                         && file.getName() != null
                         && file.getUuidAccount() != null
