@@ -18,7 +18,7 @@ public class ValidationUtils {
         return s == null || s.trim().isEmpty();
     }
 
-    public static boolean isEmpty(List<?> l) {
+    public static boolean isEmpty( List<?> l) {
         return l == null || l.isEmpty();
     }
 
@@ -44,6 +44,7 @@ public class ValidationUtils {
             }
         }
     }
+
 
     public static void validateTime(Integer day, Integer night, Integer status) {
         if (status != null && status > 0) {

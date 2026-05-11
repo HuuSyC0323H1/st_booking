@@ -68,11 +68,11 @@ public class WebProductController {
             description = "API thông tin chi tiết dịch vụ"
     )
     public ResponseObject getDetailProduct(@Parameter(description = "Id của dịch vụ", example = "1") @RequestParam(value = "id") Long id,
-                                      @RequestParam(value = "langCode", defaultValue = "vi") String langCode,
-                                      HttpServletRequest header) {
+                                           @RequestParam(value = "langCode", defaultValue = "vi") String langCode,
+                                           HttpServletRequest header  ) {
         String langCodeVariable = "vi";
         if (StringUtils.isBlank(langCode)) langCode = langCodeVariable;
-        return new ResponseObject(productService.getDetailProduct(id,langCode, header));
+        return new ResponseObject(productService.getDetailProduct(id, langCode, header));
     }
 
     @GetMapping("/home/inspiration")

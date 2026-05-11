@@ -1,5 +1,4 @@
 package com.nv.bookingservice.api.forms.product;
-
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.AllArgsConstructor;
@@ -16,6 +15,7 @@ import java.time.LocalTime;
 @AllArgsConstructor
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class ProductPackageUpPointForm {
+
     private Long id;
 
     private Integer city;

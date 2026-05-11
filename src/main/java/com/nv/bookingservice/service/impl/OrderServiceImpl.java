@@ -289,8 +289,13 @@ public class OrderServiceImpl implements OrderService {
             throw new NVException(ErrorCode.BOOKING_NOT_FOUND);
         }
 
-        if (!bookingOrder.getPaymentStatus().equals(PaymentStatus.PENDING.getValue()) && StringUtils.isBlank(reason)) {
-                throw new NVException(ErrorCode.CANCEL_REASON_REQUIRED);
+        if (!Objects.equals(bookingOrder.getUserId(), jwtUser.getId())) {
+            throw new NVException(ErrorCode.UNAUTHORIZED_ACTION);
+        }
+
+        if (!bookingOrder.getPaymentStatus().equals(PaymentStatus.PENDING.getValue())
+                && (Objects.isNull(reason) || reason.trim().isEmpty())) {
+            throw new NVException(ErrorCode.CANCEL_REASON_REQUIRED);
         }
 
         if (bookingOrder.getCancelAvailableAt() != null && LocalDateTime.now().isBefore(bookingOrder.getCancelAvailableAt())) {
@@ -352,19 +357,19 @@ public class OrderServiceImpl implements OrderService {
 
                 // trả lại số lượng mà user đã đặt
                 orders.forEach(order -> {
-                   Long productId = order.getProductId();
-                   Long productPackageId = order.getPackageId();
-                   String hour = order.getHour();
-                   String checkInDate = order.getCheckInDate();
-                   List<CreateBookingForm.Ticket> tickets = order.getTickets();
-                   Map<Long, Integer> mapQuantityTicket = tickets.stream()
-                           .collect(Collectors.groupingBy(
-                                   CreateBookingForm.Ticket::getIdClassify,
-                                   Collectors.summingInt(CreateBookingForm.Ticket::getQuantity)
-                           ));
-                   List<ObjectPriceDto> objectPriceDtos = productPackageProgramRepository.findByProductIdAndProductPackageIdContainingAndStatus(productId, productPackageId, LocalDate.parse(checkInDate), List.of(2), hour);
-                   Map<Long, ObjectPriceDto> priceDtoMap = objectPriceDtos.stream().collect(Collectors.toMap(ObjectPriceDto::getObjectId, o -> o));
-                   if (!objectPriceDtos.isEmpty()) {
+                    Long productId = order.getProductId();
+                    Long productPackageId = order.getPackageId();
+                    String hour = order.getHour();
+                    String checkInDate = order.getCheckInDate();
+                    List<CreateBookingForm.Ticket> tickets = order.getTickets();
+                    Map<Long, Integer> mapQuantityTicket = tickets.stream()
+                            .collect(Collectors.groupingBy(
+                                    CreateBookingForm.Ticket::getIdClassify,
+                                    Collectors.summingInt(CreateBookingForm.Ticket::getQuantity)
+                            ));
+                    List<ObjectPriceDto> objectPriceDtos = productPackageProgramRepository.findByProductIdAndProductPackageIdContainingAndStatus(productId, productPackageId, LocalDate.parse(checkInDate), List.of(2), hour);
+                    Map<Long, ObjectPriceDto> priceDtoMap = objectPriceDtos.stream().collect(Collectors.toMap(ObjectPriceDto::getObjectId, o -> o));
+                    if (!objectPriceDtos.isEmpty()) {
                         for (Map.Entry<Long, Integer> entry : mapQuantityTicket.entrySet()) {
                             Integer quantity = entry.getValue();
                             Long idObject = entry.getKey();
@@ -379,10 +384,10 @@ public class OrderServiceImpl implements OrderService {
                                 throw new NVException(ErrorCode.SYSTEM_ERROR);
                             }
                         }
-                   } else {
-                       log.error("Lỗi cập nhật lại số lượng vé của: {} - tại: {} - vào: {} + {} - với: {} | {}", productId, productPackageId, checkInDate, hour, bookingOrder.getOrderCode(), tickets);
-                       throw new NVException(ErrorCode.SYSTEM_ERROR);
-                   }
+                    } else {
+                        log.error("Lỗi cập nhật lại số lượng vé của: {} - tại: {} - vào: {} + {} - với: {} | {}", productId, productPackageId, checkInDate, hour, bookingOrder.getOrderCode(), tickets);
+                        throw new NVException(ErrorCode.SYSTEM_ERROR);
+                    }
                 });
             }
             MailTemplate mailTemplate = mailTemplateRepository.findByCode("USER_CANCEL");
