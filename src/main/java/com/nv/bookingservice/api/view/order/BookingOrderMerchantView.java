@@ -1,5 +1,6 @@
 package com.nv.bookingservice.api.view.order;
 
+import com.nv.bookingservice.api.view.PageResponse;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -10,13 +11,13 @@ import java.time.LocalDateTime;
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
-public class BookingOrderMerchantView {
+public class BookingOrderMerchantView<T> {
 
     private String id;
 
     private String code;
 
-    private Page<BookingOrderItemView> bookingOrderViews;
+    private PageResponse<T> bookingOrderViews;
 
     private Double totalPrice;
 

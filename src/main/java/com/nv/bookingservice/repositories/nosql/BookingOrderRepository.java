@@ -3,6 +3,8 @@ package com.nv.bookingservice.repositories.nosql;
 
 import com.nv.bookingservice.api.view.order.native_query.BookingOrderCountNativeQuery;
 import com.nv.bookingservice.model.document.BookingOrder;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.mongodb.repository.Aggregation;
 import org.springframework.data.mongodb.repository.MongoRepository;
 import org.springframework.stereotype.Repository;
@@ -24,6 +26,8 @@ public interface BookingOrderRepository extends MongoRepository<BookingOrder, St
     List<BookingOrder> findAllByGroup(String group);
 
     List<BookingOrder> findAllByOrderCodeIn(List<String> orderCodes);
+
+    Page<BookingOrder> findAllByOrderCodeIn(List<String> orderCodes, Pageable pageable);
 
     BookingOrder findByPartnerOrderCode(String partnerOrderCode);
 

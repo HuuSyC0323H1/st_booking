@@ -8,7 +8,6 @@ import com.nv.bookingservice.api.view.order.BookingOrderMerchantView;
 import com.nv.bookingservice.infrastructure.exception.ResourceNotFound;
 import com.nv.bookingservice.service.order.SysBookingOrderMerchantService;
 import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -40,9 +39,10 @@ public class SysBookingOrderMerchantController {
         return new ResponseObject(page);
     }
 
-    @GetMapping("/{id}")
-    public ResponseObject detailBookingOrderMerchant(@Parameter(description = "Id của đơn hàng", example = "G1SDXdsqw64") @PathVariable String id) throws ResourceNotFound {
-        BookingOrderMerchantView response = sysBookingOrderMerchantService.detailBookingOrderMerchant(id);
+    @GetMapping("/{id}/items")
+    public ResponseObject detailBookingOrderMerchant(@Parameter(description = "Id của đơn hàng", example = "G1SDXdsqw64") @PathVariable String id,
+                                                     Pageable pageable) throws ResourceNotFound {
+        BookingOrderMerchantView response = sysBookingOrderMerchantService.detailBookingOrderMerchant(id, pageable);
         return new ResponseObject(response);
     }
 
