@@ -29,10 +29,11 @@ public class SysBookingOrderCustomerController {
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$BookingOrderCustomerManagement).PAGE_PAYMENT_CUSTOMER)")
     public ResponseObject searchBookingOrderCustomer(@Parameter(description = "Mã ?", example = "Hb45sdSDFV26") @RequestParam(required = false) String code,
                                                      @Parameter(description = "Mã đơn hàng đơn hàng", example = "Hb45sdSDFV26") @RequestParam(required = false) String orderCode,
-                                                     @Parameter(description = "Ngày cập nhật đơn hàng", example = "10-03-2026") @RequestParam(required = false) String updatedAt,
+                                                     @Parameter(description = "Ngày bắt đầu tìm kiếm", example = "10-03-2026") @RequestParam(required = false) String startDate,
+                                                     @Parameter(description = "Ngày kết thúc tìm kiếm", example = "13-03-2026") @RequestParam(required = false) String endDate,
                                                      @Parameter(description = "Trạng thái đơn hàng", example = "1") @RequestParam(required = false) Integer status,
                                                      Pageable pageable) {
-        Page<BookingOrderCustomerPageView> page = sysBookingOrderCustomerService.searchBookingOrderCustomer(code, orderCode, updatedAt, status, pageable);
+        Page<BookingOrderCustomerPageView> page = sysBookingOrderCustomerService.searchBookingOrderCustomer(code, orderCode, startDate, endDate, status, pageable);
         return new ResponseObject(page);
     }
 

@@ -2,11 +2,13 @@ package com.nv.bookingservice.utils;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.nv.bookingservice.api.forms.dto.CellDto;
 import com.nv.bookingservice.infrastructure.constants.Constant;
 import com.nv.bookingservice.infrastructure.constants.DistanceType;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import com.nv.bookingservice.infrastructure.exception.NVException;
 import jakarta.servlet.http.HttpServletRequest;
+import org.dhatim.fastexcel.Worksheet;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -201,5 +203,40 @@ public class Utils {
         return "" + c1 + c2;
     }
 
+    public static void writeHeader(Worksheet sheet, Integer rowIndex, CellDto cellDto, boolean isAdminMerchant, boolean isStaffInternal) {
+        int col = 0;
+        checkBeforeWriteHeaderCell(sheet, rowIndex, col++, cellDto.getTitle1());
+        checkBeforeWriteHeaderCell(sheet, rowIndex, col++, cellDto.getTitle2());
+        checkBeforeWriteHeaderCell(sheet, rowIndex, col++, cellDto.getTitle3());
+        checkBeforeWriteHeaderCell(sheet, rowIndex, col++, cellDto.getTitle4());
+        checkBeforeWriteHeaderCell(sheet, rowIndex, col++, cellDto.getTitle5());
+        if (!isAdminMerchant && !isStaffInternal) {
+            checkBeforeWriteHeaderCell(sheet, rowIndex, col++, cellDto.getTitleMerchant());
+        }
+        checkBeforeWriteHeaderCell(sheet, rowIndex, col++, cellDto.getTitle6());
+        checkBeforeWriteHeaderCell(sheet, rowIndex, col++, cellDto.getTitle7());
+        checkBeforeWriteHeaderCell(sheet, rowIndex, col++, cellDto.getTitle8());
+        checkBeforeWriteHeaderCell(sheet, rowIndex, col++, cellDto.getTitle9());
+        checkBeforeWriteHeaderCell(sheet, rowIndex, col++, cellDto.getTitle10());
+        checkBeforeWriteHeaderCell(sheet, rowIndex, col++, cellDto.getTitle10());
+        if (!isAdminMerchant) {
+            checkBeforeWriteHeaderCell(sheet, rowIndex, col, cellDto.getTitleStaff());
+        }
+    }
+
+    public static void checkBeforeWriteHeaderCell(Worksheet sheet, Integer rowIndex, int col, String title) {
+        if (StringUtils.hasText(title)) {
+            writeHeaderCell(sheet, rowIndex, col, title);
+        }
+    }
+
+    public static void writeHeaderCell(Worksheet sheet, int rowIndex, int col, String title) {
+        sheet.style(rowIndex, col)
+                .bold()
+                .horizontalAlignment("center")
+                .verticalAlignment("center")
+                .set();
+        sheet.value(rowIndex, col, title);
+    }
 
 }

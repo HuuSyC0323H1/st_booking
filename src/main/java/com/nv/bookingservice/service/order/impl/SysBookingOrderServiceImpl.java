@@ -2,6 +2,7 @@ package com.nv.bookingservice.service.order.impl;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.nv.bookingservice.api.forms.dto.CellDto;
 import com.nv.bookingservice.api.forms.dto.ObjectPriceDto;
 import com.nv.bookingservice.api.forms.order.*;
 import com.nv.bookingservice.api.forms.ticket.BookingTicketMailInfo;
@@ -636,7 +637,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
     public ResponseEntity<byte[]> exportExcel(BookingOrderExportForm request) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Integer typeRole = SecurityUtils.getTypeRole();
-        BookingOrderModeExcel mode = this.parseMode(request.getMode());
+        BookingOrderModeExcel mode = BookingOrderModeExcel.parseMode(request.getMode());
         Map<String, String> mapMerchantName = new HashMap<>();
         Map<String, String> mapUserName = new HashMap<>();
         boolean isAdminMerchant = Constant.Account.ADMIN_MERCHANT.equals(typeRole);
@@ -647,7 +648,11 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
 
         try (Workbook workbook = new Workbook(out, "Booking Orders", "1.0")) {
             Worksheet sheet = workbook.newWorksheet(fileName);
-            writeHeader(sheet, isAdminMerchant, isStaffInternal);
+            CellDto cellDto = CellDto.builder()
+                    .title1("Mã DH").title2("Người đặt hàng").title3("Thời gian đặt hàng").title4("Loại dịch vụ")
+                    .title5("Dịch vụ sử dụng").title6("Nguồn").title7("Tỉnh/TP").title8("Tổng tiền").title9("Trạng thái thanh toán")
+                    .title10("Trạng thái đơn hàng").titleMerchant("Nhà cung cấp").titleStaff("Nhân viên").build();
+            Utils.writeHeader(sheet, 0, cellDto, isAdminMerchant, isStaffInternal);
             int rowIndex = 1;
 
             switch (mode) {
@@ -724,36 +729,6 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         userNameMap.putAll(
                 getUserNameMap(orders, TypeInfo.GET_USER_NAME.getValue())
         );
-    }
-
-    private void writeHeader(Worksheet sheet, boolean isAdminMerchant, boolean isStaffInternal) {
-        int col = 0;
-        writeHeaderCell(sheet, col++, "Mã DH");
-        writeHeaderCell(sheet, col++, "Người đặt hàng");
-        writeHeaderCell(sheet, col++, "Thời gian đặt hàng");
-        writeHeaderCell(sheet, col++, "Loại dịch vụ");
-        writeHeaderCell(sheet, col++, "Dịch vụ sử dụng");
-
-        if (!isAdminMerchant && !isStaffInternal) {
-            writeHeaderCell(sheet, col++, "Nhà cung cấp");
-        }
-        writeHeaderCell(sheet, col++, "Nguồn");
-        writeHeaderCell(sheet, col++, "Tỉnh/TP");
-        writeHeaderCell(sheet, col++, "Tổng tiền");
-        writeHeaderCell(sheet, col++, "Trạng thái thanh toán");
-        writeHeaderCell(sheet, col++, "Trạng thái đơn hàng");
-        if (!isAdminMerchant) {
-            writeHeaderCell(sheet, col, "Nhân viên");
-        }
-    }
-
-    private void writeHeaderCell(Worksheet sheet, int col, String title) {
-        sheet.style(0, col)
-                .bold()
-                .horizontalAlignment("center")
-                .verticalAlignment("center")
-                .set();
-        sheet.value(0, col, title);
     }
 
     private void writeRow(Worksheet sheet,
@@ -866,10 +841,10 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                 bookingOrder.setPaymentStatus(PaymentStatus.NO_REFUND.getValue());
             } else {
                 bookingOrder.setPaymentStatus(PaymentStatus.AWAIT_REFUNDED.getValue());
+                saveBookingOrderCustomer(bookingOrder, now);
             }
             bookingOrder.setUpdatedAt(now);
             bookingOrderRepository.save(bookingOrder);
-            saveBookingOrderCustomer(bookingOrder, now);
             MailTemplate mailTemplate = mailTemplateRepository.findByCode("ADMIN_CANCEL");
             mailService.sendMailPaymentOrder(mailTemplate, ticketBookingService.buildEmailProduct(bookingOrder,
                     objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {}),
@@ -887,7 +862,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         bookingOrderCustomer.setOrderCode(bookingOrder.getOrderCode());
         bookingOrderCustomer.setTotalPrice(bookingOrder.getTotalPrice());
         bookingOrderCustomer.setPaymentAmount(bookingOrder.getPaymentAmount());
-        bookingOrderCustomer.setStatus(BookingOrderCustomerStatus.UPDATED.getValue());
+        bookingOrderCustomer.setStatus(PaymentStatus.PENDING.getValue());
         bookingOrderCustomer.setCreatedAt(now);
         bookingOrderCustomer.setUpdatedAt(now);
         bookingOrderCustomerRepository.save(bookingOrderCustomer);

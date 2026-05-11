@@ -20,6 +20,7 @@ public class BookingOrderCustomerConfirmForm {
     private String transactionCode;
 
     @Schema(description = "Thông tin giao dịch", example = "chuyển khoản hoàn tiền")
+    @NotBlank()
     private String transactionInfo;
 
     @Schema(description = "Tên giao dịch", example = "abcx")
