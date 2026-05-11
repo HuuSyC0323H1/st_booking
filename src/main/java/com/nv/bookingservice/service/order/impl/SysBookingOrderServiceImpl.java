@@ -462,11 +462,12 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
             return new ResponseObject(ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), true);
         }
 
-        boolean ticketValid = bookingOrder.getFiles() != null
-                && bookingOrder.getFiles().stream().allMatch(file ->
-                file.getUrl() != null
-                        && file.getName() != null
-                        && file.getUuidAccount() != null
+        List<FileBookingOrder> files = (bookingOrder.getFiles()).stream().filter(Objects::nonNull).toList();
+        boolean ticketValid = !files.isEmpty()
+                && files.stream().allMatch(file ->
+                    StringUtils.hasText(file.getUrl())
+                        && StringUtils.hasText(file.getName())
+                        && StringUtils.hasText(file.getUuidAccount())
                         && file.getCreatedAt() != null
         );
 
