@@ -505,7 +505,8 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         bookingOrder.setUuidAccountStaff(request.getUuidAccountStaff());
         bookingOrder.setInvoiceNumber(request.getInvoiceNumber());
         bookingOrder.setUpdatedAt(LocalDateTime.now());
-        this.saveBookingOrderInvoice(bookingOrder);
+
+        this.saveBookingOrderInvoice(bookingOrder,request);
         bookingOrderRepository.save(bookingOrder);
         return new ResponseObject(ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), true);
     }
@@ -811,19 +812,21 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         }
     }
 
-    private void saveBookingOrderInvoice(BookingOrder bookingOrder) {
+    private void saveBookingOrderInvoice(BookingOrder bookingOrder, ConfirmBookingOrderForm request) {
         Invoice bookingOrderInvoice = invoiceRepository.findByOrderCode(bookingOrder.getOrderCode());
-        if (bookingOrderInvoice == null) {
-            bookingOrderInvoice = new Invoice();
-            bookingOrderInvoice.setOrderCode(bookingOrder.getOrderCode());
-            bookingOrderInvoice.setInvoiceStatus(0);
-            bookingOrderInvoice.setCreatedAt(LocalDateTime.now());
+        if (StringUtils.hasText(request.getInvoiceNumber())) {
+            if (bookingOrderInvoice == null) {
+                bookingOrderInvoice = new Invoice();
+                bookingOrderInvoice.setOrderCode(bookingOrder.getOrderCode());
+                bookingOrderInvoice.setInvoiceStatus(InvoiceStatus.PENDING.getValue());
+                bookingOrderInvoice.setCreatedAt(LocalDateTime.now());
 
-        } else {
-            bookingOrderInvoice.setInvoiceStatus(StringUtils.hasText(bookingOrder.getInvoiceNumber()) ? 1 : 0);
-            bookingOrderInvoice.setUpdatedAt(LocalDateTime.now());
+            } else {
+                bookingOrderInvoice.setInvoiceStatus(StringUtils.hasText(bookingOrder.getInvoiceNumber()) ? 1 : 0);
+                bookingOrderInvoice.setUpdatedAt(LocalDateTime.now());
+            }
+            invoiceRepository.save(bookingOrderInvoice);
         }
-        invoiceRepository.save(bookingOrderInvoice);
     }
 
     @Override

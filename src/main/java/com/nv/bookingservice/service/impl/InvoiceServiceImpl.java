@@ -3,6 +3,7 @@ package com.nv.bookingservice.service.impl;
 import com.nv.bookingservice.api.forms.EnterOutputInvoiceForm;
 import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
 import com.nv.bookingservice.infrastructure.constants.Constant;
+import com.nv.bookingservice.infrastructure.constants.InvoiceStatus;
 import com.nv.bookingservice.model.document.BookingOrderMerchant;
 import com.nv.bookingservice.service.order.impl.SysBookingOrderCustomerServiceImpl;
 import com.nv.bookingservice.api.view.InvoiceListView;
@@ -56,14 +57,14 @@ public class InvoiceServiceImpl implements InvoiceService {
                 BookingOrder order = mongoTemplate.findOne(Query.query(Criteria.where("orderCode").is(i.getOrderCode())), BookingOrder.class);
                 if (order != null) {
                     view.setPartnerName(merchantNameMap.get(order.getPartnerCode()));
-                    if (order.getAttachFileUrls() != null && order.getInvoiceNumber() != null) {
+                    if (order.getAttachFileUrls() != null && StringUtils.hasText(order.getInvoiceNumber())) {
                         String fullUrls = order.getAttachFileUrls().stream().map(url -> applicationConfig.getCdnUrl() + "/" + url).collect(Collectors.joining(","));
                         view.setOrderInfo(fullUrls);
-//                        view.setInputInvoiceNumber(order.getInvoiceNumber());
+                        view.setInputInvoiceNumber(order.getInvoiceNumber());
                     }
                     view.setTotalPrice(order.getTotalPrice());
                 }
-                if (i.getOutputInvoiceFile() != null && i.getOutputInvoiceNumber() != null) {
+                if ( StringUtils.hasText(i.getOutputInvoiceFile()) && StringUtils.hasText(i.getOutputInvoiceNumber())) {
                     view.setOutputInvoiceFile(applicationConfig.getCdnUrl() + i.getOutputInvoiceFile());
                     view.setOutputInvoiceNumber(i.getOutputInvoiceNumber());
                 }
@@ -85,7 +86,11 @@ public class InvoiceServiceImpl implements InvoiceService {
         Integer typeRole = SecurityUtils.getTypeRole();
         Invoice invoice = invoiceRepository.findById(id).orElseThrow(() -> new NVException(ErrorCode.INVOICE_NOT_FOUND));
 
-        if (Objects.equals(typeRole, Constant.Account.ACCOUNTANT_INTERNAL) && invoice.getInvoiceStatus().equals(0) ) {
+        if (Objects.equals(typeRole, Constant.Account.ACCOUNTANT_INTERNAL)  ) {
+            if (Objects.equals(invoice.getInvoiceStatus(), InvoiceStatus.OUTPUTED.getValue())) {
+                throw new NVException(ErrorCode.INVOICE_ALREADY_OUTPUT);
+            }
+
 
             if (!StringUtils.hasText(form.getFile()) || !StringUtils.hasText(form.getNumber())) {
                 throw new NVException(ErrorCode.INVOICE_FILE_AND_NUMBER_REQUIRED);
@@ -97,7 +102,7 @@ public class InvoiceServiceImpl implements InvoiceService {
 
             invoice.setOutputInvoiceNumber(form.getNumber());
             invoice.setOutputInvoiceFile(form.getFile());
-            invoice.setInvoiceStatus(1);
+            invoice.setInvoiceStatus(InvoiceStatus.OUTPUTED.getValue());
             invoice.setUpdatedAt(LocalDateTime.now());
 
             BookingOrder bookingOrder = bookingOrderRepository.findByOrderCode(invoice.getOrderCode());
