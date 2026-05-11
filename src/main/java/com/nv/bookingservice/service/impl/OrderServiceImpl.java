@@ -97,6 +97,7 @@ public class OrderServiceImpl implements OrderService {
                     moreInfo.put("cancelUnit", order.getCancelUnit());
                     moreInfo.put("cancelDuration", order.getCancelDuration());
                     moreInfo.put("detailServiceUrl", StringUtilCustom.createLinkDetailProduct(applicationConfig, order.getProductType().getCode(), order.getProductId()));
+                    moreInfo.put("packageName", order.getPackageName());
                     orderView.setMoreInfo(moreInfo);
                 }
                 orderViews.add(orderView);
