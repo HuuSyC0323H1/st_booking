@@ -486,6 +486,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                 bookingOrder.setServiceStatus(BookingServiceStatus.PENDING.getCode());
             }
         } else {
+            if (ObjectUtils.isEmpty(productType)) bookingOrder.setServiceStatus(BookingServiceStatus.PENDING.getCode());
             bookingOrder.setOrderStatus(BookingOrderStatus.CONFIRM.getValue());
         }
 
