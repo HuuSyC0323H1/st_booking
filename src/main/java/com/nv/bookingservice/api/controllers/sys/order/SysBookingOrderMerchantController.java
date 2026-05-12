@@ -2,6 +2,7 @@ package com.nv.bookingservice.api.controllers.sys.order;
 
 import com.nv.bookingservice.api.forms.order.BookingOrderExportForm;
 import com.nv.bookingservice.api.forms.order.BookingOrderMerchantConfirmForm;
+import com.nv.bookingservice.api.forms.order.ExportForm;
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.api.view.order.BookingOrderItemView;
 import com.nv.bookingservice.api.view.order.BookingOrderMerchantPageView;
@@ -17,8 +18,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
-
-import java.io.IOException;
 
 @RestController
 @RequestMapping("/sys/v1/booking/product/order/merchant")
@@ -55,13 +54,13 @@ public class SysBookingOrderMerchantController {
 
     @PostMapping("/export-excel")
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$BookingOrderManagement).EXPORT_EXCEL_ORDER_MANAGEMENT)")
-    public ResponseEntity<byte[]> exportExcel(@org.springframework.web.bind.annotation.RequestBody @Valid BookingOrderExportForm request) throws IOException {
+    public ResponseEntity<byte[]> exportExcel(@org.springframework.web.bind.annotation.RequestBody @Valid BookingOrderExportForm request) {
         return sysBookingOrderMerchantService.exportExcel(request);
     }
 
-    @PostMapping("/export-excel/{id}")
+    @PostMapping("/export-excel/detail")
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$BookingOrderManagement).EXPORT_EXCEL_ORDER_MANAGEMENT)")
-    public ResponseEntity<byte[]> exportInDetail( @PathVariable String id) throws ResourceNotFound {
-        return sysBookingOrderMerchantService.exportInDetail(id);
+    public ResponseEntity<byte[]> exportInDetail(@RequestBody ExportForm form) throws ResourceNotFound {
+        return sysBookingOrderMerchantService.exportInDetail(form.getId());
     }
 }
