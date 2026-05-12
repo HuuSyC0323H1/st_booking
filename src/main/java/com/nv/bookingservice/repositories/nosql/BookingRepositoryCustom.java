@@ -175,7 +175,9 @@ public class BookingRepositoryCustom {
             // Điều kiện payment status và loại sản phẩm
             rootCriteria.add(Criteria.where("more_info.orders.productType.code").nin(Constant.ProductType.TICKET,
                     Constant.ProductType.SPA));
-            rootCriteria.add(Criteria.where("payment_status").is(PaymentStatus.SUCCESS.getValue()));
+            rootCriteria.add(new Criteria().orOperator(Criteria.where("payment_status").is(PaymentStatus.SUCCESS.getValue()),
+                    new Criteria().andOperator(Criteria.where("cancel_deadline_expire").exists(true), Criteria.where("cancel_deadline_expire").is(true))
+            ));
             if (StringUtils.hasText(form.getCheckInDate())) {
                 LocalDate date = LocalDate.parse(form.getCheckInDate());
 
@@ -187,8 +189,7 @@ public class BookingRepositoryCustom {
                                 .lte(endOfDay)
                 );
             }
-            rootCriteria.add(Criteria.where(Constant.KeyAvailable.ORDER_STATUS).ne(BookingOrderStatus.CONFIRM.getValue()));
-            rootCriteria.add(Criteria.where("files").exists(true).type(4).not().size(0));
+            rootCriteria.add(Criteria.where(Constant.KeyAvailable.ORDER_STATUS).ne(BookingOrderStatus.AWAIT_CONFIRM.getValue()));
             buildRootCriteria(rootCriteria, typeRole, form);
             // Thực hiện match các điều kiện cơ bản trước cho nhẹ data
             operations.add(Aggregation.match(new Criteria().andOperator(rootCriteria.toArray(new Criteria[0]))));
