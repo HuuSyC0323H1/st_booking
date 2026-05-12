@@ -185,7 +185,7 @@ public class SysBookingOrderCustomerServiceImpl implements SysBookingOrderCustom
         bookingOrderCustomer.setUpdatedAt(LocalDateTime.now());
         if (StringUtils.hasText(request.getTransactionInfo())) {
             String extent = request.getTransactionInfo().substring(request.getTransactionInfo().lastIndexOf(".") + 1);
-            String fileName = "thongtingiaodich" + bookingOrderCustomer.getOrderCode() + extent;
+            String fileName = "thongtingiaodich_" + bookingOrderCustomer.getCode() + extent;
             String pathFile = sendFileTransferProducer.transferFile(bookingOrderCustomer.getTransactionInfo(), fileName);
             if (StringUtils.hasText(pathFile)) {
                 bookingOrderCustomer.setTransactionInfo(pathFile);

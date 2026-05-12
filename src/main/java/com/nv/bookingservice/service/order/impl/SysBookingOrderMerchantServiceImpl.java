@@ -214,7 +214,7 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
         bookingOrderMerchant.setUpdatedAt(LocalDateTime.now());
         if (StringUtils.hasText(request.getTransactionInfo())) {
             String extent = request.getTransactionInfo().substring(request.getTransactionInfo().lastIndexOf(".") + 1);
-            String fileName = "thongtingiaodich" + bookingOrderMerchant.getOrderCode() + extent;
+            String fileName = "thongtingiaodich_" + bookingOrderMerchant.getCode() + extent;
             String pathFile = sendFileTransferProducer.transferFile(request.getTransactionInfo(), fileName);
             bookingOrderMerchant.setTransactionInfo(pathFile);
             bookingOrderMerchant.setNameTransactionInfo(request.getNameTransactionInfo());
