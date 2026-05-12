@@ -365,6 +365,7 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
             sheet.style(0, 0).horizontalAlignment("center").verticalAlignment("center")
                     .set();
             sheet.value(0, 0, "TIÊU ĐỀ DANH SÁCH CHI TIẾT");
+            sheet.width(1, 50);
 
             int rowIndex = 1;
             int currentStep = 0;
@@ -390,7 +391,7 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
                     valueStyle.fontColor("0000FF").underlined().set();
 
                     String fullUrl = applicationConfig.getCdnUrl() + "/" + applicationConfig.getBucketService() + "/" + entry.getValue();
-                    sheet.hyperlink(currentRow, 1, new org.dhatim.fastexcel.HyperLink(fullUrl));
+                    sheet.hyperlink(currentRow, 1, new org.dhatim.fastexcel.HyperLink(fullUrl, displayName));
                 } else if (entry.getKey().contains("Trạng thái")) {
                     if (entry.getValue().contains(PaymentStatus.PENDING.getVietnamese())) {
                         valueStyle.fontColor("FF9900");
