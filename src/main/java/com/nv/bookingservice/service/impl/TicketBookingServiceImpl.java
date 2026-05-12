@@ -1085,7 +1085,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                 groupPackageSchedules = productGroupPackageScheduleRepository.findProductGroupPackageScheduleByIdIn(new ArrayList<>(packageIds));
             }
             Boolean requestInvoice = objectMapper.convertValue(bookingOrder.getMoreInfo().get("requestInvoice"), Boolean.class);
-            CreateBookingForm.Invoice invoice = objectMapper.convertValue(bookingOrder.getMoreInfo().get("requestInvoice"), CreateBookingForm.Invoice.class);
+            CreateBookingForm.Invoice invoice = objectMapper.convertValue(bookingOrder.getMoreInfo().get("invoice"), CreateBookingForm.Invoice.class);
             createPdfBookingOrder(bookingOrder, orderList, mailInfo, advertises, groupPackageSchedules, Boolean.TRUE.equals(requestInvoice) ? invoice : null);
         } else {
             if (bookingOrder.getOrderStatus().equals(BookingOrderStatus.CONFIRM.getValue()) && Objects.equals(bookingOrder.getPaymentStatus(), PaymentStatus.SUCCESS.getValue()) && bookingOrder.getFiles().isEmpty()) {
