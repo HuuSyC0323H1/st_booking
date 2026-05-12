@@ -462,25 +462,10 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
             return new ResponseObject(ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), true);
         }
 
-        List<FileBookingOrder> files = (bookingOrder.getFiles()).stream().filter(Objects::nonNull).toList();
-        boolean ticketValid = !files.isEmpty()
-                && files.stream().allMatch(file ->
-                    StringUtils.hasText(file.getUrl())
-                        && StringUtils.hasText(file.getName())
-                        && StringUtils.hasText(file.getUuidAccount())
-                        && file.getCreatedAt() != null
-        );
-
-        if (ticketValid){
-            return new ResponseObject(ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), true);
-        }
-
-
-
         boolean checkTimeHours = this.ifAfter5PM();
         List<String> productType = orders.stream().filter(o -> o.getProductType().getCode().equals(Constant.ProductType.TICKET) || o.getProductType().getCode().equals(Constant.ProductType.SPA))
                 .map(o -> o.getProductType().getCode()).toList();
-        if (request.getFiles() != null && !request.getFiles().isEmpty()) {
+        if (request.getFiles() != null && !request.getFiles().isEmpty() && ObjectUtils.isEmpty(bookingOrder.getFiles())) {
             List<FileBookingOrder> pathFileTicket = this.transferPathFile(request.getFiles());
             log.info("pathFileTicket {}", pathFileTicket);
             bookingOrder.setFiles(pathFileTicket);
