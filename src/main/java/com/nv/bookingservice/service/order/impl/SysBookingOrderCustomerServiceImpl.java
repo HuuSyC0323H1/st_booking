@@ -5,10 +5,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nv.bookingservice.api.forms.order.BookingOrderCustomerConfirmForm;
 import com.nv.bookingservice.api.forms.order.BookingOrderCustomerUpdateForm;
 import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
+import com.nv.bookingservice.api.view.PageResponse;
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.api.view.order.BookingOrderCustomerPageView;
 import com.nv.bookingservice.api.view.order.BookingOrderCustomerView;
 import com.nv.bookingservice.api.view.order.BookingOrderItemView;
+import com.nv.bookingservice.api.view.order.BookingOrderMerchantView;
 import com.nv.bookingservice.api.view.user.MerchantRes;
 import com.nv.bookingservice.api.view.user.UserInfo;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
@@ -26,6 +28,7 @@ import com.nv.bookingservice.service.order.SysBookingOrderCustomerService;
 import com.nv.bookingservice.utils.DateUtils;
 import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
+import org.modelmapper.TypeToken;
 import org.springframework.data.domain.*;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -34,6 +37,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.lang.reflect.Type;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
@@ -136,10 +140,10 @@ public class SysBookingOrderCustomerServiceImpl implements SysBookingOrderCustom
     }
 
     @Override
-    public BookingOrderCustomerView detailBookingOrderCustomer(String id) throws ResourceNotFound {
+    public BookingOrderCustomerView<BookingOrderItemView> detailBookingOrderCustomer(String id) throws ResourceNotFound {
         BookingOrderCustomer bookingOrderCustomer = this.findById(id);
-        BookingOrderCustomerView bookingOrderCustomerView = new BookingOrderCustomerView();
-        modelMapper.map(bookingOrderCustomer, bookingOrderCustomerView);
+        Type targetType = new TypeToken<BookingOrderMerchantView<BookingOrderItemView>>() {}.getType();
+        BookingOrderCustomerView<BookingOrderItemView> bookingOrderCustomerView = modelMapper.map(bookingOrderCustomer, targetType);
         bookingOrderCustomerView.setTransactionInfo(StringUtils.hasText(bookingOrderCustomer.getTransactionInfo()) ? applicationConfig.getBucketService() + "/" + bookingOrderCustomer.getTransactionInfo() : null);
 
         BookingOrder bookingOrder = bookingOrderRepository.findByOrderCode(bookingOrderCustomer.getOrderCode());
@@ -162,7 +166,13 @@ public class SysBookingOrderCustomerServiceImpl implements SysBookingOrderCustom
                 .totalPrice(bookingOrder.getTotalPrice())
                 .userName(userInfo != null ? userInfo.getFullname() : null)
                 .build();
-        bookingOrderCustomerView.setBookingOrderViews(new PageImpl<>(Collections.singletonList(bookingOrderItemView)));
+        bookingOrderCustomerView.setBookingOrderViews(PageResponse.<BookingOrderItemView>builder()
+                        .page(0)
+                        .totalPages(1)
+                        .size(1)
+                        .totalElements(1)
+                        .content(Collections.singletonList(bookingOrderItemView))
+                .build());
         return bookingOrderCustomerView;
     }
 
@@ -174,7 +184,9 @@ public class SysBookingOrderCustomerServiceImpl implements SysBookingOrderCustom
         bookingOrderCustomer.setStatus(PaymentStatus.SUCCESS.getValue());
         bookingOrderCustomer.setUpdatedAt(LocalDateTime.now());
         if (StringUtils.hasText(request.getTransactionInfo())) {
-            String pathFile = sendFileTransferProducer.transferFile(bookingOrderCustomer.getTransactionInfo());
+            String extent = request.getTransactionInfo().substring(request.getTransactionInfo().lastIndexOf(".") + 1);
+            String fileName = "thongtingiaodich" + bookingOrderCustomer.getOrderCode() + extent;
+            String pathFile = sendFileTransferProducer.transferFile(bookingOrderCustomer.getTransactionInfo(), fileName);
             if (StringUtils.hasText(pathFile)) {
                 bookingOrderCustomer.setTransactionInfo(pathFile);
                 bookingOrderCustomer.setNameTransactionInfo(request.getNameTransactionInfo());

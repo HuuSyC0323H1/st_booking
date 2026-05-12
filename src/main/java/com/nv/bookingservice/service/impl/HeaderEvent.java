@@ -23,7 +23,7 @@ class HeaderEvent extends PdfPageEventHelper {
     @Override
     public void onStartPage(PdfWriter writer, Document document) {
         try {
-            document.setMargins(36, 36, 65, 50);
+            document.setMargins(24, 24, 65, 50);
             PdfPTable table = new PdfPTable(1);
             table.setTotalWidth(PageSize.A4.getWidth());
             table.setLockedWidth(true);

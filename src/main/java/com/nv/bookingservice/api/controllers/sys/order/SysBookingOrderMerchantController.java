@@ -3,6 +3,7 @@ package com.nv.bookingservice.api.controllers.sys.order;
 import com.nv.bookingservice.api.forms.order.BookingOrderExportForm;
 import com.nv.bookingservice.api.forms.order.BookingOrderMerchantConfirmForm;
 import com.nv.bookingservice.api.view.ResponseObject;
+import com.nv.bookingservice.api.view.order.BookingOrderItemView;
 import com.nv.bookingservice.api.view.order.BookingOrderMerchantPageView;
 import com.nv.bookingservice.api.view.order.BookingOrderMerchantView;
 import com.nv.bookingservice.infrastructure.exception.ResourceNotFound;
@@ -42,7 +43,7 @@ public class SysBookingOrderMerchantController {
     @GetMapping("/{id}/items")
     public ResponseObject detailBookingOrderMerchant(@Parameter(description = "Id của đơn hàng", example = "G1SDXdsqw64") @PathVariable String id,
                                                      Pageable pageable) throws ResourceNotFound {
-        BookingOrderMerchantView response = sysBookingOrderMerchantService.detailBookingOrderMerchant(id, pageable);
+        BookingOrderMerchantView<BookingOrderItemView> response = sysBookingOrderMerchantService.detailBookingOrderMerchant(id, pageable);
         return new ResponseObject(response);
     }
 

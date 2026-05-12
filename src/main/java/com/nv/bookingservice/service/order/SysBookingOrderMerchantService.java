@@ -3,6 +3,7 @@ package com.nv.bookingservice.service.order;
 import com.nv.bookingservice.api.forms.order.BookingOrderExportForm;
 import com.nv.bookingservice.api.forms.order.BookingOrderMerchantConfirmForm;
 import com.nv.bookingservice.api.view.ResponseObject;
+import com.nv.bookingservice.api.view.order.BookingOrderItemView;
 import com.nv.bookingservice.api.view.order.BookingOrderMerchantPageView;
 import com.nv.bookingservice.api.view.order.BookingOrderMerchantView;
 import com.nv.bookingservice.infrastructure.exception.ResourceNotFound;
@@ -20,7 +21,7 @@ public interface SysBookingOrderMerchantService {
                                                                   Integer status,
                                                                   Pageable pageable);
 
-    BookingOrderMerchantView detailBookingOrderMerchant(String id, Pageable pageable) throws ResourceNotFound;
+    BookingOrderMerchantView<BookingOrderItemView> detailBookingOrderMerchant(String id, Pageable pageable) throws ResourceNotFound;
 
     ResponseObject confirmBookingOrderMerchant(BookingOrderMerchantConfirmForm request) throws ResourceNotFound;
 

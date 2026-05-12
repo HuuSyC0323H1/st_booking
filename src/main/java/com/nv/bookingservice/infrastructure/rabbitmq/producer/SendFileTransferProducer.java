@@ -43,12 +43,11 @@ public class SendFileTransferProducer {
         }
     }
 
-    public String transferFile(String url) {
+    public String transferFile(String url, String fileName) {
         String cdn = applicationConfig.getCdnUrl();
         String bucketTmp = applicationConfig.getBucketTmp();
         String bucketService = applicationConfig.getBucketService();
         String datePath = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy/MM/dd"));
-        String fileName = url.substring(url.lastIndexOf("/") + 1);
         String path = Paths.get("data_files/post_files/image/pay", datePath, fileName)
                 .toString()
                 .replace(File.separator, "/");

@@ -1,10 +1,10 @@
 package com.nv.bookingservice.api.view.order;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.nv.bookingservice.api.view.PageResponse;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import org.springframework.data.domain.Page;
 
 import java.time.LocalDateTime;
 
@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @NoArgsConstructor
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public class BookingOrderCustomerView {
+public class BookingOrderCustomerView<T> {
 
     private String id;
 
@@ -38,5 +38,5 @@ public class BookingOrderCustomerView {
 
     private LocalDateTime updatedAt;
 
-    private Page<BookingOrderItemView> bookingOrderViews;
+    private PageResponse<T> bookingOrderViews;
 }

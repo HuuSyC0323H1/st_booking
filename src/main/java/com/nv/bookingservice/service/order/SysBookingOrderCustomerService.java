@@ -5,6 +5,7 @@ import com.nv.bookingservice.api.forms.order.BookingOrderCustomerUpdateForm;
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.api.view.order.BookingOrderCustomerPageView;
 import com.nv.bookingservice.api.view.order.BookingOrderCustomerView;
+import com.nv.bookingservice.api.view.order.BookingOrderItemView;
 import com.nv.bookingservice.infrastructure.exception.ResourceNotFound;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -18,7 +19,7 @@ public interface SysBookingOrderCustomerService {
                                                                   Integer status,
                                                                   Pageable pageable);
 
-    BookingOrderCustomerView detailBookingOrderCustomer(String id) throws ResourceNotFound;
+    BookingOrderCustomerView<BookingOrderItemView> detailBookingOrderCustomer(String id) throws ResourceNotFound;
 
     ResponseObject confirmBookingOrderCustomer(BookingOrderCustomerConfirmForm request) throws ResourceNotFound;
 
