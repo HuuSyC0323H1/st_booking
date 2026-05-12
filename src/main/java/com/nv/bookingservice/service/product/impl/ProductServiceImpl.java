@@ -934,6 +934,7 @@ public class ProductServiceImpl implements ProductService {
         existingPackages.stream().filter(pkg -> pkg.getId() != null).filter(pkg -> !requestPackageIds.contains(pkg.getId())).forEach(pkg -> {
             Long pkgId = pkg.getId();
             productPackageUpPointRepository.deleteByProductPackageId(pkgId);
+            //Tối ưu lại query delete
             List<ProductGroupPackageSchedule> groups = productGroupPackageScheduleRepository.findByProductPackageId(pkgId);
             for (ProductGroupPackageSchedule g : groups) {
                 productPackageInfoScheduleRepository.deleteByProductGroupPackageScheduleId(g.getId());

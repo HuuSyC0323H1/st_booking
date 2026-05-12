@@ -7,6 +7,7 @@ import com.nv.bookingservice.api.forms.order.BookingOrderExportForm;
 import com.nv.bookingservice.api.forms.order.BookingOrderFilterForm;
 import com.nv.bookingservice.api.forms.order.BookingOrderMerchantConfirmForm;
 import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
+import com.nv.bookingservice.api.view.PageResponse;
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.api.view.order.BookingOrderItemView;
 import com.nv.bookingservice.api.view.order.BookingOrderMerchantPageView;
@@ -36,6 +37,7 @@ import org.dhatim.fastexcel.HyperLink;
 import org.dhatim.fastexcel.Workbook;
 import org.dhatim.fastexcel.Worksheet;
 import org.modelmapper.ModelMapper;
+import org.modelmapper.TypeToken;
 import org.springframework.data.domain.*;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -47,6 +49,7 @@ import org.springframework.util.StringUtils;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.lang.reflect.Type;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.text.DecimalFormat;
@@ -154,11 +157,12 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
     }
 
     @Override
-    public BookingOrderMerchantView detailBookingOrderMerchant(String id) throws ResourceNotFound {
+    public BookingOrderMerchantView<BookingOrderItemView> detailBookingOrderMerchant(String id, Pageable pageable) throws ResourceNotFound {
         BookingOrderMerchant bookingOrderMerchant = this.findById(id);
-        BookingOrderMerchantView bookingOrderMerchantView = modelMapper.map(bookingOrderMerchant, BookingOrderMerchantView.class);
+        Type targetType = new TypeToken<BookingOrderMerchantView<BookingOrderItemView>>() {}.getType();
+        BookingOrderMerchantView<BookingOrderItemView> bookingOrderMerchantView = modelMapper.map(bookingOrderMerchant, targetType);
 
-        List<BookingOrder> bookingOrders = bookingOrderRepository.findAllByOrderCodeIn(bookingOrderMerchant.getOrderCode());
+        Page<BookingOrder> bookingOrders = bookingOrderRepository.findAllByOrderCodeIn(bookingOrderMerchant.getOrderCode(), pageable);
         Set<Long> userIds = bookingOrders.stream().map(BookingOrder::getUserId).collect(Collectors.toSet());
         List<UserInfo> userInfos = userProxy.getUserId(new ArrayList<>(userIds));
         Map<Long, UserInfo> userInfoMap = userInfos.stream().collect(Collectors.toMap(UserInfo::getId, Function.identity()));
@@ -187,7 +191,13 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
             return bookingOrderItemView;
         }).toList();
 
-        bookingOrderMerchantView.setBookingOrderViews(new PageImpl<>(bookingOrderViews));
+        bookingOrderMerchantView.setBookingOrderViews(PageResponse.<BookingOrderItemView>builder()
+                .content(bookingOrderViews)
+                        .page(bookingOrders.getNumber())
+                        .size(bookingOrders.getSize())
+                        .totalElements(bookingOrders.getTotalElements())
+                        .totalPages(bookingOrders.getTotalPages())
+                .build());
         bookingOrderMerchantView.setTransactionInfo(StringUtils.hasText(bookingOrderMerchant.getTransactionInfo()) ? applicationConfig.getBucketService() + "/" + bookingOrderMerchant.getTransactionInfo() : null);
         return bookingOrderMerchantView;
     }

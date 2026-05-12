@@ -12,6 +12,7 @@ import com.nv.bookingservice.api.view.ticket.TicketBookingDetailView;
 import com.nv.bookingservice.infrastructure.ezcloud.payload.request.CancelBookingRequest;
 import com.nv.bookingservice.infrastructure.ezcloud.payload.request.HandleResultRequest;
 import com.nv.bookingservice.model.document.BookingOrder;
+import com.nv.bookingservice.model.product.ProductGroupPackageSchedule;
 import jakarta.servlet.http.HttpServletRequest;
 
 import java.time.LocalDateTime;
@@ -43,7 +44,7 @@ public interface TicketBookingService {
 
     BookingTicketMailInfo buildEmailProduct(BookingOrder bookingOrder, List<CreateBookingForm.Order> orderList, Boolean createFile);
 
-    void createPdfBookingOrder(BookingOrder bookingOrder, List<CreateBookingForm.Order> orderList, BookingTicketMailInfo mailInfo, List<String> attachFileUrls);
+    void createPdfBookingOrder(BookingOrder bookingOrder, List<CreateBookingForm.Order> orderList, BookingTicketMailInfo mailInfo, List<String> attachFileUrls, List<ProductGroupPackageSchedule> groupPackageSchedules, CreateBookingForm.Invoice invoice);
 
     void findUserToolNotificationRecipient(List<BookingOrder> bookingOrders, String orderCode, String className, String methodName, Boolean isCombineNotify, String code1, String code2);
 

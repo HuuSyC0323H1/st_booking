@@ -20,7 +20,7 @@ public interface SysBookingOrderMerchantService {
                                                                   Integer status,
                                                                   Pageable pageable);
 
-    BookingOrderMerchantView detailBookingOrderMerchant(String id) throws ResourceNotFound;
+    BookingOrderMerchantView detailBookingOrderMerchant(String id, Pageable pageable) throws ResourceNotFound;
 
     ResponseObject confirmBookingOrderMerchant(BookingOrderMerchantConfirmForm request) throws ResourceNotFound;
 
