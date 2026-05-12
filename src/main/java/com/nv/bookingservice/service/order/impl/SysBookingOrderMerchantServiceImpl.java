@@ -212,14 +212,15 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
         bookingOrderMerchant.setTransactionCode(request.getTransactionCode());
         bookingOrderMerchant.setStatus(PaymentStatus.SUCCESS.getValue());
         bookingOrderMerchant.setUpdatedAt(LocalDateTime.now());
+        List<BookingOrder> bookingOrders = bookingOrderRepository.findAllByOrderCodeIn(bookingOrderMerchant.getOrderCode());
         if (StringUtils.hasText(request.getTransactionInfo())) {
-            String extent = request.getTransactionInfo().substring(request.getTransactionInfo().lastIndexOf(".") + 1);
-            String fileName = "thongtingiaodich_" + bookingOrderMerchant.getCode() + extent;
-            String pathFile = sendFileTransferProducer.transferFile(request.getTransactionInfo(), fileName);
+            String pathFile = sendFileTransferProducer.transferFile(request.getTransactionInfo());
             bookingOrderMerchant.setTransactionInfo(pathFile);
             bookingOrderMerchant.setNameTransactionInfo(request.getNameTransactionInfo());
+            bookingOrders.forEach(b -> b.setBookingOrder(BookingOrderStatus.INVOICED.getValue()));
         }
         bookingOrderMerchantRepository.save(bookingOrderMerchant);
+        bookingOrderRepository.saveAll(bookingOrders);
         return new ResponseObject(ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), true);
     }
 
