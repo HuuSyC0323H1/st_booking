@@ -1,5 +1,6 @@
 package com.nv.bookingservice.model.document;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Data;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
@@ -124,4 +125,8 @@ public class BookingOrder {
     @LastModifiedDate
     @Field(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    @JsonIgnore
+    @Field(name = "cancel_deadline_expire")
+    private Boolean cancelDeadlineExpire;
 }

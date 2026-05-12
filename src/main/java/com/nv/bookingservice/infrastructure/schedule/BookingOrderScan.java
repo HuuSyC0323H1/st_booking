@@ -3,7 +3,10 @@ package com.nv.bookingservice.infrastructure.schedule;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
-import com.nv.bookingservice.infrastructure.constants.*;
+import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
+import com.nv.bookingservice.infrastructure.constants.BookingServiceStatus;
+import com.nv.bookingservice.infrastructure.constants.Constant;
+import com.nv.bookingservice.infrastructure.constants.PaymentStatus;
 import com.nv.bookingservice.model.MailTemplate;
 import com.nv.bookingservice.model.document.BookingOrder;
 import com.nv.bookingservice.model.document.BookingOrderMerchant;
@@ -15,6 +18,8 @@ import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.mongodb.core.BulkOperations;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.aggregation.Aggregation;
+import org.springframework.data.mongodb.core.aggregation.AggregationOperation;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
@@ -105,6 +110,9 @@ public class BookingOrderScan {
 
     // update đơn hàng TOUR đến ngày khởi hành
     // chuyển trạng thái chờ xuất hóa đơn
+
+    // cập nhật đơn hàng đã quá hạn mức thanh toán hay chưa ?
+    private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd");
     @Scheduled(cron = "${cron.order.in.process}")
     public void orderInProcess() {
         String today = LocalDate.now().toString();
@@ -120,6 +128,60 @@ public class BookingOrderScan {
                 .set(Constant.KeyAvailable.ORDER_SERVICE, BookingServiceStatus.IN_PROGRESS.getCode())
                 .set(Constant.KeyAvailable.ORDER_STATUS, BookingOrderStatus.WAIT_EXPORT_INVOICED.getValue());
         mongoTemplate.updateMulti(query, update, BookingOrder.class);
+
+        List<AggregationOperation> operations = new ArrayList<>();
+        List<Criteria> rootCriteria = new ArrayList<>();
+        rootCriteria.add(Criteria.where("more_info.orders.productType.code").nin(Constant.ProductType.TICKET,
+                Constant.ProductType.SPA));
+        rootCriteria.add(new Criteria().orOperator(Criteria.where("payment_status").is(PaymentStatus.SUCCESS.getValue()),
+                Criteria.where("payment_merchant_expire").exists(false)
+        ));
+
+        operations.add(Aggregation.match(new Criteria().andOperator(rootCriteria.toArray(new Criteria[0]))));
+        operations.add(Aggregation.lookup("booking_orders_merchant",
+                Constant.KeyAvailable.ORDER_CODE,
+                Constant.KeyAvailable.ORDER_CODE,
+                "matched_merchants_orders"
+        ));
+        operations.add(Aggregation.match(Criteria.where("matched_merchants_orders").is(new ArrayList<>())));
+
+        List<BookingOrder> data = mongoTemplate.aggregate(Aggregation.newAggregation(operations), "booking_orders", BookingOrder.class)
+                .getMappedResults();
+        LocalDateTime now = LocalDateTime.now();
+        List<BookingOrder> bookingOrders = data.stream().peek(d -> {
+            List<CreateBookingForm.Order> orders = objectMapper.convertValue(d.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
+            orders.forEach(o -> {
+                String checkInDate = o.getCheckInDate();
+                Integer cancelDuration = o.getCancelDuration();
+                String cancelUnit = o.getCancelUnit();
+
+                LocalDate checkIn = LocalDate.parse(checkInDate, FORMATTER);
+
+                LocalDateTime checkInDateTime = checkIn.atStartOfDay();
+                LocalDateTime cancelDeadline = checkInDateTime;
+
+                if ("DAY".equalsIgnoreCase(cancelUnit)) {
+                    cancelDeadline = checkInDateTime.minusDays(cancelDuration);
+                } else if ("HOUR".equalsIgnoreCase(cancelUnit)) {
+                    cancelDeadline = checkInDateTime.minusHours(cancelDuration);
+                }
+
+                if (cancelDeadline.isBefore(now)) {
+                    d.setCancelDeadlineExpire(true);
+                }
+            });
+        }).toList();
+
+        BulkOperations bulkOps = mongoTemplate.bulkOps(
+                BulkOperations.BulkMode.UNORDERED,
+                BookingOrder.class
+        );
+
+        for (BookingOrder bookingOrder : bookingOrders) {
+            bulkOps.replaceOne(Query.query(Criteria.where("_id").is(bookingOrder.getId())), bookingOrder);
+        }
+
+        bulkOps.execute();
     }
 
     // tự động cập nhật đơn hàng
