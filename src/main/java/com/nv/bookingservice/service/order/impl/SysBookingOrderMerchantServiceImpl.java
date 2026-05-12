@@ -214,6 +214,9 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
         bookingOrderMerchant.setUpdatedAt(LocalDateTime.now());
         List<BookingOrder> bookingOrders = bookingOrderRepository.findAllByOrderCodeIn(bookingOrderMerchant.getOrderCode());
         if (StringUtils.hasText(request.getTransactionInfo())) {
+            if (ObjectUtils.isEmpty(bookingOrderMerchant.getTransactionInfo())) {
+                throw new NVException("Đã cập nhật hóa đơn rồi", true);
+            }
             String pathFile = sendFileTransferProducer.transferFile(request.getTransactionInfo());
             bookingOrderMerchant.setTransactionInfo(pathFile);
             bookingOrderMerchant.setNameTransactionInfo(request.getNameTransactionInfo());

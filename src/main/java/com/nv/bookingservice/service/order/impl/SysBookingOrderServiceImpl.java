@@ -465,7 +465,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         boolean checkTimeHours = this.ifAfter5PM();
         List<String> productType = orders.stream().filter(o -> o.getProductType().getCode().equals(Constant.ProductType.TICKET) || o.getProductType().getCode().equals(Constant.ProductType.SPA))
                 .map(o -> o.getProductType().getCode()).toList();
-        if (request.getFiles() != null && !request.getFiles().isEmpty() && ObjectUtils.isEmpty(bookingOrder.getFiles())) {
+        if (request.getFiles() != null && !request.getFiles().isEmpty()) {
             List<FileBookingOrder> pathFileTicket = this.transferPathFile(request.getFiles());
             log.info("pathFileTicket {}", pathFileTicket);
             bookingOrder.setFiles(pathFileTicket);
@@ -502,7 +502,6 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         if (CollectionUtils.isEmpty(request)) {
             return List.of();
         }
-
 
         String bucketTmp = applicationConfig.getBucketTmp();
         String bucketService = applicationConfig.getBucketService();
