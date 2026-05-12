@@ -178,7 +178,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                         bookingOrderPageView.setPeopleOrder(mapBookingOrderView.getPeopleOrder());
                         bookingOrderPageView.setProductType(mapBookingOrderView.getProductType());
                         bookingOrderPageView.setPackageName(mapBookingOrderView.getPackageName());
-                        bookingOrderPageView.setProvinceName(mapBookingOrderView.getProvinceName().getFirst());
+                        bookingOrderPageView.setProvinceName(ObjectUtils.isEmpty(mapBookingOrderView.getProvinceName()) ? null : mapBookingOrderView.getProvinceName().getFirst());
                     }
                     bookingOrderPageView.setPaymentTime("");
                     if (order.getPaymentStatus() != null && !order.getPaymentStatus().equals(PaymentStatus.PENDING.getValue())) {
