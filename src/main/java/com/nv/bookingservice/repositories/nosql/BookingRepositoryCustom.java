@@ -187,7 +187,7 @@ public class BookingRepositoryCustom {
                                 .lte(endOfDay)
                 );
             }
-            rootCriteria.add(Criteria.where(Constant.KeyAvailable.ORDER_STATUS).ne(BookingOrderStatus.AWAIT_CONFIRM.getValue()));
+            rootCriteria.add(Criteria.where(Constant.KeyAvailable.ORDER_STATUS).ne(BookingOrderStatus.CONFIRM.getValue()));
             rootCriteria.add(Criteria.where("files").exists(true).type(4).not().size(0));
             buildRootCriteria(rootCriteria, typeRole, form);
             // Thực hiện match các điều kiện cơ bản trước cho nhẹ data
