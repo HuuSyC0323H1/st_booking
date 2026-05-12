@@ -5,6 +5,7 @@ import com.nv.bookingservice.api.forms.order.BookingOrderCustomerUpdateForm;
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.api.view.order.BookingOrderCustomerPageView;
 import com.nv.bookingservice.api.view.order.BookingOrderCustomerView;
+import com.nv.bookingservice.api.view.order.BookingOrderItemView;
 import com.nv.bookingservice.infrastructure.exception.ResourceNotFound;
 import com.nv.bookingservice.service.order.SysBookingOrderCustomerService;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -38,7 +39,7 @@ public class SysBookingOrderCustomerController {
 
     @GetMapping("/{id}")
     public ResponseObject detailBookingOrderCustomer(@Parameter(description = "Id của đơn hàng", example = "G1SDXdsqw64") @PathVariable String id) throws ResourceNotFound {
-        BookingOrderCustomerView response = sysBookingOrderCustomerService.detailBookingOrderCustomer(id);
+        BookingOrderCustomerView<BookingOrderItemView> response = sysBookingOrderCustomerService.detailBookingOrderCustomer(id);
         return new ResponseObject(response);
     }
 

@@ -167,13 +167,11 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
         List<UserInfo> userInfos = userProxy.getUserId(new ArrayList<>(userIds));
         Map<Long, UserInfo> userInfoMap = userInfos.stream().collect(Collectors.toMap(UserInfo::getId, Function.identity()));
 
-        MerchantRes merchantRes = Optional.ofNullable(
-                        userProxy.getMerchantByUUid(List.of(bookingOrderMerchant.getPartnerCode()))
-                ).orElse(Collections.emptyList())
-                .stream()
-                .findFirst()
-                .orElse(null);
-
+        List<UsersInfoView> usersInfoViews = userProxy.getMerchantStructureUsersInfoView(List.of(bookingOrderMerchant.getPartnerCode()));
+        if (usersInfoViews == null || usersInfoViews.isEmpty() || usersInfoViews.getFirst() == null) {
+            return bookingOrderMerchantView;
+        }
+        UsersInfoView usersInfoView = usersInfoViews.getFirst();
         List<BookingOrderItemView> bookingOrderViews = bookingOrders.stream().map(b -> {
             BookingOrderItemView bookingOrderItemView = modelMapper.map(b, BookingOrderItemView.class);
             UserInfo userInfo = userInfoMap.get(b.getUserId());
@@ -184,9 +182,7 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
             bookingOrderItemView.setCreateOrder(dateTime);
             List<CreateBookingForm.Order> orders = objectMapper.convertValue(b.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
             bookingOrderItemView.setProductType(orders.getFirst().getProductType().getName());
-            if (merchantRes != null) {
-                bookingOrderItemView.setNameMerchant(merchantRes.getName());
-            }
+            bookingOrderItemView.setNameMerchant(usersInfoView.getName());
             bookingOrderItemView.setTotalPrice(b.getTotalPrice());
             return bookingOrderItemView;
         }).toList();
@@ -198,7 +194,15 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
                         .totalElements(bookingOrders.getTotalElements())
                         .totalPages(bookingOrders.getTotalPages())
                 .build());
+        InfoMerchantBankView infoMerchantBankView = InfoMerchantBankView.builder()
+                .branchBank(usersInfoView.getBranchBank())
+                .nameBank(usersInfoView.getNameBank())
+                .numberBank(usersInfoView.getNumberBank())
+                .userNameBank(usersInfoView.getUserNameBank())
+                .build();
         bookingOrderMerchantView.setTransactionInfo(StringUtils.hasText(bookingOrderMerchant.getTransactionInfo()) ? applicationConfig.getBucketService() + "/" + bookingOrderMerchant.getTransactionInfo() : null);
+        bookingOrderMerchantView.setNameMerchant(usersInfoView.getName());
+        bookingOrderMerchantView.setInfoMerchantBank(infoMerchantBankView);
         return bookingOrderMerchantView;
     }
 
@@ -209,7 +213,9 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
         bookingOrderMerchant.setStatus(PaymentStatus.SUCCESS.getValue());
         bookingOrderMerchant.setUpdatedAt(LocalDateTime.now());
         if (StringUtils.hasText(request.getTransactionInfo())) {
-            String pathFile = sendFileTransferProducer.transferFile(request.getTransactionInfo());
+            String extent = request.getTransactionInfo().substring(request.getTransactionInfo().lastIndexOf(".") + 1);
+            String fileName = "thongtingiaodich" + bookingOrderMerchant.getOrderCode() + extent;
+            String pathFile = sendFileTransferProducer.transferFile(request.getTransactionInfo(), fileName);
             bookingOrderMerchant.setTransactionInfo(pathFile);
             bookingOrderMerchant.setNameTransactionInfo(request.getNameTransactionInfo());
         }
