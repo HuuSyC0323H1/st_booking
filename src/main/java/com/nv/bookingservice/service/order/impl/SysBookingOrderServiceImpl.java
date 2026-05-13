@@ -851,7 +851,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         bookingOrderCustomer.setOrderCode(bookingOrder.getOrderCode());
         bookingOrderCustomer.setTotalPrice(bookingOrder.getTotalPrice());
         bookingOrderCustomer.setPaymentAmount(bookingOrder.getPaymentAmount());
-        bookingOrderCustomer.setStatus(PaymentStatus.AWAIT_UPDATE.getValue());
+        bookingOrderCustomer.setStatus(PaymentStatus.PENDING.getValue());
         bookingOrderCustomer.setCreatedAt(now);
         bookingOrderCustomer.setUpdatedAt(now);
         bookingOrderCustomerRepository.save(bookingOrderCustomer);
