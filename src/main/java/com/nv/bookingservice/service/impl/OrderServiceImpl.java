@@ -378,7 +378,7 @@ public class OrderServiceImpl implements OrderService {
                     String cancelUnit = o.getCancelUnit();
                     Integer cancelDuration = o.getCancelDuration();
 
-                    LocalDate checkIn = LocalDate.parse(checkInDate, DateTimeFormatter.ofPattern(Constant.KeyAvailable.DD_MM_YYYY));
+                    LocalDate checkIn = LocalDate.parse(checkInDate, DateTimeFormatter.ofPattern(Constant.KeyAvailable.YYYY_MM_DD));
 
                     LocalDateTime checkInDateTime = checkIn.atStartOfDay();
                     LocalDateTime cancelDeadline = checkInDateTime;

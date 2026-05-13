@@ -537,9 +537,15 @@ public class TicketBookingServiceImpl implements TicketBookingService {
             }
             List<BookingOrder> bookingOrders = bookingOrderRepository.findAllByOrderCodeIn(paymentLog.getOrders());
             if (bookingOrders != null && !bookingOrders.isEmpty()) {
-                bookingOrders.forEach(o ->
-                        o.setOrderStatus(BookingOrderStatus.CANCELED.getValue())
-                );
+                bookingOrders.forEach(o -> {
+                    o.setOrderStatus(BookingOrderStatus.CANCELED.getValue());
+                    Map<String, Object> moreInfo = o.getMoreInfo();
+                    Map<String, Object> cancelInfo = new HashMap<>();
+                    cancelInfo.put(Constant.KeyAvailable.REQUEST_DATE, LocalDateTime.now());
+                    cancelInfo.put(Constant.KeyAvailable.TYPE, applicationConfig.getTypeCancelOrder());
+                    moreInfo.put("cancel_info", cancelInfo);
+                    o.setMoreInfo(moreInfo);
+                });
                 bookingOrderRepository.saveAll(bookingOrders);
                 paymentLog.setStatus(PaymentStatus.CANCELED.getValue());
                 paymentLogRepository.save(paymentLog);
