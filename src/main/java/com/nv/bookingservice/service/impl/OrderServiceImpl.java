@@ -395,7 +395,8 @@ public class OrderServiceImpl implements OrderService {
                     bookingOrder.setPaymentStatus(bookingOrder.getPaymentStatus() == 0 ? PaymentStatus.CANCELED.getValue() : PaymentStatus.AWAIT_REFUNDED.getValue());
                 });
             } else {
-                throw new NVException(ErrorCode.CANCEL_FAIL_WITH_TICKET_SPA);
+                if (bookingOrder.getPaymentStatus() != 0) throw new NVException(ErrorCode.CANCEL_FAIL_WITH_TICKET_SPA);
+                bookingOrder.setPaymentStatus(PaymentStatus.CANCELED.getValue());
             }
             sysBookingOrderService.saveBookingOrderCustomer(bookingOrder, LocalDateTime.now());
 
