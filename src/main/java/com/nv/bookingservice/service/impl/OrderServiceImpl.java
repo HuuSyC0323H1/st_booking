@@ -23,6 +23,7 @@ import com.nv.bookingservice.infrastructure.vntrip.constants.BookingType;
 import com.nv.bookingservice.model.MailTemplate;
 import com.nv.bookingservice.model.document.BookingOrder;
 import com.nv.bookingservice.model.document.BookingOrderCustomer;
+import com.nv.bookingservice.model.document.InfoCustomer;
 import com.nv.bookingservice.model.document.PaymentLog;
 import com.nv.bookingservice.repositories.MailTemplateRepository;
 import com.nv.bookingservice.repositories.PaymentLogRepository;
@@ -168,10 +169,13 @@ public class OrderServiceImpl implements OrderService {
                     cancelInfo.put("orderCode", bookingOrderCustomer.getOrderCode());
                     cancelInfo.put("transactionCode", bookingOrderCustomer.getTransactionCode());
                     cancelInfo.put("paymentAmount", bookingOrderCustomer.getPaymentAmount());
-                    cancelInfo.put("nameBank", bookingOrderCustomer.getInfoCustomer().getNameBank());
-                    cancelInfo.put("branchBank", bookingOrderCustomer.getInfoCustomer().getBranchBank());
-                    cancelInfo.put("numberBank", bookingOrderCustomer.getInfoCustomer().getNumberBank());
-                    cancelInfo.put("userNameBank", bookingOrderCustomer.getInfoCustomer().getUserNameBank());
+                    InfoCustomer infoCustomer = bookingOrderCustomer.getInfoCustomer();
+                    if (infoCustomer != null) {
+                        cancelInfo.put("nameBank", infoCustomer.getNameBank());
+                        cancelInfo.put("branchBank", infoCustomer.getBranchBank());
+                        cancelInfo.put("numberBank", infoCustomer.getNumberBank());
+                        cancelInfo.put("userNameBank", infoCustomer.getUserNameBank());
+                    }
                 }
                 moreInfo.put("cancel_info", cancelInfo);
             }
