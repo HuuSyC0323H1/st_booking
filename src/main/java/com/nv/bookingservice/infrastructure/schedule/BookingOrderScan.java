@@ -129,59 +129,59 @@ public class BookingOrderScan {
                 .set(Constant.KeyAvailable.ORDER_STATUS, BookingOrderStatus.WAIT_EXPORT_INVOICED.getValue());
         mongoTemplate.updateMulti(query, update, BookingOrder.class);
 
-        List<AggregationOperation> operations = new ArrayList<>();
-        List<Criteria> rootCriteria = new ArrayList<>();
-        rootCriteria.add(Criteria.where("more_info.orders.productType.code").nin(Constant.ProductType.TICKET,
-                Constant.ProductType.SPA));
-        rootCriteria.add(new Criteria().orOperator(Criteria.where("payment_status").is(PaymentStatus.SUCCESS.getValue()),
-                Criteria.where("payment_merchant_expire").exists(false)
-        ));
-
-        operations.add(Aggregation.match(new Criteria().andOperator(rootCriteria.toArray(new Criteria[0]))));
-        operations.add(Aggregation.lookup("booking_orders_merchant",
-                Constant.KeyAvailable.ORDER_CODE,
-                Constant.KeyAvailable.ORDER_CODE,
-                "matched_merchants_orders"
-        ));
-        operations.add(Aggregation.match(Criteria.where("matched_merchants_orders").is(new ArrayList<>())));
-
-        List<BookingOrder> data = mongoTemplate.aggregate(Aggregation.newAggregation(operations), "booking_orders", BookingOrder.class)
-                .getMappedResults();
-        LocalDateTime now = LocalDateTime.now();
-        List<BookingOrder> bookingOrders = data.stream().peek(d -> {
-            List<CreateBookingForm.Order> orders = objectMapper.convertValue(d.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
-            orders.forEach(o -> {
-                String checkInDate = o.getCheckInDate();
-                Integer cancelDuration = o.getCancelDuration();
-                String cancelUnit = o.getCancelUnit();
-
-                LocalDate checkIn = LocalDate.parse(checkInDate, FORMATTER);
-
-                LocalDateTime checkInDateTime = checkIn.atStartOfDay();
-                LocalDateTime cancelDeadline = checkInDateTime;
-
-                if ("DAY".equalsIgnoreCase(cancelUnit)) {
-                    cancelDeadline = checkInDateTime.minusDays(cancelDuration);
-                } else if ("HOUR".equalsIgnoreCase(cancelUnit)) {
-                    cancelDeadline = checkInDateTime.minusHours(cancelDuration);
-                }
-
-                if (cancelDeadline.isBefore(now)) {
-                    d.setCancelDeadlineExpire(true);
-                }
-            });
-        }).toList();
-
-        BulkOperations bulkOps = mongoTemplate.bulkOps(
-                BulkOperations.BulkMode.UNORDERED,
-                BookingOrder.class
-        );
-
-        for (BookingOrder bookingOrder : bookingOrders) {
-            bulkOps.replaceOne(Query.query(Criteria.where("_id").is(bookingOrder.getId())), bookingOrder);
-        }
-
-        bulkOps.execute();
+//        List<AggregationOperation> operations = new ArrayList<>();
+//        List<Criteria> rootCriteria = new ArrayList<>();
+//        rootCriteria.add(Criteria.where("more_info.orders.productType.code").nin(Constant.ProductType.TICKET,
+//                Constant.ProductType.SPA));
+//        rootCriteria.add(new Criteria().orOperator(Criteria.where("payment_status").is(PaymentStatus.SUCCESS.getValue()),
+//                Criteria.where("payment_merchant_expire").exists(false)
+//        ));
+//
+//        operations.add(Aggregation.match(new Criteria().andOperator(rootCriteria.toArray(new Criteria[0]))));
+//        operations.add(Aggregation.lookup("booking_orders_merchant",
+//                Constant.KeyAvailable.ORDER_CODE,
+//                Constant.KeyAvailable.ORDER_CODE,
+//                "matched_merchants_orders"
+//        ));
+//        operations.add(Aggregation.match(Criteria.where("matched_merchants_orders").is(new ArrayList<>())));
+//
+//        List<BookingOrder> data = mongoTemplate.aggregate(Aggregation.newAggregation(operations), "booking_orders", BookingOrder.class)
+//                .getMappedResults();
+//        LocalDateTime now = LocalDateTime.now();
+//        List<BookingOrder> bookingOrders = data.stream().peek(d -> {
+//            List<CreateBookingForm.Order> orders = objectMapper.convertValue(d.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
+//            orders.forEach(o -> {
+//                String checkInDate = o.getCheckInDate();
+//                Integer cancelDuration = o.getCancelDuration();
+//                String cancelUnit = o.getCancelUnit();
+//
+//                LocalDate checkIn = LocalDate.parse(checkInDate, FORMATTER);
+//
+//                LocalDateTime checkInDateTime = checkIn.atStartOfDay();
+//                LocalDateTime cancelDeadline = checkInDateTime;
+//
+//                if ("DAY".equalsIgnoreCase(cancelUnit)) {
+//                    cancelDeadline = checkInDateTime.minusDays(cancelDuration);
+//                } else if ("HOUR".equalsIgnoreCase(cancelUnit)) {
+//                    cancelDeadline = checkInDateTime.minusHours(cancelDuration);
+//                }
+//
+//                if (cancelDeadline.isBefore(now)) {
+//                    d.setCancelDeadlineExpire(true);
+//                }
+//            });
+//        }).toList();
+//
+//        BulkOperations bulkOps = mongoTemplate.bulkOps(
+//                BulkOperations.BulkMode.UNORDERED,
+//                BookingOrder.class
+//        );
+//
+//        for (BookingOrder bookingOrder : bookingOrders) {
+//            bulkOps.replaceOne(Query.query(Criteria.where("_id").is(bookingOrder.getId())), bookingOrder);
+//        }
+//
+//        bulkOps.execute();
     }
 
     // tự động cập nhật đơn hàng
