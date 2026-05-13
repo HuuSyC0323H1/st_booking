@@ -21,7 +21,7 @@ public class OrderView {
     private String orderCode;
     private String orderType;
     private String orderStatus;
-    private String serviceStatus;
+    private Integer serviceStatus;
     private String totalPrice;
     private String paymentMethod;
     private String paymentGateway;
@@ -32,6 +32,9 @@ public class OrderView {
 
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime paymentDate;
+
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime exportInvoiceDate;
 
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime createdAt;

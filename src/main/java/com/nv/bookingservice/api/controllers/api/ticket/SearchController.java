@@ -45,7 +45,7 @@ public class SearchController {
     @DeleteMapping("/delete")
     public ResponseObject deleteOne(@RequestParam(value = "id") String id) {
         searchService.deleteSearchHistory(id);
-        return new ResponseObject(ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), true);
+        return new ResponseObject(true, null, ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), null, "true");
     }
 
     @Operation(summary = "API xoá tất cả lịch sử tìm kiếm")
@@ -56,7 +56,7 @@ public class SearchController {
     @DeleteMapping("/delete-all")
     public ResponseObject deleteAll(@RequestParam(value = "searchType", defaultValue = "TICKET") String searchType) {
         searchService.deleteAllSearchHistory(searchType);
-        return new ResponseObject(ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), true);
+        return new ResponseObject(true, null, ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), null, "true");
     }
 
     @Operation(summary = "API lấy danh sách top tìm kiếm")
@@ -80,7 +80,7 @@ public class SearchController {
         moreInfo.put("itemType", form.getItemType());
         moreInfo.put("defaultPrice", form.getDefaultPrice());
         searchService.saveItemClick(form.getItemId(), "TICKET", form.getItemName(), moreInfo);
-        return new ResponseObject(ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), true);
+        return new ResponseObject(true, null, ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), null, "true");
     }
 
 

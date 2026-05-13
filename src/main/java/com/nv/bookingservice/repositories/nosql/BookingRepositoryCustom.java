@@ -388,7 +388,7 @@ public class BookingRepositoryCustom {
         if (StringUtils.hasText(transactionCode)) {
             rootCriteria.add(
                     Criteria.where(Constant.KeyAvailable.TRANSACTION_CODE)
-                            .regex(transactionCode, "i")
+                            .is(transactionCode.trim())
             );
         }
 

@@ -459,7 +459,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         }
         List<CreateBookingForm.Order> orders = objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
         if (ObjectUtils.isEmpty(orders)) {
-            return new ResponseObject(ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), true);
+            return new ResponseObject(true, null, ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), null, "true");
         }
 
         boolean checkTimeHours = this.ifAfter5PM();
@@ -491,12 +491,15 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         }
 
         bookingOrder.setUuidAccountStaff(request.getUuidAccountStaff());
-        bookingOrder.setInvoiceNumber(request.getInvoiceNumber());
+        if (StringUtils.hasText(request.getInvoiceNumber())) {
+            bookingOrder.setInvoiceNumber(request.getInvoiceNumber());
+            bookingOrder.setExportInvoiceDate(LocalDateTime.now());
+        }
         bookingOrder.setUpdatedAt(LocalDateTime.now());
 
         this.saveBookingOrderInvoice(bookingOrder,request);
         bookingOrderRepository.save(bookingOrder);
-        return new ResponseObject(ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), true);
+        return new ResponseObject(true, null, ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), null, "true");
     }
 
     private List<FileBookingOrder> transferPathFile(List<FileBookingOrderForm> request) {
@@ -838,7 +841,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         } catch (Exception e) {
             log.error(e.getMessage(), e);
         }
-        return new ResponseObject(ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), true);
+        return new ResponseObject(true, null, ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), null, "true");
     }
 
     @Override
@@ -848,7 +851,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         bookingOrderCustomer.setOrderCode(bookingOrder.getOrderCode());
         bookingOrderCustomer.setTotalPrice(bookingOrder.getTotalPrice());
         bookingOrderCustomer.setPaymentAmount(bookingOrder.getPaymentAmount());
-        bookingOrderCustomer.setStatus(PaymentStatus.PENDING.getValue());
+        bookingOrderCustomer.setStatus(PaymentStatus.AWAIT_UPDATE.getValue());
         bookingOrderCustomer.setCreatedAt(now);
         bookingOrderCustomer.setUpdatedAt(now);
         bookingOrderCustomerRepository.save(bookingOrderCustomer);

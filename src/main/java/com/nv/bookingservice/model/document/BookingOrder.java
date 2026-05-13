@@ -59,6 +59,9 @@ public class BookingOrder {
     @Field("invoice_number")
     private String invoiceNumber;
 
+    @Field("export_invoice_date")
+    private LocalDateTime exportInvoiceDate;
+
     @Field("booking_order")
     private String bookingOrder;
 

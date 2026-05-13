@@ -2,6 +2,8 @@ package com.nv.bookingservice.api.forms.order;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -15,7 +17,9 @@ public class BookingOrderMerchantConfirmForm {
     @Schema(description = "Mã đơn hàng", example = "order123")
     private String id;
 
-    @NotBlank()
+    @NotBlank(message = "TRANSACTION_CODE_REQUIRED")                                  // không được để trống
+    @Size(max = 50, message = "TRANSACTION_CODE_MAX_LENGTH_50")                          // tối đa 50 ký tự
+    @Pattern(regexp = "^[a-zA-Z0-9]+$", message = "TRANSACTION_CODE_INVALID_FORMAT")  // chỉ chứa chữ cái và số
     @Schema(description = "Mã giao dịch", example = "order123")
     private String transactionCode;
 

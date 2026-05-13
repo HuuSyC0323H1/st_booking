@@ -123,18 +123,17 @@ public class CheckoutServiceImpl implements CheckoutService {
             orderCodes.add(createBookingView.getOrderCode());
         }
 
+        BigDecimal amount = totalPriceOrder;
         if (Boolean.TRUE.equals(isCoupon)) {
-            form.setPaymentAmount(totalPriceOrder.subtract(totalDiscount));
-        } else {
-            form.setPaymentAmount(totalPriceOrder);
+            amount = totalPriceOrder.subtract(totalDiscount);
         }
-        form.setTotalAmount(totalPriceOrder);
+        form.setTotalAmount(amount);
 
         String orderCode = "CART_" + timestamp + "_" + random;
         paymentLog.setOrders(orderCodes);
         paymentLog.setStatus(PaymentStatus.PENDING.getValue());
         paymentLog.setUserId(user.getId());
-        paymentLog.setTotalPrice(totalPriceOrder);
+        paymentLog.setTotalPrice(amount);
         paymentLog.setOrderCode(orderCode);
         paymentLogRepository.save(paymentLog);
 
