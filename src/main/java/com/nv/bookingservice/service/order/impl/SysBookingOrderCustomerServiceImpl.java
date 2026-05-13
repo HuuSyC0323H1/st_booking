@@ -197,7 +197,7 @@ public class SysBookingOrderCustomerServiceImpl implements SysBookingOrderCustom
             bookingOrders.setPaymentStatus(PaymentStatus.REFUNDED.getValue());
             bookingOrderRepository.save(bookingOrders);
         }
-        return new ResponseObject(ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), true);
+        return new ResponseObject(true, null, ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), null, "true");
     }
 
     @Override
@@ -207,12 +207,12 @@ public class SysBookingOrderCustomerServiceImpl implements SysBookingOrderCustom
         infoCustomer.setNameBank(request.getNameBank());
         infoCustomer.setBranchBank(request.getBranchBank());
         infoCustomer.setNumberBank(request.getNumberBank());
-        infoCustomer.setUserNameBank(request.getUserNameBank());
+        infoCustomer.setUserNameBank(request.getUserNameBank().toUpperCase());
         bookingOrderCustomer.setInfoCustomer(infoCustomer);
         bookingOrderCustomer.setStatus(PaymentStatus.PENDING.getValue());
         bookingOrderCustomer.setUpdatedAt(LocalDateTime.now());
         bookingOrderCustomerRepository.save(bookingOrderCustomer);
-        return new ResponseObject(ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), true);
+        return new ResponseObject(true, null, ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), null, "true");
     }
 
     public Map<String, String> getMerchantNameMap(Query query) {

@@ -10,7 +10,10 @@ import com.nv.bookingservice.api.forms.ticket.CreatePaymentImpl;
 import com.nv.bookingservice.api.view.OrderView;
 import com.nv.bookingservice.api.view.PaymentInfoView;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
-import com.nv.bookingservice.infrastructure.constants.*;
+import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
+import com.nv.bookingservice.infrastructure.constants.Constant;
+import com.nv.bookingservice.infrastructure.constants.ErrorCode;
+import com.nv.bookingservice.infrastructure.constants.PaymentStatus;
 import com.nv.bookingservice.infrastructure.exception.NVException;
 import com.nv.bookingservice.infrastructure.ezcloud.payload.request.CancelBookingRequest;
 import com.nv.bookingservice.infrastructure.object.JwtUser;
@@ -19,9 +22,11 @@ import com.nv.bookingservice.infrastructure.proxy.PaymentProxy;
 import com.nv.bookingservice.infrastructure.vntrip.constants.BookingType;
 import com.nv.bookingservice.model.MailTemplate;
 import com.nv.bookingservice.model.document.BookingOrder;
+import com.nv.bookingservice.model.document.BookingOrderCustomer;
 import com.nv.bookingservice.model.document.PaymentLog;
 import com.nv.bookingservice.repositories.MailTemplateRepository;
 import com.nv.bookingservice.repositories.PaymentLogRepository;
+import com.nv.bookingservice.repositories.nosql.BookingOrderCustomerRepository;
 import com.nv.bookingservice.repositories.nosql.BookingOrderRepository;
 import com.nv.bookingservice.repositories.nosql.BookingRepositoryCustom;
 import com.nv.bookingservice.repositories.product.ObjectPriceRepository;
@@ -33,7 +38,6 @@ import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
-import org.apache.commons.lang3.StringUtils;
 import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -72,6 +76,7 @@ public class OrderServiceImpl implements OrderService {
     private final MailTemplateRepository mailTemplateRepository;
     private final ProductPackageProgramRepository productPackageProgramRepository;
     private final ObjectPriceRepository objectPriceRepository;
+    private final BookingOrderCustomerRepository bookingOrderCustomerRepository;
 
     @Override
     public Page<OrderView> search(String orderName, List<String> orderStatus, String orderType, String langCode, Integer page, Integer size) {
@@ -144,7 +149,7 @@ public class OrderServiceImpl implements OrderService {
             });
             Map<String, Integer> ticketSummary = new LinkedHashMap<>();
             orders1.forEach(o -> {
-                orderView.setServiceStatus(ObjectUtils.isNotEmpty(bo.getServiceStatus()) ? BookingServiceStatus.fromValue(bo.getServiceStatus()).getDisplayName(o.getProductType().getCode()) : null);
+                orderView.setServiceStatus(ObjectUtils.isNotEmpty(bo.getServiceStatus()) ? bo.getServiceStatus() : null);
                 List<CreateBookingForm.Ticket> tickets = o.getTickets();
                 if (!CollectionUtils.isEmpty(tickets)) {
                     tickets.forEach(t -> ticketSummary.put(t.getClassify(), ticketSummary.getOrDefault(t.getClassify(), 0) + (t.getQuantity() != null ? t.getQuantity() : 1)));
@@ -153,6 +158,23 @@ public class OrderServiceImpl implements OrderService {
             String quantityTicketsText = ticketSummary.entrySet().stream().map(entry -> entry.getKey() + " (x" + entry.getValue() + ")").collect(Collectors.joining(" - "));
             moreInfo.put("quantityTicketsText", quantityTicketsText);
             moreInfo.put("discountAmount", discountAmount);
+            if (bo.getOrderStatus().equals(BookingOrderStatus.CANCELED.getValue())) {
+                Map<String, Object> cancelInfo = objectMapper.convertValue(
+                        moreInfo.getOrDefault("cancel_info", Collections.emptyMap()),
+                        new TypeReference<>() {}
+                );
+                BookingOrderCustomer bookingOrderCustomer = bookingOrderCustomerRepository.findByOrderCode(bo.getOrderCode());
+                if (bookingOrderCustomer != null) {
+                    cancelInfo.put("orderCode", bookingOrderCustomer.getOrderCode());
+                    cancelInfo.put("transactionCode", bookingOrderCustomer.getTransactionCode());
+                    cancelInfo.put("paymentAmount", bookingOrderCustomer.getPaymentAmount());
+                    cancelInfo.put("nameBank", bookingOrderCustomer.getInfoCustomer().getNameBank());
+                    cancelInfo.put("branchBank", bookingOrderCustomer.getInfoCustomer().getBranchBank());
+                    cancelInfo.put("numberBank", bookingOrderCustomer.getInfoCustomer().getNumberBank());
+                    cancelInfo.put("userNameBank", bookingOrderCustomer.getInfoCustomer().getUserNameBank());
+                }
+                moreInfo.put("cancel_info", cancelInfo);
+            }
             Map<String, Object> updatedMoreInfo = new HashMap<>(moreInfo);
             updatedMoreInfo.put(Constant.KeyAvailable.ORDERS, orders1);
             orderView.setMoreInfo(updatedMoreInfo);

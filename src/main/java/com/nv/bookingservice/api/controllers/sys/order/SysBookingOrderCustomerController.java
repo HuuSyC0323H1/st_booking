@@ -11,6 +11,8 @@ import com.nv.bookingservice.service.order.SysBookingOrderCustomerService;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -27,8 +29,10 @@ public class SysBookingOrderCustomerController {
 
     @GetMapping("/search")
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$BookingOrderCustomerManagement).PAGE_PAYMENT_CUSTOMER)")
-    public ResponseObject searchBookingOrderCustomer(@Parameter(description = "Mã ?", example = "Hb45sdSDFV26") @RequestParam(required = false) String code,
-                                                     @Parameter(description = "Mã đơn hàng đơn hàng", example = "Hb45sdSDFV26") @RequestParam(required = false) String orderCode,
+    public ResponseObject searchBookingOrderCustomer(@Parameter(description = "Mã ?", example = "Hb45sdSDFV26") @RequestParam(required = false, name = "code")
+                                                     @Size(max = 50, message = "REQUEST_CODE_MAX_LENGTH") @Pattern(regexp = "^[a-zA-Z0-9]*$", message = "REQUEST_CODE_INVALID_FORMAT") String code,
+                                                     @Parameter(description = "Mã đơn hàng đơn hàng", example = "Hb45sdSDFV26") @RequestParam(required = false)
+                                                     @Size(max = 50, message = "TRANSACTION_CODE_MAX_LENGTH_50") @Pattern(regexp = "^[a-zA-Z0-9]*$", message = "TRANSACTION_CODE_INVALID_FORMAT") String orderCode,
                                                      @Parameter(description = "Ngày bắt đầu tìm kiếm", example = "10-03-2026") @RequestParam(required = false) String startDate,
                                                      @Parameter(description = "Ngày kết thúc tìm kiếm", example = "13-03-2026") @RequestParam(required = false) String endDate,
                                                      @Parameter(description = "Trạng thái đơn hàng", example = "1") @RequestParam(required = false) Integer status,

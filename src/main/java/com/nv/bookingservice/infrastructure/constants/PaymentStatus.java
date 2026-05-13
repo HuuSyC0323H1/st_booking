@@ -9,6 +9,7 @@ import lombok.Getter;
  */
 @Getter
 public enum PaymentStatus {
+    AWAIT_UPDATE(-1),   // chờ cập nhật
     PENDING(0),         // chờ thành toán
     SUCCESS(1),         // thanh toán thành công
     FAILED(2),          // thanh toán thất bại

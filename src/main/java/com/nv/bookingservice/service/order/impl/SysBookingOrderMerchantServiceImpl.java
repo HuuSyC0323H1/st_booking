@@ -224,7 +224,7 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
         }
         bookingOrderMerchantRepository.save(bookingOrderMerchant);
         bookingOrderRepository.saveAll(bookingOrders);
-        return new ResponseObject(ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), true);
+        return new ResponseObject(true, null, ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), null, "true");
     }
 
     @Override
