@@ -480,12 +480,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
 
                 bookingOrder.setServiceStatus(BookingServiceStatus.IN_PROGRESS.getCode());
                 bookingOrder.setOrderStatus(BookingOrderStatus.WAIT_EXPORT_INVOICED.getValue());
-                MailTemplate mailTemplate = mailTemplateRepository.findByCode("EXPORT_INFO");
-                BookingTicketMailInfo bookingTicketMailInfo = ticketBookingService.buildEmailProduct(bookingOrder,
-                        objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {}),
-                        false);
-                bookingTicketMailInfo.setPaymentStatus(Integer.valueOf(BookingOrderStatus.EXPORT_TICKET.getValue()));
-                mailService.sendMailPaymentOrder(mailTemplate, bookingTicketMailInfo);
+
             } else if (ObjectUtils.isEmpty(productType)) {
                 bookingOrder.setServiceStatus(BookingServiceStatus.PENDING.getCode());
             }

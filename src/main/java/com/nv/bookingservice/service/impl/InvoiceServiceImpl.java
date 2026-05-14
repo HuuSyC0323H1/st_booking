@@ -1,10 +1,17 @@
 package com.nv.bookingservice.service.impl;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nv.bookingservice.api.forms.EnterOutputInvoiceForm;
+import com.nv.bookingservice.api.forms.ticket.BookingTicketMailInfo;
 import com.nv.bookingservice.api.view.invoice.InvoiceCountView;
 import com.nv.bookingservice.api.view.invoice.native_query.InvoiceCountNativeQuery;
 import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
 import com.nv.bookingservice.infrastructure.constants.Constant;
 import com.nv.bookingservice.infrastructure.constants.InvoiceStatus;
+import com.nv.bookingservice.model.MailTemplate;
+import com.nv.bookingservice.repositories.MailTemplateRepository;
+import com.nv.bookingservice.service.MailService;
+import com.nv.bookingservice.service.TicketBookingService;
 import com.nv.bookingservice.service.order.impl.SysBookingOrderCustomerServiceImpl;
 import com.nv.bookingservice.api.view.InvoiceListView;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
@@ -45,6 +52,12 @@ public class InvoiceServiceImpl implements InvoiceService {
     private final ModelMapper modelMapper;
     private final SysBookingOrderCustomerServiceImpl sysBookingOrderCustomerServiceImpl;
     private final MongoTemplate mongoTemplate;
+    private final MailTemplateRepository mailTemplateRepository;
+    private final TicketBookingService ticketBookingService;
+    private final ObjectMapper objectMapper;
+    private final MailService mailService;
+
+
 
     @Override
     public Page<InvoiceListView> invoiceList(Pageable pageable, Integer invoiceStatus, String outputNumber, String inputNumber, String orderCode, String startDate, String endDate) {
@@ -177,6 +190,14 @@ public class InvoiceServiceImpl implements InvoiceService {
             bookingOrderRepository.save(bookingOrder);
 
             invoiceRepository.save(invoice);
+
+            MailTemplate mailTemplate = mailTemplateRepository.findByCode("EXPORT_INFO");
+            BookingTicketMailInfo bookingTicketMailInfo = ticketBookingService.buildEmailProduct(bookingOrder,
+                    objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {
+                    }),
+                    false);
+            bookingTicketMailInfo.setPaymentStatus(Integer.valueOf(BookingOrderStatus.EXPORT_TICKET.getValue()));
+            mailService.sendMailPaymentOrder(mailTemplate, bookingTicketMailInfo);
             return modelMapper.map(invoice, InvoiceListView.class);
         } else {
             throw new NVException(ErrorCode.SC_UNAUTHORIZED);
@@ -188,8 +209,8 @@ public class InvoiceServiceImpl implements InvoiceService {
         InvoiceCountNativeQuery invoiceCountNativeQuery = invoiceRepository.countInvoice();
         InvoiceCountView invoiceCountView = new InvoiceCountView();
         invoiceCountView.setTotal(invoiceCountNativeQuery.getTotal());
-        invoiceCountView.setAwaiting(invoiceCountView.getAwaiting());
-        invoiceCountView.setExported(invoiceCountView.getExported());
+        invoiceCountView.setAwaiting(invoiceCountNativeQuery.getAwaiting());
+        invoiceCountView.setExported(invoiceCountNativeQuery.getExported());
         return invoiceCountView;
     }
 
