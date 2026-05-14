@@ -148,16 +148,24 @@ public class OrderServiceImpl implements OrderService {
         if (moreInfo != null && moreInfo.containsKey(Constant.KeyAvailable.ORDERS)) {
             List<CreateBookingForm.Order> orders1 = objectMapper.convertValue(moreInfo.get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {
             });
-            Map<String, Integer> ticketSummary = new LinkedHashMap<>();
+
             orders1.forEach(o -> {
+                Map<String, Integer> currentOrderTicketSummary = new LinkedHashMap<>();
                 orderView.setServiceStatus(ObjectUtils.isNotEmpty(bo.getServiceStatus()) ? bo.getServiceStatus() : null);
                 List<CreateBookingForm.Ticket> tickets = o.getTickets();
                 if (!CollectionUtils.isEmpty(tickets)) {
-                    tickets.forEach(t -> ticketSummary.put(t.getClassify(), ticketSummary.getOrDefault(t.getClassify(), 0) + (t.getQuantity() != null ? t.getQuantity() : 1)));
+                    tickets.forEach(t -> {
+                        int qty = (t.getQuantity() != null ? t.getQuantity() : 1);
+                        currentOrderTicketSummary.put(t.getClassify(),
+                                currentOrderTicketSummary.getOrDefault(t.getClassify(), 0) + qty);
+                    });
                 }
+                String quantityTicketsText = currentOrderTicketSummary.entrySet().stream()
+                        .map(entry -> entry.getKey() + " (x" + (entry.getValue() < 10 ? "0" + entry.getValue() : entry.getValue()) + ")")
+                        .collect(Collectors.joining(" - "));
+                o.setQuantityTicketsText(quantityTicketsText);
             });
-            String quantityTicketsText = ticketSummary.entrySet().stream().map(entry -> entry.getKey() + " (x" + entry.getValue() + ")").collect(Collectors.joining(" - "));
-            moreInfo.put("quantityTicketsText", quantityTicketsText);
+            moreInfo.put("orders", orders1);
             moreInfo.put("discountAmount", discountAmount);
             if (bo.getOrderStatus().equals(BookingOrderStatus.CANCELED.getValue())) {
                 Map<String, Object> cancelInfo = objectMapper.convertValue(

@@ -453,6 +453,10 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
     @Transactional
     public ResponseObject confirmBookingOrder(ConfirmBookingOrderForm request) throws ResourceNotFound {
         log.info("confirmBookingOrder: Call API confirmBookingOrder Success!");
+        Integer typeRole = SecurityUtils.getTypeRole();
+        if (typeRole == null) {
+            throw new NVException(ErrorCode.SC_UNAUTHORIZED.toString());
+        }
         BookingOrder bookingOrder = this.findById(request.getId());
         if (bookingOrder.getPaymentStatus() == null || bookingOrder.getPaymentStatus() == 0) {
             throw new ResourceNotFound("User chưa thanh toán không thể xác nhận");
@@ -497,7 +501,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         }
         bookingOrder.setUpdatedAt(LocalDateTime.now());
 
-        this.saveBookingOrderInvoice(bookingOrder,request);
+        this.saveBookingOrderInvoice(bookingOrder, request, typeRole);
         bookingOrderRepository.save(bookingOrder);
         return new ResponseObject(true, null, ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), null, "true");
     }
@@ -769,21 +773,19 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
     }
 
 
-    private void saveBookingOrderInvoice(BookingOrder bookingOrder, ConfirmBookingOrderForm request) {
+    private void saveBookingOrderInvoice(BookingOrder bookingOrder, ConfirmBookingOrderForm request, Integer typeRole) {
         Invoice bookingOrderInvoice = invoiceRepository.findByOrderCode(bookingOrder.getOrderCode());
-        if (StringUtils.hasText(request.getInvoiceNumber())) {
-            if (bookingOrderInvoice == null) {
+        if (typeRole.equals(Constant.Account.STAFF_INTERNAL)) {
+            if (StringUtils.hasText(request.getInvoiceNumber()) && bookingOrderInvoice == null) {
                 bookingOrderInvoice = new Invoice();
                 bookingOrderInvoice.setOrderCode(bookingOrder.getOrderCode());
                 bookingOrderInvoice.setInvoiceStatus(InvoiceStatus.PENDING.getValue());
-                bookingOrderInvoice.setInputInvoiceNumber(bookingOrder.getInvoiceNumber());
+                bookingOrderInvoice.setInputInvoiceNumber(request.getInvoiceNumber());
                 bookingOrderInvoice.setCreatedAt(LocalDateTime.now());
-
-            } else {
-                bookingOrderInvoice.setInvoiceStatus(StringUtils.hasText(bookingOrder.getInvoiceNumber()) ? 1 : 0);
-                bookingOrderInvoice.setUpdatedAt(LocalDateTime.now());
+                invoiceRepository.save(bookingOrderInvoice);
             }
-            invoiceRepository.save(bookingOrderInvoice);
+        } else {
+            throw new NVException("Invoice number is not valid", true);
         }
     }
 
@@ -797,16 +799,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         try {
             BookingOrder bookingOrder = this.findById(request.getId());
 
-            List<FileBookingOrder> files = Optional.ofNullable(bookingOrder.getFiles()).orElse(Collections.emptyList());
-            Boolean isValid = !files.isEmpty() && files
-                    .stream().allMatch(file ->
-                          file !=null && file.getUrl() != null && !file.getUrl().isBlank() &&
-                                    file.getName() != null && !file.getName().isBlank() &&
-                                    file.getUuidAccount() != null && !file.getUuidAccount().isBlank() &&
-                                    file.getCreatedAt() != null
-                    );
-            log.info("isvalid {}",isValid);
-            if (Boolean.TRUE.equals(isValid)) {
+            if (!CollectionUtils.isEmpty(bookingOrder.getFiles())) {
                 throw new NVException(ErrorCode.THE_ORDER_ALREADY_HAS_A_TICKET_FILE);
             }
 
