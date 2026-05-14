@@ -49,16 +49,10 @@ import com.nv.bookingservice.model.document.BookingOrder;
 import com.nv.bookingservice.model.document.Cart;
 import com.nv.bookingservice.model.document.FileBookingOrder;
 import com.nv.bookingservice.model.document.PaymentLog;
-import com.nv.bookingservice.model.product.Product;
-import com.nv.bookingservice.model.product.ProductGroupPackageSchedule;
-import com.nv.bookingservice.model.product.ProductPackageInfoSchedule;
-import com.nv.bookingservice.model.product.ProductPolicies;
+import com.nv.bookingservice.model.product.*;
 import com.nv.bookingservice.repositories.*;
 import com.nv.bookingservice.repositories.nosql.BookingOrderRepository;
-import com.nv.bookingservice.repositories.product.ObjectPriceRepository;
-import com.nv.bookingservice.repositories.product.ProductGroupPackageScheduleRepository;
-import com.nv.bookingservice.repositories.product.ProductPackageProgramRepository;
-import com.nv.bookingservice.repositories.product.ProductRepository;
+import com.nv.bookingservice.repositories.product.*;
 import com.nv.bookingservice.service.*;
 import com.nv.bookingservice.service.ezcloud.TicketItemValidatorService;
 import com.nv.bookingservice.service.mapper.OrderMapper;
@@ -119,8 +113,10 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     private final ApplicationConfig applicationConfig;
     private final RabbitMqProducer rabbitMqProducer;
     private final UserProxy userProxy;
-
     private final ObjectMapper objectMapper;
+    private final ProductPackageRepository productPackageRepository;
+
+
 
     private static final DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm:ss");
     private static final DateTimeFormatter formatter2 = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
@@ -244,11 +240,11 @@ public class TicketBookingServiceImpl implements TicketBookingService {
             MailTemplate mailTemplate = mailTemplateRepository.findByCode("PAYMENT_PENDING");
             mailService.sendMailPaymentOrder(mailTemplate, buildEmailProduct(bookingOrder, form.getOrders(), true));
             notificationService.sendExternalNotification(NotificationForm.builder()
-                            .type(Constant.NotificationTypeSystem.CLIENT)
-                            .userId(user.getId())
-                            .orderCode(bookingOrder.getOrderCode())
-                            .code(Constant.NotificationCode.USER_CREATE_ORDER_SUCCESS)
-                            .info(String.join(" - ", List.of(methodName, className)))
+                    .type(Constant.NotificationTypeSystem.CLIENT)
+                    .userId(user.getId())
+                    .orderCode(bookingOrder.getOrderCode())
+                    .code(Constant.NotificationCode.USER_CREATE_ORDER_SUCCESS)
+                    .info(String.join(" - ", List.of(methodName, className)))
                     .build());
         }
         createBookingView.setOrderCode(orderCode);
@@ -555,11 +551,11 @@ public class TicketBookingServiceImpl implements TicketBookingService {
 
                 // bắn noti để FE cập nhật UI user
                 notificationService.sendExternalNotification(NotificationForm.builder()
-                                .type(Constant.NotificationTypeSystem.CLIENT)
-                                .code(Constant.NotificationCode.USER_ORDER_EXPIRED)
-                                .userId(bookingOrders.getFirst().getUserId())
-                                .orderCode(orderCode)
-                                .info(String.join(" - ", List.of(className, methodName)))
+                        .type(Constant.NotificationTypeSystem.CLIENT)
+                        .code(Constant.NotificationCode.USER_ORDER_EXPIRED)
+                        .userId(bookingOrders.getFirst().getUserId())
+                        .orderCode(orderCode)
+                        .info(String.join(" - ", List.of(className, methodName)))
                         .build());
 
                 // bắn noti để cho merchant && admin
@@ -1082,6 +1078,8 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         return mailInfo;
     }
 
+
+
     private List<String> checkAttachedFiles(BookingOrder bookingOrder, BookingTicketMailInfo mailInfo, List<CreateBookingForm.Order> orderList, Boolean createFile) {
         List<String> advertises = new ArrayList<>();
         if (Boolean.TRUE.equals(createFile)) {
@@ -1197,10 +1195,16 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                 document.add(lineParagraph);
 
                 // --- THÔNG TIN XUẤT HÓA ĐƠN GTGT
-                headers = new String[]{"Tên công ty", "Mã số thuế", "Email", "Địa chỉ"};
-                values = new String[]{invoice.getCompanyName(), invoice.getTaxCode(), invoice.getEmail(), invoice.getAddress()};
-                generalInformationBlock(document, fontBold12, fontNormal10, "Thông tin xuất hóa đơn GTGT", headers, values);
-                document.add(lineParagraph);
+                if (invoice != null
+                        && !StringUtils.isBlank(invoice.getCompanyName())
+                        && !StringUtils.isBlank(invoice.getTaxCode())
+                        && !StringUtils.isBlank(invoice.getEmail())
+                        && !StringUtils.isBlank(invoice.getAddress())) {
+                    headers = new String[]{"Tên công ty", "Mã số thuế", "Email", "Địa chỉ"};
+                    values = new String[]{invoice.getCompanyName(), invoice.getTaxCode(), invoice.getEmail(), invoice.getAddress()};
+                    generalInformationBlock(document, fontBold12, fontNormal10, "Thông tin xuất hóa đơn GTGT", headers, values);
+                    document.add(lineParagraph);
+                }
 
                 // --- THÔNG TIN VÉ ---
                 Font fontBlueBold = new Font(baseFont, 12, Font.NORMAL, blueSentrip);
@@ -1328,6 +1332,8 @@ public class TicketBookingServiceImpl implements TicketBookingService {
             bookingOrderRepository.save(bookingOrder);
         }
     }
+
+
 
     private void generalInformationBlock(Document document, Font fontSemiBold, Font fontMedium, String title, String[] headers, String[] values) throws DocumentException {
         document.add(new Paragraph(title, fontSemiBold));

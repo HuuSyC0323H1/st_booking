@@ -100,6 +100,7 @@ public class Constant {
         String ID_USER_REQUEST = "idUserRequest";
         String AMOUNT = "AMOUNT";
         String TRANSACTION_CODE = "transaction_code";
+        String INVOICE = "invoice";
     }
 
     public interface ActionCode {
