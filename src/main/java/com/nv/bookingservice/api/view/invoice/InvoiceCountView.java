@@ -9,7 +9,7 @@ import lombok.NoArgsConstructor;
 public class InvoiceCountView {
     private Long total;
 
-    private Integer awaiting;
+    private Long awaiting;
 
-    private Integer exported;
+    private Long exported;
 }

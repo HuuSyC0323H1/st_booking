@@ -20,9 +20,10 @@ public interface InvoiceRepository extends MongoRepository<Invoice,String> {
             "{ $group: { " +
                     "_id: null, " +
                     "total: { $sum: 1 }, " +
-                    "awaiting: { $sum: { $cond: [ { $eq: ['invoice_status', '0'] }, 1, 0 ] } }, " +
-                    "exported: { $sum: { $cond: [ { $eq: ['invoice_status', '1'] }, 1, 0 ] } } " +
+                    "awaiting: { $sum: { $cond: [ { $eq: [\"$invoice_status\", 0] }, 1, 0 ] } }, " +
+                    "exported: { $sum: { $cond: [ { $eq: [\"$invoice_status\", 1] }, 1, 0 ] } } " +
                     "} }"
     })
     InvoiceCountNativeQuery countInvoice();
+
 }
