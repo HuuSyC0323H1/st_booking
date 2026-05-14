@@ -768,13 +768,6 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         }
     }
 
-    private BookingOrderModeExcel parseMode(String mode) {
-        try {
-            return BookingOrderModeExcel.valueOf(mode);
-        } catch (Exception e) {
-            throw new NVException("Mode không đúng định dạng " + mode);
-        }
-    }
 
     private void saveBookingOrderInvoice(BookingOrder bookingOrder, ConfirmBookingOrderForm request) {
         Invoice bookingOrderInvoice = invoiceRepository.findByOrderCode(bookingOrder.getOrderCode());
@@ -783,6 +776,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                 bookingOrderInvoice = new Invoice();
                 bookingOrderInvoice.setOrderCode(bookingOrder.getOrderCode());
                 bookingOrderInvoice.setInvoiceStatus(InvoiceStatus.PENDING.getValue());
+                bookingOrderInvoice.setInputInvoiceNumber(bookingOrder.getInvoiceNumber());
                 bookingOrderInvoice.setCreatedAt(LocalDateTime.now());
 
             } else {

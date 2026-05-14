@@ -14,6 +14,10 @@ public class Invoice {
     @Field("order_code")
     private String orderCode;
 
+    @Field("input_invoice_number")
+    private String inputInvoiceNumber;
+
+
     @Field("output_invoice_number")
     private String outputInvoiceNumber;
 

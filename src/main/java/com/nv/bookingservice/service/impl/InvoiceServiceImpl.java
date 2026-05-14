@@ -1,10 +1,10 @@
 package com.nv.bookingservice.service.impl;
-
 import com.nv.bookingservice.api.forms.EnterOutputInvoiceForm;
+import com.nv.bookingservice.api.view.invoice.InvoiceCountView;
+import com.nv.bookingservice.api.view.invoice.native_query.InvoiceCountNativeQuery;
 import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
 import com.nv.bookingservice.infrastructure.constants.Constant;
 import com.nv.bookingservice.infrastructure.constants.InvoiceStatus;
-import com.nv.bookingservice.model.document.BookingOrderMerchant;
 import com.nv.bookingservice.service.order.impl.SysBookingOrderCustomerServiceImpl;
 import com.nv.bookingservice.api.view.InvoiceListView;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
@@ -15,12 +15,12 @@ import com.nv.bookingservice.model.document.Invoice;
 import com.nv.bookingservice.repositories.nosql.BookingOrderRepository;
 import com.nv.bookingservice.repositories.nosql.InvoiceRepository;
 import com.nv.bookingservice.service.InvoiceService;
+import com.nv.bookingservice.utils.DateUtils;
 import com.nv.bookingservice.utils.SecurityUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.*;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
@@ -29,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -46,35 +47,97 @@ public class InvoiceServiceImpl implements InvoiceService {
     private final MongoTemplate mongoTemplate;
 
     @Override
-    public Page<InvoiceListView> invoiceList(Pageable pageable, Integer invoiceStatus) {
+    public Page<InvoiceListView> invoiceList(Pageable pageable, Integer invoiceStatus, String outputNumber, String inputNumber, String orderCode, String startDate, String endDate) {
         Integer typeRole = SecurityUtils.getTypeRole();
-        if (List.of(Constant.Account.ADMIN_INTERNAL_USER_SYSTEM, Constant.Account.ADMIN_INTERNAL_TOUR, Constant.Account.ACCOUNTANT_INTERNAL,
-                Constant.Account.STAFF_INTERNAL).contains(typeRole)) {
-            Page<Invoice> invoices = (invoiceStatus == null) ? invoiceRepository.findAll(pageable) : invoiceRepository.findByInvoiceStatus(invoiceStatus, pageable);
-            Map<String, String> merchantNameMap = sysBookingOrderCustomerServiceImpl.getMerchantNameMap(new Query());
-            return invoices.map(i -> {
-                InvoiceListView view = new InvoiceListView();
-                BookingOrder order = mongoTemplate.findOne(Query.query(Criteria.where("orderCode").is(i.getOrderCode())), BookingOrder.class);
-                if (order != null) {
-                    view.setPartnerName(merchantNameMap.get(order.getPartnerCode()));
-                    if (order.getAttachFileUrls() != null && StringUtils.hasText(order.getInvoiceNumber())) {
-                        String fullUrls = order.getAttachFileUrls().stream().map(url -> applicationConfig.getCdnUrl() + "/" + url).collect(Collectors.joining(","));
-                        view.setOrderInfo(fullUrls);
-                        view.setInputInvoiceNumber(order.getInvoiceNumber());
-                    }
-                    view.setTotalPrice(order.getTotalPrice());
-                }
-                if ( StringUtils.hasText(i.getOutputInvoiceFile()) && StringUtils.hasText(i.getOutputInvoiceNumber())) {
-                    view.setOutputInvoiceFile(applicationConfig.getCdnUrl() + i.getOutputInvoiceFile());
-                    view.setOutputInvoiceNumber(i.getOutputInvoiceNumber());
-                }
-                view.setId(i.getId());
-                view.setOrderCode(i.getOrderCode());
-                view.setInvoiceStatus(i.getInvoiceStatus());
-                view.setUpdatedAt(i.getUpdatedAt());
+        if (List.of(Constant.Account.ADMIN_INTERNAL_USER_SYSTEM, Constant.Account.ADMIN_INTERNAL_TOUR, Constant.Account.ACCOUNTANT_INTERNAL, Constant.Account.STAFF_INTERNAL).contains(typeRole)) {
+            Query query = new Query();
+            List<Criteria> rootCriteria = new ArrayList<>();
 
-                return view;
-            });
+            if (StringUtils.hasText(orderCode)) {
+                rootCriteria.add(
+                        Criteria.where("order_code")
+                                .regex(orderCode, "i")
+                );
+            }
+
+            if (invoiceStatus != null) {
+                rootCriteria.add(
+                        Criteria.where("invoice_status").is(invoiceStatus)
+                );
+            }
+
+            if (StringUtils.hasText(outputNumber)) {
+                rootCriteria.add(
+                        Criteria.where("output_invoice_number")
+                                .regex(outputNumber, "i")
+                );
+            }
+
+            if (StringUtils.hasText(inputNumber)) {
+                rootCriteria.add(
+                        Criteria.where("input_invoice_number")
+                                .regex(inputNumber, "i")
+                );
+            }
+
+            if (StringUtils.hasText(startDate) && StringUtils.hasText(endDate)) {
+                LocalDateTime startUpdated = DateUtils.formatToStartOfDay(startDate);
+                LocalDateTime endUpdated = DateUtils.formatToEndOfDay(endDate);
+                query.addCriteria(
+                        Criteria.where("updated_at")
+                                .gte(startUpdated)
+                                .lte(endUpdated)
+                );
+            }
+
+
+            if (!rootCriteria.isEmpty()) {
+                query.addCriteria(
+                        new Criteria().andOperator(
+                                rootCriteria.toArray(new Criteria[0])
+                        )
+                );
+            }
+            query.with(
+                    PageRequest.of(
+                            pageable.getPageNumber(),
+                            pageable.getPageSize(),
+                            Sort.by(Sort.Direction.ASC, Constant.KeyAvailable.UPDATE_AT)
+                    )
+            );
+
+            List<Invoice> data = mongoTemplate.find(query, Invoice.class);
+            long total = mongoTemplate.count(Query.of(query).limit(-1).skip(-1), Invoice.class);
+            Map<String, String> merchantNameMap = sysBookingOrderCustomerServiceImpl.getMerchantNameMap(new Query());
+
+            List<InvoiceListView> result = data.stream()
+                    .map(invoice -> {
+                        InvoiceListView invoiceListView = new InvoiceListView();
+                        modelMapper.map(invoice, invoiceListView);
+                        BookingOrder order = mongoTemplate.findOne(Query.query(Criteria.where("orderCode").is(invoice.getOrderCode())), BookingOrder.class);
+
+                        if (order != null) {
+                            invoiceListView.setPartnerName(merchantNameMap.get(order.getPartnerCode()));
+                            if (order.getAttachFileUrls() != null && StringUtils.hasText(order.getInvoiceNumber())) {
+                                String fullUrls = order.getAttachFileUrls().stream().map(url -> applicationConfig.getCdnUrl() + "/" + url).collect(Collectors.joining(","));
+                                invoiceListView.setOrderInfo(fullUrls);
+                                invoiceListView.setInputInvoiceNumber(invoice.getInputInvoiceNumber());
+                            }
+                            invoiceListView.setTotalPrice(order.getTotalPrice());
+                        }
+                        if (StringUtils.hasText(invoice.getOutputInvoiceFile()) && StringUtils.hasText(invoice.getOutputInvoiceNumber())) {
+                            invoiceListView.setOutputInvoiceFile(applicationConfig.getCdnUrl() + invoice.getOutputInvoiceFile());
+                            invoiceListView.setOutputInvoiceNumber(invoice.getOutputInvoiceNumber());
+                        }
+                        invoiceListView.setId(invoice.getId());
+                        invoiceListView.setOrderCode(invoice.getOrderCode());
+                        invoiceListView.setInvoiceStatus(invoice.getInvoiceStatus());
+                        invoiceListView.setCreateAt(invoice.getCreatedAt());
+                        invoiceListView.setUpdatedAt(invoice.getUpdatedAt());
+                        return invoiceListView;
+                    })
+                    .toList();
+            return new PageImpl<>(result, pageable, total);
         } else {
             throw new NVException(ErrorCode.SC_UNAUTHORIZED);
         }
@@ -118,6 +181,16 @@ public class InvoiceServiceImpl implements InvoiceService {
         } else {
             throw new NVException(ErrorCode.SC_UNAUTHORIZED);
         }
+    }
+
+    @Override
+    public InvoiceCountView countByInvoiceStatus (){
+        InvoiceCountNativeQuery invoiceCountNativeQuery = invoiceRepository.countInvoice();
+        InvoiceCountView invoiceCountView = new InvoiceCountView();
+        invoiceCountView.setTotal(invoiceCountNativeQuery.getTotal());
+        invoiceCountView.setAwaiting(invoiceCountView.getAwaiting());
+        invoiceCountView.setExported(invoiceCountView.getExported());
+        return invoiceCountView;
     }
 
 }
