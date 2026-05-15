@@ -257,7 +257,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     }
 
     private void validCreateOrder(CreateBookingForm form, String langCode) {
-        BigDecimal price = BigDecimal.ONE;
+        BigDecimal price = BigDecimal.ZERO;
         form.getOrders().forEach(order -> {
             if (StringUtils.isNotBlank(order.getThumbnail())) {
                 order.setThumbnail(order.getThumbnail().replace(applicationConfig.getCdnUrl(), ""));
