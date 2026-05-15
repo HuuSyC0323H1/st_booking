@@ -92,18 +92,23 @@ public class OrderServiceImpl implements OrderService {
                 Map<String, Object> moreInfo = new HashMap<>();
                 if (orderInfo != null) {
                     List<CreateBookingForm.Order> orders = objectMapper.convertValue(orderInfo.get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
-                    CreateBookingForm.Order order = orders.getFirst();
-                    orderView.setOrderName(order.getProductName());
-                    moreInfo.put("productType", order.getProductType());
-                    moreInfo.put("thumbnail", applicationConfig.getCdnUrl() + order.getThumbnail());
-                    moreInfo.put("checkInDate", order.getCheckInDate());
-                    moreInfo.put("ticketQuantity", orderInfo.get("ticketQuantity"));
-                    moreInfo.put("tickets", order.getTickets());
-                    moreInfo.put("surcharges", order.getSurcharges());
-                    moreInfo.put("cancelUnit", order.getCancelUnit());
-                    moreInfo.put("cancelDuration", order.getCancelDuration());
-                    moreInfo.put("detailServiceUrl", StringUtilCustom.createLinkDetailProduct(applicationConfig, order.getProductType().getCode(), order.getProductId()));
-                    moreInfo.put("packageName", order.getPackageName());
+                    List<Map<String, Object>> orderDatas = new ArrayList<>();
+                    orders.forEach(order -> {
+                        orderView.setOrderName(order.getProductName());
+                        Map<String, Object> orderData = new HashMap<>();
+                        orderData.put("productType", order.getProductType());
+                        orderData.put("thumbnail", applicationConfig.getCdnUrl() + order.getThumbnail());
+                        orderData.put("checkInDate", order.getCheckInDate());
+                        orderData.put("ticketQuantity", orderInfo.get("ticketQuantity"));
+                        orderData.put("tickets", order.getTickets());
+                        orderData.put("surcharges", order.getSurcharges());
+                        orderData.put("cancelUnit", order.getCancelUnit());
+                        orderData.put("cancelDuration", order.getCancelDuration());
+                        orderData.put("detailServiceUrl", StringUtilCustom.createLinkDetailProduct(applicationConfig, order.getProductType().getCode(), order.getProductId()));
+                        orderData.put("packageName", order.getPackageName());
+                        orderDatas.add(orderData);
+                    });
+                    moreInfo.put("orders", orderDatas);
                     orderView.setMoreInfo(moreInfo);
                 }
                 orderViews.add(orderView);
