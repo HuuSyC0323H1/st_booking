@@ -252,15 +252,19 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     }
 
     private void validCreateOrder(CreateBookingForm form, String langCode) {
+        BigDecimal price = BigDecimal.ONE;
         form.getOrders().forEach(order -> {
             if (StringUtils.isNotBlank(order.getThumbnail())) {
                 order.setThumbnail(order.getThumbnail().replace(applicationConfig.getCdnUrl(), ""));
             }
-            checkAvailableQuantityOrder(null, order, langCode, true);
+            checkAvailableQuantityOrder(null, price, order, langCode, true);
         });
+        if (form.getTotalAmount().compareTo(price) != 0) {
+            throw new NVException("Số tiền không khớp", true);
+        }
     }
 
-    private void checkAvailableQuantityOrder(BookingOrder order, CreateBookingForm.Order orderBook, String langCode, Boolean isCreateOrder) {
+    private void checkAvailableQuantityOrder(BookingOrder order, BigDecimal price, CreateBookingForm.Order orderBook, String langCode, Boolean isCreateOrder) {
         List<ObjectPriceDto> objectPrices = productPackageProgramRepository.findByProductIdAndProductPackageIdContainingAndStatus(orderBook.getProductId(), orderBook.getPackageId(), LocalDate.parse(orderBook.getCheckInDate()), List.of(2), null);
         if (objectPrices.isEmpty()) {
             throw new NVException(ErrorCode.PRODUCT_DATA_CHANGED.toString());
@@ -273,7 +277,6 @@ public class TicketBookingServiceImpl implements TicketBookingService {
             int quantityTicketCheck = orderBook.getTickets().stream().mapToInt(CreateBookingForm.Ticket::getQuantity).sum();
             if (!List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(orderBook.getProductType().getCode()) && quantityTicketCheck > 9)
                 throw new NVException(ErrorCode.QUANTITY_TICKET_EXCEEDED);
-            BigDecimal totalPriceOrder = BigDecimal.ZERO;
             for (CreateBookingForm.Ticket ticket : orderBook.getTickets()) {
                 String message;
                 ObjectPriceDto objectPrice = objectPriceMap.getOrDefault(ticket.getIdClassify(), null);
@@ -292,10 +295,12 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                     message = message.formatted(objectPrice.getObjectName()).toLowerCase(Locale.ROOT);
                     throw new NVException(message, true);
                 }
-                totalPriceOrder = totalPriceOrder.add(ticket.getPrice().multiply(BigDecimal.valueOf(ticket.getQuantity())));
+                price = price.add(ticket.getPrice().multiply(BigDecimal.valueOf(ticket.getQuantity())));
             }
-            if (order.getTotalPrice().compareTo(totalPriceOrder) != 0) {
-                throw new NVException("Số tiền không khớp", true);
+            if (!CollectionUtils.isEmpty(orderBook.getSurcharges())) {
+                for (PackageSurchargeView.SurchargeChildView s : orderBook.getSurcharges()) {
+                    price = price.add(ObjectUtils.isEmpty(s.getPrice()) ? BigDecimal.ZERO : s.getPrice());
+                }
             }
         } else {
             boolean checkLimitQuantityTicket = false;
@@ -415,7 +420,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         int totalTicketQuantity = request.getOrders().stream().flatMap(order -> order.getTickets().stream())
                 .mapToInt(t -> t.getQuantity() != null ? t.getQuantity() : 0)
                 .sum();
-        moreInfo.put("ticketQuantity", totalTicketQuantity);
+        moreInfo.put("ticketQuantity", totalTicketQuantity); // số vé thực tế của order
 
         if (Boolean.TRUE.equals(request.getRequestInvoice())) {
             moreInfo.put("invoice", request.getInvoice());
@@ -603,7 +608,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                 bookingOrderRepository.save(order);
             } else {
                 List<CreateBookingForm.Order> orderBook = objectMapper.convertValue(order.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
-                checkAvailableQuantityOrder(order, orderBook.getFirst(), "vi", false);
+                checkAvailableQuantityOrder(order,null, orderBook.getFirst(), "vi", false);
             }
         } else {
             String className = this.getClass().getSimpleName();
