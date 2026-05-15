@@ -332,7 +332,8 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Integer typeRole = SecurityUtils.getTypeRole();
         boolean isAccountantInternal = Constant.Account.ACCOUNTANT_INTERNAL.equals(typeRole);
-        if (Boolean.FALSE.equals(isAccountantInternal)) {
+        boolean isAdminInterNalTour = Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole);
+        if (Boolean.FALSE.equals(isAccountantInternal) || Boolean.FALSE.equals(isAdminInterNalTour)) {
             throw new NVException(ErrorCode.PERMISSION_DENIED);
         }
         String fileName = "Danh_sach_don_hang_da_thanh_toan_nha_ban_";
