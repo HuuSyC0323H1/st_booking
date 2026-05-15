@@ -9,6 +9,7 @@ import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import com.nv.bookingservice.api.forms.ticket.CreatePaymentImpl;
 import com.nv.bookingservice.api.view.OrderView;
 import com.nv.bookingservice.api.view.PaymentInfoView;
+import com.nv.bookingservice.api.view.product.PackageSurchargeView;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
 import com.nv.bookingservice.infrastructure.constants.Constant;
@@ -50,6 +51,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -93,13 +95,33 @@ public class OrderServiceImpl implements OrderService {
                 if (orderInfo != null) {
                     List<CreateBookingForm.Order> orders = objectMapper.convertValue(orderInfo.get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
                     CreateBookingForm.Order order = orders.getFirst();
+                    Map<String, CreateBookingForm.Ticket> ticketMap = orders.stream()
+                            .filter(of -> order.getTickets() != null)
+                            .flatMap(of -> order.getTickets().stream())
+                            .collect(Collectors.toMap(
+                                    ticket -> normalize(ticket.getFirstName())
+                                            + "_"
+                                            + normalize(ticket.getLastName())
+                                            + "_"
+                                            + ticket.getDateOfBirth(),
+                                    Function.identity(),
+                                    (oldValue, newValue) -> oldValue
+                            ));
+                    Map<Long, PackageSurchargeView.SurchargeChildView> surchargeMap = orders.stream()
+                            .filter(of -> order.getSurcharges() != null)
+                            .flatMap(of -> order.getSurcharges().stream())
+                            .collect(Collectors.toMap(
+                                    PackageSurchargeView.SurchargeChildView::getSurchargeId,
+                                    Function.identity(),
+                                    (oldValue, newValue) -> oldValue
+                            ));
                     orderView.setOrderName(order.getProductName());
                     moreInfo.put("productType", order.getProductType());
                     moreInfo.put("thumbnail", applicationConfig.getCdnUrl() + order.getThumbnail());
                     moreInfo.put("checkInDate", order.getCheckInDate());
                     moreInfo.put("ticketQuantity", orderInfo.get("ticketQuantity"));
-                    moreInfo.put("tickets", order.getTickets());
-                    moreInfo.put("surcharges", order.getSurcharges());
+                    moreInfo.put("tickets", new ArrayList<>(ticketMap.values()));
+                    moreInfo.put("surcharges", new ArrayList<>(surchargeMap.values()));
                     moreInfo.put("cancelUnit", order.getCancelUnit());
                     moreInfo.put("cancelDuration", order.getCancelDuration());
                     moreInfo.put("detailServiceUrl", StringUtilCustom.createLinkDetailProduct(applicationConfig, order.getProductType().getCode(), order.getProductId()));
@@ -112,6 +134,12 @@ public class OrderServiceImpl implements OrderService {
         }
 
         return new PageImpl<>(new ArrayList<>(), PageRequest.of(page, size), 0);
+    }
+
+    private String normalize(String value) {
+        return value == null
+                ? ""
+                : value.trim();
     }
 
     @Override
