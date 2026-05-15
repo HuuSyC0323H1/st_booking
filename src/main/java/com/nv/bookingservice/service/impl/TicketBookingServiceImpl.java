@@ -273,7 +273,8 @@ public class TicketBookingServiceImpl implements TicketBookingService {
             int quantityTicketCheck = orderBook.getTickets().stream().mapToInt(CreateBookingForm.Ticket::getQuantity).sum();
             if (!List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(orderBook.getProductType().getCode()) && quantityTicketCheck > 9)
                 throw new NVException(ErrorCode.QUANTITY_TICKET_EXCEEDED);
-            orderBook.getTickets().forEach(ticket -> {
+            BigDecimal totalPriceOrder = BigDecimal.ZERO;
+            for (CreateBookingForm.Ticket ticket : orderBook.getTickets()) {
                 String message;
                 ObjectPriceDto objectPrice = objectPriceMap.getOrDefault(ticket.getIdClassify(), null);
                 if (objectPrice == null) throw new NVException(ErrorCode.OBJECT_PRICE_NOT_FOUND.toString());
@@ -291,7 +292,11 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                     message = message.formatted(objectPrice.getObjectName()).toLowerCase(Locale.ROOT);
                     throw new NVException(message, true);
                 }
-            });
+                totalPriceOrder = totalPriceOrder.add(ticket.getPrice().multiply(BigDecimal.valueOf(ticket.getQuantity())));
+            }
+            if (order.getTotalPrice().compareTo(totalPriceOrder) != 0) {
+                throw new NVException("Số tiền không khớp", true);
+            }
         } else {
             boolean checkLimitQuantityTicket = false;
             List<Map<String, Object>> data = new ArrayList<>();

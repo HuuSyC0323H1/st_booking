@@ -770,7 +770,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
 
     private void saveBookingOrderInvoice(BookingOrder bookingOrder, ConfirmBookingOrderForm request, Integer typeRole) {
         Invoice bookingOrderInvoice = invoiceRepository.findByOrderCode(bookingOrder.getOrderCode());
-        if (typeRole.equals(Constant.Account.STAFF_INTERNAL)) {
+        if (!typeRole.equals(Constant.Account.STAFF_INTERNAL)) {
             if (StringUtils.hasText(request.getInvoiceNumber()) && bookingOrderInvoice == null) {
                 bookingOrderInvoice = new Invoice();
                 bookingOrderInvoice.setOrderCode(bookingOrder.getOrderCode());
@@ -778,9 +778,9 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                 bookingOrderInvoice.setInputInvoiceNumber(request.getInvoiceNumber());
                 bookingOrderInvoice.setCreatedAt(LocalDateTime.now());
                 invoiceRepository.save(bookingOrderInvoice);
+            }  else {
+                throw new NVException("Invoice number is not valid", true);
             }
-        } else {
-            throw new NVException("Invoice number is not valid", true);
         }
     }
 
