@@ -162,7 +162,7 @@ public class BookingRepositoryCustom {
         operations.add(Aggregation.count().as("total"));
 
         Aggregation countAgg = Aggregation.newAggregation(operations);
-        Document countResult = mongoTemplate.aggregate(countAgg, "booking_order", Document.class)
+        Document countResult = mongoTemplate.aggregate(countAgg, "booking_orders", Document.class)
                 .getUniqueMappedResult();
 
         return countResult != null ? countResult.getInteger("total").longValue() : 0L;
