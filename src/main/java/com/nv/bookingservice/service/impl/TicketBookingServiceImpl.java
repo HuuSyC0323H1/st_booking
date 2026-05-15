@@ -81,6 +81,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -257,19 +258,19 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     }
 
     private void validCreateOrder(CreateBookingForm form, String langCode) {
-        BigDecimal price = BigDecimal.ZERO;
+        AtomicReference<BigDecimal> price = new AtomicReference<>(BigDecimal.ZERO);
         form.getOrders().forEach(order -> {
             if (StringUtils.isNotBlank(order.getThumbnail())) {
                 order.setThumbnail(order.getThumbnail().replace(applicationConfig.getCdnUrl(), ""));
             }
-            checkAvailableQuantityOrder(null, price, order, langCode, true);
+            price.set(checkAvailableQuantityOrder(null, price.get(), order, langCode, true));
         });
-        if (form.getTotalAmount().compareTo(price) != 0) {
+        if (form.getTotalAmount().compareTo(price.get()) != 0) {
             throw new NVException("Số tiền không khớp", true);
         }
     }
 
-    private void checkAvailableQuantityOrder(BookingOrder order, BigDecimal price, CreateBookingForm.Order orderBook, String langCode, Boolean isCreateOrder) {
+    private BigDecimal checkAvailableQuantityOrder(BookingOrder order, BigDecimal price, CreateBookingForm.Order orderBook, String langCode, Boolean isCreateOrder) {
         List<ObjectPriceDto> objectPrices = productPackageProgramRepository.findByProductIdAndProductPackageIdContainingAndStatus(orderBook.getProductId(), orderBook.getPackageId(), LocalDate.parse(orderBook.getCheckInDate()), List.of(2), null);
         if (objectPrices.isEmpty()) {
             throw new NVException(ErrorCode.PRODUCT_DATA_CHANGED.toString());
@@ -362,6 +363,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
             mailService.sendMailPaymentOrder(mailTemplate, buildEmailProduct(order,
                     objectMapper.convertValue(order.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {}), true));
         }
+        return price;
     }
 
     private Map<String, Object> createInfoTicket(CreateBookingForm request, BookingOrder bookingOrder) {
