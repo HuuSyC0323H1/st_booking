@@ -141,69 +141,74 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     @Override
     @Transactional
     public CreateBookingView createBooking(CreateBookingForm form, Boolean isFromCart, HttpServletRequest servletRequest) {
-        String langCode = servletRequest.getHeader("langCode");
-        langCode = StringUtils.defaultIfBlank(langCode, "vi");
-        CreateBookingView createBookingView = new CreateBookingView();
-        JwtUser user = jwtUserService.getUser();
-        String orderCode = generateOrderCode();
-        if (!form.getType().equals(Constant.ProductType.TICKET)) {
-            return createBookProduct(user, form, isFromCart, orderCode, langCode);
+        try {
+            String langCode = servletRequest.getHeader("langCode");
+            langCode = StringUtils.defaultIfBlank(langCode, "vi");
+            CreateBookingView createBookingView = new CreateBookingView();
+            JwtUser user = jwtUserService.getUser();
+            String orderCode = generateOrderCode();
+            if (!form.getType().equals(Constant.ProductType.TICKET)) {
+                return createBookProduct(user, form, isFromCart, orderCode, langCode);
+            }
+            ticketItemValidatorService.validateTicketRequest(form.getSiteId(),
+                    form.getCheckInDate(), form.getTickets(), form.getTotalAmount(), form.getPaymentAmount());
+
+            CreateBookingRequest request = mapper.map(form, CreateBookingRequest.class);
+            request.setPaymentMethod("TRANSFER");
+            request.setPaymentGatewayCode(null);
+
+            BookingOrder bookingOrder = createBookingOrder(user.getId(), orderCode, form);
+            bookingOrder.setPartnerCode("EZCLOUD");
+            Map<String, Object> moreInfo = createInfoTicket(form, bookingOrder);
+
+            bookingOrder.setMoreInfo(moreInfo);
+
+            //Markup Price
+            float markUpPrice = Float.parseFloat(applicationConfig.getEzMarkupPricePercent());
+            if (markUpPrice > 0) {
+                BigDecimal totalAmount = request.getTotalAmount();
+                BigDecimal paymentAmount = request.getPaymentAmount();
+                totalAmount = PriceUtils.removeMakeupPrice(totalAmount, applicationConfig.getEzMarkupPricePercent());
+                paymentAmount = PriceUtils.removeMakeupPrice(paymentAmount, applicationConfig.getEzMarkupPricePercent());
+                request.setTotalAmount(totalAmount);
+                request.setPaymentAmount(paymentAmount);
+
+                List<CreateBookingForm.Ticket> ticketList = new ArrayList<>();
+                request.getTickets().forEach(ticket -> {
+                    BigDecimal price = ticket.getPrice();
+                    price = PriceUtils.removeMakeupPrice(price, applicationConfig.getEzMarkupPricePercent());
+                    ticket.setPrice(price);
+                    ticketList.add(ticket);
+                });
+                request.setTickets(ticketList);
+            }
+
+            CreateBookingResponse response = ezCloudProxy.createBooking(request);
+            if (response == null || response.getResCode() != 0) {
+                throw new NVException(response != null ? response.getMessage() : ErrorCode.CREATE_PARTNER_ORDER_ERROR.toString());
+            }
+
+            if (Boolean.FALSE.equals(isFromCart)) {
+                createBookingView.setPaymentData(paymentService.createPaymentInfo(form, orderCode, user.getId(),
+                        user.getUsername(), false));
+            }
+            createBookingView.setOrderCode(bookingOrder.getOrderCode());
+            createBookingView.setBookingCode(response.getBookingCode());
+            bookingOrder.setPartnerOrderCode(response.getBookingCode());
+
+            LocalDateTime now = LocalDateTime.now();
+
+            bookingOrder.setPaymentDeadline(now.plusDays(1));
+            bookingOrder.setCancelAvailableAt(now.plusMinutes(16));
+            bookingOrderRepository.save(bookingOrder);
+
+            //Send Mail
+            mailService.sendMailOrderTicketCreated(buildEmailContent(bookingOrder, form.getTickets()));
+            return createBookingView;
+        } catch (Exception e) {
+            log.error(e.getMessage(), e);
+            throw new NVException(e.getMessage());
         }
-        ticketItemValidatorService.validateTicketRequest(form.getSiteId(),
-                form.getCheckInDate(), form.getTickets(), form.getTotalAmount(), form.getPaymentAmount());
-
-        CreateBookingRequest request = mapper.map(form, CreateBookingRequest.class);
-        request.setPaymentMethod("TRANSFER");
-        request.setPaymentGatewayCode(null);
-
-        BookingOrder bookingOrder = createBookingOrder(user.getId(), orderCode, form);
-        bookingOrder.setPartnerCode("EZCLOUD");
-        Map<String, Object> moreInfo = createInfoTicket(form, bookingOrder);
-
-        bookingOrder.setMoreInfo(moreInfo);
-
-        //Markup Price
-        float markUpPrice = Float.parseFloat(applicationConfig.getEzMarkupPricePercent());
-        if (markUpPrice > 0) {
-            BigDecimal totalAmount = request.getTotalAmount();
-            BigDecimal paymentAmount = request.getPaymentAmount();
-            totalAmount = PriceUtils.removeMakeupPrice(totalAmount, applicationConfig.getEzMarkupPricePercent());
-            paymentAmount = PriceUtils.removeMakeupPrice(paymentAmount, applicationConfig.getEzMarkupPricePercent());
-            request.setTotalAmount(totalAmount);
-            request.setPaymentAmount(paymentAmount);
-
-            List<CreateBookingForm.Ticket> ticketList = new ArrayList<>();
-            request.getTickets().forEach(ticket -> {
-                BigDecimal price = ticket.getPrice();
-                price = PriceUtils.removeMakeupPrice(price, applicationConfig.getEzMarkupPricePercent());
-                ticket.setPrice(price);
-                ticketList.add(ticket);
-            });
-            request.setTickets(ticketList);
-        }
-
-        CreateBookingResponse response = ezCloudProxy.createBooking(request);
-        if (response == null || response.getResCode() != 0) {
-            throw new NVException(response != null ? response.getMessage() : ErrorCode.CREATE_PARTNER_ORDER_ERROR.toString());
-        }
-
-        if (Boolean.FALSE.equals(isFromCart)) {
-            createBookingView.setPaymentData(paymentService.createPaymentInfo(form, orderCode, user.getId(),
-                    user.getUsername(), false));
-        }
-        createBookingView.setOrderCode(bookingOrder.getOrderCode());
-        createBookingView.setBookingCode(response.getBookingCode());
-        bookingOrder.setPartnerOrderCode(response.getBookingCode());
-
-        LocalDateTime now = LocalDateTime.now();
-
-        bookingOrder.setPaymentDeadline(now.plusDays(1));
-        bookingOrder.setCancelAvailableAt(now.plusMinutes(16));
-        bookingOrderRepository.save(bookingOrder);
-
-        //Send Mail
-        mailService.sendMailOrderTicketCreated(buildEmailContent(bookingOrder, form.getTickets()));
-        return createBookingView;
     }
 
     private CreateBookingView createBookProduct(JwtUser user, CreateBookingForm form, Boolean isFromCart, String orderCode, String langCode) {
