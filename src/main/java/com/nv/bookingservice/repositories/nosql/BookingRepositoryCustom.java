@@ -371,7 +371,7 @@ public class BookingRepositoryCustom {
         if (StringUtils.hasText(code)) {
             rootCriteria.add(
                     Criteria.where("code")
-                            .regex(code, "i")
+                            .regex(code.trim(), "i")
             );
         }
 
