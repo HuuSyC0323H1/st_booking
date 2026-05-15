@@ -76,7 +76,8 @@ public class WebSecurityConfig {
             "/sys/v1/booking/banks",
             "/api/v1/booking/reason",
             "/sys/v1/booking/region",
-            "/sys/v1/booking/reason"
+            "/sys/v1/booking/reason",
+            "/api/v1/booking/banks"
     );
 
     @Bean
