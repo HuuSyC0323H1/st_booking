@@ -83,14 +83,14 @@ public class SysBookingOrderCustomerServiceImpl implements SysBookingOrderCustom
         if (StringUtils.hasText(code)) {
             rootCriteria.add(
                     Criteria.where("code")
-                            .regex(code, "i")
+                            .regex(code.trim(), "i")
             );
         }
 
         if (StringUtils.hasText(orderCode)) {
             rootCriteria.add(
                     Criteria.where("order_code")
-                            .regex(orderCode, "i")
+                            .regex(orderCode.trim(), "i")
             );
         }
 
