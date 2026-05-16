@@ -159,6 +159,7 @@ public class InvoiceServiceImpl implements InvoiceService {
     @Override
     @Transactional
     public InvoiceListView enterOutPutInvoice(String id, EnterOutputInvoiceForm form) {
+        LocalDateTime now = LocalDateTime.now();
         Integer typeRole = SecurityUtils.getTypeRole();
         Invoice invoice = invoiceRepository.findById(id).orElseThrow(() -> new NVException(ErrorCode.INVOICE_NOT_FOUND));
 
@@ -179,14 +180,15 @@ public class InvoiceServiceImpl implements InvoiceService {
             invoice.setOutputInvoiceNumber(form.getNumber());
             invoice.setOutputInvoiceFile(form.getFile());
             invoice.setInvoiceStatus(InvoiceStatus.OUTPUTED.getValue());
-            invoice.setUpdatedAt(LocalDateTime.now());
+            invoice.setUpdatedAt(now);
 
             BookingOrder bookingOrder = bookingOrderRepository.findByOrderCode(invoice.getOrderCode());
             if (bookingOrder == null) {
                 throw new NVException(ErrorCode.BOOKING_NOT_FOUND);
             }
             bookingOrder.setOrderStatus(BookingOrderStatus.INVOICED.getValue());
-            bookingOrder.setUpdatedAt(LocalDateTime.now());
+            bookingOrder.setUpdatedAt(now);
+            bookingOrder.setExportInvoiceDate(now);
             bookingOrderRepository.save(bookingOrder);
 
             invoiceRepository.save(invoice);

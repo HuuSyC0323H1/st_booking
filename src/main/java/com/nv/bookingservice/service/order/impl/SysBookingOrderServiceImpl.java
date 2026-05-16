@@ -135,7 +135,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         boolean isAdminMerchant = Constant.Account.ADMIN_MERCHANT.equals(typeRole);
         boolean isStaffInternal = Constant.Account.STAFF_INTERNAL.equals(typeRole);
         List<String> staffs = new ArrayList<>();
-        staffs.add(nameStaff);
+        if (StringUtils.hasText(nameStaff)) staffs.add(nameStaff);
         if (isStaffInternal) {
             String uuidStaff = SecurityUtils.getUuidKeycloak();
             staffs.add(uuidStaff);
@@ -499,7 +499,6 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         } else {
             if (StringUtils.hasText(request.getInvoiceNumber())) {
                 bookingOrder.setInvoiceNumber(request.getInvoiceNumber());
-                bookingOrder.setExportInvoiceDate(LocalDateTime.now());
                 this.saveBookingOrderInvoice(bookingOrder, request);
             } else {
                 throw new NVException("Chưa có số hóa đơn đầu vào", true);
