@@ -291,9 +291,9 @@ public class BookingRepositoryCustom {
             rootCriteria.add(
                     Criteria.where("partner_code").is(form.getNameMerchant()));
         }
-        if (StringUtils.hasText(form.getNameStaff())) {
+        if (!CollectionUtils.isEmpty(form.getNameStaff())) {
             rootCriteria.add(
-                    Criteria.where("uuid_account_staff").is(form.getNameStaff()));
+                    Criteria.where("uuid_account_staff").in(form.getNameStaff()));
         }
 
         if (!CollectionUtils.isEmpty(form.getOrderStatus())) {

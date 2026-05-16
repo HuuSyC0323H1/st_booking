@@ -50,7 +50,7 @@ public class BookingOrderFilterForm {
 
     private String nameMerchant;
 
-    private String nameStaff;
+    private List<String> nameStaff;
 
     private Boolean isRequestPayment;
 
