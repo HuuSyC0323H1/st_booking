@@ -497,7 +497,6 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                 bookingOrder.setOrderStatus(BookingOrderStatus.CONFIRM.getValue());
             }
         } else {
-            bookingOrder.setUuidAccountStaff(SecurityUtils.getUuidKeycloak());
             if (StringUtils.hasText(request.getInvoiceNumber())) {
                 bookingOrder.setInvoiceNumber(request.getInvoiceNumber());
                 bookingOrder.setExportInvoiceDate(LocalDateTime.now());
@@ -506,6 +505,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                 throw new NVException("Chưa có số hóa đơn đầu vào", true);
             }
         }
+        bookingOrder.setUuidAccountStaff(request.getUuidAccountStaff());
         bookingOrder.setUpdatedAt(LocalDateTime.now());
 
         bookingOrderRepository.save(bookingOrder);
