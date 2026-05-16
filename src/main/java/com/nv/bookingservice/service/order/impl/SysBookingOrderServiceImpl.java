@@ -497,7 +497,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                 bookingOrder.setOrderStatus(BookingOrderStatus.CONFIRM.getValue());
             }
         } else {
-            bookingOrder.setUuidAccountStaff(request.getUuidAccountStaff());
+            bookingOrder.setUuidAccountStaff(SecurityUtils.getUuidKeycloak());
             if (StringUtils.hasText(request.getInvoiceNumber())) {
                 bookingOrder.setInvoiceNumber(request.getInvoiceNumber());
                 bookingOrder.setExportInvoiceDate(LocalDateTime.now());
