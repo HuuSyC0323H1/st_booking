@@ -115,9 +115,6 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     private final RabbitMqProducer rabbitMqProducer;
     private final UserProxy userProxy;
     private final ObjectMapper objectMapper;
-    private final ProductPackageRepository productPackageRepository;
-
-
 
     private static final DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm:ss");
     private static final DateTimeFormatter formatter2 = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
@@ -266,6 +263,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
             price.set(checkAvailableQuantityOrder(null, price.get(), order, langCode, true));
         });
         if (form.getTotalAmount().compareTo(price.get()) != 0) {
+            log.error("Số tiền không khớp: totalPrice: {} - requestTotalPrice: {}", price.get(), form.getTotalAmount());
             throw new NVException("Số tiền không khớp", true);
         }
     }
@@ -283,6 +281,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
             int quantityTicketCheck = orderBook.getTickets().stream().mapToInt(CreateBookingForm.Ticket::getQuantity).sum();
             if (!List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(orderBook.getProductType().getCode()) && quantityTicketCheck > 9)
                 throw new NVException(ErrorCode.QUANTITY_TICKET_EXCEEDED);
+            int quantity = 0;
             for (CreateBookingForm.Ticket ticket : orderBook.getTickets()) {
                 String message;
                 ObjectPriceDto objectPrice = objectPriceMap.getOrDefault(ticket.getIdClassify(), null);
@@ -302,11 +301,15 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                     throw new NVException(message, true);
                 }
                 price = price.add(ticket.getPrice().multiply(BigDecimal.valueOf(ticket.getQuantity())));
+                quantity += ticket.getQuantity();
             }
             if (!CollectionUtils.isEmpty(orderBook.getSurcharges())) {
-                for (PackageSurchargeView.SurchargeChildView s : orderBook.getSurcharges()) {
-                    price = price.add(ObjectUtils.isEmpty(s.getPrice()) ? BigDecimal.ZERO : s.getPrice());
-                }
+                int finalQuantity = quantity;
+                BigDecimal surchargeTotal = orderBook.getSurcharges().stream()
+                        .map(s -> s.getPrice().multiply(BigDecimal.valueOf(finalQuantity)))
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+                price = price.add(surchargeTotal);
             }
         } else {
             boolean checkLimitQuantityTicket = false;
@@ -584,7 +587,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     }
 
     @Override
-    public void confirmPayment(BookingOrder order, String orderId, String transactionCode, String payDate, Integer status, LocalDateTime paymentDate) {
+    public void confirmPayment(BookingOrder order, String orderId, String transactionId, String payDate, Integer status, LocalDateTime paymentDate) {
         if (order == null) {
             return;
         }
@@ -592,7 +595,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         if (Objects.equals(status, PaymentStatus.SUCCESS.getValue())) {
             order.setPaymentDate(paymentDate);
             order.setPaymentStatus(PaymentStatus.SUCCESS.getValue());
-            order.setPaymentTransactionNo(transactionCode);
+            order.setPaymentTransactionNo(transactionId);
 
             if (order.getOrderType().equals(BookingType.TICKET.getValue())) {
                 ConfirmPaymentRequest request = new ConfirmPaymentRequest();

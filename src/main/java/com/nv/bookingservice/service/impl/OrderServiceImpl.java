@@ -481,7 +481,7 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
-    public void updatePaymentStatus(String orderCode, String orderId, String transactionCode, String payDate, Integer status, Long amount, String paymentGateway) {
+    public void updatePaymentStatus(String orderCode, String orderId, String transactionId, String payDate, Integer status, Long amount, String paymentGateway) {
         LocalDateTime paymentDate;
         PaymentLog paymentLog = paymentLogRepository.findByOrders(orderCode);
         if (paymentLog == null) return;
@@ -502,12 +502,12 @@ public class OrderServiceImpl implements OrderService {
             paymentDate = null;
         }
         paymentLog.setStatus(status);
-        paymentLog.setTransactionNo(transactionCode);
+        paymentLog.setTransactionNo(transactionId);
         paymentLogRepository.save(paymentLog);
 
         List<BookingOrder> orders = bookingOrderRepository.findAllByOrderCodeIn(paymentLog.getOrders());
         if (!CollectionUtils.isEmpty(orders)) {
-            orders.forEach(order -> ticketBookingService.confirmPayment(order, orderId, transactionCode, payDate, status, paymentDate));
+            orders.forEach(order -> ticketBookingService.confirmPayment(order, orderId, transactionId, payDate, status, paymentDate));
         }
     }
 

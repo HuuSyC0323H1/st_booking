@@ -35,11 +35,11 @@ public class PaymentTransactionMessage {
 
     private String payDate;
 
-    private String transactionNo;
+    private String transactionId;
 
     public PaymentTransactionMessage(String ord123456, String trans789, String now, Integer status, Long amount) {
         this.orderCode = ord123456;
-        this.transactionNo = trans789;
+        this.transactionId = trans789;
         this.payDate = now;
         this.paymentStatus = status;
         this.amount = amount;
