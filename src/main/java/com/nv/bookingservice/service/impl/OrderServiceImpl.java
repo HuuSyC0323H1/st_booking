@@ -3,12 +3,14 @@ package com.nv.bookingservice.service.impl;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nv.bookingservice.api.forms.CreatePaymentForm;
+import com.nv.bookingservice.api.forms.RefundRequestForm;
 import com.nv.bookingservice.api.forms.dto.ObjectPriceDto;
 import com.nv.bookingservice.api.forms.ticket.BookingTicketMailInfo;
 import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import com.nv.bookingservice.api.forms.ticket.CreatePaymentImpl;
 import com.nv.bookingservice.api.view.OrderView;
 import com.nv.bookingservice.api.view.PaymentInfoView;
+import com.nv.bookingservice.api.view.order.RefundRequestView;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
 import com.nv.bookingservice.infrastructure.constants.Constant;
@@ -21,15 +23,13 @@ import com.nv.bookingservice.infrastructure.proxy.EzCloudProxy;
 import com.nv.bookingservice.infrastructure.proxy.PaymentProxy;
 import com.nv.bookingservice.infrastructure.vntrip.constants.BookingType;
 import com.nv.bookingservice.model.MailTemplate;
-import com.nv.bookingservice.model.document.BookingOrder;
-import com.nv.bookingservice.model.document.BookingOrderCustomer;
-import com.nv.bookingservice.model.document.InfoCustomer;
-import com.nv.bookingservice.model.document.PaymentLog;
+import com.nv.bookingservice.model.document.*;
 import com.nv.bookingservice.repositories.MailTemplateRepository;
 import com.nv.bookingservice.repositories.PaymentLogRepository;
 import com.nv.bookingservice.repositories.nosql.BookingOrderCustomerRepository;
 import com.nv.bookingservice.repositories.nosql.BookingOrderRepository;
 import com.nv.bookingservice.repositories.nosql.BookingRepositoryCustom;
+import com.nv.bookingservice.repositories.nosql.RefundRequestRepository;
 import com.nv.bookingservice.repositories.product.ObjectPriceRepository;
 import com.nv.bookingservice.repositories.product.ProductPackageProgramRepository;
 import com.nv.bookingservice.service.*;
@@ -78,6 +78,7 @@ public class OrderServiceImpl implements OrderService {
     private final ProductPackageProgramRepository productPackageProgramRepository;
     private final ObjectPriceRepository objectPriceRepository;
     private final BookingOrderCustomerRepository bookingOrderCustomerRepository;
+    private final RefundRequestRepository refundRequestRepository;
 
     @Override
     public Page<OrderView> search(String orderName, List<String> orderStatus, String orderType, String langCode, Integer page, Integer size) {
@@ -475,4 +476,18 @@ public class OrderServiceImpl implements OrderService {
         }
     }
 
+    @Override
+    public RefundRequestView createRefundRequest(RefundRequestForm refundRequestForm) {
+        RefundRequest refundRequest = modelMapper.map(refundRequestForm, RefundRequest.class);
+        refundRequestRepository.save(refundRequest);
+        RefundRequestView refundRequestView = new RefundRequestView();
+        refundRequestView.setId(refundRequest.getId());
+        refundRequestView.setOrderCode(refundRequest.getOrderCode());
+        double jointAmount = refundRequest.getJointTourAmount() != null ? refundRequest.getJointTourAmount() : 0;
+        double groupAmount = refundRequest.getGroupTourAmount() != null ? refundRequest.getGroupTourAmount() : 0;
+
+        refundRequestView.setAmount(jointAmount + groupAmount);
+
+        return refundRequestView;
+    }
 }
