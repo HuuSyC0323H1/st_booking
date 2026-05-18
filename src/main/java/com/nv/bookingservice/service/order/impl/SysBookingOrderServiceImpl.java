@@ -36,6 +36,7 @@ import com.nv.bookingservice.service.TicketBookingService;
 import com.nv.bookingservice.service.order.SysBookingOrderService;
 import com.nv.bookingservice.utils.DateUtils;
 import com.nv.bookingservice.utils.SecurityUtils;
+import com.nv.bookingservice.utils.StringUtilCustom;
 import com.nv.bookingservice.utils.Utils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -526,6 +527,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
             if (url.startsWith("/")) {
                 url = url.substring(1);
             }
+            StringUtilCustom.validateSizeFile(url, file.getSize());
 
             if (StringUtils.hasText(url) && url.startsWith(bucketTmp + "/")) {
                 String path = url.substring(bucketTmp.length() + 1);
@@ -542,6 +544,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
 
             FileBookingOrder entityFileBookingOrder = new FileBookingOrder();
             entityFileBookingOrder.setUrl(url);
+            entityFileBookingOrder.setSize(file.getSize());
             entityFileBookingOrder.setUuidAccount(file.getUuidAccount());
             entityFileBookingOrder.setName(file.getName());
             if (file.getCreatedAt() == null) {

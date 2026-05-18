@@ -40,6 +40,9 @@ public class BookingOrderMerchant {
     @Field("transaction_info")
     private String transactionInfo;
 
+    @Field("size_transaction_info")
+    private String size;
+
     @Field("name_transaction_info")
     private String nameTransactionInfo;
 

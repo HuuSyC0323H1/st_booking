@@ -26,6 +26,7 @@ import com.nv.bookingservice.repositories.nosql.BookingOrderCustomerRepository;
 import com.nv.bookingservice.repositories.nosql.BookingOrderRepository;
 import com.nv.bookingservice.service.order.SysBookingOrderCustomerService;
 import com.nv.bookingservice.utils.DateUtils;
+import com.nv.bookingservice.utils.StringUtilCustom;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
@@ -191,6 +192,8 @@ public class SysBookingOrderCustomerServiceImpl implements SysBookingOrderCustom
         bookingOrderCustomer.setStatus(PaymentStatus.SUCCESS.getValue());
         bookingOrderCustomer.setUpdatedAt(LocalDateTime.now());
         if (StringUtils.hasText(request.getTransactionInfo())) {
+            StringUtilCustom.validateSizeFile(request.getTransactionInfo(), request.getSize());
+            bookingOrderCustomer.setSize(request.getSize());
             String pathFile = sendFileTransferProducer.transferFile(bookingOrderCustomer.getTransactionInfo());
             if (StringUtils.hasText(pathFile)) {
                 bookingOrderCustomer.setTransactionInfo(pathFile);

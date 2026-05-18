@@ -9,6 +9,7 @@ import com.nv.bookingservice.api.view.invoice.native_query.InvoiceCountNativeQue
 import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
 import com.nv.bookingservice.infrastructure.constants.Constant;
 import com.nv.bookingservice.infrastructure.constants.InvoiceStatus;
+import com.nv.bookingservice.infrastructure.rabbitmq.producer.SendFileTransferProducer;
 import com.nv.bookingservice.model.MailTemplate;
 import com.nv.bookingservice.model.document.FileBookingOrder;
 import com.nv.bookingservice.repositories.MailTemplateRepository;
@@ -26,6 +27,7 @@ import com.nv.bookingservice.repositories.nosql.InvoiceRepository;
 import com.nv.bookingservice.service.InvoiceService;
 import com.nv.bookingservice.utils.DateUtils;
 import com.nv.bookingservice.utils.SecurityUtils;
+import com.nv.bookingservice.utils.StringUtilCustom;
 import com.nv.bookingservice.utils.Utils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -39,7 +41,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
+import java.io.File;
 import java.net.URI;
+import java.nio.file.Paths;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -61,8 +65,7 @@ public class InvoiceServiceImpl implements InvoiceService {
     private final TicketBookingService ticketBookingService;
     private final ObjectMapper objectMapper;
     private final MailService mailService;
-
-
+    private final SendFileTransferProducer sendFileTransferProducer;
 
     @Override
     public Page<InvoiceListView> invoiceList(Pageable pageable, Integer invoiceStatus, String outputNumber, String inputNumber, String orderCode, String startDate, String endDate) {
@@ -148,7 +151,10 @@ public class InvoiceServiceImpl implements InvoiceService {
                             invoiceListView.setTotalPrice(order.getTotalPrice());
                         }
                         if (StringUtils.hasText(invoice.getOutputInvoiceFile()) && StringUtils.hasText(invoice.getOutputInvoiceNumber())) {
-                            invoiceListView.setOutputInvoiceFile(applicationConfig.getCdnUrl() + invoice.getOutputInvoiceFile());
+                            String path = Paths.get(applicationConfig.getCdnUrl(), applicationConfig.getBucketService(), invoice.getOutputInvoiceFile())
+                                    .toString()
+                                    .replace(File.separator, "/");
+                            invoiceListView.setOutputInvoiceFile(path);
                             invoiceListView.setOutputInvoiceNumber(invoice.getOutputInvoiceNumber());
                         }
                         invoiceListView.setId(invoice.getId());
@@ -177,7 +183,6 @@ public class InvoiceServiceImpl implements InvoiceService {
                 throw new NVException(ErrorCode.INVOICE_ALREADY_OUTPUT);
             }
 
-
             if (!StringUtils.hasText(form.getFile()) || !StringUtils.hasText(form.getNumber())) {
                 throw new NVException(ErrorCode.INVOICE_FILE_AND_NUMBER_REQUIRED);
             }
@@ -190,22 +195,24 @@ public class InvoiceServiceImpl implements InvoiceService {
                 throw new NVException(ErrorCode.NOT_ENOUGH_CHARACTERS);
             }
 
-             if (form.getNumber().trim().matches("0+")){
-                 throw new NVException(ErrorCode.DO_NOT_ALLOWS_ALL_ZEROS);
-             }
+            if (form.getNumber().trim().matches("0+")){
+                throw new NVException(ErrorCode.DO_NOT_ALLOWS_ALL_ZEROS);
+            }
 
             if (form.getNumber().trim().matches(".*\\s.*")){
                 throw new NVException(ErrorCode.MUST_NOT_CONTAIN_WHITE_SPACES);
 
             }
 
-             if (!form.getNumber().trim().matches("[0-9]+")){
-                 throw new NVException(ErrorCode.ONLY_ALLOW_NUMBERS_FROM_0_TO_9);
-             }
+            if (!form.getNumber().trim().matches("[0-9]+")){
+                throw new NVException(ErrorCode.ONLY_ALLOW_NUMBERS_FROM_0_TO_9);
+            }
+            StringUtilCustom.validateSizeFile(form.getFile(), form.getSize());
 
-             String file = this.transferPathFile(form.getFile());
+            String file = this.transferPathFile(form.getFile());
             invoice.setOutputInvoiceNumber(form.getNumber().trim());
             invoice.setOutputInvoiceFile(file);
+            invoice.setSize(form.getSize());
             invoice.setInvoiceStatus(InvoiceStatus.OUTPUTED.getValue());
             invoice.setUpdatedAt(now);
 
@@ -243,7 +250,7 @@ public class InvoiceServiceImpl implements InvoiceService {
         }
         if (StringUtils.hasText(url) && url.startsWith(bucketTmp + "/")) {
             String path = url.substring(bucketTmp.length() + 1);
-            log.info("vào trong tmp");
+            sendFileTransferProducer.sendToQueue(path, path, bucketTmp, bucketService);
             url = path;
         } else if (url.startsWith(bucketService + "/")) {
             url = Utils.deletePrefixImagesOrVideo(url);

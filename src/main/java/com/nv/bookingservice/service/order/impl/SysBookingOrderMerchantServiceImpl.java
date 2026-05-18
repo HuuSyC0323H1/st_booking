@@ -26,6 +26,7 @@ import com.nv.bookingservice.repositories.nosql.BookingOrderRepository;
 import com.nv.bookingservice.repositories.nosql.BookingRepositoryCustom;
 import com.nv.bookingservice.service.order.SysBookingOrderMerchantService;
 import com.nv.bookingservice.utils.SecurityUtils;
+import com.nv.bookingservice.utils.StringUtilCustom;
 import com.nv.bookingservice.utils.Utils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -215,8 +216,10 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
             if (!ObjectUtils.isEmpty(bookingOrderMerchant.getTransactionInfo())) {
                 throw new NVException("Đã cập nhật hóa đơn rồi", true);
             }
+            StringUtilCustom.validateSizeFile(request.getTransactionInfo(), request.getSize());
             String pathFile = sendFileTransferProducer.transferFile(request.getTransactionInfo());
             bookingOrderMerchant.setTransactionInfo(pathFile);
+            bookingOrderMerchant.setSize(request.getSize());
             bookingOrderMerchant.setNameTransactionInfo(request.getNameTransactionInfo());
             bookingOrders.forEach(b -> b.setBookingOrder(BookingOrderStatus.INVOICED.getValue()));
         }
