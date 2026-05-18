@@ -24,13 +24,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
+import org.springframework.util.ObjectUtils;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -127,7 +127,7 @@ public class CheckoutServiceImpl implements CheckoutService {
         if (Boolean.TRUE.equals(isCoupon)) {
             amount = totalPriceOrder.subtract(totalDiscount);
         }
-        form.setTotalAmount(amount);
+        form.setPaymentAmount(amount);
 
         String orderCode = "CART_" + timestamp + "_" + random;
         paymentLog.setOrders(orderCodes);
@@ -200,9 +200,23 @@ public class CheckoutServiceImpl implements CheckoutService {
                         .forEach(coupons::add);
             }
 
+            BigDecimal totalPeople = BigDecimal.valueOf(
+                    order.getTickets().stream()
+                            .mapToLong(t -> t.getQuantity().longValue())
+                            .sum()
+            );
+
             totalAmount = order.getTickets().stream()
                     .map(t -> t.getPrice().multiply(BigDecimal.valueOf(t.getQuantity())))
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+            if (!ObjectUtils.isEmpty(order.getSurcharges())) {
+                BigDecimal surchargeTotal = order.getSurcharges().stream()
+                        .map(s -> s.getPrice().multiply(totalPeople))
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+                totalAmount = totalAmount.add(surchargeTotal);
+            }
         }
         return totalAmount;
     }

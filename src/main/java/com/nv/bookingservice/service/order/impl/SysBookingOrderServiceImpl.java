@@ -132,16 +132,22 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                                                          Pageable pageable) {
         log.info("searchBookingOrder: Call API searchBookingOrder Success!");
         Integer typeRole = SecurityUtils.getTypeRole();
+        boolean isAdminMerchant = Constant.Account.ADMIN_MERCHANT.equals(typeRole);
+        boolean isStaffInternal = Constant.Account.STAFF_INTERNAL.equals(typeRole);
+        List<String> staffs = new ArrayList<>();
+        if (StringUtils.hasText(nameStaff)) staffs.add(nameStaff);
+        if (isStaffInternal) {
+            String uuidStaff = SecurityUtils.getUuidKeycloak();
+            staffs.add(uuidStaff);
+        }
         BookingOrderFilterForm form = BookingOrderFilterForm.builder().code(code).regionId(regionId).startDate(startDate).endDate(endDate).orderStatus(orderStatus)
                 .nameProduct(nameProduct).productPackageId(productPackageId).peopleOrder(peopleOrder).phone(phone).email(email).productType(productType).channel(channel)
-                .paymentStatus(paymentStatus).minPrice(minPrice).maxPrice(maxPrice).nameMerchant(nameMerchant).nameStaff(nameStaff).isRequestPayment(isRequestPayment)
+                .paymentStatus(paymentStatus).minPrice(minPrice).maxPrice(maxPrice).nameMerchant(nameMerchant).nameStaff(staffs).isRequestPayment(isRequestPayment)
                 .checkInDate(checkInDate)
                 .build();
         DtoObject<BookingOrder> dtoObject = bookingRepositoryCustom.getListBookingOrdersV2(typeRole, form, pageable);
         List<BookingOrder> data = dtoObject.getData();
         long total = dtoObject.getCount();
-        boolean isAdminMerchant = Constant.Account.ADMIN_MERCHANT.equals(typeRole);
-        boolean isStaffInternal = Constant.Account.STAFF_INTERNAL.equals(typeRole);
         Map<String, String> merchantNameMap =
                 (!isAdminMerchant && !isStaffInternal)
                         ? this.getMerchantNameMap(data, TypeInfo.GET_NAME_MERCHANT.getValue())
@@ -453,6 +459,10 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
     @Transactional
     public ResponseObject confirmBookingOrder(ConfirmBookingOrderForm request) throws ResourceNotFound {
         log.info("confirmBookingOrder: Call API confirmBookingOrder Success!");
+        Integer typeRole = SecurityUtils.getTypeRole();
+        if (typeRole == null) {
+            throw new NVException(ErrorCode.SC_UNAUTHORIZED.toString());
+        }
         BookingOrder bookingOrder = this.findById(request.getId());
         if (bookingOrder.getPaymentStatus() == null || bookingOrder.getPaymentStatus() == 0) {
             throw new ResourceNotFound("User chưa thanh toán không thể xác nhận");
@@ -465,39 +475,38 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         boolean checkTimeHours = this.ifAfter5PM();
         List<String> productType = orders.stream().filter(o -> o.getProductType().getCode().equals(Constant.ProductType.TICKET) || o.getProductType().getCode().equals(Constant.ProductType.SPA))
                 .map(o -> o.getProductType().getCode()).toList();
-        if (request.getFiles() != null && !request.getFiles().isEmpty()) {
-            List<FileBookingOrder> pathFileTicket = this.transferPathFile(request.getFiles());
-            log.info("pathFileTicket {}", pathFileTicket);
-            bookingOrder.setFiles(pathFileTicket);
+        boolean isStaffInternal = Constant.Account.STAFF_INTERNAL.equals(typeRole);
+        if (!isStaffInternal) {
+            if (request.getFiles() != null && !request.getFiles().isEmpty()) {
+                List<FileBookingOrder> pathFileTicket = this.transferPathFile(request.getFiles());
+                log.info("pathFileTicket {}", pathFileTicket);
+                bookingOrder.setFiles(pathFileTicket);
 
-            // trước 5h chiều thì gửi vé cho user. sau 5h chiều thì để 0h 1 phút ngày hôm sau gửi vé cho user
-            if (!checkTimeHours && ObjectUtils.isNotEmpty(productType)) {
-                this.saveBookingOrderMerchant(bookingOrder);
+                // trước 5h chiều thì gửi vé cho user. sau 5h chiều thì để 0h 1 phút ngày hôm sau gửi vé cho user
+                if (!checkTimeHours && ObjectUtils.isNotEmpty(productType)) {
+                    this.saveBookingOrderMerchant(bookingOrder);
 
-                bookingOrder.setServiceStatus(BookingServiceStatus.IN_PROGRESS.getCode());
-                bookingOrder.setOrderStatus(BookingOrderStatus.WAIT_EXPORT_INVOICED.getValue());
-                MailTemplate mailTemplate = mailTemplateRepository.findByCode("EXPORT_INFO");
-                BookingTicketMailInfo bookingTicketMailInfo = ticketBookingService.buildEmailProduct(bookingOrder,
-                        objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {}),
-                        false);
-                bookingTicketMailInfo.setPaymentStatus(Integer.valueOf(BookingOrderStatus.EXPORT_TICKET.getValue()));
-                mailService.sendMailPaymentOrder(mailTemplate, bookingTicketMailInfo);
-            } else if (ObjectUtils.isEmpty(productType)) {
-                bookingOrder.setServiceStatus(BookingServiceStatus.PENDING.getCode());
+                    bookingOrder.setServiceStatus(BookingServiceStatus.IN_PROGRESS.getCode());
+                    bookingOrder.setOrderStatus(BookingOrderStatus.WAIT_EXPORT_INVOICED.getValue());
+
+                } else if (ObjectUtils.isEmpty(productType)) {
+                    bookingOrder.setServiceStatus(BookingServiceStatus.PENDING.getCode());
+                }
+            } else {
+                if (ObjectUtils.isEmpty(productType)) bookingOrder.setServiceStatus(BookingServiceStatus.PENDING.getCode());
+                bookingOrder.setOrderStatus(BookingOrderStatus.CONFIRM.getValue());
             }
         } else {
-            if (ObjectUtils.isEmpty(productType)) bookingOrder.setServiceStatus(BookingServiceStatus.PENDING.getCode());
-            bookingOrder.setOrderStatus(BookingOrderStatus.CONFIRM.getValue());
+            if (StringUtils.hasText(request.getInvoiceNumber())) {
+                bookingOrder.setInvoiceNumber(request.getInvoiceNumber());
+                this.saveBookingOrderInvoice(bookingOrder, request);
+            } else {
+                throw new NVException("Chưa có số hóa đơn đầu vào", true);
+            }
         }
-
         bookingOrder.setUuidAccountStaff(request.getUuidAccountStaff());
-        if (StringUtils.hasText(request.getInvoiceNumber())) {
-            bookingOrder.setInvoiceNumber(request.getInvoiceNumber());
-            bookingOrder.setExportInvoiceDate(LocalDateTime.now());
-        }
         bookingOrder.setUpdatedAt(LocalDateTime.now());
 
-        this.saveBookingOrderInvoice(bookingOrder,request);
         bookingOrderRepository.save(bookingOrder);
         return new ResponseObject(true, null, ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), null, "true");
     }
@@ -768,28 +777,18 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         }
     }
 
-    private BookingOrderModeExcel parseMode(String mode) {
-        try {
-            return BookingOrderModeExcel.valueOf(mode);
-        } catch (Exception e) {
-            throw new NVException("Mode không đúng định dạng " + mode);
-        }
-    }
 
     private void saveBookingOrderInvoice(BookingOrder bookingOrder, ConfirmBookingOrderForm request) {
         Invoice bookingOrderInvoice = invoiceRepository.findByOrderCode(bookingOrder.getOrderCode());
-        if (StringUtils.hasText(request.getInvoiceNumber())) {
-            if (bookingOrderInvoice == null) {
-                bookingOrderInvoice = new Invoice();
-                bookingOrderInvoice.setOrderCode(bookingOrder.getOrderCode());
-                bookingOrderInvoice.setInvoiceStatus(InvoiceStatus.PENDING.getValue());
-                bookingOrderInvoice.setCreatedAt(LocalDateTime.now());
-
-            } else {
-                bookingOrderInvoice.setInvoiceStatus(StringUtils.hasText(bookingOrder.getInvoiceNumber()) ? 1 : 0);
-                bookingOrderInvoice.setUpdatedAt(LocalDateTime.now());
-            }
+        if (StringUtils.hasText(request.getInvoiceNumber()) && bookingOrderInvoice == null) {
+            bookingOrderInvoice = new Invoice();
+            bookingOrderInvoice.setOrderCode(bookingOrder.getOrderCode());
+            bookingOrderInvoice.setInvoiceStatus(InvoiceStatus.PENDING.getValue());
+            bookingOrderInvoice.setInputInvoiceNumber(request.getInvoiceNumber());
+            bookingOrderInvoice.setCreatedAt(LocalDateTime.now());
             invoiceRepository.save(bookingOrderInvoice);
+        }  else {
+            throw new NVException("Invoice number is not valid", true);
         }
     }
 
@@ -803,16 +802,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         try {
             BookingOrder bookingOrder = this.findById(request.getId());
 
-            List<FileBookingOrder> files = Optional.ofNullable(bookingOrder.getFiles()).orElse(Collections.emptyList());
-            Boolean isValid = !files.isEmpty() && files
-                    .stream().allMatch(file ->
-                          file !=null && file.getUrl() != null && !file.getUrl().isBlank() &&
-                                    file.getName() != null && !file.getName().isBlank() &&
-                                    file.getUuidAccount() != null && !file.getUuidAccount().isBlank() &&
-                                    file.getCreatedAt() != null
-                    );
-            log.info("isvalid {}",isValid);
-            if (Boolean.TRUE.equals(isValid)) {
+            if (!CollectionUtils.isEmpty(bookingOrder.getFiles())) {
                 throw new NVException(ErrorCode.THE_ORDER_ALREADY_HAS_A_TICKET_FILE);
             }
 

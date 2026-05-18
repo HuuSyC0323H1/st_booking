@@ -162,7 +162,7 @@ public class BookingRepositoryCustom {
         operations.add(Aggregation.count().as("total"));
 
         Aggregation countAgg = Aggregation.newAggregation(operations);
-        Document countResult = mongoTemplate.aggregate(countAgg, "booking_order", Document.class)
+        Document countResult = mongoTemplate.aggregate(countAgg, "booking_orders", Document.class)
                 .getUniqueMappedResult();
 
         return countResult != null ? countResult.getInteger("total").longValue() : 0L;
@@ -291,9 +291,9 @@ public class BookingRepositoryCustom {
             rootCriteria.add(
                     Criteria.where("partner_code").is(form.getNameMerchant()));
         }
-        if (StringUtils.hasText(form.getNameStaff())) {
+        if (!CollectionUtils.isEmpty(form.getNameStaff())) {
             rootCriteria.add(
-                    Criteria.where("uuid_account_staff").is(form.getNameStaff()));
+                    Criteria.where("uuid_account_staff").in(form.getNameStaff()));
         }
 
         if (!CollectionUtils.isEmpty(form.getOrderStatus())) {
@@ -371,7 +371,7 @@ public class BookingRepositoryCustom {
         if (StringUtils.hasText(code)) {
             rootCriteria.add(
                     Criteria.where("code")
-                            .regex(code, "i")
+                            .regex(code.trim(), "i")
             );
         }
 

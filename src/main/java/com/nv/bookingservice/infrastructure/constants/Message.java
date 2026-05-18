@@ -57,5 +57,7 @@ public class Message {
 
     public static final String NOT_FOUND = "NOT_FOUND";
 
+    public static final String SURCHARGE_IS_REQUIRED = "SURCHARGE_IS_REQUIRED";
+
     public static final String WARD_IS_REQUIRED = "Xã/phường điểm đón chưa được chọn";
 }

@@ -13,7 +13,6 @@ import com.nv.bookingservice.api.view.order.BookingOrderItemView;
 import com.nv.bookingservice.api.view.order.BookingOrderMerchantPageView;
 import com.nv.bookingservice.api.view.order.BookingOrderMerchantView;
 import com.nv.bookingservice.api.view.order.InfoMerchantBankView;
-import com.nv.bookingservice.api.view.user.MerchantRes;
 import com.nv.bookingservice.api.view.user.UserInfo;
 import com.nv.bookingservice.api.view.user.UsersInfoView;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
@@ -333,112 +332,115 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Integer typeRole = SecurityUtils.getTypeRole();
         boolean isAccountantInternal = Constant.Account.ACCOUNTANT_INTERNAL.equals(typeRole);
-        if (Boolean.FALSE.equals(isAccountantInternal)) {
+        boolean isAdminInterNalTour = Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole);
+        if (Boolean.TRUE.equals(isAccountantInternal) || Boolean.TRUE.equals(isAdminInterNalTour)) {
+            String fileName = "Danh_sach_don_hang_da_thanh_toan_nha_ban_";
+            String dateSuffix = LocalDate.now().format(DateTimeFormatter.ofPattern("ddMMyy"));
+            String encodedFilename = URLEncoder.encode(fileName + dateSuffix + ".xlsx", StandardCharsets.UTF_8);
+
+            try (Workbook workbook = new Workbook(out, "Booking Orders Merchant", "1.0")) {
+                Worksheet sheet = workbook.newWorksheet(fileName);
+                DecimalFormat df = new DecimalFormat("#,###");
+                CellDto cellDto = CellDto.builder()
+                        .title1("Mã yêu cầu").title2("Người đặt hàng").title3("Thời gian đặt").title4("Loại dichj vụ")
+                        .title5("Nhà cung cấp").title6("Tống tiền").build();
+                UsersInfoView usersInfoView = users.getFirst();
+                Map<String, String> details = new LinkedHashMap<>();
+                details.put("Mã yêu cầu:", bookingOrderMerchant.getCode());
+                details.put("Tổng đơn hàng:", df.format(bookingOrderMerchant.getTotalPrice()));
+                details.put("Tổng thanh toán cho nhà bán:", df.format(bookingOrderMerchant.getTotalPriceMerchant()));
+                details.put("Số tài khoản:", usersInfoView.getNumberBank());
+                details.put("Tên ngân hàng:", usersInfoView.getNameBank());
+                details.put("Chi nhánh:", usersInfoView.getBranchBank());
+                details.put("Tên chủ tài khoản:", usersInfoView.getUserNameBank());
+                details.put("Nhà cung cấp:", usersInfoView.getName());
+                details.put("Mã giao dịch:", bookingOrderMerchant.getTransactionCode());
+                details.put("Thông tin giao dịch:", bookingOrderMerchant.getTransactionInfo());
+                details.put("Thời gian cập nhật:", bookingOrderMerchant.getUpdatedAt().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")));
+                details.put("Trạng thái thanh toán:", PaymentStatus.fromValue(bookingOrderMerchant.getStatus()).getVietnamese());
+
+                sheet.range(0, 0, 0, 5).merge();
+                sheet.style(0, 0).horizontalAlignment("center").verticalAlignment("center")
+                        .set();
+                sheet.value(0, 0, "TIÊU ĐỀ DANH SÁCH CHI TIẾT");
+                sheet.width(1, 50);
+
+                int rowIndex = 1;
+                int currentStep = 0;
+                for (Map.Entry<String, String> entry : details.entrySet()) {
+                    int currentRow = rowIndex + currentStep;
+                    sheet.style(currentRow, 0)
+                            .horizontalAlignment("left")
+                            .verticalAlignment("center")
+                            .set();
+                    sheet.value(currentRow, 0, entry.getKey());
+                    var valueStyle = sheet.style(currentRow, 1)
+                            .horizontalAlignment("left")
+                            .verticalAlignment("center");
+
+                    if (entry.getKey().contains("Tổng") || entry.getKey().contains("Mã yêu cầu")) {
+                        valueStyle.bold();
+                    }
+                    if (entry.getKey().contains("Thông tin giao dịch") && StringUtils.hasText(entry.getValue())) {
+                        String file = entry.getValue().substring(entry.getValue().lastIndexOf("/") + 1);
+                        String displayName = file.contains(".") ? file.substring(0, file.lastIndexOf(".")) : "Xem tài liệu";
+
+                        sheet.value(currentRow, 1, displayName);
+                        valueStyle.fontColor("0000FF").underlined().set();
+
+                        String fullUrl = applicationConfig.getCdnUrl() + "/" + applicationConfig.getBucketService() + "/" + entry.getValue();
+                        sheet.hyperlink(currentRow, 1, new org.dhatim.fastexcel.HyperLink(fullUrl, displayName));
+                    } else if (entry.getKey().contains("Trạng thái")) {
+                        if (entry.getValue().contains(PaymentStatus.PENDING.getVietnamese())) {
+                            valueStyle.fontColor("FF9900");
+                        } else {
+                            valueStyle.fontColor("008000");
+                        }
+                        valueStyle.set();
+                        sheet.value(currentRow, 1, "● " + entry.getValue());
+                    } else {
+                        valueStyle.set();
+                        sheet.value(currentRow, 1, entry.getValue());
+                    }
+                    currentStep++;
+                }
+
+                rowIndex += details.size() + 1;
+                Utils.writeHeader(sheet, rowIndex, cellDto, false, true);
+                rowIndex++;
+                Set<Long> userIds = bookingOrders.stream().map(BookingOrder::getUserId).collect(Collectors.toSet());
+                Set<String> uuidMerchants = bookingOrders.stream().map(BookingOrder::getPartnerCode).collect(Collectors.toSet());
+                List<UserInfo> userInfos = userProxy.getUserId(new ArrayList<>(userIds));
+                Map<Long, UserInfo> userInfoMap = userInfos.stream().collect(Collectors.toMap(UserInfo::getId, Function.identity()));
+                Map<String, UsersInfoView> mapMerchant = getListMerchant(new ArrayList<>(uuidMerchants));
+                for (BookingOrder item : bookingOrders) {
+                    int col = 0;
+                    UserInfo userInfo = userInfoMap.get(item.getUserId());
+                    sheet.value(rowIndex, col++, bookingOrderMerchant.getCode()); // Mã yêu cầu
+                    sheet.value(rowIndex, col++, userInfo.getFullname()); // Người đặt hàng
+                    sheet.value(rowIndex, col++, item.getCreatedAt()
+                            .format(DateTimeFormatter.ofPattern(Constant.KeyAvailable.YYYY_MM_DD_HH_MM))); // Thời gian đặt hàng
+                    List<CreateBookingForm.Order> orders = objectMapper.convertValue(item.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {
+                    });
+                    sheet.value(rowIndex, col++, !orders.isEmpty() && orders.getFirst().getProductType() != null ? orders.getFirst().getProductType().getName() : ""); // Loại dịch vụ
+                    UsersInfoView merchant = mapMerchant.get(item.getPartnerCode());
+                    sheet.value(rowIndex, col++, merchant.getName()); // Nhà cung cấp
+                    sheet.value(rowIndex, col, df.format(item.getTotalPrice())); // Tổng tiền
+                    rowIndex++;
+                }
+
+            } catch (IOException e) {
+                log.error(e.getMessage());
+            }
+            HttpHeaders headers = new HttpHeaders();
+            headers.add(HttpHeaders.CONTENT_TYPE, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+            headers.setContentDispositionFormData("inline", encodedFilename);
+            return ResponseEntity
+                    .ok()
+                    .headers(headers)
+                    .body(out.toByteArray());
+        } else {
             throw new NVException(ErrorCode.PERMISSION_DENIED);
         }
-        String fileName = "Danh_sach_don_hang_da_thanh_toan_nha_ban_";
-        String dateSuffix = LocalDate.now().format(DateTimeFormatter.ofPattern("ddMMyy"));
-        String encodedFilename = URLEncoder.encode(fileName + dateSuffix + ".xlsx", StandardCharsets.UTF_8);
-
-        try (Workbook workbook = new Workbook(out, "Booking Orders Merchant", "1.0")) {
-            Worksheet sheet = workbook.newWorksheet(fileName);
-            DecimalFormat df = new DecimalFormat("#,###");
-            CellDto cellDto = CellDto.builder()
-                    .title1("Mã yêu cầu").title2("Người đặt hàng").title3("Thời gian đặt").title4("Loại dichj vụ")
-                    .title5("Nhà cung cấp").title6("Tống tiền").build();
-            UsersInfoView usersInfoView = users.getFirst();
-            Map<String, String> details = new LinkedHashMap<>();
-            details.put("Mã yêu cầu:", bookingOrderMerchant.getCode());
-            details.put("Tổng đơn hàng:", df.format(bookingOrderMerchant.getTotalPrice()));
-            details.put("Tổng thanh toán cho nhà bán:", df.format(bookingOrderMerchant.getTotalPriceMerchant()));
-            details.put("Số tài khoản:", usersInfoView.getNumberBank());
-            details.put("Tên ngân hàng:", usersInfoView.getNameBank());
-            details.put("Chi nhánh:", usersInfoView.getBranchBank());
-            details.put("Tên chủ tài khoản:", usersInfoView.getUserNameBank());
-            details.put("Nhà cung cấp:", usersInfoView.getName());
-            details.put("Mã giao dịch:", bookingOrderMerchant.getTransactionCode());
-            details.put("Thông tin giao dịch:", bookingOrderMerchant.getTransactionInfo());
-            details.put("Thời gian cập nhật:", bookingOrderMerchant.getUpdatedAt().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")));
-            details.put("Trạng thái thanh toán:", PaymentStatus.fromValue(bookingOrderMerchant.getStatus()).getVietnamese());
-
-            sheet.range(0, 0, 0, 5).merge();
-            sheet.style(0, 0).horizontalAlignment("center").verticalAlignment("center")
-                    .set();
-            sheet.value(0, 0, "TIÊU ĐỀ DANH SÁCH CHI TIẾT");
-            sheet.width(1, 50);
-
-            int rowIndex = 1;
-            int currentStep = 0;
-            for (Map.Entry<String, String> entry : details.entrySet()) {
-                int currentRow = rowIndex + currentStep;
-                sheet.style(currentRow, 0)
-                        .horizontalAlignment("left")
-                        .verticalAlignment("center")
-                        .set();
-                sheet.value(currentRow, 0, entry.getKey());
-                var valueStyle = sheet.style(currentRow, 1)
-                        .horizontalAlignment("left")
-                        .verticalAlignment("center");
-
-                if (entry.getKey().contains("Tổng") || entry.getKey().contains("Mã yêu cầu")) {
-                    valueStyle.bold();
-                }
-                if (entry.getKey().contains("Thông tin giao dịch") && StringUtils.hasText(entry.getValue())) {
-                    String file = entry.getValue().substring(entry.getValue().lastIndexOf("/") + 1);
-                    String displayName = file.contains(".") ? file.substring(0, file.lastIndexOf(".")) : "Xem tài liệu";
-
-                    sheet.value(currentRow, 1, displayName);
-                    valueStyle.fontColor("0000FF").underlined().set();
-
-                    String fullUrl = applicationConfig.getCdnUrl() + "/" + applicationConfig.getBucketService() + "/" + entry.getValue();
-                    sheet.hyperlink(currentRow, 1, new org.dhatim.fastexcel.HyperLink(fullUrl, displayName));
-                } else if (entry.getKey().contains("Trạng thái")) {
-                    if (entry.getValue().contains(PaymentStatus.PENDING.getVietnamese())) {
-                        valueStyle.fontColor("FF9900");
-                    } else {
-                        valueStyle.fontColor("008000");
-                    }
-                    valueStyle.set();
-                    sheet.value(currentRow, 1, "● " + entry.getValue());
-                } else {
-                    valueStyle.set();
-                    sheet.value(currentRow, 1, entry.getValue());
-                }
-                currentStep++;
-            }
-
-            rowIndex += details.size() + 1;
-            Utils.writeHeader(sheet, rowIndex, cellDto, false, true);
-            rowIndex++;
-            Set<Long> userIds = bookingOrders.stream().map(BookingOrder::getUserId).collect(Collectors.toSet());
-            Set<String> uuidMerchants = bookingOrders.stream().map(BookingOrder::getPartnerCode).collect(Collectors.toSet());
-            List<UserInfo> userInfos = userProxy.getUserId(new ArrayList<>(userIds));
-            Map<Long, UserInfo> userInfoMap = userInfos.stream().collect(Collectors.toMap(UserInfo::getId, Function.identity()));
-            Map<String, UsersInfoView> mapMerchant = getListMerchant(new ArrayList<>(uuidMerchants));
-            for (BookingOrder item : bookingOrders) {
-                int col = 0;
-                UserInfo userInfo = userInfoMap.get(item.getUserId());
-                sheet.value(rowIndex, col++, bookingOrderMerchant.getCode()); // Mã yêu cầu
-                sheet.value(rowIndex, col++, userInfo.getFullname()); // Người đặt hàng
-                sheet.value(rowIndex, col++, item.getCreatedAt()
-                        .format(DateTimeFormatter.ofPattern(Constant.KeyAvailable.YYYY_MM_DD_HH_MM))); // Thời gian đặt hàng
-                List<CreateBookingForm.Order> orders = objectMapper.convertValue(item.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
-                sheet.value(rowIndex, col++, !orders.isEmpty() && orders.getFirst().getProductType() != null ? orders.getFirst().getProductType().getName() : ""); // Loại dịch vụ
-                UsersInfoView merchant = mapMerchant.get(item.getPartnerCode());
-                sheet.value(rowIndex, col++, merchant.getName()); // Nhà cung cấp
-                sheet.value(rowIndex, col, df.format(item.getTotalPrice())); // Tổng tiền
-                rowIndex++;
-            }
-
-        } catch (IOException e) {
-            log.error(e.getMessage());
-        }
-        HttpHeaders headers = new HttpHeaders();
-        headers.add(HttpHeaders.CONTENT_TYPE, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-        headers.setContentDispositionFormData("inline", encodedFilename);
-        return ResponseEntity
-                .ok()
-                .headers(headers)
-                .body(out.toByteArray());
     }
 }

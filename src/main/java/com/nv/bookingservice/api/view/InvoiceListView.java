@@ -15,5 +15,6 @@ public class InvoiceListView {
     private String outputInvoiceFile;
     private BigDecimal totalPrice;
     private int invoiceStatus;
+    private LocalDateTime createAt;
     private LocalDateTime updatedAt;
 }

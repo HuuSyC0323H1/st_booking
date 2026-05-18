@@ -87,6 +87,7 @@ public class Constant {
         String PAYMENT_STATUS = "payment_status";
         String ORDER_CODE = "order_code";
         String SITE_ID = "siteId";
+        String SURCHARGES = "surcharges";
         String CHECK_IN_DATE = "checkInDate";
         String TICKET_SITE = "TICKET_SITE";
         String YYYY_MM_DD = "yyyy-MM-dd";
@@ -100,6 +101,7 @@ public class Constant {
         String ID_USER_REQUEST = "idUserRequest";
         String AMOUNT = "AMOUNT";
         String TRANSACTION_CODE = "transaction_code";
+        String INVOICE = "invoice";
     }
 
     public interface ActionCode {

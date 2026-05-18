@@ -17,7 +17,7 @@ public class PaymentTransactionConsumer {
     public void message(PaymentTransactionMessage message) {
         log.info(message.toString());
         try {
-            orderService.updatePaymentStatus(message.getOrderCode(), message.getOrderId(), message.getTransactionNo(), message.getPayDate(),
+            orderService.updatePaymentStatus(message.getOrderCode(), message.getOrderId(), message.getTransactionId(), message.getPayDate(),
                     message.getPaymentStatus(), message.getAmount(), message.getPaymentGateway());
         } catch (Exception e) {
             log.error(e.getMessage());

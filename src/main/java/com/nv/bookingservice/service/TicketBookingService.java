@@ -40,6 +40,7 @@ public interface TicketBookingService {
 
     CartView addToCart(AddTicketCartForm request, HttpServletRequest httpRequest);
 
+
     String regeneratePaymentCode(CreateBookingForm form, String orderCode);
 
     BookingTicketMailInfo buildEmailProduct(BookingOrder bookingOrder, List<CreateBookingForm.Order> orderList, Boolean createFile);
@@ -49,4 +50,5 @@ public interface TicketBookingService {
     void findUserToolNotificationRecipient(List<BookingOrder> bookingOrders, String orderCode, String className, String methodName, Boolean isCombineNotify, String code1, String code2);
 
     String reCreate(String orderCode);
+
 }
