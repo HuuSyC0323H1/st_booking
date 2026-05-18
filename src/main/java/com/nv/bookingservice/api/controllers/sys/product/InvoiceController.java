@@ -18,27 +18,22 @@ public class InvoiceController {
     private final InvoiceService invoiceService;
 
     @GetMapping("/page")
-    public ResponseObject invoiceList(@RequestParam(defaultValue = "0") int page,
-                                      @RequestParam(defaultValue = "10") int size,
+    public ResponseObject invoiceList(
                                       @RequestParam(required = false) Integer invoiceStatus,
                                       @RequestParam (required = false) String outputNumber,
                                       @RequestParam (required = false) String inputNumber,
                                       @RequestParam (required = false) String orderCode,
                                       @RequestParam (required = false) String startDate,
-                                      @RequestParam (required = false) String endDate) {
-        Pageable pageable = PageRequest.of(page, size);
+                                      @RequestParam (required = false) String endDate,
+                                      Pageable pageable) {
+
         return new ResponseObject(invoiceService.invoiceList(pageable, invoiceStatus, outputNumber, inputNumber, orderCode, startDate, endDate));
     }
 
     @PutMapping("/enterOutPutInvoice")
-    public ResponseObject enterOutPutInvoice(@RequestParam String id, @RequestBody EnterOutputInvoiceForm form) {
-        return new ResponseObject(invoiceService.enterOutPutInvoice(id, form));
+    public ResponseObject enterOutPutInvoice(@RequestBody EnterOutputInvoiceForm form) {
+        return new ResponseObject(invoiceService.enterOutPutInvoice(form));
     }
 
-    @GetMapping("/count")
-    public ResponseObject countInvoiceByStatus() {
-        InvoiceCountView response = invoiceService.countByInvoiceStatus();
-        return new ResponseObject(response);
-    }
 
 }

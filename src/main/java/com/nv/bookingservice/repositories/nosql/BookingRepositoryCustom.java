@@ -5,7 +5,9 @@ import com.nv.bookingservice.api.view.DtoObject;
 import com.nv.bookingservice.api.view.user.UsersInfoView;
 import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
 import com.nv.bookingservice.infrastructure.constants.Constant;
+import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import com.nv.bookingservice.infrastructure.constants.PaymentStatus;
+import com.nv.bookingservice.infrastructure.exception.NVException;
 import com.nv.bookingservice.infrastructure.proxy.UserProxy;
 import com.nv.bookingservice.model.document.BookingOrder;
 import com.nv.bookingservice.utils.DateUtils;
@@ -378,6 +380,10 @@ public class BookingRepositoryCustom {
         if (StringUtils.hasText(startDate) && StringUtils.hasText(endDate)) {
             LocalDateTime startUpdated = DateUtils.formatToStartOfDay(startDate);
             LocalDateTime endUpdated = DateUtils.formatToEndOfDay(endDate);
+            if (startUpdated.isAfter(endUpdated) || startUpdated.isAfter(LocalDateTime.now())){
+                throw new NVException(ErrorCode.INVALID_TIME);
+            }
+
             query.addCriteria(
                     Criteria.where(Constant.KeyAvailable.UPDATE_AT)
                             .gte(startUpdated)

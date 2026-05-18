@@ -9,10 +9,8 @@ import com.nv.bookingservice.api.forms.order.BookingOrderMerchantConfirmForm;
 import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import com.nv.bookingservice.api.view.PageResponse;
 import com.nv.bookingservice.api.view.ResponseObject;
-import com.nv.bookingservice.api.view.order.BookingOrderItemView;
-import com.nv.bookingservice.api.view.order.BookingOrderMerchantPageView;
-import com.nv.bookingservice.api.view.order.BookingOrderMerchantView;
-import com.nv.bookingservice.api.view.order.InfoMerchantBankView;
+import com.nv.bookingservice.api.view.order.*;
+import com.nv.bookingservice.api.view.order.native_query.BookingOrderMerchantCountNativeQuery;
 import com.nv.bookingservice.api.view.user.UserInfo;
 import com.nv.bookingservice.api.view.user.UsersInfoView;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
@@ -92,6 +90,7 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
                                                                          Integer status,
                                                                          Pageable pageable) {
         Query query = new Query();
+
         bookingRepositoryCustom.findBookingOrderMerchant(query, code, transactionCode, startDate, endDate, status, null);
 
         query.with(
@@ -116,7 +115,7 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
                     bookingOrderCustomerPageView.setCreatedAt(bookingOrderCustomer.getCreatedAt());
                     bookingOrderCustomerPageView.setUpdatedAt(bookingOrderCustomer.getUpdatedAt());
                     bookingOrderCustomerPageView.setTransactionCode(bookingOrderCustomer.getTransactionCode());
-                    bookingOrderCustomerPageView.setTransactionInfo(StringUtils.hasText(bookingOrderCustomer.getTransactionInfo()) ? applicationConfig.getBucketService() + "/" + bookingOrderCustomer.getTransactionInfo() : null);
+                    bookingOrderCustomerPageView.setTransactionInfo(StringUtils.hasText(  bookingOrderCustomer.getTransactionInfo()) ? applicationConfig.getCdnUrl() + "/" + applicationConfig.getBucketService() + "/" + bookingOrderCustomer.getTransactionInfo() : null);
                     UsersInfoView usersInfoView = userInfoMap.getOrDefault(bookingOrderCustomer.getPartnerCode(), null);
                     if (usersInfoView != null) {
                         InfoMerchantBankView infoMerchantBankView = new InfoMerchantBankView();
@@ -199,7 +198,7 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
                 .numberBank(usersInfoView.getNumberBank())
                 .userNameBank(usersInfoView.getUserNameBank())
                 .build();
-        bookingOrderMerchantView.setTransactionInfo(StringUtils.hasText(bookingOrderMerchant.getTransactionInfo()) ? applicationConfig.getBucketService() + "/" + bookingOrderMerchant.getTransactionInfo() : null);
+        bookingOrderMerchantView.setTransactionInfo(StringUtils.hasText(bookingOrderMerchant.getTransactionInfo()) ? applicationConfig.getCdnUrl() + "/" + applicationConfig.getBucketService() + "/" + bookingOrderMerchant.getTransactionInfo() : null);
         bookingOrderMerchantView.setNameMerchant(usersInfoView.getName());
         bookingOrderMerchantView.setInfoMerchantBank(infoMerchantBankView);
         return bookingOrderMerchantView;
@@ -231,10 +230,11 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Integer typeRole = SecurityUtils.getTypeRole();
         boolean isAccountantInternal = Constant.Account.ACCOUNTANT_INTERNAL.equals(typeRole);
-        if (Boolean.FALSE.equals(isAccountantInternal)) {
+
+        if (!isAccountantInternal) {
             throw new NVException(ErrorCode.PERMISSION_DENIED);
         }
-        String fileName = "Danh_sach_thanh_toan_nha_ban_";
+        String fileName = "Danh_sach_thanh_toan_nha_ban_" + LocalDateTime.now().getSecond();
         String dateSuffix = LocalDate.now().format(DateTimeFormatter.ofPattern("ddMMyy"));
         String encodedFilename = URLEncoder.encode(fileName.toUpperCase(Locale.ROOT) + dateSuffix + ".xlsx", StandardCharsets.UTF_8);
 
@@ -243,8 +243,8 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
             CellDto cellDto = CellDto.builder()
                     .title1("Mã yêu cầu").title2("Tổng đơn hàng").title3("Tổng thanh toán cho nhà bán").title4("Thông tin cho ngân hàng")
                     .title5("Mã giao dịch").title6("Thông tin giao dịch").title7("Thời gian cập nhật").title8("Trạng thái thanh toán").titleMerchant("Nhà cung cấp").build();
-            int rowIndex = 0;
-            Utils.writeHeader(sheet, rowIndex, cellDto, false, false);
+            Utils.writeHeader(sheet, 0, cellDto, false, false);
+            int rowIndex = 1;
             // fill all
             Query query = new Query();
             if (ObjectUtils.isEmpty(request.getSelectedId()) && BookingOrderModeExcel.FILTER.name().equals(request.getMode())) {
@@ -264,7 +264,7 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
             Map<String, UsersInfoView> mapMerchant = getListMerchant(new ArrayList<>(uuidMerchants));
             for (BookingOrderMerchant item : data) {
                 int col = 0;
-                sheet.value(rowIndex++, col++, item.getCode()); // Mã yêu cầu
+                sheet.value(rowIndex, col++, item.getCode()); // Mã yêu cầu
                 sheet.value(rowIndex, col++, item.getTotalPrice()); // Tổng đơn hàng
                 sheet.value(rowIndex, col++, item.getTotalPriceMerchant()); // Tổng thanh toán nhà bán
 
@@ -334,7 +334,7 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
         boolean isAccountantInternal = Constant.Account.ACCOUNTANT_INTERNAL.equals(typeRole);
         boolean isAdminInterNalTour = Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole);
         if (Boolean.TRUE.equals(isAccountantInternal) || Boolean.TRUE.equals(isAdminInterNalTour)) {
-            String fileName = "Danh_sach_don_hang_da_thanh_toan_nha_ban_";
+            String fileName = "Danh_sach_don_hang_da_thanh_toan_nha_ban_" + LocalDateTime.now().getSecond();
             String dateSuffix = LocalDate.now().format(DateTimeFormatter.ofPattern("ddMMyy"));
             String encodedFilename = URLEncoder.encode(fileName + dateSuffix + ".xlsx", StandardCharsets.UTF_8);
 
@@ -342,7 +342,7 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
                 Worksheet sheet = workbook.newWorksheet(fileName);
                 DecimalFormat df = new DecimalFormat("#,###");
                 CellDto cellDto = CellDto.builder()
-                        .title1("Mã yêu cầu").title2("Người đặt hàng").title3("Thời gian đặt").title4("Loại dichj vụ")
+                        .title1("Mã yêu cầu").title2("Người đặt hàng").title3("Thời gian đặt").title4("Loại dịch vụ")
                         .title5("Nhà cung cấp").title6("Tống tiền").build();
                 UsersInfoView usersInfoView = users.getFirst();
                 Map<String, String> details = new LinkedHashMap<>();
@@ -389,7 +389,7 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
                         valueStyle.fontColor("0000FF").underlined().set();
 
                         String fullUrl = applicationConfig.getCdnUrl() + "/" + applicationConfig.getBucketService() + "/" + entry.getValue();
-                        sheet.hyperlink(currentRow, 1, new org.dhatim.fastexcel.HyperLink(fullUrl, displayName));
+                        sheet.hyperlink(currentRow, 1, new HyperLink(fullUrl, displayName));
                     } else if (entry.getKey().contains("Trạng thái")) {
                         if (entry.getValue().contains(PaymentStatus.PENDING.getVietnamese())) {
                             valueStyle.fontColor("FF9900");
@@ -430,7 +430,7 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
                 }
 
             } catch (IOException e) {
-                log.error(e.getMessage());
+                log.error("Xuất file thất bại. Vui lòng thử lại" + e.getMessage());
             }
             HttpHeaders headers = new HttpHeaders();
             headers.add(HttpHeaders.CONTENT_TYPE, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
@@ -442,5 +442,8 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
         } else {
             throw new NVException(ErrorCode.PERMISSION_DENIED);
         }
+
     }
+
+
 }

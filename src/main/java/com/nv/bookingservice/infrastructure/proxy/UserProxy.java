@@ -251,6 +251,32 @@ public class UserProxy implements UserRepository {
         return Collections.emptyList();
     }
 
+    public List<UsersInfoView> getStructureUsersInfoView(List<String> ids) {
+        HttpHeaders headers = new HttpHeaders();
+        HttpEntity<List<String>> request = new HttpEntity<>(ids, headers);
+        try {
+            ResponseEntity<ResponseObject> responseEntity =
+                    restTemplate.exchange(
+                            applicationConfig.getInternalUrl() + GET_INFO_USER_SYSTEM,
+                            HttpMethod.POST,
+                            request,
+                            ResponseObject.class
+                    );
+
+
+            if (responseEntity.getStatusCode() == HttpStatus.OK) {
+                ResponseObject body = responseEntity.getBody();
+                if (body != null) {
+                    return mapper.convertValue(body.getData(), new TypeReference<>() {
+                    });
+                }
+            }
+        } catch (Exception e) {
+            throw new NVException(e.getMessage());
+        }
+        return Collections.emptyList();
+    }
+
     public List<MerchantRes> getMerchantByUUid(List<String> ids) {
         HttpHeaders headers = new HttpHeaders();
         HttpEntity<List<String>> request = new HttpEntity<>(ids, headers);

@@ -7,12 +7,11 @@ import com.nv.bookingservice.api.forms.order.BookingOrderCustomerUpdateForm;
 import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import com.nv.bookingservice.api.view.PageResponse;
 import com.nv.bookingservice.api.view.ResponseObject;
-import com.nv.bookingservice.api.view.order.BookingOrderCustomerPageView;
-import com.nv.bookingservice.api.view.order.BookingOrderCustomerView;
-import com.nv.bookingservice.api.view.order.BookingOrderItemView;
-import com.nv.bookingservice.api.view.order.BookingOrderMerchantView;
+import com.nv.bookingservice.api.view.order.*;
+import com.nv.bookingservice.api.view.order.native_query.BookingOrderCustomerCountNativeQuery;
 import com.nv.bookingservice.api.view.user.MerchantRes;
 import com.nv.bookingservice.api.view.user.UserInfo;
+import com.nv.bookingservice.api.view.user.UsersInfoView;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.constants.*;
 import com.nv.bookingservice.infrastructure.exception.NVException;
@@ -21,12 +20,14 @@ import com.nv.bookingservice.infrastructure.proxy.UserProxy;
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.SendFileTransferProducer;
 import com.nv.bookingservice.model.document.BookingOrder;
 import com.nv.bookingservice.model.document.BookingOrderCustomer;
+import com.nv.bookingservice.model.document.BookingOrderMerchant;
 import com.nv.bookingservice.model.document.InfoCustomer;
 import com.nv.bookingservice.repositories.nosql.BookingOrderCustomerRepository;
 import com.nv.bookingservice.repositories.nosql.BookingOrderRepository;
 import com.nv.bookingservice.service.order.SysBookingOrderCustomerService;
 import com.nv.bookingservice.utils.DateUtils;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
 import org.modelmapper.TypeToken;
 import org.springframework.data.domain.*;
@@ -43,7 +44,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class SysBookingOrderCustomerServiceImpl implements SysBookingOrderCustomerService {
@@ -103,6 +104,9 @@ public class SysBookingOrderCustomerServiceImpl implements SysBookingOrderCustom
         if (StringUtils.hasText(startDate) && StringUtils.hasText(endDate)) {
             LocalDateTime startUpdated = DateUtils.formatToStartOfDay(startDate);
             LocalDateTime endUpdated = DateUtils.formatToEndOfDay(endDate);
+            if (startUpdated.isAfter(endUpdated) || startUpdated.isAfter(LocalDateTime.now())){
+                throw new NVException(ErrorCode.INVALID_TIME);
+            }
             query.addCriteria(
                     Criteria.where("updated_at")
                             .gte(startUpdated)
@@ -129,6 +133,7 @@ public class SysBookingOrderCustomerServiceImpl implements SysBookingOrderCustom
         long total = mongoTemplate.count(Query.of(query).limit(-1).skip(-1), BookingOrderCustomer.class);
         List<BookingOrderCustomerPageView> result = data.stream()
                 .map(bookingOrderCustomer -> {
+                    List<String> orderCodes = data.stream().map(BookingOrderCustomer::getOrderCode).toList();
                     BookingOrderCustomerPageView bookingOrderCustomerPageView = new BookingOrderCustomerPageView();
                     modelMapper.map(bookingOrderCustomer, bookingOrderCustomerPageView);
                     bookingOrderCustomerPageView.setTransactionInfo(StringUtils.hasText(bookingOrderCustomer.getTransactionInfo())
@@ -141,9 +146,11 @@ public class SysBookingOrderCustomerServiceImpl implements SysBookingOrderCustom
 
     @Override
     public BookingOrderCustomerView<BookingOrderItemView> detailBookingOrderCustomer(String id) throws ResourceNotFound {
+        log.info("call api success");
         BookingOrderCustomer bookingOrderCustomer = this.findById(id);
-        Type targetType = new TypeToken<BookingOrderMerchantView<BookingOrderItemView>>() {}.getType();
+        Type targetType = new TypeToken<BookingOrderCustomerView<BookingOrderItemView>>() {}.getType();
         BookingOrderCustomerView<BookingOrderItemView> bookingOrderCustomerView = modelMapper.map(bookingOrderCustomer, targetType);
+        log.info("BookingOrderCustomerView {}",bookingOrderCustomerView);
         bookingOrderCustomerView.setTransactionInfo(StringUtils.hasText(bookingOrderCustomer.getTransactionInfo()) ? applicationConfig.getBucketService() + "/" + bookingOrderCustomer.getTransactionInfo() : null);
 
         BookingOrder bookingOrder = bookingOrderRepository.findByOrderCode(bookingOrderCustomer.getOrderCode());
@@ -219,5 +226,6 @@ public class SysBookingOrderCustomerServiceImpl implements SysBookingOrderCustom
         List<BookingOrder> data = mongoTemplate.find(query, BookingOrder.class);
         return sysBookingOrderServiceImpl.getMerchantNameMap(data, TypeInfo.GET_NAME_MERCHANT.getValue());
     }
+
 
 }

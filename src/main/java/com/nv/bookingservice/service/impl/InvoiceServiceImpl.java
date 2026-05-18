@@ -2,6 +2,7 @@ package com.nv.bookingservice.service.impl;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nv.bookingservice.api.forms.EnterOutputInvoiceForm;
+import com.nv.bookingservice.api.forms.order.FileBookingOrderForm;
 import com.nv.bookingservice.api.forms.ticket.BookingTicketMailInfo;
 import com.nv.bookingservice.api.view.invoice.InvoiceCountView;
 import com.nv.bookingservice.api.view.invoice.native_query.InvoiceCountNativeQuery;
@@ -9,6 +10,7 @@ import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
 import com.nv.bookingservice.infrastructure.constants.Constant;
 import com.nv.bookingservice.infrastructure.constants.InvoiceStatus;
 import com.nv.bookingservice.model.MailTemplate;
+import com.nv.bookingservice.model.document.FileBookingOrder;
 import com.nv.bookingservice.repositories.MailTemplateRepository;
 import com.nv.bookingservice.service.MailService;
 import com.nv.bookingservice.service.TicketBookingService;
@@ -24,6 +26,7 @@ import com.nv.bookingservice.repositories.nosql.InvoiceRepository;
 import com.nv.bookingservice.service.InvoiceService;
 import com.nv.bookingservice.utils.DateUtils;
 import com.nv.bookingservice.utils.SecurityUtils;
+import com.nv.bookingservice.utils.Utils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
@@ -33,8 +36,10 @@ import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
+import java.net.URI;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -69,7 +74,7 @@ public class InvoiceServiceImpl implements InvoiceService {
             if (StringUtils.hasText(orderCode)) {
                 rootCriteria.add(
                         Criteria.where("order_code")
-                                .regex(orderCode, "i")
+                                .regex(orderCode.trim(), "i")
                 );
             }
 
@@ -82,20 +87,23 @@ public class InvoiceServiceImpl implements InvoiceService {
             if (StringUtils.hasText(outputNumber)) {
                 rootCriteria.add(
                         Criteria.where("output_invoice_number")
-                                .regex(outputNumber, "i")
+                                .regex(outputNumber.trim(), "i")
                 );
             }
 
             if (StringUtils.hasText(inputNumber)) {
                 rootCriteria.add(
                         Criteria.where("input_invoice_number")
-                                .regex(inputNumber, "i")
+                                .regex(inputNumber.trim(), "i")
                 );
             }
 
             if (StringUtils.hasText(startDate) && StringUtils.hasText(endDate)) {
                 LocalDateTime startUpdated = DateUtils.formatToStartOfDay(startDate);
                 LocalDateTime endUpdated = DateUtils.formatToEndOfDay(endDate);
+                if (startUpdated.isAfter(endUpdated) || startUpdated.isAfter(LocalDateTime.now())){
+                    throw new NVException(ErrorCode.INVALID_TIME);
+                }
                 query.addCriteria(
                         Criteria.where("updated_at")
                                 .gte(startUpdated)
@@ -111,6 +119,7 @@ public class InvoiceServiceImpl implements InvoiceService {
                         )
                 );
             }
+
             query.with(
                     PageRequest.of(
                             pageable.getPageNumber(),
@@ -143,6 +152,7 @@ public class InvoiceServiceImpl implements InvoiceService {
                             invoiceListView.setOutputInvoiceNumber(invoice.getOutputInvoiceNumber());
                         }
                         invoiceListView.setId(invoice.getId());
+
                         invoiceListView.setOrderCode(invoice.getOrderCode());
                         invoiceListView.setInvoiceStatus(invoice.getInvoiceStatus());
                         invoiceListView.setCreateAt(invoice.getCreatedAt());
@@ -158,11 +168,10 @@ public class InvoiceServiceImpl implements InvoiceService {
 
     @Override
     @Transactional
-    public InvoiceListView enterOutPutInvoice(String id, EnterOutputInvoiceForm form) {
+    public InvoiceListView enterOutPutInvoice( EnterOutputInvoiceForm form) {
         LocalDateTime now = LocalDateTime.now();
         Integer typeRole = SecurityUtils.getTypeRole();
-        Invoice invoice = invoiceRepository.findById(id).orElseThrow(() -> new NVException(ErrorCode.INVOICE_NOT_FOUND));
-
+        Invoice invoice = invoiceRepository.findById(form.getId()).orElseThrow(() -> new NVException(ErrorCode.INVOICE_NOT_FOUND));
         if (Objects.equals(typeRole, Constant.Account.ACCOUNTANT_INTERNAL)  ) {
             if (Objects.equals(invoice.getInvoiceStatus(), InvoiceStatus.OUTPUTED.getValue())) {
                 throw new NVException(ErrorCode.INVOICE_ALREADY_OUTPUT);
@@ -177,8 +186,26 @@ public class InvoiceServiceImpl implements InvoiceService {
                 throw new NVException(ErrorCode.INVOICE_NUMBER_ALREADY_EXISTS);
             }
 
-            invoice.setOutputInvoiceNumber(form.getNumber());
-            invoice.setOutputInvoiceFile(form.getFile());
+            if (form.getNumber().trim().length() !=8){
+                throw new NVException(ErrorCode.NOT_ENOUGH_CHARACTERS);
+            }
+
+             if (form.getNumber().trim().matches("0+")){
+                 throw new NVException(ErrorCode.DO_NOT_ALLOWS_ALL_ZEROS);
+             }
+
+            if (form.getNumber().trim().matches(".*\\s.*")){
+                throw new NVException(ErrorCode.MUST_NOT_CONTAIN_WHITE_SPACES);
+
+            }
+
+             if (!form.getNumber().trim().matches("[0-9]+")){
+                 throw new NVException(ErrorCode.ONLY_ALLOW_NUMBERS_FROM_0_TO_9);
+             }
+
+             String file = this.transferPathFile(form.getFile());
+            invoice.setOutputInvoiceNumber(form.getNumber().trim());
+            invoice.setOutputInvoiceFile(file);
             invoice.setInvoiceStatus(InvoiceStatus.OUTPUTED.getValue());
             invoice.setUpdatedAt(now);
 
@@ -206,14 +233,24 @@ public class InvoiceServiceImpl implements InvoiceService {
         }
     }
 
-    @Override
-    public InvoiceCountView countByInvoiceStatus (){
-        InvoiceCountNativeQuery invoiceCountNativeQuery = invoiceRepository.countInvoice();
-        InvoiceCountView invoiceCountView = new InvoiceCountView();
-        invoiceCountView.setTotal(invoiceCountNativeQuery.getTotal());
-        invoiceCountView.setAwaiting(invoiceCountNativeQuery.getAwaiting());
-        invoiceCountView.setExported(invoiceCountNativeQuery.getExported());
-        return invoiceCountView;
+    private String transferPathFile(String url) {
+        String bucketTmp = applicationConfig.getBucketTmp();
+        String bucketService = applicationConfig.getBucketService();
+        URI uri = URI.create(url);
+        url = uri.getPath();
+        if (url.startsWith("/")) {
+            url = url.substring(1);
+        }
+        if (StringUtils.hasText(url) && url.startsWith(bucketTmp + "/")) {
+            String path = url.substring(bucketTmp.length() + 1);
+            log.info("vào trong tmp");
+            url = path;
+        } else if (url.startsWith(bucketService + "/")) {
+            url = Utils.deletePrefixImagesOrVideo(url);
+            log.info("vào trong service");
+        }
+        return url;
     }
+
 
 }
