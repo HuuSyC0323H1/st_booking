@@ -44,6 +44,9 @@ public class BookingOrderCustomer {
     @Field("name_transaction_info")
     private String nameTransactionInfo;
 
+    @Field("size_transaction_info")
+    private String size;
+
     @Field("status")
     private Integer status;
 

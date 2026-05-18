@@ -1,5 +1,6 @@
 package com.nv.bookingservice.api.forms.order;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import lombok.AllArgsConstructor;
@@ -9,6 +10,7 @@ import lombok.NoArgsConstructor;
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class BookingOrderCustomerConfirmForm {
 
     @NotBlank()
@@ -25,4 +27,7 @@ public class BookingOrderCustomerConfirmForm {
 
     @Schema(description = "Tên giao dịch", example = "abcx")
     private String nameTransactionInfo;
+
+    @Schema(description = "Kích thước file", example = "1024")
+    private String size;
 }

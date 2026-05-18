@@ -1,5 +1,6 @@
 package com.nv.bookingservice.api.forms.order;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.nv.bookingservice.infrastructure.constants.Message;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
@@ -12,6 +13,7 @@ import java.util.List;
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class ConfirmBookingOrderForm {
 
     @NotBlank(message = Message.NOT_EMPTY)
