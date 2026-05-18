@@ -64,9 +64,7 @@ public class OrderRequiredValidator implements ConstraintValidator<OrderRequired
 
             orderHasError = validateInTicket(context, orderHasError, order, orderIndex);
 
-            orderHasError = validateList(context, orderIndex, orderHasError, order.getSurcharges(), Message.SURCHARGE_IS_REQUIRED, Constant.KeyAvailable.SURCHARGES);
-
-            orderHasError = validateInSurcharges(context, orderHasError, order, orderIndex);
+            orderHasError = validateInSurcharges(context, orderHasError, order.getSurcharges(), orderIndex);
 
             if (orderHasError) {
                 hasError = true;
@@ -155,13 +153,11 @@ public class OrderRequiredValidator implements ConstraintValidator<OrderRequired
         return error;
     }
 
-    private boolean validateInSurcharges(ConstraintValidatorContext context, boolean orderHasError, CreateBookingForm.Order order, int orderIndex) {
-        if (!orderHasError) {
-            for (int index = 0; index < order.getSurcharges().size(); index++) {
-                var member = order.getSurcharges().get(index);
-
+    private boolean validateInSurcharges(ConstraintValidatorContext context, boolean orderHasError, List<PackageSurchargeView.SurchargeChildView> surcharges, int orderIndex) {
+        if (!orderHasError && (!ObjectUtils.isEmpty(surcharges))) {
+            for (PackageSurchargeView.SurchargeChildView member : surcharges) {
                 orderHasError |= validateSurcharges(
-                        context, orderIndex, index, member
+                        context, orderIndex, orderIndex, member
                 );
             }
         }

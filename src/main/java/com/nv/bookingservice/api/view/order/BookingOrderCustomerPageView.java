@@ -36,4 +36,6 @@ public class BookingOrderCustomerPageView {
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;
+
+
 }
