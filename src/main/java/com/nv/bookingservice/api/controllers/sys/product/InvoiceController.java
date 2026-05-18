@@ -30,7 +30,7 @@ public class InvoiceController {
         return new ResponseObject(invoiceService.invoiceList(pageable, invoiceStatus, outputNumber, inputNumber, orderCode, startDate, endDate));
     }
 
-    @PutMapping("/enterOutPutInvoice")
+    @PutMapping("/enterOutputInvoice")
     public ResponseObject enterOutPutInvoice(@RequestBody EnterOutputInvoiceForm form) {
         return new ResponseObject(invoiceService.enterOutPutInvoice(form));
     }
