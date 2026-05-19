@@ -36,6 +36,7 @@ import com.nv.bookingservice.repositories.product.ProductPackageProgramRepositor
 import com.nv.bookingservice.service.*;
 import com.nv.bookingservice.service.order.SysBookingOrderService;
 import com.nv.bookingservice.utils.StringUtilCustom;
+import com.nv.bookingservice.utils.ValidationUtils;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -418,24 +419,7 @@ public class OrderServiceImpl implements OrderService {
                 });
                 if (!List.of(Constant.ProductType.SPA, Constant.ProductType.TICKET).contains(orders.getFirst().getProductType().getCode())) {
                     orders.forEach(o -> {
-                        String checkInDate = o.getCheckInDate();
-                        String cancelUnit = o.getCancelUnit();
-                        Integer cancelDuration = o.getCancelDuration();
-
-                        LocalDate checkIn = LocalDate.parse(checkInDate, DateTimeFormatter.ofPattern(Constant.KeyAvailable.YYYY_MM_DD));
-
-                        LocalDateTime checkInDateTime = checkIn.atStartOfDay();
-                        LocalDateTime cancelDeadline = checkInDateTime;
-
-                        if ("DAY".equalsIgnoreCase(cancelUnit)) {
-                            cancelDeadline = checkInDateTime.minusDays(cancelDuration);
-                        } else if ("HOUR".equalsIgnoreCase(cancelUnit)) {
-                            cancelDeadline = checkInDateTime.minusHours(cancelDuration);
-                        }
-
-                        if (cancelDeadline.isBefore(now) && !bookingOrder.getPaymentStatus().equals(PaymentStatus.PENDING.getValue())) {
-                            throw new NVException("Yêu cầu hủy của khách hàng không được áp dụng do quy định đặt dịch vụ. Vui lòng kiểm tra lại thông tin", true);
-                        }
+                        ValidationUtils.validateExpireCancel(o.getCheckInDate(), o.getCancelUnit(), o.getCancelDuration(), bookingOrder.getPaymentStatus());
                         bookingOrder.setPaymentStatus(bookingOrder.getPaymentStatus() == 0 ? PaymentStatus.CANCELED.getValue() : PaymentStatus.AWAIT_REFUNDED.getValue());
                     });
                 } else {

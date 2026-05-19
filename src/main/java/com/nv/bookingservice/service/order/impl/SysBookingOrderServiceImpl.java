@@ -33,10 +33,7 @@ import com.nv.bookingservice.repositories.product.ProductRepository;
 import com.nv.bookingservice.service.MailService;
 import com.nv.bookingservice.service.TicketBookingService;
 import com.nv.bookingservice.service.order.SysBookingOrderService;
-import com.nv.bookingservice.utils.DateUtils;
-import com.nv.bookingservice.utils.SecurityUtils;
-import com.nv.bookingservice.utils.StringUtilCustom;
-import com.nv.bookingservice.utils.Utils;
+import com.nv.bookingservice.utils.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
@@ -489,7 +486,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                     bookingOrder.setServiceStatus(BookingServiceStatus.IN_PROGRESS.getCode());
                     bookingOrder.setOrderStatus(BookingOrderStatus.WAIT_EXPORT_INVOICED.getValue());
 
-                } else if (ObjectUtils.isEmpty(productType)) {
+                } else {
                     bookingOrder.setServiceStatus(BookingServiceStatus.PENDING.getCode());
                 }
             } else {
@@ -810,6 +807,16 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
             }
 
             Map<String, Object> moreInfo = bookingOrder.getMoreInfo();
+            List<CreateBookingForm.Order> orders = objectMapper.convertValue(moreInfo.get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
+            for (CreateBookingForm.Order order : orders) {
+                if (List.of(Constant.ProductType.SPA, Constant.ProductType.TICKET).contains(order.getProductType().getCode())) {
+                    if (!bookingOrder.getServiceStatus().equals(BookingServiceStatus.PENDING.getCode())) {
+                        throw new NVException("Nhà bán đã xuất vé không thể hủy", true);
+                    }
+                } else {
+                    ValidationUtils.validateExpireCancel(order.getCheckInDate(), order.getCancelUnit(), order.getCancelDuration(), bookingOrder.getPaymentStatus());
+                }
+            }
             Map<String, Object> cancelInfo = new HashMap<>();
             cancelInfo.put(Constant.KeyAvailable.REASON, request.getReasonCancel());
             cancelInfo.put(Constant.KeyAvailable.REQUEST_DATE, now);
@@ -826,6 +833,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                 saveBookingOrderCustomer(bookingOrder, now);
             }
             bookingOrder.setUpdatedAt(now);
+            bookingOrder.setOrderStatus(BookingOrderStatus.CANCELED.getValue());
             bookingOrderRepository.save(bookingOrder);
             MailTemplate mailTemplate = mailTemplateRepository.findByCode("ADMIN_CANCEL");
             mailService.sendMailPaymentOrder(mailTemplate, ticketBookingService.buildEmailProduct(bookingOrder,

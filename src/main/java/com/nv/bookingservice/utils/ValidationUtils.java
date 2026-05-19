@@ -1,10 +1,15 @@
 package com.nv.bookingservice.utils;
 
+import com.nv.bookingservice.infrastructure.constants.Constant;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
+import com.nv.bookingservice.infrastructure.constants.PaymentStatus;
 import com.nv.bookingservice.infrastructure.exception.NVException;
 import org.apache.commons.lang3.StringUtils;
 import org.jsoup.Jsoup;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -105,6 +110,24 @@ public class ValidationUtils {
 
         if (t != null && size != null && t.size() > size) {
             throw new NVException(errorCodeSize);
+        }
+    }
+
+    public static void validateExpireCancel(String checkInDate, String cancelUnit, Integer cancelDuration, Integer paymentStatus) {
+        LocalDateTime now = LocalDateTime.now();
+        LocalDate checkIn = LocalDate.parse(checkInDate, DateTimeFormatter.ofPattern(Constant.KeyAvailable.YYYY_MM_DD));
+
+        LocalDateTime checkInDateTime = checkIn.atStartOfDay();
+        LocalDateTime cancelDeadline = checkInDateTime;
+
+        if ("DAY".equalsIgnoreCase(cancelUnit)) {
+            cancelDeadline = checkInDateTime.minusDays(cancelDuration);
+        } else if ("HOUR".equalsIgnoreCase(cancelUnit)) {
+            cancelDeadline = checkInDateTime.minusHours(cancelDuration);
+        }
+
+        if (cancelDeadline.isBefore(now) && !paymentStatus.equals(PaymentStatus.PENDING.getValue())) {
+            throw new NVException("Yêu cầu hủy của khách hàng không được áp dụng do quy định đặt dịch vụ. Vui lòng kiểm tra lại thông tin", true);
         }
     }
 }
