@@ -1991,7 +1991,7 @@ public class ProductServiceImpl implements ProductService {
                         location = pe.getLocations().stream().filter(l -> Boolean.FALSE.equals(l.getIsPlace())).toList();
                         if (Boolean.FALSE.equals(location.getFirst().getIsPlace())) {
                             ContentElk contentElk = contentElkRepository.findById(location.getFirst().getIdLocation()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_LOCATION_NOT_FOUND));
-                            productInspirationPlaces.setImage(contentElk.getLogo());
+                            productInspirationPlaces.setImage(applicationConfig.getCdnUrl() + "/" + applicationConfig.getBucketCms() + "/" + contentElk.getLogo());
                             productInspirationPlaces.setLocationId(location.getFirst().getIdLocation());
                             productInspirationPlaces.setAddress(contentElk.getMetaData().getAddress());
                         }
@@ -1999,13 +1999,12 @@ public class ProductServiceImpl implements ProductService {
                         ProductLocation locationd = pe.getLocations().getFirst();
                         if  (locationd != null) {
                             if (Boolean.TRUE.equals(locationd.getIsPlace())) {
-                                Region region = regionCustomRepository.getRegionSingle(locationd.getIdLocation(), "vi");
-                                productInspirationPlaces.setImage(region.getLogo());
+                                productInspirationPlaces.setImage(applicationConfig.getCdnUrl() + "/" + applicationConfig.getBucketService() + "/" + pe.getThumbnail());
                                 productInspirationPlaces.setLocationId(locationd.getIdLocation());
                                 productInspirationPlaces.setAddress(locationd.getNameLocation());
                             } else {
                                 ContentElk contentElk = contentElkRepository.findById(locationd.getIdLocation()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_LOCATION_NOT_FOUND));
-                                productInspirationPlaces.setImage(contentElk.getLogo());
+                                productInspirationPlaces.setImage(applicationConfig.getCdnUrl() + "/" + applicationConfig.getBucketCms() + "/" + contentElk.getLogo());
                                 productInspirationPlaces.setLocationId(locationd.getIdLocation());
                                 productInspirationPlaces.setAddress(contentElk.getMetaData().getAddress());
                             }
@@ -2014,6 +2013,7 @@ public class ProductServiceImpl implements ProductService {
                     Like like = finalMapLike.getOrDefault(pe.getId(), null);
                     productInspirationPlaces.setIsLike(like != null && like.getStatus() == 1);
                     productInspirationPlaces.setCommentCount(pe.getCommentCount() == null ? 0 : pe.getCommentCount());
+                    productInspirationPlaces.setRate(pe.getRate() == null ? BigDecimal.valueOf(5) : pe.getRate().divide(BigDecimal.valueOf(2), 1, RoundingMode.HALF_UP));
                     return productInspirationPlaces;
                 }).toList();
             }
