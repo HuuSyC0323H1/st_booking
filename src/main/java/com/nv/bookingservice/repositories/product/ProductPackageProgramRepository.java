@@ -103,41 +103,8 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
 
     Long countProductPackageProgramByStatus(int i);
 
-    @Query("""
-                SELECT COUNT(p)
-                FROM ProductPackageProgram p
-                WHERE p.product.id = :productId
-                  AND p.status = 2
-            """)
-    long countRunningProgramByProduct(@Param("productId") Long productId);
-
-
     @Query("SELECT p FROM ProductPackageProgram p WHERE p.endDate < :today AND p.status in :status")
     List<ProductPackageProgram> findByEndDateBeforeAndStatusNot(List<Integer> status, @Param("today") LocalDate today);
-
-
-    @Query("""
-                SELECT CASE WHEN COUNT(p) > 0 THEN TRUE ELSE FALSE END
-                FROM ProductPackageProgram p
-                WHERE p.productId = :productId
-                  AND p.status = :activeStatus
-                  AND p.endDate >= :today
-            """)
-    boolean existsActualRunningProgram(
-            @Param("productId") Long productId,
-            @Param("activeStatus") Integer activeStatus,
-            @Param("today") LocalDate today
-    );
-
-    @Query("""
-                SELECT p 
-                FROM ProductPackageProgram p 
-                WHERE p.startDate = :today 
-                  AND p.status = :activeStatus
-            """)
-    List<ProductPackageProgram> findStartingPrograms(@Param("today") LocalDate today, @Param("activeStatus") Integer activeStatus);
-
-    List<ProductPackageProgram> findByProductIdAndStatusNot(Long productId, int i);
 
     @Query("""
                 SELECT CASE WHEN COUNT(p) > 0 THEN TRUE ELSE FALSE END
@@ -148,13 +115,9 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
             """)
     Boolean checkStartDate(LocalDate startDate, Long productId);
 
-    List<ProductPackageProgram> findByProductIdAndStatus(Long productId, int i);
-
     List<ProductPackageProgram> findByProductIdAndStatusIn(Long productId, Collection<Integer> statuses);
 
     List<ProductPackageProgram> findByProductIdInAndStatus(List<Long> productIds, int i);
-
-    // Trong ProductPackageProgramRepository.java
 
     @Query("SELECT p.status, COUNT(p) " +
             "FROM ProductPackageProgram p " +

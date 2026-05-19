@@ -28,8 +28,6 @@ public interface ProductService {
 
     void hideAllProductByMerchant(String uuidAccount, Integer status);
 
-    void syncHideProductElkByMerchant(String uuidAccount, boolean isShow);
-
     ProductView updateProduct(Long id, UpdateProductForm request, HttpServletRequest httpServletRequest);
 
     Map<String, Object> toggleHide(Long productId);
