@@ -151,10 +151,10 @@ public class InvoiceServiceImpl implements InvoiceService {
                             invoiceListView.setTotalPrice(order.getTotalPrice());
                         }
                         if (StringUtils.hasText(invoice.getOutputInvoiceFile()) && StringUtils.hasText(invoice.getOutputInvoiceNumber())) {
-                            String path = Paths.get(applicationConfig.getCdnUrl(), applicationConfig.getBucketService(), invoice.getOutputInvoiceFile())
+                            String path = Paths.get(applicationConfig.getBucketService(), invoice.getOutputInvoiceFile())
                                     .toString()
                                     .replace(File.separator, "/");
-                            invoiceListView.setOutputInvoiceFile(path);
+                            invoiceListView.setOutputInvoiceFile(applicationConfig.getCdnUrl() + "/" + path);
                             invoiceListView.setOutputInvoiceNumber(invoice.getOutputInvoiceNumber());
                         }
                         invoiceListView.setId(invoice.getId());
