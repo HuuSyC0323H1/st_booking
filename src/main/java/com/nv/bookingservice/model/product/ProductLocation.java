@@ -1,5 +1,6 @@
 package com.nv.bookingservice.model.product;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -26,6 +27,10 @@ public class ProductLocation {
 
     @Column(name = "id_location", length = 50, nullable = false)
     private String idLocation;
+
+    @Column(name = "id_large_location")
+    @JsonIgnore
+    private String idLargeLocation;
 
     @Column(name = "name_location", length = 200, nullable = false)
     private String nameLocation;

@@ -207,7 +207,7 @@ public class BookingOrderScan {
                 Integer timeDay = orders.getFirst().getTimeDay();
                 LocalDate checkIn = LocalDate.parse(checkInDate, DateTimeFormatter.ofPattern("yyyy-MM-dd"));
                 LocalDate endDate = checkIn.plusDays(timeDay).minusDays(1);
-                return endDate.isBefore(LocalDate.now());
+                return endDate.isBefore(LocalDate.now().plusDays(1));
             }
         }).toList();
 

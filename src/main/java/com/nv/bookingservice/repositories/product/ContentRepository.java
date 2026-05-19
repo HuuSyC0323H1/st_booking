@@ -16,4 +16,6 @@ public interface ContentRepository extends MongoRepository<Content, String> {
 
     @Query(value = "{'parent_id': { $in: ?0 }, 'lang_code': ?1}")
     List<Content> findContentByParentIdInAndLangCode(List<ObjectId> parentIds, String langCode);
+
+    Content findContentByRegion(List<String> region);
 }
