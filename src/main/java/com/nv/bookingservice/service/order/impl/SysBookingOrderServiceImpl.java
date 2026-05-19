@@ -578,6 +578,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                     FileBookingOrderView fileBookingOrderView = new FileBookingOrderView();
                     fileBookingOrderView.setUrl(applicationConfig.getBucketService() + "/" + files.getUrl());
                     fileBookingOrderView.setName(files.getName());
+                    fileBookingOrderView.setSize(files.getSize());
                     fileBookingOrderView.setUuidAccount(files.getUuidAccount());
                     LocalDateTime vnLocal = files.getCreatedAt()
                             .atOffset(ZoneOffset.UTC)

@@ -30,6 +30,8 @@ public class BookingOrderCustomerView<T> {
 
     private String transactionInfo;
 
+    private String size;
+
     private String nameTransactionInfo;
 
     private Integer status;
