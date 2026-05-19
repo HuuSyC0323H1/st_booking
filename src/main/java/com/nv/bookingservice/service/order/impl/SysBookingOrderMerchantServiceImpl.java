@@ -208,6 +208,10 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
     @Override
     public ResponseObject confirmBookingOrderMerchant(BookingOrderMerchantConfirmForm request) throws ResourceNotFound {
         BookingOrderMerchant bookingOrderMerchant = this.findById(request.getId());
+        boolean exitedOrderMerchantWithTransactionCode = bookingOrderMerchantRepository.existsByOrderCode(request.getTransactionCode());
+        if (exitedOrderMerchantWithTransactionCode) {
+            throw new NVException("Mã giao dịch này đã tồn tại trên hệ thống. Vui lòng kiểm tra lại", true);
+        }
         bookingOrderMerchant.setTransactionCode(request.getTransactionCode());
         bookingOrderMerchant.setStatus(PaymentStatus.SUCCESS.getValue());
         bookingOrderMerchant.setUpdatedAt(LocalDateTime.now());

@@ -1083,7 +1083,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
             String requestTime = dateRequestTime.format(DateTimeFormatter.ofPattern(Constant.KeyAvailable.DD_MM_YYYY));
             mailInfo.setRequestTime(requestTime);
             mailInfo.setReason(cancelInfo.getReason());
-            if ("Khách hàng".equals(cancelInfo.getType())) {
+            if ("CUSTOMER".equals(cancelInfo.getType())) {
                 List<UserInfo> usersInfoViews = userProxy.getUserId(List.of(cancelInfo.getIdUserRequest()));
                 mailInfo.setRequester(usersInfoViews.getFirst().getFullname());
             } else {

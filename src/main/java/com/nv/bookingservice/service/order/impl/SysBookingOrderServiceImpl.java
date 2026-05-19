@@ -838,7 +838,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
             Map<String, Object> cancelInfo = new HashMap<>();
             cancelInfo.put(Constant.KeyAvailable.REASON, request.getReasonCancel());
             cancelInfo.put(Constant.KeyAvailable.REQUEST_DATE, now);
-            cancelInfo.put(Constant.KeyAvailable.TYPE, "Sentrip");
+            cancelInfo.put(Constant.KeyAvailable.TYPE, "ADMIN");
             cancelInfo.put(Constant.KeyAvailable.ID_USER_REQUEST, uuid);
             moreInfo.put("cancel_info", cancelInfo);
 
