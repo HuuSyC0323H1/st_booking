@@ -10,10 +10,8 @@ import com.nv.bookingservice.infrastructure.proxy.UserProxy;
 import com.nv.bookingservice.model.Province;
 import com.nv.bookingservice.model.document.Region;
 import com.nv.bookingservice.model.elk.ContentElk;
-import com.nv.bookingservice.model.elk.ProductElk;
 import com.nv.bookingservice.model.product.*;
 import com.nv.bookingservice.repositories.ProvinceRepository;
-import com.nv.bookingservice.repositories.elk.ProductServiceElkRepository;
 import com.nv.bookingservice.repositories.elk.custom.ContentElkRepositoryCustom;
 import com.nv.bookingservice.repositories.nosql.RegionCustomRepository;
 import com.nv.bookingservice.repositories.product.*;
@@ -84,8 +82,6 @@ public class ProgramServiceImpl implements ProgramService {
     private ApprovalReasonRepository approvalReasonRepository;
     @Resource
     private ProductPackageObjectRepository productPackageObjectRepository;
-    @Resource
-    private ProductServiceElkRepository productServiceElkRepository;
     @Resource
     private RegionCustomRepository regionCustomRepository;
     @Resource
@@ -213,7 +209,7 @@ public class ProgramServiceImpl implements ProgramService {
                             productPackageProgramStage.setDayTimeOfPackages(dayTimeOfPackages);
                             productPackageProgramStage.setObjectPrices(customerPrices);
                             return productPackageProgramStage;
-                        }).collect(Collectors.toList());
+                        }).toList();
                         allStages.addAll(productPackageProgramStageList);
                         productPackageProgram.setProductPackageProgramStageList(allStages);
                     } else {
@@ -236,14 +232,8 @@ public class ProgramServiceImpl implements ProgramService {
             productPackageProgram.setProductPackageProgramStageList(allStages);
             productPackageProgramRepository.save(productPackageProgram);
             if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole) && programFormCreate.getStatus() != 0) {
-                LocalDate today = LocalDate.now();
                 productPackageProgram.setStatus(2);
                 productPackageProgramRepository.save(productPackageProgram);
-                ProductElk productElk = productServiceElkRepository.findById(product.getId()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
-                if (productPackageProgram.getEndDate() == null || !productPackageProgram.getEndDate().isBefore(today)) {
-                    productElk.setRun(1);
-                    productServiceElkRepository.save(productElk);
-                }
                 List<Long> stageIdsFinal = productPackageProgram.getProductPackageProgramStageList()
                         .stream()
                         .map(ProductPackageProgramStages::getId)
@@ -335,16 +325,6 @@ public class ProgramServiceImpl implements ProgramService {
         LocalDate bEnd = d != null ? d : c;
 
         return !aEnd.isBefore(c) && !bEnd.isBefore(a);
-    }
-
-    private boolean isOverlap(DayTimeOfPackageForm a, DayTimeOfPackageForm b) {
-        LocalDate aStart = a.getStartDate();
-        LocalDate aEnd = normalizeEndDate(a);
-
-        LocalDate bStart = b.getStartDate();
-        LocalDate bEnd = normalizeEndDate(b);
-
-        return !aEnd.isBefore(bStart) && !bEnd.isBefore(aStart);
     }
 
     private LocalDate normalizeEndDate(DayTimeOfPackageForm d) {
@@ -501,7 +481,7 @@ public class ProgramServiceImpl implements ProgramService {
 
                             return java.util.stream.Stream.of(finalPrice);
                         })
-                        .collect(Collectors.toList());
+                        .toList();
 
                 if (!calculatedPrices.isEmpty()) {
                     item.setMinPrice(Collections.min(calculatedPrices));
@@ -510,7 +490,7 @@ public class ProgramServiceImpl implements ProgramService {
                     List<BigDecimal> basePriceList = mapBasePrices.values().stream()
                             .flatMap(m -> m.values().stream())
                             .filter(Objects::nonNull)
-                            .collect(Collectors.toList());
+                            .toList();
 
                     if (!basePriceList.isEmpty()) {
                         item.setMinPrice(Collections.min(basePriceList));
@@ -740,15 +720,8 @@ public class ProgramServiceImpl implements ProgramService {
             if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole) && form.getStatus() != 0) {
                 program.setStatus(2);
                 program.setUpdatedAt(now);
-                LocalDate today = LocalDate.now();
                 productPackageProgramRepository.save(program);
                 packageProgramServiceImpl.sendNotificationSubmitForApproval(program.getProduct(), program, null);
-                ProductElk productElk = productServiceElkRepository.findById(program.getProductId())
-                        .orElseThrow(() -> new NVException(ErrorCode.PRODUCT_NOT_FOUND));
-                if (program.getEndDate() == null || !program.getEndDate().isBefore(today)) {
-                    productElk.setRun(1);
-                    productServiceElkRepository.save(productElk);
-                }
                 productService.findUserViewProduct(program.getId());
             }
             if (Constant.Account.ADMIN_MERCHANT.equals(typeRole)) {
@@ -762,14 +735,7 @@ public class ProgramServiceImpl implements ProgramService {
                         notificationService.sendInternalNotification(program.getProduct(), program, request, MailType.APPROVE_PROGRAM.getCode(), info);
                     } else {
                         program.setStatus(2);
-                        LocalDate today = LocalDate.now();
-                        if (!program.getStartDate().isAfter(today) && (program.getEndDate() == null || !program.getEndDate().isBefore(today))) {
-                            ProductElk productElk = productServiceElkRepository.findById(program.getProductId()).orElse(null);
-                            if (productElk != null) {
-                                productElk.setRun(1);
-                                productServiceElkRepository.save(productElk);
-                            }
-                        }
+                        productPackageProgramRepository.save(program);
                     }
                 }
             }
@@ -1220,10 +1186,9 @@ public class ProgramServiceImpl implements ProgramService {
     private boolean isStageDetailChanged(ProductPackageProgramStages dbStage, ProductPackageProgramForm formStage) {
         if (isPriceListChanged(dbStage.getObjectPrices(), formStage.getCustomerPriceForms())) return true;
         if (isDayTimeListChanged(dbStage.getDayTimeOfPackages(), formStage.getDayTimeOfPackageForms())) return true;
-        if (isConfigListChanged(dbStage.getProductPackageProgramConfigs(),
+        return isConfigListChanged(dbStage.getProductPackageProgramConfigs(),
                 formStage.getIgnoreDate(),
-                formStage.getName())) return true;
-        return false;
+                formStage.getName());
     }
 
     private boolean isPriceListChanged(List<ObjectPrice> dbPrices, List<CustomerPriceForm> formPrices) {
@@ -1477,9 +1442,9 @@ public class ProgramServiceImpl implements ProgramService {
 
             if (locations != null) {
                 for (ProductLocation loc : locations) {
-                    Boolean isPlace = loc.getIsPlace() != null ? loc.getIsPlace() : false;
+                    boolean isPlace = loc.getIsPlace() != null && loc.getIsPlace();
 
-                    if (isPlace == true) {
+                    if (Boolean.TRUE.equals(isPlace)) {
                         regionIds.add(loc.getIdLocation());
                     } else {
                         placeIds.add(loc.getIdLocation());
@@ -1710,30 +1675,13 @@ public class ProgramServiceImpl implements ProgramService {
             LocalDate today = LocalDate.now();
             List<Integer> listStatus = List.of(2, 4);
             List<ProductPackageProgram> expiredPrograms = productPackageProgramRepository.findByEndDateBeforeAndStatusNot(listStatus, today);
-            Set<Long> affectedProductIds = new HashSet<>();
             if (!expiredPrograms.isEmpty()) {
                 for (ProductPackageProgram program : expiredPrograms) {
                     program.setStatus(5);
                     program.setUpdatedAt(LocalDateTime.now());
-                    if (program.getProductId() != null) {
-                        affectedProductIds.add(program.getProductId());
-                    }
                 }
                 productPackageProgramRepository.saveAll(expiredPrograms);
                 log.info("Updated {} expired programs.", expiredPrograms.size());
-            }
-            if (affectedProductIds.isEmpty()) return;
-            for (Long productId : affectedProductIds) {
-                boolean hasActiveProgram = productPackageProgramRepository.existsActualRunningProgram(productId, 2, today);
-                int targetRunStatus = hasActiveProgram ? 1 : 0;
-
-                productServiceElkRepository.findById(productId).ifPresentOrElse(elk -> {
-                    if (elk.getRun() == null || elk.getRun() != targetRunStatus) {
-                        log.info("Syncing Product {} to ELK: set Run = {}", productId, targetRunStatus);
-                        elk.setRun(targetRunStatus);
-                        productServiceElkRepository.save(elk);
-                    }
-                }, () -> log.error("Elk product not found for id: {}", productId));
             }
         } catch (Exception e) {
             log.error("Error during scheduled update of expired programs: {}", e.getMessage(), e);
