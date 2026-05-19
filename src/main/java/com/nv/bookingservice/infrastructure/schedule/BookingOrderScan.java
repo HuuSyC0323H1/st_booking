@@ -85,7 +85,7 @@ public class BookingOrderScan {
 
                 BookingOrderMerchant bookingOrderMerchant = new BookingOrderMerchant();
                 bookingOrderMerchant.setOrderCode(List.of(order.getOrderCode()));
-                bookingOrderMerchant.setCode(Utils.generateTTNBCode());
+                bookingOrderMerchant.setCode(Utils.generateOrderCode("TTNB"));
                 bookingOrderMerchant.setPartnerCode(order.getPartnerCode());
                 bookingOrderMerchant.setTotalPrice(order.getTotalPrice());
                 bookingOrderMerchant.setTotalPriceUser(order.getPaymentAmount());
