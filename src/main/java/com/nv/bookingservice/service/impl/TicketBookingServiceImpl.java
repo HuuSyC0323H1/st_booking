@@ -871,7 +871,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
             if (attempts++ > maxAttempts) {
                 throw new NVException(ErrorCode.CANNOT_GENERATE_ORDER_CODE);
             }
-            orderCode = StringUtilCustom.generateCode();
+            orderCode = Utils.generateOrderCode("DH");
         } while (Boolean.TRUE.equals(bookingOrderRepository.existsByOrderCode(orderCode)));
         return orderCode;
     }

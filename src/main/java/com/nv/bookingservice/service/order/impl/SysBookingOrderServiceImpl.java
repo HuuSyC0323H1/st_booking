@@ -253,7 +253,16 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         List<Content> contents = contentRepository.findAllById(locationIds);
 
         Set<String> regionIds = extractRegionIds(contents);
-        List<Region> regions = regionRepository.findAllById(regionIds);
+        Set<String> regionIdF = products.stream()
+                .filter(p -> p.getLocations() != null)
+                .flatMap(p -> p.getLocations().stream())
+                .filter(l -> Boolean.TRUE.equals(l.getIsPlace()))
+                .map(ProductLocation::getIdLocation)
+                .collect(Collectors.toSet());
+        Set<String> regionId = new HashSet<>();
+        regionId.addAll(regionIds);
+        regionId.addAll(regionIdF);
+        List<Region> regions = regionRepository.findAllById(regionId);
 
         Map<Long, Province> provinceMap = buildProvinceMap(regions);
 
@@ -355,16 +364,24 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         if (product.getLocations() == null) return null;
 
         for (ProductLocation loc : product.getLocations()) {
-            Content content = contentMap.get(loc.getIdLocation());
-            if (content == null || content.getRegion() == null || Boolean.TRUE.equals(loc.getIsPlace())) continue;
-
-            for (String regionId : content.getRegion()) {
-                Region region = regionMap.get(regionId);
-                if (region == null) continue;
-
+            if (Boolean.TRUE.equals(loc.getIsPlace())) {
+                Region region = regionMap.get(loc.getIdLocation());
                 Long provinceId = region.getMappingLocation();
                 if (provinceId != null) {
                     return provinceMap.get(provinceId);
+                }
+            } else {
+                Content content = contentMap.get(loc.getIdLocation());
+                if (content == null || content.getRegion() == null) continue;
+
+                for (String regionId : content.getRegion()) {
+                    Region region = regionMap.get(regionId);
+                    if (region == null) continue;
+
+                    Long provinceId = region.getMappingLocation();
+                    if (provinceId != null) {
+                        return provinceMap.get(provinceId);
+                    }
                 }
             }
         }
@@ -490,7 +507,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                     bookingOrder.setServiceStatus(BookingServiceStatus.PENDING.getCode());
                 }
             } else {
-                if (ObjectUtils.isEmpty(productType)) bookingOrder.setServiceStatus(BookingServiceStatus.PENDING.getCode());
+                bookingOrder.setServiceStatus(BookingServiceStatus.PENDING.getCode());
                 bookingOrder.setOrderStatus(BookingOrderStatus.CONFIRM.getValue());
             }
         } else {
@@ -593,7 +610,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         if (!existedBookingOrderMerchant) {
             LocalDateTime now = LocalDateTime.now();
             BookingOrderMerchant bookingOrderMerchant = new BookingOrderMerchant();
-            bookingOrderMerchant.setCode(Utils.generateTTNBCode());
+            bookingOrderMerchant.setCode(Utils.generateOrderCode("TTNB"));
             bookingOrderMerchant.setOrderCode(List.of(bookingOrder.getOrderCode()));
             bookingOrderMerchant.setPartnerCode(bookingOrder.getPartnerCode());
             bookingOrderMerchant.setTotalPrice(bookingOrder.getTotalPrice());
@@ -877,7 +894,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                         BookingOrderMerchant bookingOrderMerchant = new BookingOrderMerchant();
                         LocalDateTime now = LocalDateTime.now();
                         bookingOrderMerchant.setOrderCode(List.of(bookingOrder.getOrderCode()));
-                        bookingOrderMerchant.setCode(Utils.generateTTNBCode());
+                        bookingOrderMerchant.setCode(Utils.generateOrderCode("TTNB"));
                         bookingOrderMerchant.setPartnerCode(bookingOrder.getPartnerCode());
                         bookingOrderMerchant.setTotalPrice(bookingOrder.getTotalPrice());
                         bookingOrderMerchant.setTotalPriceUser(bookingOrder.getPaymentAmount());

@@ -186,10 +186,10 @@ public class Utils {
         return "";
     }
 
-    public static String generateTTNBCode() {
+    public static String generateOrderCode(String type) {
         String datePart = LocalDate.now().format(DateTimeFormatter.ofPattern("ddMMyy"));
-        int random = ThreadLocalRandom.current().nextInt(0, 1000000);
-        return String.format("TTNB_%s_%06d", datePart, random);
+        int random = ThreadLocalRandom.current().nextInt(0, 100000);
+        return String.format("%s_%s_%05d", type, datePart, random);
     }
 
     public static String generateTTKHCode(String orderCode) {
@@ -217,7 +217,6 @@ public class Utils {
         checkBeforeWriteHeaderCell(sheet, rowIndex, col++, cellDto.getTitle7());
         checkBeforeWriteHeaderCell(sheet, rowIndex, col++, cellDto.getTitle8());
         checkBeforeWriteHeaderCell(sheet, rowIndex, col++, cellDto.getTitle9());
-        checkBeforeWriteHeaderCell(sheet, rowIndex, col++, cellDto.getTitle10());
         checkBeforeWriteHeaderCell(sheet, rowIndex, col++, cellDto.getTitle10());
         if (!isAdminMerchant) {
             checkBeforeWriteHeaderCell(sheet, rowIndex, col, cellDto.getTitleStaff());
