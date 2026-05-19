@@ -28,7 +28,7 @@ public class BookingOrderMerchantView<T> {
 
     private String transactionCode;
 
-    private String sizeTransactionInfo;
+    private String size;
 
     private String transactionInfo;
 

@@ -433,7 +433,7 @@ public class OrderServiceImpl implements OrderService {
                             cancelDeadline = checkInDateTime.minusHours(cancelDuration);
                         }
 
-                        if (cancelDeadline.isBefore(now)) {
+                        if (cancelDeadline.isBefore(now) && !bookingOrder.getPaymentStatus().equals(PaymentStatus.PENDING.getValue())) {
                             throw new NVException("Yêu cầu hủy của khách hàng không được áp dụng do quy định đặt dịch vụ. Vui lòng kiểm tra lại thông tin", true);
                         }
                         bookingOrder.setPaymentStatus(bookingOrder.getPaymentStatus() == 0 ? PaymentStatus.CANCELED.getValue() : PaymentStatus.AWAIT_REFUNDED.getValue());
