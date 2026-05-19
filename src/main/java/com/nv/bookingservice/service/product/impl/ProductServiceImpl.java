@@ -2056,11 +2056,11 @@ public class ProductServiceImpl implements ProductService {
                 if (List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(productType.getCode())) {
                     if (Boolean.TRUE.equals(pe.getLocations().getFirst().getIsPlace())) {
                         Region region = regionCustomRepository.getRegionSingle(pe.getLocations().getFirst().getIdLocation(), "vi");
-                        place.setImage(region.getLogo());
+                        place.setImage(applicationConfig.getCdnUrl() + "/" + applicationConfig.getBucketCms() + "/" + region.getLogo());
                         place.setAddress(pe.getLocations().getFirst().getNameLocation());
                     } else {
                         ContentElk contentElk = contentElkRepository.findById(pe.getLocations().getFirst().getIdLocation()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_LOCATION_NOT_FOUND));
-                        place.setImage(contentElk.getLogo());
+                        place.setImage(applicationConfig.getCdnUrl() + "/" + applicationConfig.getBucketCms() + "/" + contentElk.getLogo());
                         place.setAddress(contentElk.getMetaData().getAddress());
                     }
                 } else {
