@@ -157,7 +157,7 @@ public class StringUtilCustom {
     }
 
     public static void validateSizeFile(String url, String size) {
-        if (StringUtils.hasText(url) && (!size.matches("\\d+") || Long.parseLong(size)  > 0L)) {
+        if (StringUtils.hasText(url) && (!size.matches("\\d+") || Long.parseLong(size) <= 0L)) {
                 throw new NVException("Kích thước file thông tin hóa đơn ko đúng", true);
         }
     }
