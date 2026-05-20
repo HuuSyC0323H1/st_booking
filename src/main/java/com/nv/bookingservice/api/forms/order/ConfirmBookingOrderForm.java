@@ -14,10 +14,15 @@ import java.util.List;
 @AllArgsConstructor
 @NoArgsConstructor
 @JsonIgnoreProperties(ignoreUnknown = true)
+@Schema(
+        name = "ConfirmBookingOrderForm",
+        description = "Form dữ liệu bắt buộc gửi lên từ phía Client để thực hiện thao tác xác nhận đơn đặt dịch vụ (Booking Order). " +
+                "Chứa ID đơn hàng và thông tin số hóa đơn đầu ra đi kèm."
+)
 public class ConfirmBookingOrderForm {
 
     @NotBlank(message = Message.NOT_EMPTY)
-    @Schema(description = "Id của đơn hàng", example = "Rf486sD2AS")
+    @Schema(description = "Id của đơn hàng", example = "Rf486sD2AS", requiredMode = Schema.RequiredMode.REQUIRED)
     private String id;
 
     @Schema(description = "Danh sách file vé của đơn hàng", example = "[data_files/file_hoadon_Rf486sD2AS.zip]")

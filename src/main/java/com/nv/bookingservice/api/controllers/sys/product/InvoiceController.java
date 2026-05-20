@@ -1,12 +1,11 @@
 package com.nv.bookingservice.api.controllers.sys.product;
+
 import com.nv.bookingservice.api.forms.EnterOutputInvoiceForm;
 import com.nv.bookingservice.api.view.ResponseObject;
-import com.nv.bookingservice.api.view.invoice.InvoiceCountView;
-import com.nv.bookingservice.api.view.order.BookingOrderCountView;
 import com.nv.bookingservice.service.InvoiceService;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.web.bind.annotation.*;
 
@@ -31,7 +30,7 @@ public class InvoiceController {
     }
 
     @PutMapping("/enterOutputInvoice")
-    public ResponseObject enterOutPutInvoice(@RequestBody EnterOutputInvoiceForm form) {
+    public ResponseObject enterOutPutInvoice(@Valid @RequestBody EnterOutputInvoiceForm form) {
         return new ResponseObject(invoiceService.enterOutPutInvoice(form));
     }
 

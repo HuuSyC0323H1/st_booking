@@ -2614,4 +2614,15 @@ public class ProductServiceImpl implements ProductService {
         }
     }
 
+    @Override
+    public List<ListPackageView> getPackageListByKeyword(String keyword) {
+        List<ProductPackage> packages = productPackageRepository.findAllByName(keyword);
+        return packages.stream().map(p -> {
+            ListPackageView view = new ListPackageView();
+            view.setId(p.getId());
+            view.setName(p.getName());
+            view.setIsShow(p.getIsShow());
+            return view;
+        }).toList();
+    }
 }
