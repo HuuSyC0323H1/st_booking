@@ -12,6 +12,8 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.convert.MongoConverter;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.TextCriteria;
+import org.springframework.data.mongodb.core.query.TextQuery;
 import org.springframework.stereotype.Repository;
 import org.springframework.util.StringUtils;
 
@@ -94,5 +96,14 @@ public class ContentRepositoryCustom {
         contentQuery.with(Sort.by(Sort.Direction.DESC, "createdAt"));
 
         return mongoTemplate.find(contentQuery, Content.class, "posts");
+    }
+
+    public List<Content> searchByText(String keyword) {
+        TextCriteria criteria = TextCriteria.forDefaultLanguage()
+                .matchingAny(keyword)
+                .diacriticSensitive(false);
+
+        Query query = TextQuery.queryText(criteria);
+        return mongoTemplate.find(query, Content.class);
     }
 }

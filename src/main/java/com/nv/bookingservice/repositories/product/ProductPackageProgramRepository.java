@@ -129,6 +129,7 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
     @Query(value = """
         WITH RawData AS (
             SELECT 
+                ppp.id_product as id_product,
                 ppo.list_price AS base_price,
                 oe.code AS object_code,
                 op.price AS adj_value,      
@@ -144,11 +145,12 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
                 ON ppps.id = op.id_product_package_program_stage  
                 AND ppo.id_object = op.id_object 
             WHERE 
-                ppp.id_product = :productId 
+                ppp.id_product IN :productIds
                 AND ppp.status = 2 
         ),
         CalculatedStep1 AS (
             SELECT 
+                id_product,
                 object_code,
                 platform_fee,
                 platform_unit,
@@ -167,6 +169,7 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
         ),
         CalculatedStep2 AS (
             SELECT 
+                id_product,
                 object_code,
                 CASE 
                     WHEN platform_fee IS NULL THEN price_after_adj
@@ -175,7 +178,8 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
                 END AS final_price
             FROM CalculatedStep1
         )
-        SELECT 
+        SELECT
+            id_product,
             COALESCE(
                 MIN(CASE WHEN object_code = 'ADULT' THEN final_price END),
                 MIN(final_price),
@@ -183,8 +187,9 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
             )
         FROM CalculatedStep2
         WHERE final_price > 0
+        GROUP BY id_product
     """, nativeQuery = true)
-    BigDecimal calculateMinPriceByProductId(@Param("productId") Long productId);
+    List<Object[]> calculateMinPriceByProductId(@Param("productIds") List<Long> productIds);
 
     @Query(value = """
     SELECT new com.nv.bookingservice.api.forms.dto.ObjectPriceDto(op.id, op.productPackageProgramStageId, op.objectId, oe.name,

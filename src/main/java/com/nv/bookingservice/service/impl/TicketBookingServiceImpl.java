@@ -1242,7 +1242,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
 
                 // --- THÔNG TIN LỊCH TRÌNH
                 // Nếu là loại tour, du thuyền thì mới có khối này
-                if (!groupPackageSchedules.isEmpty()) {
+                if (ObjectUtils.isNotEmpty(groupPackageSchedules)) {
                     PdfPTable block = new PdfPTable(1);
                     block.setWidthPercentage(100);
                     block.setSpacingBefore(15);
@@ -1349,6 +1349,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                             .map(url -> url.replace(applicationConfig.getCdnUrl(), ""))
                             .toList()
             );
+            attachFileUrls.clear();
             bookingOrderRepository.save(bookingOrder);
         }
     }

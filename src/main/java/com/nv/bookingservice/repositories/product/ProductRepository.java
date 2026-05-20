@@ -83,10 +83,15 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
                 JOIN ProductPackageProgram ppp on ppp.productId = p.id
                 LEFT JOIN ProductLocation pl on pl.productId = p.id
                 WHERE p.status = 2
-                AND (:locationIds IS NULL OR pl.idLocation IN :locationIds)
+                AND ((:locationIds IS NULL OR pl.idLocation IN :locationIds) OR (:locationIds IS NULL OR pl.idLargeLocation IN :locationIds))
                 AND ppp.status = 2 AND p.isShow = true
                 AND p.id <> :productId
-            ORDER BY p.bookingCount DESC
+            ORDER BY
+                  CASE WHEN p.bookingCount IS NOT NULL AND p.bookingCount > 0 THEN 0 ELSE 1 END,
+                              p.bookingCount DESC,
+                  CASE WHEN p.viewCount IS NULL OR p.viewCount = 0 THEN 1 ELSE 0 END,
+                              p.viewCount DESC,
+                  p.createdAt DESC
             """, countQuery = """
                 SELECT COUNT(DISTINCT p.id)
                 FROM Product p
@@ -95,7 +100,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
                 WHERE p.status = 2
                   AND p.isShow = true
                   AND ppp.status = 2
-                  AND ( :locationIds IS NULL OR pl.idLocation IN :locationIds )
+                  AND ((:locationIds IS NULL OR pl.idLocation IN :locationIds) OR (:locationIds IS NULL OR pl.idLargeLocation IN :locationIds))
                   AND p.id <> :productId
             """)
     Page<Product> getProductByRegionOrderByBookingCountDesc(
