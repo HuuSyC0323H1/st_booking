@@ -93,4 +93,6 @@ public interface ProductService {
     Page<RatedProductView> getRatedProduct(HttpServletRequest request, Pageable pageable);
 
     void findUserViewProduct(Long productId);
+
+    List<ListPackageView> getPackageListByKeyword(String keyword);
 }

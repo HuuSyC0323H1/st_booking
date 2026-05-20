@@ -6,6 +6,7 @@ import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.api.view.product.ProductListViewTool;
 import com.nv.bookingservice.infrastructure.constants.ProductStatus;
 import com.nv.bookingservice.service.product.ProductService;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
@@ -150,4 +151,10 @@ public class SysProductController {
         return new ResponseObject(productService.getDetailInfoProduct(id));
     }
 
+    @GetMapping("/package-list")
+    public ResponseObject getPackageListByKeyword(@Parameter(description = "Tên gói dịch vụ", example = "Gói vui chơi + ăn uống")  @RequestParam("keyword") String keyword) {
+        return new ResponseObject(
+                productService.getPackageListByKeyword(keyword)
+        );
+    }
 }

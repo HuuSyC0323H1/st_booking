@@ -32,4 +32,9 @@ public interface ProductPackageRepository extends JpaRepository<ProductPackage, 
 
     @Query("SELECT p.product.id FROM ProductPackage p WHERE p.id in :packageId")
     Long findProductIdByPackageId(@Param("packageId") Long packageId);
+
+    @Query(value = """
+    SELECT p FROM ProductPackage p WHERE p.name LIKE %:name%
+    """)
+    List<ProductPackage> findAllByName(String name);
 }

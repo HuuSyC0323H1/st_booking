@@ -166,6 +166,15 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                     List<CreateBookingForm.Order> orders = objectMapper.convertValue(order.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
                     bookingOrderPageView.setCheckInDate(orders.getFirst().getHour() + " " + orders.getFirst().getCheckInDate());
                     bookingOrderPageView.setOrderStatus(order.getOrderStatus());
+                    if (order.getOrderStatus().equals(BookingOrderStatus.CANCELED.getValue())) {
+                        Map<String, Object> cancelInfo =  objectMapper.convertValue(order.getMoreInfo().get("cancel_info"), new TypeReference<>() {});
+                        String type = (String) cancelInfo.get("type");
+                        switch (type) {
+                            case "ADMIN" -> bookingOrderPageView.setOrderStatus("CANCEL_ADMIN");
+                            case "CUSTOMER" -> bookingOrderPageView.setOrderStatus("CANCEL_CUSTOMER");
+                            default -> bookingOrderPageView.setOrderStatus("CANCEL_SYSTEM");
+                        }
+                    }
                     bookingOrderPageView.setTotalPrice(order.getTotalPrice());
                     bookingOrderPageView.setPaymentStatus(order.getPaymentStatus());
                     if (!isAdminMerchant) {

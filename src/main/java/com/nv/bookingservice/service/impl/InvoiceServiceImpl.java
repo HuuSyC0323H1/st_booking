@@ -1,30 +1,27 @@
 package com.nv.bookingservice.service.impl;
+
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nv.bookingservice.api.forms.EnterOutputInvoiceForm;
-import com.nv.bookingservice.api.forms.order.FileBookingOrderForm;
 import com.nv.bookingservice.api.forms.ticket.BookingTicketMailInfo;
-import com.nv.bookingservice.api.view.invoice.InvoiceCountView;
-import com.nv.bookingservice.api.view.invoice.native_query.InvoiceCountNativeQuery;
-import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
-import com.nv.bookingservice.infrastructure.constants.Constant;
-import com.nv.bookingservice.infrastructure.constants.InvoiceStatus;
-import com.nv.bookingservice.infrastructure.rabbitmq.producer.SendFileTransferProducer;
-import com.nv.bookingservice.model.MailTemplate;
-import com.nv.bookingservice.model.document.FileBookingOrder;
-import com.nv.bookingservice.repositories.MailTemplateRepository;
-import com.nv.bookingservice.service.MailService;
-import com.nv.bookingservice.service.TicketBookingService;
-import com.nv.bookingservice.service.order.impl.SysBookingOrderCustomerServiceImpl;
 import com.nv.bookingservice.api.view.InvoiceListView;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
+import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
+import com.nv.bookingservice.infrastructure.constants.Constant;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
+import com.nv.bookingservice.infrastructure.constants.InvoiceStatus;
 import com.nv.bookingservice.infrastructure.exception.NVException;
+import com.nv.bookingservice.infrastructure.rabbitmq.producer.SendFileTransferProducer;
+import com.nv.bookingservice.model.MailTemplate;
 import com.nv.bookingservice.model.document.BookingOrder;
 import com.nv.bookingservice.model.document.Invoice;
+import com.nv.bookingservice.repositories.MailTemplateRepository;
 import com.nv.bookingservice.repositories.nosql.BookingOrderRepository;
 import com.nv.bookingservice.repositories.nosql.InvoiceRepository;
 import com.nv.bookingservice.service.InvoiceService;
+import com.nv.bookingservice.service.MailService;
+import com.nv.bookingservice.service.TicketBookingService;
+import com.nv.bookingservice.service.order.impl.SysBookingOrderCustomerServiceImpl;
 import com.nv.bookingservice.utils.DateUtils;
 import com.nv.bookingservice.utils.SecurityUtils;
 import com.nv.bookingservice.utils.StringUtilCustom;
@@ -38,7 +35,6 @@ import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
 import java.io.File;
@@ -179,38 +175,19 @@ public class InvoiceServiceImpl implements InvoiceService {
         Integer typeRole = SecurityUtils.getTypeRole();
         Invoice invoice = invoiceRepository.findById(form.getId()).orElseThrow(() -> new NVException(ErrorCode.INVOICE_NOT_FOUND));
         if (Objects.equals(typeRole, Constant.Account.ACCOUNTANT_INTERNAL)  ) {
+            String number = form.getNumber().trim();
             if (Objects.equals(invoice.getInvoiceStatus(), InvoiceStatus.OUTPUTED.getValue())) {
                 throw new NVException(ErrorCode.INVOICE_ALREADY_OUTPUT);
-            }
-
-            if (!StringUtils.hasText(form.getFile()) || !StringUtils.hasText(form.getNumber())) {
-                throw new NVException(ErrorCode.INVOICE_FILE_AND_NUMBER_REQUIRED);
             }
 
             if (invoiceRepository.existsByOutputInvoiceNumber(form.getNumber()) || bookingOrderRepository.existsByInvoiceNumber(form.getNumber())) {
                 throw new NVException(ErrorCode.INVOICE_NUMBER_ALREADY_EXISTS);
             }
 
-            if (form.getNumber().trim().length() !=8){
-                throw new NVException(ErrorCode.NOT_ENOUGH_CHARACTERS);
-            }
-
-            if (form.getNumber().trim().matches("0+")){
-                throw new NVException(ErrorCode.DO_NOT_ALLOWS_ALL_ZEROS);
-            }
-
-            if (form.getNumber().trim().matches(".*\\s.*")){
-                throw new NVException(ErrorCode.MUST_NOT_CONTAIN_WHITE_SPACES);
-
-            }
-
-            if (!form.getNumber().trim().matches("[0-9]+")){
-                throw new NVException(ErrorCode.ONLY_ALLOW_NUMBERS_FROM_0_TO_9);
-            }
             StringUtilCustom.validateSizeFile(form.getFile(), form.getSize());
 
             String file = this.transferPathFile(form.getFile());
-            invoice.setOutputInvoiceNumber(form.getNumber().trim());
+            invoice.setOutputInvoiceNumber(number);
             invoice.setOutputInvoiceFile(file);
             invoice.setSize(form.getSize());
             invoice.setInvoiceStatus(InvoiceStatus.OUTPUTED.getValue());
