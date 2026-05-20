@@ -2,6 +2,7 @@ package com.nv.bookingservice.model.document;
 
 import jakarta.persistence.Id;
 import lombok.Data;
+import org.springframework.data.mongodb.core.index.TextIndexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
 
@@ -46,6 +47,7 @@ public class Content {
 
     @Data
     public static class MetaData {
+        @TextIndexed
         private String address;
 
         private Loc loc;

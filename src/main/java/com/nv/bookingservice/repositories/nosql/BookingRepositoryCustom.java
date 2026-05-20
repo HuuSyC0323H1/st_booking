@@ -349,7 +349,10 @@ public class BookingRepositoryCustom {
         // ===== locations.provinceId =====
         if (StringUtils.hasText(form.getRegionId())) {
             List<String> regionIds = List.of(form.getRegionId().split(","));
-            orderElemCriteria.add(Criteria.where("locations.regionId").in(regionIds));
+            orderElemCriteria.add(new Criteria().orOperator(
+                    Criteria.where("locations.regionId").in(regionIds),
+                    Criteria.where("locations.idLocation").in(regionIds))
+            );
         }
 
         // ===== apply elemMatch orders =====

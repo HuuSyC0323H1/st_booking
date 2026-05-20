@@ -31,6 +31,8 @@ public class ProductCardView {
 
     private Integer bookedCount;
 
+    private Integer viewCount;
+
     private ProductTypeView productType;
 
     private String detailLink;

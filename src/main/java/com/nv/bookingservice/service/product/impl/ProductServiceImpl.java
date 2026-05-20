@@ -164,6 +164,8 @@ public class ProductServiceImpl implements ProductService {
     private BookingOrderRepository bookingOrderRepository;
     @Resource
     private RedisTemplate<String, Object> redisTemplate;
+    @Resource
+    private ContentRepositoryCustom customRepository;
 
 
     private final Random random = new Random();
@@ -1303,7 +1305,9 @@ public class ProductServiceImpl implements ProductService {
         }
 
         Map<Long, Like> mapLike = likeList.stream().collect(Collectors.toMap(like -> Long.valueOf(like.getContentId()), c -> c));
-        return entityPageIntoDtoPage.mapFilterEntityPageIntoDtoPages(productPage, null, product -> mapProductCardViewFormProduct(langCode, product, mapLike, minPrice, maxPrice, null, null), buildProductCardComparator(filterSort), pageable);
+        List<Long> productIds = productPage.getContent().stream().map(Product::getId).toList();
+        Map<Long, BigDecimal> minPriceMap = getMinPriceMap(productIds);
+        return entityPageIntoDtoPage.mapFilterEntityPageIntoDtoPages(productPage, null, product -> mapProductCardViewFormProduct(langCode, product, minPriceMap, mapLike, minPrice, maxPrice, null, null), buildProductCardComparator(filterSort), pageable);
     }
 
     private Page<Product> findPageProductBy(Boolean isFavorite, String keyword, List<String> productTypes, List<Double> rate, String locationName, Pageable pageable) {
@@ -1386,7 +1390,8 @@ public class ProductServiceImpl implements ProductService {
             return productImagesView;
         }).toList();
 
-        BigDecimal minAdultPrice = productPackageProgramRepository.calculateMinPriceByProductId(product.getId()).divide(new BigDecimal(1), 0, RoundingMode.HALF_UP);
+        Map<Long, BigDecimal> minPriceMap = getMinPriceMap(List.of(product.getId()));
+        BigDecimal minAdultPrice = minPriceMap.getOrDefault(product.getId(), BigDecimal.ZERO).divide(new BigDecimal(1), 0, RoundingMode.HALF_UP);
 
         List<Long> productTypePolicy = product.getProductPolicies().stream().map(ProductPolicies::getProductTypePolicyId).toList();
         List<ProductTypePolicy> productTypePolicyList = productTypePolicyRepository.findAllById(productTypePolicy);
@@ -2051,7 +2056,8 @@ public class ProductServiceImpl implements ProductService {
                 place.setProductType(productTypeView);
                 place.setLocationId(pe.getLocations().getFirst().getIdLocation());
                 place.setAddress(pe.getLocations().getFirst().getNameLocation());
-                BigDecimal minAdultPrice = productPackageProgramRepository.calculateMinPriceByProductId(pe.getId()).divide(new BigDecimal(1), 0, RoundingMode.HALF_UP);
+                Map<Long, BigDecimal> minPriceMap = getMinPriceMap(List.of(pe.getId()));
+                BigDecimal minAdultPrice = minPriceMap.getOrDefault(pe.getId(), BigDecimal.ZERO).divide(new BigDecimal(1), 0, RoundingMode.HALF_UP);
                 place.setListPrice(minAdultPrice);
                 if (List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(productType.getCode())) {
                     if (Boolean.TRUE.equals(pe.getLocations().getFirst().getIsPlace())) {
@@ -2115,11 +2121,12 @@ public class ProductServiceImpl implements ProductService {
             likeList = likeRepository.findByStatusAndContentIdInAndUserIdAndType(1, productIdsString, jwtUser.getId(), CONTENT_TYPE);
         }
         Map<Long, Like> mapLike = likeList.stream().collect(Collectors.toMap(like -> Long.valueOf(like.getContentId()), c -> c));
-
-        return entityPageIntoDtoPage.mapFilterEntityPageIntoDtoPages(productPage, null, product -> mapProductCardViewFormProduct(langCode, product, mapLike, null, null, latitude, longitude), buildProductCardComparator(null), pageable);
+        List<Long> productIds = productPage.getContent().stream().map(Product::getId).toList();
+        Map<Long, BigDecimal> minPriceMap = getMinPriceMap(productIds);
+        return entityPageIntoDtoPage.mapFilterEntityPageIntoDtoPages(productPage, null, product -> mapProductCardViewFormProduct(langCode, product, minPriceMap, mapLike, null, null, latitude, longitude), buildProductCardComparator(null), pageable);
     }
 
-    private ProductCardView mapProductCardViewFormProduct(String langCode, Product product, Map<Long, Like> mapLike, Long minPrice, Long maxPrice, Double latitude, Double longitude) {
+    private ProductCardView mapProductCardViewFormProduct(String langCode, Product product, Map<Long, BigDecimal> minPriceMap, Map<Long, Like> mapLike, Long minPrice, Long maxPrice, Double latitude, Double longitude) {
         ProductCardView cardView = modelMapper.map(product, ProductCardView.class);
         ProductTypeView productTypeView = modelMapper.map(product.getProductType(), ProductTypeView.class);
         cardView.setProductType(productTypeView);
@@ -2131,7 +2138,7 @@ public class ProductServiceImpl implements ProductService {
             cardView.setCommentCount(Optional.ofNullable(product.getCommentCount()).orElse(0L));
             cardView.setRate(Objects.equals(product.getRate(), BigDecimal.valueOf(0)) || product.getRate() == null ? BigDecimal.valueOf(5.0) : product.getRate().divide(BigDecimal.valueOf(2), 1, RoundingMode.HALF_UP));
         }
-        BigDecimal price = productPackageProgramRepository.calculateMinPriceByProductId(product.getId());
+        BigDecimal price = minPriceMap.getOrDefault(product.getId(), BigDecimal.ZERO);
 
         price = price.stripTrailingZeros().scale() <= 0 ? price.setScale(0, RoundingMode.HALF_UP) : price.setScale(2, RoundingMode.HALF_UP);
 
@@ -2140,6 +2147,7 @@ public class ProductServiceImpl implements ProductService {
 
         cardView.setListPrice(price);
         cardView.setBookedCount(Optional.ofNullable(product.getBookingCount()).orElse(0));
+        cardView.setBookedCount(Optional.ofNullable(product.getViewCount()).orElse(0));
         cardView.setDetailLink(getDetailLink(product.getId(), langCode, productTypeView.getCode()));
         Like like = mapLike.getOrDefault(product.getId(), null);
         cardView.setIsLike(like != null && like.getStatus() == 1);
@@ -2147,6 +2155,20 @@ public class ProductServiceImpl implements ProductService {
             return (price.compareTo(BigDecimal.valueOf(minPrice)) >= 0 && price.compareTo(BigDecimal.valueOf(maxPrice)) <= 0) ? cardView : null;
         }
         return cardView;
+    }
+
+    public Map<Long, BigDecimal> getMinPriceMap(List<Long> productIds) {
+        if (CollectionUtils.isEmpty(productIds)) {
+            return Collections.emptyMap();
+        }
+
+        List<Object[]> results = productPackageProgramRepository.calculateMinPriceByProductId(productIds);
+
+        return results.stream().collect(Collectors.toMap(
+                row -> ((Number) row[0]).longValue(),
+                row -> row[1] != null ? (BigDecimal) row[1] : BigDecimal.ZERO,
+                (existing, replacement) -> existing
+        ));
     }
 
     private void mapInfoWithContent(Product product, ProductCardView cardView, Double latitude, Double longitude, String langCode) {
@@ -2293,26 +2315,15 @@ public class ProductServiceImpl implements ProductService {
         Pageable pageable = PageRequest.of(0, 15);
         List<String> idLocationList = new ArrayList<>();
         if (StringUtils.isNotBlank(regionId)) {
-            List<ContentElk> contentElkList = elkContentRepo.getListContentByRegionId(regionId, langCode);
-            idLocationList = contentElkList.stream().map(ContentElk::getId).toList();
+            List<Region> regions = regionCustomRepository.getRegionCustom(regionId, langCode);
+            if (ObjectUtils.isEmpty(regions)) {
+                List<Content> contents = customRepository.searchByText(regionId);
+                idLocationList = contents.stream().map(Content::getId).toList();
+            } else {
+                idLocationList = regions.stream().map(Region::getId).toList();
+            }
         }
-
         Page<Product> productPage = productRepository.getProductByRegionOrderByBookingCountDesc(id, idLocationList.isEmpty() ? null : idLocationList, pageable);
-
-        List<Product> result = new ArrayList<>(productPage.getContent());
-
-        int missing = 15 - result.size();
-        long total = productPage.getTotalElements();
-
-        if (missing > 0) {
-            Pageable extraPageable = PageRequest.of(0, missing);
-
-            Page<Product> additionalPage = productRepository.getProductByRegionOrderByViewCountOrCreatedDesc(id, idLocationList.isEmpty() ? null : idLocationList, extraPageable);
-
-            result.addAll(additionalPage.getContent());
-            total += additionalPage.getTotalElements();
-            productPage = new PageImpl<>(result, pageable, total);
-        }
 
         String requestTokenHeader = header.getHeader(applicationConfig.getTokenKey());
         JwtUser jwtUser = null;
@@ -2325,7 +2336,9 @@ public class ProductServiceImpl implements ProductService {
             likeList = likeRepository.findByStatusAndContentIdInAndUserIdAndType(1, productIdsString, jwtUser.getId(), CONTENT_TYPE);
         }
         Map<Long, Like> mapLike = likeList.stream().collect(Collectors.toMap(like -> Long.valueOf(like.getContentId()), c -> c));
-        return entityPageIntoDtoPage.mapFilterEntityPageIntoDtoPages(productPage, p -> !p.getId().equals(id), product -> mapProductCardViewFormProduct(langCode, product, mapLike, null, null, null, null), buildProductCardComparator(null), pageable);
+        List<Long> productIds = productPage.getContent().stream().map(Product::getId).toList();
+        Map<Long, BigDecimal> minPriceMap = getMinPriceMap(productIds);
+        return entityPageIntoDtoPage.mapFilterEntityPageIntoDtoPages(productPage, p -> !p.getId().equals(id), product -> mapProductCardViewFormProduct(langCode, product, minPriceMap, mapLike, null, null, null, null), buildProductCardComparator(null), pageable);
     }
 
     @Override
