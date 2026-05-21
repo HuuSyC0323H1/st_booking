@@ -140,17 +140,17 @@ public class InvoiceServiceImpl implements InvoiceService {
                         if (order != null) {
                             invoiceListView.setPartnerName(merchantNameMap.get(order.getPartnerCode()));
                             if (order.getAttachFileUrls() != null && StringUtils.hasText(order.getInvoiceNumber())) {
-                                String fullUrls = order.getAttachFileUrls().stream().map(url -> applicationConfig.getCdnUrl() + url).collect(Collectors.joining(","));
+                                String fullUrls = String.join(",", order.getAttachFileUrls());
                                 invoiceListView.setOrderInfo(fullUrls);
                                 invoiceListView.setInputInvoiceNumber(invoice.getInputInvoiceNumber());
                             }
                             invoiceListView.setTotalPrice(order.getTotalPrice());
                         }
                         if (StringUtils.hasText(invoice.getOutputInvoiceFile()) && StringUtils.hasText(invoice.getOutputInvoiceNumber())) {
-                            String path = Paths.get(applicationConfig.getBucketService(), invoice.getOutputInvoiceFile())
+                            String path = Paths.get("/" + applicationConfig.getBucketService(), invoice.getOutputInvoiceFile())
                                     .toString()
                                     .replace(File.separator, "/");
-                            invoiceListView.setOutputInvoiceFile(applicationConfig.getCdnUrl() + "/" + path);
+                            invoiceListView.setOutputInvoiceFile(path);
                             invoiceListView.setOutputInvoiceNumber(invoice.getOutputInvoiceNumber());
                         }
                         invoiceListView.setId(invoice.getId());
