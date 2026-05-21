@@ -5,6 +5,7 @@ package com.nv.bookingservice.utils;
 
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.constants.Constant;
+import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import com.nv.bookingservice.infrastructure.exception.NVException;
 import org.springframework.util.StringUtils;
 
@@ -157,8 +158,8 @@ public class StringUtilCustom {
     }
 
     public static void validateSizeFile(String url, String size) {
-        if (StringUtils.hasText(url) && (!size.matches("\\d+") || Long.parseLong(size) <= 0L)) {
-                throw new NVException("Kích thước file thông tin hóa đơn ko đúng", true);
+        if (!StringUtils.hasText(url) || (!size.matches("\\d+") || Long.parseLong(size) <= 0L)) {
+                throw new NVException(ErrorCode.INVALID_FILE);
         }
     }
 
