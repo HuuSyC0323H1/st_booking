@@ -120,6 +120,17 @@ public class SysBookingOrderController {
 
     @PostMapping("/request-payment")
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$BookingOrderManagement).REQUEST_PAYMENT_ORDER_MANAGEMENT)")
+    @Operation(
+            summary = "Yêu cầu đi tiền các đơn hàng có dịch vụ về lịch trình và du thuyền",
+            description = "Yêu cầu quyền REQUEST_PAYMENT_ORDER_MANAGEMENT.",
+            security = @SecurityRequirement(name = "token"),
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    required = true,
+                    content = @Content(schema = @Schema(
+                            implementation = ExportOrderForm.class
+                    ))
+            )
+    )
     public ResponseObject requestPaymentBookingOrderForMerchant(@RequestBody ExportOrderForm form)
     {
         return sysBookingOrderService.requestPaymentBookingOrderForMerchant(form.getIds());

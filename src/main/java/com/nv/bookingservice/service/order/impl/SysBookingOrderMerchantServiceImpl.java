@@ -3,14 +3,14 @@ package com.nv.bookingservice.service.order.impl;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nv.bookingservice.api.forms.dto.CellDto;
-import com.nv.bookingservice.api.forms.order.BookingOrderExportForm;
-import com.nv.bookingservice.api.forms.order.BookingOrderFilterForm;
 import com.nv.bookingservice.api.forms.order.BookingOrderMerchantConfirmForm;
 import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import com.nv.bookingservice.api.view.PageResponse;
 import com.nv.bookingservice.api.view.ResponseObject;
-import com.nv.bookingservice.api.view.order.*;
-import com.nv.bookingservice.api.view.order.native_query.BookingOrderMerchantCountNativeQuery;
+import com.nv.bookingservice.api.view.order.BookingOrderItemView;
+import com.nv.bookingservice.api.view.order.BookingOrderMerchantPageView;
+import com.nv.bookingservice.api.view.order.BookingOrderMerchantView;
+import com.nv.bookingservice.api.view.order.InfoMerchantBankView;
 import com.nv.bookingservice.api.view.user.UserInfo;
 import com.nv.bookingservice.api.view.user.UsersInfoView;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
@@ -38,7 +38,6 @@ import org.modelmapper.ModelMapper;
 import org.modelmapper.TypeToken;
 import org.springframework.data.domain.*;
 import org.springframework.data.mongodb.core.MongoTemplate;
-import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
@@ -56,7 +55,6 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.function.Function;
-import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -230,104 +228,6 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
         bookingOrderMerchantRepository.save(bookingOrderMerchant);
         bookingOrderRepository.saveAll(bookingOrders);
         return new ResponseObject(true, null, ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), null, "true");
-    }
-
-    @Override
-    public ResponseEntity<byte[]> exportExcel(BookingOrderExportForm request) {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        Integer typeRole = SecurityUtils.getTypeRole();
-        boolean isAccountantInternal = Constant.Account.ACCOUNTANT_INTERNAL.equals(typeRole);
-
-        if (!isAccountantInternal) {
-            throw new NVException(ErrorCode.PERMISSION_DENIED);
-        }
-        String fileName = "Danh_sach_thanh_toan_nha_ban_" + LocalDateTime.now().getSecond();
-        String dateSuffix = LocalDate.now().format(DateTimeFormatter.ofPattern("ddMMyy"));
-        String encodedFilename = URLEncoder.encode(fileName.toUpperCase(Locale.ROOT) + dateSuffix + ".xlsx", StandardCharsets.UTF_8);
-
-        try (Workbook workbook = new Workbook(out, "Booking Orders Merchant", "1.0")) {
-            Worksheet sheet = workbook.newWorksheet(fileName);
-            CellDto cellDto = CellDto.builder()
-                    .title1("Mã yêu cầu").title2("Tổng đơn hàng").title3("Tổng thanh toán cho nhà bán").title4("Thông tin cho ngân hàng")
-                    .title5("Mã giao dịch").title6("Thông tin giao dịch").title7("Thời gian cập nhật").title8("Trạng thái thanh toán").titleMerchant("Nhà cung cấp").build();
-            Utils.writeHeader(sheet, 0, cellDto, false, false);
-            int rowIndex = 1;
-            // fill all
-            Query query = new Query();
-            if (ObjectUtils.isEmpty(request.getSelectedId()) && BookingOrderModeExcel.FILTER.name().equals(request.getMode())) {
-                if (request.getFilters() != null) {
-                    // find by filter
-                    BookingOrderFilterForm form = request.getFilters();
-                    bookingRepositoryCustom.findBookingOrderMerchant(query, ObjectUtils.isNotEmpty(form) && ObjectUtils.isNotEmpty(form.getCode()) ? form.getCode().getFirst() : null,
-                            form.getTransactionCode(), form.getStartDate(), form.getEndDate(), null, null);
-                }
-            } else if (ObjectUtils.isNotEmpty(request.getSelectedId())){
-               // find by selectedId
-                query = new Query(Criteria.where("_id").in(request.getSelectedId()));
-            }
-            query.with(Sort.by(Sort.Direction.ASC, Constant.KeyAvailable.UPDATE_AT));
-            List<BookingOrderMerchant> data = mongoTemplate.find(query, BookingOrderMerchant.class);
-            Set<String> uuidMerchants = data.stream().map(BookingOrderMerchant::getPartnerCode).collect(Collectors.toSet());
-            Map<String, UsersInfoView> mapMerchant = getListMerchant(new ArrayList<>(uuidMerchants));
-            for (BookingOrderMerchant item : data) {
-                int col = 0;
-                sheet.value(rowIndex, col++, item.getCode()); // Mã yêu cầu
-                sheet.value(rowIndex, col++, item.getTotalPrice()); // Tổng đơn hàng
-                sheet.value(rowIndex, col++, item.getTotalPriceMerchant()); // Tổng thanh toán nhà bán
-
-                // Các thông tin khác xử lý tùy theo logic Business của bạn
-                UsersInfoView merchant = mapMerchant.get(item.getPartnerCode());
-                if (merchant != null) {
-                    sheet.style(rowIndex, col++).wrapText(true)
-                            .verticalAlignment("top").set();
-                    String bankInfo = formatBankInfo(merchant);
-                    sheet.value(rowIndex, col, bankInfo);  // Thông tin ngân hàng
-                    sheet.value(rowIndex, col++, merchant.getName()); // Nhà cung cấp
-                }
-                sheet.value(rowIndex, col++, item.getTransactionCode());  // Mã giao dịch
-                if (StringUtils.hasText(item.getTransactionInfo())) {
-                    // col++ để ghi vào cột "Thông tin giao dịch"
-                    String fileNameTransaction = item.getTransactionInfo().substring(item.getTransactionInfo().lastIndexOf("/") + 1);
-                    String name = fileNameTransaction.substring(0, fileNameTransaction.lastIndexOf("."));
-                    sheet.value(rowIndex, col++, name);
-                    sheet.style(rowIndex, col)
-                            .fontColor("0000FF")
-                            .underlined()
-                            .set();
-                    HyperLink link = new HyperLink(applicationConfig.getCdnUrl() + "/" + applicationConfig.getBucketService() + "/" + item.getTransactionInfo());
-                    sheet.hyperlink(rowIndex, col, link);
-                } else {
-                    sheet.value(rowIndex, col++, "");
-                }
-                sheet.value(rowIndex, col++, item.getUpdatedAt().format(DateTimeFormatter.ofPattern(Constant.KeyAvailable.YYYY_MM_DD_HH_MM_SS)));  // Thời gian cập nhật
-                sheet.value(rowIndex, col, PaymentStatus.fromValue(item.getStatus()).getVietnamese());  // Trạng thái thanh toán
-
-                rowIndex++;
-            }
-        } catch (IOException e) {
-            log.error(e.getMessage());
-            throw new NVException(ErrorCode.SYSTEM_ERROR);
-        }
-
-        HttpHeaders headers = new HttpHeaders();
-        headers.add(HttpHeaders.CONTENT_TYPE, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-        headers.setContentDispositionFormData("inline", encodedFilename);
-        return ResponseEntity
-                .ok()
-                .headers(headers)
-                .body(out.toByteArray());
-    }
-
-    private String formatBankInfo(UsersInfoView item) {
-        UnaryOperator<String> s = val -> StringUtils.hasText(val) ? val : "";
-
-        return String.format(
-                "Số TK: %s%nNgân hàng: %s%nChi nhánh: %s%nChủ TK: %s",
-                s.apply(item.getNumberBank()),
-                s.apply(item.getNameBank()),
-                s.apply(item.getBranchBank()),
-                s.apply(item.getUserNameBank())
-        );
     }
 
     @Override

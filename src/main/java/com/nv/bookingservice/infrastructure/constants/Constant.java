@@ -157,4 +157,9 @@ public class Constant {
         String UPDATE_PAYMENT_CUSTOMER = "UPDATE/PAYMENT/CUSTOMER";
         String CONFIRM_PAYMENT_CUSTOMER = "CONFIRM/PAYMENT/CUSTOMER";
     }
+
+    public interface BookingInvoiceManagement {
+        String UPDATE_INVOICE = "UPDATE/INVOICE";
+        String PAGE_INVOICE = "PAGE/INVOICE";
+    }
 }

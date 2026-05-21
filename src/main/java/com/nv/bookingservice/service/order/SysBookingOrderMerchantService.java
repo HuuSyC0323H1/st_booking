@@ -25,8 +25,6 @@ public interface SysBookingOrderMerchantService {
 
     ResponseObject confirmBookingOrderMerchant(BookingOrderMerchantConfirmForm request) throws ResourceNotFound;
 
-    ResponseEntity<byte[]> exportExcel(@Valid BookingOrderExportForm request);
-
     ResponseEntity<byte[]> exportInDetail(String id) throws ResourceNotFound;
 
 

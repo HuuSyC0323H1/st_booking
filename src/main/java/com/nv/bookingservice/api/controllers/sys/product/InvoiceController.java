@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -17,6 +18,7 @@ public class InvoiceController {
     private final InvoiceService invoiceService;
 
     @GetMapping("/page")
+    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$BookingInvoiceManagement).PAGE_INVOICE)")
     public ResponseObject invoiceList(
                                       @RequestParam(required = false) Integer invoiceStatus,
                                       @RequestParam (required = false) String outputNumber,
@@ -30,6 +32,7 @@ public class InvoiceController {
     }
 
     @PutMapping("/enterOutputInvoice")
+    @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$BookingInvoiceManagement).UPDATE_INVOICE)")
     public ResponseObject enterOutPutInvoice(@Valid @RequestBody EnterOutputInvoiceForm form) {
         return new ResponseObject(invoiceService.enterOutPutInvoice(form));
     }

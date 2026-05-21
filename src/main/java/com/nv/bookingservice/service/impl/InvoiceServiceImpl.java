@@ -140,7 +140,7 @@ public class InvoiceServiceImpl implements InvoiceService {
                         if (order != null) {
                             invoiceListView.setPartnerName(merchantNameMap.get(order.getPartnerCode()));
                             if (order.getAttachFileUrls() != null && StringUtils.hasText(order.getInvoiceNumber())) {
-                                String fullUrls = order.getAttachFileUrls().stream().map(url -> applicationConfig.getCdnUrl() + "/" + url).collect(Collectors.joining(","));
+                                String fullUrls = order.getAttachFileUrls().stream().map(url -> applicationConfig.getCdnUrl() + url).collect(Collectors.joining(","));
                                 invoiceListView.setOrderInfo(fullUrls);
                                 invoiceListView.setInputInvoiceNumber(invoice.getInputInvoiceNumber());
                             }
@@ -178,10 +178,6 @@ public class InvoiceServiceImpl implements InvoiceService {
             String number = form.getNumber().trim();
             if (Objects.equals(invoice.getInvoiceStatus(), InvoiceStatus.OUTPUTED.getValue())) {
                 throw new NVException(ErrorCode.INVOICE_ALREADY_OUTPUT);
-            }
-
-            if (invoiceRepository.existsByOutputInvoiceNumber(form.getNumber()) || bookingOrderRepository.existsByInvoiceNumber(form.getNumber())) {
-                throw new NVException(ErrorCode.INVOICE_NUMBER_ALREADY_EXISTS);
             }
 
             StringUtilCustom.validateSizeFile(form.getFile(), form.getSize());
