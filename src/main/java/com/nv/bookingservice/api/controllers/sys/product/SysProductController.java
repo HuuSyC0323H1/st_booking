@@ -152,9 +152,10 @@ public class SysProductController {
     }
 
     @GetMapping("/package-list")
-    public ResponseObject getPackageListByKeyword(@Parameter(description = "Tên gói dịch vụ", example = "Gói vui chơi + ăn uống")  @RequestParam("keyword") String keyword) {
+    public ResponseObject getPackageListByKeyword(@Parameter(description = "Tên gói dịch vụ", example = "Gói vui chơi + ăn uống")  @RequestParam("keyword") String keyword,
+                                                  Pageable pageable) {
         return new ResponseObject(
-                productService.getPackageListByKeyword(keyword)
+                productService.getPackageListByKeyword(keyword, pageable)
         );
     }
 }

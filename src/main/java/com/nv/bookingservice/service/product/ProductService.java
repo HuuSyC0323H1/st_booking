@@ -94,5 +94,5 @@ public interface ProductService {
 
     void findUserViewProduct(Long productId);
 
-    List<ListPackageView> getPackageListByKeyword(String keyword);
+    Page<ListPackageView> getPackageListByKeyword(String keyword, Pageable pageable);
 }

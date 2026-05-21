@@ -2615,14 +2615,17 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
-    public List<ListPackageView> getPackageListByKeyword(String keyword) {
-        List<ProductPackage> packages = productPackageRepository.findAllByName(keyword);
-        return packages.stream().map(p -> {
+    public Page<ListPackageView> getPackageListByKeyword(String keyword, Pageable pageable) {
+        Page<ProductPackage> packages = productPackageRepository.findAllByName(keyword, pageable);
+        if (packages == null || packages.isEmpty()) {
+            return new PageImpl<>(Collections.emptyList(), pageable, 0);
+        }
+        return entityPageIntoDtoPage.mapEntityPageIntoDtoPages(packages, p -> {
             ListPackageView view = new ListPackageView();
             view.setId(p.getId());
             view.setName(p.getName());
             view.setIsShow(p.getIsShow());
             return view;
-        }).toList();
+        }, pageable);
     }
 }
