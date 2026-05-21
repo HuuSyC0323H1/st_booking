@@ -351,6 +351,17 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
                 )""")
     Page<Product> findByProductId(@Param("listIds") List<Long> listIds, Pageable pageable);
 
+    @Query(value = """
+    SELECT DISTINCT p FROM Product p JOIN HistoryUserProduct hp ON hp.productId = p.id
+        LEFT JOIN FETCH p.productType pt
+        WHERE hp.userId = :userId AND p.status = 2 AND p.isShow = true AND hp.isSearch = 1
+            AND EXISTS (
+                SELECT 1 FROM ProductPackageProgram ppp WHERE p.id = ppp.productId AND ppp.status = 2
+                )
+        ORDER BY hp.created DESC
+    """)
+    Page<Product> findProductUserView(@Param("userId") Long userId, Pageable pageable);
+
     @Query("""
     SELECT CASE WHEN COUNT(p) > 0 THEN true ELSE false END
     FROM Product p

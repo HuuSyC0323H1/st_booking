@@ -2034,52 +2034,51 @@ public class ProductServiceImpl implements ProductService {
     public List<ProductInspirationPlaces> getHistoryProduct(HttpServletRequest header, Pageable pageable) {
         String requestTokenHeader = header.getHeader("NVTRAVEL-TOKEN");
         JwtUser jwtUser = jwtTokenUtil.getJwUserFromToken(requestTokenHeader);
-        List<HistoryUserProduct> historyUserProducts = historyUserProductRepository.listProductHistory(jwtUser.getId());
-        if (historyUserProducts != null) {
-            List<Long> listId = historyUserProducts.stream().map(HistoryUserProduct::getProductId).toList();
-            Page<Product> products = productRepository.findByProductId(listId, pageable);
-            if (products == null || products.isEmpty()) {
-                return new ArrayList<>();
-            }
-            Map<Long, Product> productMap = products.stream().collect(Collectors.toMap(Product::getId, Function.identity()));
-            List<Product> sortedProducts = listId.stream().map(productMap::get).filter(Objects::nonNull).toList();
-            List<Long> productTypeId = sortedProducts.stream().map(Product::getProductTypeId).toList();
-            List<ProductType> productTypes = productTypeRepository.findAllById(productTypeId);
-            Map<Long, ProductType> mapProductType = productTypes.stream().collect(Collectors.toMap(ProductType::getId, u -> u));
-            List<Like> likes = likeRepository.findByStatusAndContentIdInAndUserIdAndType(1, listId.stream().map(String::valueOf).toList(), jwtUser.getId(), "services");
-            Map<String, Like> mapLike = likes.stream().collect(Collectors.toMap(Like::getContentId, Function.identity()));
-            return sortedProducts.stream().map(pe -> {
-                ProductInspirationPlaces place = new ProductInspirationPlaces();
-                modelMapper.map(pe, place);
-                ProductType productType = mapProductType.getOrDefault(pe.getProductTypeId(), null);
-                ProductTypeView productTypeView = modelMapper.map(productType, ProductTypeView.class);
-                place.setProductType(productTypeView);
-                place.setLocationId(pe.getLocations().getFirst().getIdLocation());
-                place.setAddress(pe.getLocations().getFirst().getNameLocation());
-                Map<Long, BigDecimal> minPriceMap = getMinPriceMap(List.of(pe.getId()));
-                BigDecimal minAdultPrice = minPriceMap.getOrDefault(pe.getId(), BigDecimal.ZERO).divide(new BigDecimal(1), 0, RoundingMode.HALF_UP);
-                place.setListPrice(minAdultPrice);
-                if (List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(productType.getCode())) {
-                    if (Boolean.TRUE.equals(pe.getLocations().getFirst().getIsPlace())) {
-                        Region region = regionCustomRepository.getRegionSingle(pe.getLocations().getFirst().getIdLocation(), "vi");
-                        place.setImage(applicationConfig.getCdnUrl() + "/" + applicationConfig.getBucketCms() + "/" + region.getLogo());
-                        place.setAddress(pe.getLocations().getFirst().getNameLocation());
-                    } else {
-                        ContentElk contentElk = contentElkRepository.findById(pe.getLocations().getFirst().getIdLocation()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_LOCATION_NOT_FOUND));
-                        place.setImage(applicationConfig.getCdnUrl() + "/" + applicationConfig.getBucketCms() + "/" + contentElk.getLogo());
-                        place.setAddress(contentElk.getMetaData().getAddress());
-                    }
-                } else {
-                    place.setImage(applicationConfig.getCdnUrl() + "/" + applicationConfig.getBucketService() + "/" + pe.getThumbnail());
-                }
-                place.setRate(pe.getRate() == null ? BigDecimal.valueOf(5) : pe.getRate().divide(BigDecimal.valueOf(2), 1, RoundingMode.HALF_UP));
-                place.setCommentCount(pe.getCommentCount() == null ? 0 : pe.getCommentCount());
-                Like like = mapLike.get(pe.getId().toString());
-                place.setIsLike(like != null && like.getStatus() == 1);
-                return place;
-            }).toList();
+        Page<Product> products = productRepository.findProductUserView(jwtUser.getId(), PageRequest.of(0, 10));
+        if (products == null || products.isEmpty()) {
+            return new ArrayList<>();
         }
-        return new ArrayList<>();
+        List<Long> listId = products.stream().map(Product::getId).toList();
+        List<Like> likes = likeRepository.findByStatusAndContentIdInAndUserIdAndType(1, listId.stream().map(String::valueOf).toList(), jwtUser.getId(), "services");
+        Map<String, Like> mapLike = likes.stream().collect(Collectors.toMap(Like::getContentId, Function.identity()));
+
+        List<String> idLocation = products.stream().map(Product::getLocations).flatMap(Collection::stream).filter(l -> l.getIsPlace().equals(Boolean.FALSE)).map(ProductLocation::getIdLocation).toList();
+        List<String> idLargeLocation = products.stream().map(Product::getLocations).flatMap(Collection::stream).filter(l -> l.getIsPlace().equals(Boolean.TRUE)).map(ProductLocation::getIdLocation).toList();
+        List<Content> contents = contentRepository.findAllById(idLocation);
+        List<Region> regions = regionCustomRepository.getRegionList(idLargeLocation, "vi");
+
+        Map<String, Content> contentMap = contents.stream().collect(Collectors.toMap(Content::getId, Function.identity()));
+        Map<String, Region> regionMap = regions.stream().collect(Collectors.toMap(Region::getId, Function.identity()));
+        Map<Long, BigDecimal> minPriceMap = getMinPriceMap(listId);
+
+        return products.stream().map(pe -> {
+            ProductInspirationPlaces place = new ProductInspirationPlaces();
+            modelMapper.map(pe, place);
+            ProductTypeView productTypeView = modelMapper.map(pe.getProductType(), ProductTypeView.class);
+            place.setProductType(productTypeView);
+            place.setLocationId(pe.getLocations().getFirst().getIdLocation());
+            place.setAddress(pe.getLocations().getFirst().getNameLocation());
+            BigDecimal minAdultPrice = minPriceMap.getOrDefault(pe.getId(), BigDecimal.ZERO).divide(new BigDecimal(1), 0, RoundingMode.HALF_UP);
+            place.setListPrice(minAdultPrice);
+            if (List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(productTypeView.getCode())) {
+                if (Boolean.TRUE.equals(pe.getLocations().getFirst().getIsPlace())) {
+                    Region region = regionMap.get(pe.getLocations().getFirst().getIdLocation());
+                    place.setImage(applicationConfig.getCdnUrl() + "/" + applicationConfig.getBucketCms() + "/" + region.getLogo());
+                    place.setAddress(pe.getLocations().getFirst().getNameLocation());
+                } else {
+                    Content content = contentMap.get(pe.getLocations().getFirst().getIdLocation());
+                    place.setImage(applicationConfig.getCdnUrl() + "/" + applicationConfig.getBucketCms() + "/" + content.getLogo());
+                    place.setAddress(content.getMetaData().getAddress());
+                }
+            } else {
+                place.setImage(applicationConfig.getCdnUrl() + "/" + applicationConfig.getBucketService() + "/" + pe.getThumbnail());
+            }
+            place.setRate(pe.getRate() == null ? BigDecimal.valueOf(5) : pe.getRate().divide(BigDecimal.valueOf(2), 1, RoundingMode.HALF_UP));
+            place.setCommentCount(pe.getCommentCount() == null ? 0 : pe.getCommentCount());
+            Like like = mapLike.get(pe.getId().toString());
+            place.setIsLike(like != null && like.getStatus() == 1);
+            return place;
+        }).toList();
     }
 
     @Override

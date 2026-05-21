@@ -14,7 +14,7 @@ import java.util.List;
 public class BookingOrderExportForm {
 
     @NotBlank()
-    @Schema(description = "Id của đơn hàng", example = "SELECT | FILTER", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "Hình thức xuất theo (lựa chọn hoặc lọc)", example = "SELECT | FILTER", requiredMode = Schema.RequiredMode.REQUIRED)
     private String mode;
 
     @Schema(description = "Danh sách đơn hàng muốn xuất", example = "[r4w2gw, 22dsa32]")
