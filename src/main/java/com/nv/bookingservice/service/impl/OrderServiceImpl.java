@@ -13,10 +13,7 @@ import com.nv.bookingservice.api.view.PaymentInfoView;
 import com.nv.bookingservice.api.view.order.RefundRequestView;
 import com.nv.bookingservice.api.view.product.PackageSurchargeView;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
-import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
-import com.nv.bookingservice.infrastructure.constants.Constant;
-import com.nv.bookingservice.infrastructure.constants.ErrorCode;
-import com.nv.bookingservice.infrastructure.constants.PaymentStatus;
+import com.nv.bookingservice.infrastructure.constants.*;
 import com.nv.bookingservice.infrastructure.exception.NVException;
 import com.nv.bookingservice.infrastructure.ezcloud.payload.request.CancelBookingRequest;
 import com.nv.bookingservice.infrastructure.object.JwtUser;
@@ -514,8 +511,16 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     public RefundRequestView createRefundRequest(RefundRequestForm refundRequestForm) {
+        BookingOrder bookingOrder = bookingOrderRepository.findByOrderCode(refundRequestForm.getOrderCode());
+        if (bookingOrder == null) throw new NVException(ErrorCode.ORDER_NOT_FOUND);
+        bookingOrder.setOrderStatus(BookingOrderStatus.WAIT_REFUND.getValue());
+        bookingOrderRepository.save(bookingOrder);
+
         RefundRequest refundRequest = modelMapper.map(refundRequestForm, RefundRequest.class);
+        refundRequest.setRequestCode(generateRefundRequestCode());
+        refundRequest.setStatus(RefundRequestStatus.PENDING.getValue());
         refundRequestRepository.save(refundRequest);
+
         RefundRequestView refundRequestView = new RefundRequestView();
         refundRequestView.setId(refundRequest.getId());
         refundRequestView.setOrderCode(refundRequest.getOrderCode());
@@ -525,5 +530,44 @@ public class OrderServiceImpl implements OrderService {
         refundRequestView.setAmount(jointAmount + groupAmount);
 
         return refundRequestView;
+    }
+
+    private String generateRefundRequestCode() {
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("ddMMyy");
+        String datePart = LocalDate.now().format(formatter);
+
+        // Tìm code lớn nhất trong ngày
+        String latestCode =
+                refundRequestRepository.findTopByRequestCodeRegexOrderByRequestCodeDesc(
+                        "^TTKH_" + datePart + "_\\d{5}$"
+                );
+
+        int nextNumber = 1;
+
+        if (latestCode != null) {
+
+            String[] parts = latestCode.split("_");
+
+            if (parts.length == 3) {
+                nextNumber = Integer.parseInt(parts[2]) + 1;
+            }
+        }
+
+        if (nextNumber > 99999) {
+            throw new RuntimeException("Đã vượt quá giới hạn mã trong ngày");
+        }
+
+        String newCode;
+
+        do {
+            String sequence = String.format("%05d", nextNumber);
+
+            newCode = "TTKH" + "_" + datePart + "_" + sequence;
+
+            nextNumber++;
+
+        } while (refundRequestRepository.existsByRequestCode(newCode));
+
+        return newCode;
     }
 }

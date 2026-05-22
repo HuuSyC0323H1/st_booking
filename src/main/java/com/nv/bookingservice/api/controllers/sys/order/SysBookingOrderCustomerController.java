@@ -29,15 +29,15 @@ public class SysBookingOrderCustomerController {
 
     @GetMapping("/search")
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$BookingOrderCustomerManagement).PAGE_PAYMENT_CUSTOMER)")
-    public ResponseObject searchBookingOrderCustomer(@Parameter(description = "Mã ?", example = "Hb45sdSDFV26") @RequestParam(required = false, name = "code")
-                                                     @Size(max = 50, message = "REQUEST_CODE_MAX_LENGTH") @Pattern(regexp = "^[a-zA-Z0-9]*$", message = "REQUEST_CODE_INVALID_FORMAT") String code,
-                                                     @Parameter(description = "Mã đơn hàng đơn hàng", example = "Hb45sdSDFV26") @RequestParam(required = false)
+    public ResponseObject searchBookingOrderCustomer(@Parameter(description = "Mã yêu cầu", example = "Hb45sdSDFV26") @RequestParam(required = false, name = "requestCode")
+                                                     @Size(max = 50, message = "REQUEST_CODE_MAX_LENGTH") @Pattern(regexp = "^[a-zA-Z0-9]*$", message = "REQUEST_CODE_INVALID_FORMAT") String requestCode,
+                                                     @Parameter(description = "Mã đơn hàng", example = "Hb45sdSDFV26") @RequestParam(required = false, name = "orderCode")
                                                      @Size(max = 50, message = "TRANSACTION_CODE_MAX_LENGTH_50") @Pattern(regexp = "^[a-zA-Z0-9]*$", message = "TRANSACTION_CODE_INVALID_FORMAT") String orderCode,
-                                                     @Parameter(description = "Ngày bắt đầu tìm kiếm", example = "10-03-2026") @RequestParam(required = false) String startDate,
-                                                     @Parameter(description = "Ngày kết thúc tìm kiếm", example = "13-03-2026") @RequestParam(required = false) String endDate,
-                                                     @Parameter(description = "Trạng thái đơn hàng", example = "1") @RequestParam(required = false) Integer status,
+                                                     @Parameter(description = "Ngày bắt đầu tìm kiếm", example = "10-03-2026") @RequestParam(required = false, name = "startDate") String startDate,
+                                                     @Parameter(description = "Ngày kết thúc tìm kiếm", example = "13-03-2026") @RequestParam(required = false, name = "endDate") String endDate,
+                                                     @Parameter(description = "Trạng thái yêu cầu", example = "0") @RequestParam(required = false, name = "status") Integer status,
                                                      Pageable pageable) {
-        Page<BookingOrderCustomerPageView> page = sysBookingOrderCustomerService.searchBookingOrderCustomer(code, orderCode, startDate, endDate, status, pageable);
+        Page<BookingOrderCustomerPageView> page = sysBookingOrderCustomerService.searchBookingOrderCustomer(requestCode, orderCode, startDate, endDate, status, pageable);
         return new ResponseObject(page);
     }
 

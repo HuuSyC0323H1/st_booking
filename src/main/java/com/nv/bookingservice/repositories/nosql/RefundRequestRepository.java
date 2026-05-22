@@ -11,4 +11,7 @@ import org.springframework.stereotype.Repository;
  */
 @Repository
 public interface RefundRequestRepository extends MongoRepository<RefundRequest, String> {
+    boolean existsByRequestCode(String code);
+
+    String findTopByRequestCodeRegexOrderByRequestCodeDesc(String regex);
 }

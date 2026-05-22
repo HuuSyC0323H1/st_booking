@@ -1,10 +1,12 @@
 package com.nv.bookingservice.model.document;
 
 import lombok.Data;
+import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
 import org.springframework.data.mongodb.core.mapping.MongoId;
 
+import java.time.LocalDateTime;
 import java.util.Date;
 
 /**
@@ -17,6 +19,10 @@ import java.util.Date;
 public class RefundRequest {
     @MongoId
     private String id;
+
+    @Indexed(unique = true)
+    @Field("request_code")
+    private String requestCode;
 
     @Field("order_code")
     private String orderCode;
@@ -53,4 +59,10 @@ public class RefundRequest {
 
     @Field("refund_date")
     private Date refundDate;
+
+    @Field("status")
+    private Integer status;
+
+    @Field("updated_at")
+    private LocalDateTime updatedAt;
 }
