@@ -10,7 +10,9 @@ import com.nv.bookingservice.api.view.DtoObject;
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.api.view.order.*;
 import com.nv.bookingservice.api.view.order.native_query.BookingOrderCountNativeQuery;
+import com.nv.bookingservice.api.view.product.PackageSurchargeView;
 import com.nv.bookingservice.api.view.user.MerchantRes;
+import com.nv.bookingservice.api.view.user.UserInfo;
 import com.nv.bookingservice.api.view.user.UsersInfoView;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.constants.*;
@@ -32,6 +34,7 @@ import com.nv.bookingservice.repositories.product.ProductPackageProgramRepositor
 import com.nv.bookingservice.repositories.product.ProductRepository;
 import com.nv.bookingservice.service.MailService;
 import com.nv.bookingservice.service.TicketBookingService;
+import com.nv.bookingservice.service.impl.CheckoutServiceImpl;
 import com.nv.bookingservice.service.order.SysBookingOrderService;
 import com.nv.bookingservice.utils.*;
 import lombok.RequiredArgsConstructor;
@@ -446,6 +449,35 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         BookingOrder bookingOrder = this.findById(orderId);
         BookingOrderView bookingOrderView = new BookingOrderView();
         modelMapper.map(bookingOrder, bookingOrderView);
+        Map<String, Object> moreInfoData = bookingOrder.getMoreInfo();
+        if (moreInfoData != null && moreInfoData.containsKey(Constant.KeyAvailable.ORDERS)) {
+            List<CreateBookingForm.Order> orders = objectMapper.convertValue(moreInfoData.get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
+            CreateBookingForm.Customer customerInfo = objectMapper.convertValue(moreInfoData.get(Constant.KeyAvailable.CUSTOMER_KEY), new TypeReference<>() {});
+            List<CreateBookingForm.Coupon> couponInfo = objectMapper.convertValue(moreInfoData.get(Constant.KeyAvailable.COUPONS), new TypeReference<>() {});
+            Map<String, Object> cancelInfoRaw = objectMapper.convertValue(moreInfoData.get("cancel_info"), new TypeReference<>() {});
+
+            Map<String, Object> moreInfo = new HashMap<>();
+            if (!orders.isEmpty()) {
+                CreateBookingForm.Order firstOrder = orders.getFirst();
+                moreInfo.put("productId", firstOrder.getProductId());
+                moreInfo.put("productName", firstOrder.getProductName());
+                moreInfo.put("productType", firstOrder.getProductType());
+                moreInfo.put("checkInDate", firstOrder.getCheckInDate());
+                moreInfo.put("timeNight", firstOrder.getTimeNight());
+                moreInfo.put("timeDay", firstOrder.getTimeDay());
+            }
+            List<Map<String, Object>> dataCustomerTicket = new ArrayList<>();
+            moreInfo.put("dataTicket", buildTicketSummaries(orders, dataCustomerTicket, !List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(orders.getFirst().getProductType().getCode())));
+            moreInfo.put("dataCustomerTicket", dataCustomerTicket);
+            moreInfo.put("locationName", getPrimaryLocationName(orders));
+
+            if (cancelInfoRaw != null) {
+                moreInfo.put("cancel_info", enrichCancelInfo(cancelInfoRaw));
+            }
+            moreInfo.put("customer", customerInfo);
+            moreInfo.put("coupons", couponInfo);
+            bookingOrderView.setMoreInfo(moreInfo);
+        }
         bookingOrderView.setDiscountAmount(bookingOrder.getTotalPrice().compareTo(bookingOrder.getPaymentAmount()) < 0 ? BigDecimal.ZERO : bookingOrder.getTotalPrice().subtract(bookingOrder.getPaymentAmount()));
         if (bookingOrder.getServiceStatus() != null) {
             BookingServiceStatus serviceStatus = BookingServiceStatus.fromValue(bookingOrder.getServiceStatus());
@@ -477,6 +509,87 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         bookingOrderView.setBookingMerchant(bookingOrderMerchantView);
         bookingOrderView.setInvoice(invoice);
         return bookingOrderView;
+    }
+
+    private List<Map<String, Object>> buildTicketSummaries(List<CreateBookingForm.Order> orders, List<Map<String, Object>> dataCustomerTickets, boolean check) {
+        return orders.stream().map(order -> {
+            List<Map<String, Object>> customerData = new ArrayList<>();
+            Map<String, Integer> ticketSummaryMap = new LinkedHashMap<>();
+            Map<String, Object> dataCustomerTicket = new LinkedHashMap<>();
+            if (!CollectionUtils.isEmpty(order.getTickets())) {
+                order.getTickets().forEach(ticket -> {
+                    int qty = (ticket.getQuantity() != null ? ticket.getQuantity() : 1);
+                    ticketSummaryMap.put(ticket.getClassify(), ticketSummaryMap.getOrDefault(ticket.getClassify(), 0) + qty);
+                });
+                if (Boolean.TRUE.equals(check)) {
+                    order.getTickets().forEach(ticket -> {
+                        Map<String, Object> customer = new HashMap<>();
+                        customer.put("name", ticket.getFirstName() + " " + ticket.getFirstName());
+                        customer.put("dateOfBirth", ticket.getDateOfBirth());
+                        customerData.add(customer);
+                    });
+                    dataCustomerTicket.put("packageName", order.getPackageName());
+                    dataCustomerTicket.put("members", customerData);
+                    dataCustomerTickets.add(dataCustomerTicket);
+                }
+            }
+
+            String quantityTicketsText = ticketSummaryMap.entrySet().stream()
+                    .map(entry -> String.format("%s (x%02d)", entry.getKey(), entry.getValue()))
+                    .collect(Collectors.joining(" - "));
+
+            String surchargeText = order.getSurcharges().stream()
+                    .map(PackageSurchargeView.SurchargeChildView::getName)
+                    .collect(Collectors.joining(", "));
+
+            Map<String, Object> ticketData = new HashMap<>();
+            ticketData.put("packageId", order.getPackageId());
+            ticketData.put("packageName", order.getPackageName());
+            ticketData.put("packageCode", order.getPackageCode());
+            ticketData.put("quantityTicketsText", quantityTicketsText);
+            ticketData.put("surchargeText", surchargeText);
+            return ticketData;
+        }).toList();
+    }
+
+    private String getPrimaryLocationName(List<CreateBookingForm.Order> orders) {
+        Set<String> locationNames = orders.stream()
+                .flatMap(p -> p.getLocations().stream())
+                .map(loc -> Boolean.TRUE.equals(loc.getIsPlace()) ? loc.getName() : loc.getRegionName())
+                .collect(Collectors.toSet());
+
+        return locationNames.stream().findFirst().orElse(null);
+    }
+
+    private Map<String, Object> enrichCancelInfo(Map<String, Object> cancelInfo) {
+        String type = (String) cancelInfo.get(Constant.KeyAvailable.TYPE);
+        String uuid = (String) cancelInfo.get(Constant.KeyAvailable.ID_USER_REQUEST);
+        String nameUserRequest = "Khách hàng";
+
+        if (type != null && uuid != null) {
+            try {
+                switch (type) {
+                    case "ADMIN" -> {
+                        List<UsersInfoView> usersInfo = userProxy.getUsers(List.of(uuid));
+                        if (!CollectionUtils.isEmpty(usersInfo) && usersInfo.getFirst() != null) {
+                            nameUserRequest = usersInfo.getFirst().getFullName();
+                        }
+                    }
+                    case "CUSTOMER" -> {
+                        List<UserInfo> userInfos = userProxy.getUserId(List.of(Long.valueOf(uuid)));
+                        if (!CollectionUtils.isEmpty(userInfos) && userInfos.getFirst() != null) {
+                            nameUserRequest = userInfos.getFirst().getFullname();
+                        }
+                    }
+                    default -> {}
+                }
+            } catch (Exception e) {
+                log.error("Failed to get user info for cancellation: {}", e.getMessage());
+            }
+        }
+
+        cancelInfo.put("nameUserRequest", nameUserRequest);
+        return cancelInfo;
     }
 
     @Override
@@ -854,9 +967,9 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
             bookingOrder.setMoreInfo(moreInfo);
             bookingOrder.setOrderStatus(BookingOrderStatus.CANCELED.getValue());
             if (PaymentStatus.SUCCESS.getValue().equals(bookingOrder.getPaymentStatus())) {
-                bookingOrder.setPaymentStatus(PaymentStatus.NO_REFUND.getValue());
-            } else {
                 bookingOrder.setPaymentStatus(PaymentStatus.AWAIT_REFUNDED.getValue());
+            } else {
+                bookingOrder.setPaymentStatus(PaymentStatus.NO_REFUND.getValue());
                 saveBookingOrderCustomer(bookingOrder, now);
             }
             bookingOrder.setUpdatedAt(now);

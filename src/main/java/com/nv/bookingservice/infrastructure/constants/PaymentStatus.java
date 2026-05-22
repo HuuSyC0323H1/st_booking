@@ -13,7 +13,7 @@ public enum PaymentStatus {
     PENDING(0),         // chờ thành toán
     SUCCESS(1),         // thanh toán thành công
     FAILED(2),          // thanh toán thất bại
-    NO_REFUND(3),       // chưa hoàn tiền
+    NO_REFUND(3),       // ko hoàn tiền
     REFUNDED(4),        // đã hoàn tiền
     AWAIT_REFUNDED(6),  // chờ hoàn tiền
     CANCELED(5);
