@@ -14,6 +14,7 @@ public interface ProductGroupPackageScheduleRepository extends JpaRepository<Pro
 
     @Query("""
     SELECT DISTINCT pgp FROM ProductGroupPackageSchedule pgp
+    LEFT JOIN FETCH pgp.productPackage ppk
     LEFT JOIN FETCH pgp.infoSchedules isc
     WHERE pgp.productPackageId in :ids
     """)
