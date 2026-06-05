@@ -3,12 +3,13 @@ package com.nv.bookingservice.service.order;
 import com.nv.bookingservice.api.forms.order.BookingOrderCustomerConfirmForm;
 import com.nv.bookingservice.api.forms.order.BookingOrderCustomerUpdateForm;
 import com.nv.bookingservice.api.view.ResponseObject;
-import com.nv.bookingservice.api.view.order.BookingOrderCustomerPageView;
-import com.nv.bookingservice.api.view.order.BookingOrderCustomerView;
-import com.nv.bookingservice.api.view.order.BookingOrderItemView;
+import com.nv.bookingservice.api.view.order.*;
 import com.nv.bookingservice.infrastructure.exception.ResourceNotFound;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+
+import java.time.LocalDateTime;
+import java.util.Date;
 
 public interface SysBookingOrderCustomerService {
 
@@ -21,7 +22,11 @@ public interface SysBookingOrderCustomerService {
 
     BookingOrderCustomerView<BookingOrderItemView> detailBookingOrderCustomer(String id) throws ResourceNotFound;
 
-    ResponseObject confirmBookingOrderCustomer(BookingOrderCustomerConfirmForm request) throws ResourceNotFound;
+    DetailRefundRequestView confirmBookingOrderCustomer(BookingOrderCustomerConfirmForm request);
 
-    ResponseObject updateBookingOrderCustomer(BookingOrderCustomerUpdateForm request) throws ResourceNotFound;
+    DetailRefundRequestView updateBookingOrderCustomer(BookingOrderCustomerUpdateForm request);
+
+    Page<PageRefundRequestView> search(String requestCode, String orderCode, LocalDateTime startDate, LocalDateTime endDate, Integer status, Pageable pageable);
+
+    DetailRefundRequestView detail(String id);
 }

@@ -3,18 +3,17 @@ package com.nv.bookingservice.service.impl;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nv.bookingservice.api.forms.CreatePaymentForm;
+import com.nv.bookingservice.api.forms.RefundRequestForm;
 import com.nv.bookingservice.api.forms.dto.ObjectPriceDto;
 import com.nv.bookingservice.api.forms.ticket.BookingTicketMailInfo;
 import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import com.nv.bookingservice.api.forms.ticket.CreatePaymentImpl;
 import com.nv.bookingservice.api.view.OrderView;
 import com.nv.bookingservice.api.view.PaymentInfoView;
+import com.nv.bookingservice.api.view.order.RefundRequestView;
 import com.nv.bookingservice.api.view.product.PackageSurchargeView;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
-import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
-import com.nv.bookingservice.infrastructure.constants.Constant;
-import com.nv.bookingservice.infrastructure.constants.ErrorCode;
-import com.nv.bookingservice.infrastructure.constants.PaymentStatus;
+import com.nv.bookingservice.infrastructure.constants.*;
 import com.nv.bookingservice.infrastructure.exception.NVException;
 import com.nv.bookingservice.infrastructure.ezcloud.payload.request.CancelBookingRequest;
 import com.nv.bookingservice.infrastructure.object.JwtUser;
@@ -22,15 +21,13 @@ import com.nv.bookingservice.infrastructure.proxy.EzCloudProxy;
 import com.nv.bookingservice.infrastructure.proxy.PaymentProxy;
 import com.nv.bookingservice.infrastructure.vntrip.constants.BookingType;
 import com.nv.bookingservice.model.MailTemplate;
-import com.nv.bookingservice.model.document.BookingOrder;
-import com.nv.bookingservice.model.document.BookingOrderCustomer;
-import com.nv.bookingservice.model.document.InfoCustomer;
-import com.nv.bookingservice.model.document.PaymentLog;
+import com.nv.bookingservice.model.document.*;
 import com.nv.bookingservice.repositories.MailTemplateRepository;
 import com.nv.bookingservice.repositories.PaymentLogRepository;
 import com.nv.bookingservice.repositories.nosql.BookingOrderCustomerRepository;
 import com.nv.bookingservice.repositories.nosql.BookingOrderRepository;
 import com.nv.bookingservice.repositories.nosql.BookingRepositoryCustom;
+import com.nv.bookingservice.repositories.nosql.RefundRequestRepository;
 import com.nv.bookingservice.repositories.product.ObjectPriceRepository;
 import com.nv.bookingservice.repositories.product.ProductPackageProgramRepository;
 import com.nv.bookingservice.service.*;
@@ -81,6 +78,7 @@ public class OrderServiceImpl implements OrderService {
     private final ProductPackageProgramRepository productPackageProgramRepository;
     private final ObjectPriceRepository objectPriceRepository;
     private final BookingOrderCustomerRepository bookingOrderCustomerRepository;
+    private final RefundRequestRepository refundRequestRepository;
 
     @Override
     public Page<OrderView> search(String orderName, List<String> orderStatus, String orderType, String langCode, Integer page, Integer size) {
@@ -505,4 +503,80 @@ public class OrderServiceImpl implements OrderService {
         }
     }
 
+    @Override
+    public RefundRequestView createRefundRequest(RefundRequestForm refundRequestForm) {
+        BookingOrder bookingOrder = bookingOrderRepository.findByOrderCode(refundRequestForm.getOrderCode());
+        if (bookingOrder == null) throw new NVException(ErrorCode.ORDER_NOT_FOUND);
+        bookingOrder.setOrderStatus(BookingOrderStatus.WAIT_REFUND.getValue());
+        bookingOrderRepository.save(bookingOrder);
+
+        RefundRequest refundRequest = modelMapper.map(refundRequestForm, RefundRequest.class);
+
+        double jointAmount = refundRequestForm.getJointTourAmount() != null ? refundRequestForm.getJointTourAmount() : 0;
+        double groupAmount = refundRequestForm.getGroupTourAmount() != null ? refundRequestForm.getGroupTourAmount() : 0;
+        refundRequest.setRefundAmount(jointAmount +  groupAmount);
+
+        Map<String, Object> moreInfo = new HashMap<>();
+
+        moreInfo.put("jointTourChildrenQuantity", refundRequestForm.getJointTourChildrenQuantity());
+        moreInfo.put("jointTourAdultQuantity", refundRequestForm.getJointTourAdultQuantity());
+        moreInfo.put("jointTourAmount", refundRequestForm.getJointTourAmount());
+
+        moreInfo.put("groupTourChildrenQuantity", refundRequestForm.getGroupTourChildrenQuantity());
+        moreInfo.put("groupTourAdultQuantity", refundRequestForm.getGroupTourAdultQuantity());
+        moreInfo.put("groupTourAmount", refundRequestForm.getGroupTourAmount());
+
+        refundRequest.setMoreInfo(moreInfo);
+
+        refundRequest.setRequestCode(generateRefundRequestCode());
+        refundRequest.setStatus(RefundRequestStatus.PENDING.getValue());
+        refundRequest.setCreatedAt(LocalDateTime.now());
+        refundRequestRepository.save(refundRequest);
+
+        RefundRequestView refundRequestView = new RefundRequestView();
+        refundRequestView.setId(refundRequest.getId());
+        refundRequestView.setOrderCode(refundRequest.getOrderCode());
+        refundRequestView.setAmount(jointAmount + groupAmount);
+
+        return refundRequestView;
+    }
+
+    private String generateRefundRequestCode() {
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("ddMMyy");
+        String datePart = LocalDate.now().format(formatter);
+
+        // Tìm code lớn nhất trong ngày
+        String latestCode =
+                refundRequestRepository.findTopByRequestCodeRegexOrderByRequestCodeDesc(
+                        "^TTKH_" + datePart + "_\\d{5}$"
+                );
+
+        int nextNumber = 1;
+
+        if (latestCode != null) {
+
+            String[] parts = latestCode.split("_");
+
+            if (parts.length == 3) {
+                nextNumber = Integer.parseInt(parts[2]) + 1;
+            }
+        }
+
+        if (nextNumber > 99999) {
+            throw new RuntimeException("Đã vượt quá giới hạn mã trong ngày");
+        }
+
+        String newCode;
+
+        do {
+            String sequence = String.format("%05d", nextNumber);
+
+            newCode = "TTKH" + "_" + datePart + "_" + sequence;
+
+            nextNumber++;
+
+        } while (refundRequestRepository.existsByRequestCode(newCode));
+
+        return newCode;
+    }
 }
