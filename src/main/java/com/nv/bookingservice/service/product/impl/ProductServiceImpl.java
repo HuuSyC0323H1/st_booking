@@ -301,6 +301,21 @@ public class ProductServiceImpl implements ProductService {
 
         ValidationUtils.validateText(request.getStatus(), request.getName(), ErrorCode.PRODUCT_NAME_REQUIRED, ErrorCode.PRODUCT_NAME_INVALID_FORMAT, ErrorCode.PRODUCT_NAME_REQUIRED_SIZE_255, 255, true);
         ValidationUtils.validate(request.getStatus(), request.getProductPolicies(), ErrorCode.PRODUCT_POLICY_NOT_EMPTY, null, null);
+        ProductTypePolicy productTypePolicy = productTypePolicyRepository.findByProductTypeIdAndCode(productType.getId(), "POLICY_REFUND");
+        if (isTicketOrSpa) {
+            request.getProductPolicies().stream().filter(p -> p.getProductTypePolicyId().equals(productTypePolicy.getId())).findFirst().ifPresent(p -> {
+                if (ObjectUtils.isNotEmpty(p.getCancelUnit()) || ObjectUtils.isNotEmpty(p.getCancelDuration())) {
+                    throw new NVException("No Auto-Cancellation for Ticket/SPA", true);
+                }
+            });
+        } else {
+            request.getProductPolicies().stream().filter(p -> p.getProductTypePolicyId().equals(productTypePolicy.getId())).findFirst().ifPresent(p -> {
+                if (ObjectUtils.isEmpty(p.getCancelUnit()) || ObjectUtils.isEmpty(p.getCancelDuration())
+                        || ObjectUtils.isEmpty(p.getValue()) || ObjectUtils.isEmpty(p.getName())) {
+                    throw new NVException("Thiếu thông tin hoàn hủy dịch vụ", true);
+                }
+            });
+        }
         ValidationUtils.validate(request.getStatus(), request.getPackages(), ErrorCode.PRODUCT_PACKAGE_NOT_EMPTY, null, null);
         ValidationUtils.validateStatus(request.getStatus(), ErrorCode.PRODUCT_STATUS_REQUIRED);
         validateNew(request);
