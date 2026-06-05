@@ -1,6 +1,7 @@
 package com.nv.bookingservice.api.controllers.api.order;
 
 import com.nv.bookingservice.api.forms.CancelOrderForm;
+import com.nv.bookingservice.api.forms.RefundRequestForm;
 import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.service.OrderService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -96,5 +97,15 @@ public class OrderController {
     public ResponseObject cancel(@RequestBody CancelOrderForm cancelOrderForm) {
         return new ResponseObject(orderService.cancelOrder(cancelOrderForm.getOrderCode(),
                 cancelOrderForm.getReason(), cancelOrderForm.getLangCode()));
+    }
+
+    @Operation(summary = "API tao yeu cau hoan tien")
+    @ApiResponse(
+            responseCode = "200",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE)
+    )
+    @PostMapping("/create-refund")
+    public ResponseObject createRefund(@RequestBody RefundRequestForm refundRequestForm) {
+        return new ResponseObject(orderService.createRefundRequest(refundRequestForm));
     }
 }

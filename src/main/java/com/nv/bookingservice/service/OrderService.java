@@ -1,7 +1,9 @@
 package com.nv.bookingservice.service;
 
+import com.nv.bookingservice.api.forms.RefundRequestForm;
 import com.nv.bookingservice.api.view.OrderView;
 import com.nv.bookingservice.api.view.PaymentInfoView;
+import com.nv.bookingservice.api.view.order.RefundRequestView;
 import org.springframework.data.domain.Page;
 
 import java.util.List;
@@ -28,6 +30,8 @@ public interface OrderService {
 
 
     String cancelOrder(String orderCode, String reason, String langCode);
+
+    RefundRequestView createRefundRequest(RefundRequestForm refundRequestForm);
 
     void updatePaymentStatus(String orderCode, String orderId, String transactionId, String payDate, Integer status, Long amount, String paymentGateway);
 }

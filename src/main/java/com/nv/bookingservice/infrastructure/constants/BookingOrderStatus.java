@@ -14,7 +14,9 @@ public enum BookingOrderStatus {
     CANCELED("CANCELED"),
     WAIT_EXPORT_INVOICED("WAIT_EXPORT_INVOICED"),
     INVOICED("INVOICED"),
-    EXPORT_TICKET("999"),;
+    EXPORT_TICKET("999"),
+    WAIT_REFUND("WAIT_REFUND"),
+    REFUND("REFUND"),;
 
     private String value;
 
@@ -41,6 +43,8 @@ public enum BookingOrderStatus {
             case WAIT_EXPORT_INVOICED -> "Chờ xuất hóa đơn";
             case INVOICED -> "Đã xuất hóa đơn";
             case EXPORT_TICKET -> "Đã xuất vé";
+            case WAIT_REFUND -> "Chờ hoàn tiền";
+            case REFUND -> "Đã hoàn tiền";
         };
     }
 }

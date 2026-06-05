@@ -14,7 +14,7 @@ import lombok.NoArgsConstructor;
 public class BookingOrderCustomerConfirmForm {
 
     @NotBlank()
-    @Schema(description = "Mã đơn hàng", example = "order123")
+    @Schema(description = "ID yêu cầu")
     private String id;
 
     @NotBlank()

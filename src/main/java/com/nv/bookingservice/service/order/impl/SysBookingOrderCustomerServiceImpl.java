@@ -6,7 +6,6 @@ import com.nv.bookingservice.api.forms.order.BookingOrderCustomerConfirmForm;
 import com.nv.bookingservice.api.forms.order.BookingOrderCustomerUpdateForm;
 import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import com.nv.bookingservice.api.view.PageResponse;
-import com.nv.bookingservice.api.view.ResponseObject;
 import com.nv.bookingservice.api.view.order.*;
 import com.nv.bookingservice.api.view.user.MerchantRes;
 import com.nv.bookingservice.api.view.user.UserInfo;
@@ -18,13 +17,12 @@ import com.nv.bookingservice.infrastructure.proxy.UserProxy;
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.SendFileTransferProducer;
 import com.nv.bookingservice.model.document.BookingOrder;
 import com.nv.bookingservice.model.document.BookingOrderCustomer;
-import com.nv.bookingservice.model.document.BookingOrderMerchant;
-import com.nv.bookingservice.model.document.InfoCustomer;
+import com.nv.bookingservice.model.document.RefundRequest;
 import com.nv.bookingservice.repositories.nosql.BookingOrderCustomerRepository;
 import com.nv.bookingservice.repositories.nosql.BookingOrderRepository;
+import com.nv.bookingservice.repositories.nosql.RefundRequestRepository;
 import com.nv.bookingservice.service.order.SysBookingOrderCustomerService;
 import com.nv.bookingservice.utils.DateUtils;
-import com.nv.bookingservice.utils.StringUtilCustom;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
@@ -65,6 +63,8 @@ public class SysBookingOrderCustomerServiceImpl implements SysBookingOrderCustom
     private final SysBookingOrderServiceImpl sysBookingOrderServiceImpl;
 
     private final UserProxy userProxy;
+
+    private final RefundRequestRepository reRefundRequestRepository;
 
     public BookingOrderCustomer findById(String orderId) throws ResourceNotFound {
         return bookingOrderCustomerRepository.findById(orderId).orElseThrow(() -> new ResourceNotFound(Message.NOT_FOUND));
@@ -184,43 +184,82 @@ public class SysBookingOrderCustomerServiceImpl implements SysBookingOrderCustom
 
     @Override
     @Transactional
-    public ResponseObject confirmBookingOrderCustomer(BookingOrderCustomerConfirmForm request) throws ResourceNotFound {
-        BookingOrderCustomer bookingOrderCustomer = this.findById(request.getId());
-        bookingOrderCustomer.setTransactionCode(request.getTransactionCode());
-        bookingOrderCustomer.setStatus(PaymentStatus.SUCCESS.getValue());
-        bookingOrderCustomer.setUpdatedAt(LocalDateTime.now());
+    public DetailRefundRequestView confirmBookingOrderCustomer(BookingOrderCustomerConfirmForm request) {
+        RefundRequest refundRequest = reRefundRequestRepository.findById(request.getId())
+                .orElseThrow(() -> new NVException(ErrorCode.REFUND_REQUEST_NOT_FOUND));
+
+        refundRequest.setTransactionCode(request.getTransactionCode());
+        refundRequest.setStatus(RefundRequestStatus.PAID.getValue());
+        refundRequest.setUpdatedAt(LocalDateTime.now());
+
         if (StringUtils.hasText(request.getTransactionInfo())) {
-            StringUtilCustom.validateSizeFile(request.getTransactionInfo(), request.getSize());
-            bookingOrderCustomer.setSize(request.getSize());
-            String pathFile = sendFileTransferProducer.transferFile(bookingOrderCustomer.getTransactionInfo());
+            String pathFile = sendFileTransferProducer.transferFile(refundRequest.getTransactionInfo());
             if (StringUtils.hasText(pathFile)) {
-                bookingOrderCustomer.setTransactionInfo(pathFile);
-                bookingOrderCustomer.setNameTransactionInfo(request.getNameTransactionInfo());
+                refundRequest.setTransactionInfo(pathFile);
+//                refundRequest.setNameTransactionInfo(request.getNameTransactionInfo());
             }
         }
-        bookingOrderCustomerRepository.save(bookingOrderCustomer);
-        String orderCodes = bookingOrderCustomer.getOrderCode();
-        BookingOrder bookingOrders = bookingOrderRepository.findByOrderCode(orderCodes);
+
+        reRefundRequestRepository.save(refundRequest);
+        BookingOrder bookingOrders = bookingOrderRepository.findByOrderCode(refundRequest.getOrderCode());
         if (bookingOrders != null) {
             bookingOrders.setPaymentStatus(PaymentStatus.REFUNDED.getValue());
             bookingOrderRepository.save(bookingOrders);
         }
-        return new ResponseObject(true, null, ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), null, "true");
+        return modelMapper.map(bookingOrders, DetailRefundRequestView.class);
     }
 
     @Override
-    public ResponseObject updateBookingOrderCustomer(BookingOrderCustomerUpdateForm request) throws ResourceNotFound {
-        BookingOrderCustomer bookingOrderCustomer = this.findById(request.getId());
-        InfoCustomer infoCustomer = new InfoCustomer();
-        infoCustomer.setNameBank(request.getNameBank());
-        infoCustomer.setBranchBank(request.getBranchBank());
-        infoCustomer.setNumberBank(request.getNumberBank());
-        infoCustomer.setUserNameBank(request.getUserNameBank().toUpperCase());
-        bookingOrderCustomer.setInfoCustomer(infoCustomer);
-        bookingOrderCustomer.setStatus(PaymentStatus.PENDING.getValue());
-        bookingOrderCustomer.setUpdatedAt(LocalDateTime.now());
-        bookingOrderCustomerRepository.save(bookingOrderCustomer);
-        return new ResponseObject(true, null, ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), null, "true");
+    public DetailRefundRequestView updateBookingOrderCustomer(BookingOrderCustomerUpdateForm request) {
+        RefundRequest refundRequest = reRefundRequestRepository.findById(request.getId()).orElseThrow(() -> new NVException(ErrorCode.REFUND_REQUEST_NOT_FOUND));
+        refundRequest.setRefundBankName(request.getBankName());
+        refundRequest.setRefundBankBranch(request.getBankBranch());
+        refundRequest.setRefundBankAccountNumber(request.getAccountNumber());
+        refundRequest.setRefundBankAccountName(request.getAccountName());
+        refundRequest.setUpdatedAt(LocalDateTime.now());
+        reRefundRequestRepository.save(refundRequest);
+        return modelMapper.map(refundRequest, DetailRefundRequestView.class);
+    }
+
+    @Override
+    public Page<PageRefundRequestView> search(String requestCode, String orderCode, LocalDateTime startDate, LocalDateTime endDate, Integer status, Pageable pageable) {
+        Page<RefundRequest> result = reRefundRequestRepository.search(requestCode, orderCode, startDate, endDate, status, pageable);
+        return new PageImpl<>(result.getContent().stream().map(e -> modelMapper.map(e, PageRefundRequestView.class)).toList(),
+                result.getPageable(), result.getTotalElements());
+    }
+
+    @Override
+    public DetailRefundRequestView detail(String id) {
+        RefundRequest request = reRefundRequestRepository.findById(id)
+                .orElseThrow(() -> new NVException(ErrorCode.REFUND_REQUEST_NOT_FOUND));
+        DetailRefundRequestView detailRefundRequestView = modelMapper.map(request, DetailRefundRequestView.class);
+
+        BookingOrder bookingOrder = bookingOrderRepository.findByOrderCode(request.getOrderCode());
+
+        if (bookingOrder == null) throw new NVException(ErrorCode.BOOKING_NOT_FOUND);
+
+        Map<String, Object> orderInfo = new HashMap<>();
+        MerchantRes merchantRes = Optional.ofNullable(
+                        userProxy.getMerchantByUUid(List.of(bookingOrder.getPartnerCode()))
+                ).orElse(Collections.emptyList())
+                .stream()
+                .findFirst()
+                .orElseThrow(() -> new NVException(Message.NOT_FOUND));
+        orderInfo.put("merchantName", merchantRes.getName());
+        orderInfo.put("createdDate", bookingOrder.getCreatedAt());
+
+        List<UserInfo> userInfos = userProxy.getUserId(List.of(bookingOrder.getUserId()));
+        Map<Long, UserInfo> userInfoMap = userInfos.stream().collect(Collectors.toMap(UserInfo::getId, Function.identity()));
+        UserInfo userInfo = userInfoMap.get(bookingOrder.getUserId());
+        orderInfo.put("userName", userInfo != null ? userInfo.getFullname() : null);
+
+        List<CreateBookingForm.Order> orders = objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
+
+        orderInfo.put("serviceName", orders.getFirst().getProductType().getName());
+        orderInfo.put("totalPrice", bookingOrder.getTotalPrice());
+
+        detailRefundRequestView.setOrderInfo(orderInfo);
+        return detailRefundRequestView;
     }
 
     public Map<String, String> getMerchantNameMap(Query query) {
