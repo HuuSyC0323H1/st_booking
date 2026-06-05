@@ -10,4 +10,6 @@ import java.util.List;
 public interface ProductTypePolicyRepository extends JpaRepository<ProductTypePolicy, Long> {
 
     List<ProductTypePolicy> getProductTypePoliciesByProductTypeIdOrderByOrderAsc(Long id);
+
+    ProductTypePolicy findByProductTypeIdAndCode(Long productTypeId, String code);
 }
