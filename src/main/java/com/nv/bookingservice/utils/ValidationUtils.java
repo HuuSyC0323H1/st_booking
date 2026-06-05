@@ -127,7 +127,7 @@ public class ValidationUtils {
         }
 
         if (cancelDeadline.isBefore(now) && !paymentStatus.equals(PaymentStatus.PENDING.getValue())) {
-            throw new NVException("Yêu cầu hủy của khách hàng không được áp dụng do quy định đặt dịch vụ. Vui lòng kiểm tra lại thông tin", true);
+            throw new NVException(ErrorCode.CANCELLATION_POLICY_VIOLATION);
         }
     }
 }

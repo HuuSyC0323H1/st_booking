@@ -5,7 +5,6 @@ import com.nv.bookingservice.api.forms.order.BookingOrderExportForm;
 import com.nv.bookingservice.api.forms.order.ConfirmBookingOrderForm;
 import com.nv.bookingservice.api.forms.order.ExportOrderForm;
 import com.nv.bookingservice.api.view.ResponseObject;
-import com.nv.bookingservice.api.view.order.BookingOrderCountView;
 import com.nv.bookingservice.api.view.order.BookingOrderPageView;
 import com.nv.bookingservice.api.view.order.BookingOrderView;
 import com.nv.bookingservice.infrastructure.exception.ResourceNotFound;
@@ -136,9 +135,5 @@ public class SysBookingOrderController {
         return sysBookingOrderService.requestPaymentBookingOrderForMerchant(form.getIds());
     }
 
-    @GetMapping("/count")
-    public ResponseObject countBookingOrdersByOrderStatus() {
-        BookingOrderCountView response = sysBookingOrderService.countBookingOrdersByOrderStatus();
-        return new ResponseObject(response);
-    }
+
 }

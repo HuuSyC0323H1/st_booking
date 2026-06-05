@@ -8,8 +8,10 @@ import com.nv.bookingservice.api.forms.order.*;
 import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import com.nv.bookingservice.api.view.DtoObject;
 import com.nv.bookingservice.api.view.ResponseObject;
-import com.nv.bookingservice.api.view.order.*;
-import com.nv.bookingservice.api.view.order.native_query.BookingOrderCountNativeQuery;
+import com.nv.bookingservice.api.view.order.BookingOrderPageView;
+import com.nv.bookingservice.api.view.order.BookingOrderView;
+import com.nv.bookingservice.api.view.order.FileBookingOrderView;
+import com.nv.bookingservice.api.view.order.MapBookingOrderView;
 import com.nv.bookingservice.api.view.product.PackageSurchargeView;
 import com.nv.bookingservice.api.view.user.MerchantRes;
 import com.nv.bookingservice.api.view.user.UserInfo;
@@ -34,7 +36,6 @@ import com.nv.bookingservice.repositories.product.ProductPackageProgramRepositor
 import com.nv.bookingservice.repositories.product.ProductRepository;
 import com.nv.bookingservice.service.MailService;
 import com.nv.bookingservice.service.TicketBookingService;
-import com.nv.bookingservice.service.impl.CheckoutServiceImpl;
 import com.nv.bookingservice.service.order.SysBookingOrderService;
 import com.nv.bookingservice.utils.*;
 import lombok.RequiredArgsConstructor;
@@ -170,11 +171,11 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                     bookingOrderPageView.setCheckInDate(orders.getFirst().getHour() + " " + orders.getFirst().getCheckInDate());
                     bookingOrderPageView.setOrderStatus(order.getOrderStatus());
                     if (order.getOrderStatus().equals(BookingOrderStatus.CANCELED.getValue())) {
-                        Map<String, Object> cancelInfo =  objectMapper.convertValue(order.getMoreInfo().get("cancel_info"), new TypeReference<>() {});
+                        Map<String, Object> cancelInfo =  objectMapper.convertValue(order.getMoreInfo().get(Constant.KeyAvailable.CANCEL_INFO), new TypeReference<>() {});
                         String type = (String) cancelInfo.get("type");
                         switch (type) {
-                            case "ADMIN" -> bookingOrderPageView.setOrderStatus("CANCEL_ADMIN");
-                            case "CUSTOMER" -> bookingOrderPageView.setOrderStatus("CANCEL_CUSTOMER");
+                            case Constant.KeyAvailable.ADMIN -> bookingOrderPageView.setOrderStatus("CANCEL_ADMIN");
+                            case Constant.KeyAvailable.CUSTOMER -> bookingOrderPageView.setOrderStatus("CANCEL_CUSTOMER");
                             default -> bookingOrderPageView.setOrderStatus("CANCEL_SYSTEM");
                         }
                     }
@@ -454,7 +455,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
             List<CreateBookingForm.Order> orders = objectMapper.convertValue(moreInfoData.get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
             CreateBookingForm.Customer customerInfo = objectMapper.convertValue(moreInfoData.get(Constant.KeyAvailable.CUSTOMER_KEY), new TypeReference<>() {});
             List<CreateBookingForm.Coupon> couponInfo = objectMapper.convertValue(moreInfoData.get(Constant.KeyAvailable.COUPONS), new TypeReference<>() {});
-            Map<String, Object> cancelInfoRaw = objectMapper.convertValue(moreInfoData.get("cancel_info"), new TypeReference<>() {});
+            Map<String, Object> cancelInfoRaw = objectMapper.convertValue(moreInfoData.get(Constant.KeyAvailable.CANCEL_INFO), new TypeReference<>() {});
 
             Map<String, Object> moreInfo = new HashMap<>();
             if (!orders.isEmpty()) {
@@ -472,7 +473,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
             moreInfo.put("locationName", getPrimaryLocationName(orders));
 
             if (cancelInfoRaw != null) {
-                moreInfo.put("cancel_info", enrichCancelInfo(cancelInfoRaw));
+                moreInfo.put(Constant.KeyAvailable.CANCEL_INFO, enrichCancelInfo(cancelInfoRaw));
             }
             moreInfo.put("customer", customerInfo);
             moreInfo.put("coupons", couponInfo);
@@ -569,7 +570,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         if (type != null && uuid != null) {
             try {
                 switch (type) {
-                    case "ADMIN" -> {
+                    case Constant.KeyAvailable.ADMIN -> {
                         List<UsersInfoView> usersInfo = userProxy.getUsers(List.of(uuid));
                         if (!CollectionUtils.isEmpty(usersInfo) && usersInfo.getFirst() != null) {
                             nameUserRequest = usersInfo.getFirst().getFullName();
@@ -581,7 +582,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                             nameUserRequest = userInfos.getFirst().getFullname();
                         }
                     }
-                    default -> {}
+                    default -> log.warn("Unsupported type: {}", type);
                 }
             } catch (Exception e) {
                 log.error("Failed to get user info for cancellation: {}", e.getMessage());
@@ -595,18 +596,17 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
     @Override
     @Transactional
     public ResponseObject confirmBookingOrder(ConfirmBookingOrderForm request) throws ResourceNotFound {
-        log.info("confirmBookingOrder: Call API confirmBookingOrder Success!");
         Integer typeRole = SecurityUtils.getTypeRole();
         if (typeRole == null) {
             throw new NVException(ErrorCode.SC_UNAUTHORIZED.toString());
         }
         BookingOrder bookingOrder = this.findById(request.getId());
         if (bookingOrder.getPaymentStatus() == null || bookingOrder.getPaymentStatus() == 0) {
-            throw new ResourceNotFound("User chưa thanh toán không thể xác nhận");
+            throw new NVException(ErrorCode.CANNOT_CONFIRM_UNPAID_ORDER);
         }
         List<CreateBookingForm.Order> orders = objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
         if (ObjectUtils.isEmpty(orders)) {
-            return new ResponseObject(true, null, ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), null, "true");
+            return new ResponseObject(true, null, ErrorCode.ERRORS.toString(), ErrorCode.ORDER_DATA_NOT_FOUND.toString(), null, "true");
         }
 
         boolean checkTimeHours = this.ifAfter5PM();
@@ -616,7 +616,6 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         if (!isStaffInternal) {
             if (request.getFiles() != null && !request.getFiles().isEmpty()) {
                 List<FileBookingOrder> pathFileTicket = this.transferPathFile(request.getFiles());
-                log.info("pathFileTicket {}", pathFileTicket);
                 bookingOrder.setFiles(pathFileTicket);
 
                 // trước 5h chiều thì gửi vé cho user. sau 5h chiều thì để 0h 1 phút ngày hôm sau gửi vé cho user
@@ -634,12 +633,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                 bookingOrder.setOrderStatus(BookingOrderStatus.CONFIRM.getValue());
             }
         } else {
-            if (StringUtils.hasText(request.getInvoiceNumber())) {
-                bookingOrder.setInvoiceNumber(request.getInvoiceNumber());
-                this.saveBookingOrderInvoice(bookingOrder, request);
-            } else {
-                throw new NVException("Chưa có số hóa đơn đầu vào", true);
-            }
+            this.saveBookingOrderInvoice(bookingOrder, request);
         }
         bookingOrder.setUuidAccountStaff(request.getUuidAccountStaff());
         bookingOrder.setUpdatedAt(LocalDateTime.now());
@@ -919,16 +913,21 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
 
 
     private void saveBookingOrderInvoice(BookingOrder bookingOrder, ConfirmBookingOrderForm request) {
-        Invoice bookingOrderInvoice = invoiceRepository.findByOrderCode(bookingOrder.getOrderCode());
-        if (StringUtils.hasText(request.getInvoiceNumber()) && bookingOrderInvoice == null) {
-            bookingOrderInvoice = new Invoice();
-            bookingOrderInvoice.setOrderCode(bookingOrder.getOrderCode());
-            bookingOrderInvoice.setInvoiceStatus(InvoiceStatus.PENDING.getValue());
-            bookingOrderInvoice.setInputInvoiceNumber(request.getInvoiceNumber());
-            bookingOrderInvoice.setCreatedAt(LocalDateTime.now());
-            invoiceRepository.save(bookingOrderInvoice);
-        }  else {
-            throw new NVException("Invoice number is not valid", true);
+        if (StringUtils.hasText(request.getInvoiceNumber())) {
+            bookingOrder.setInvoiceNumber(request.getInvoiceNumber());
+            Invoice bookingOrderInvoice = invoiceRepository.findByOrderCode(bookingOrder.getOrderCode());
+            if (bookingOrderInvoice == null) {
+                bookingOrderInvoice = new Invoice();
+                bookingOrderInvoice.setOrderCode(bookingOrder.getOrderCode());
+                bookingOrderInvoice.setInvoiceStatus(InvoiceStatus.PENDING.getValue());
+                bookingOrderInvoice.setInputInvoiceNumber(request.getInvoiceNumber());
+                bookingOrderInvoice.setCreatedAt(LocalDateTime.now());
+                invoiceRepository.save(bookingOrderInvoice);
+            }  else {
+                throw new NVException(ErrorCode.INVOICE_NUMBER_ALREADY_EXISTS);
+            }
+        } else {
+            throw new NVException(ErrorCode.NO_INPUT_INVOICE_NUMBER_YET);
         }
     }
 
@@ -951,7 +950,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
             for (CreateBookingForm.Order order : orders) {
                 if (List.of(Constant.ProductType.SPA, Constant.ProductType.TICKET).contains(order.getProductType().getCode())) {
                     if (!bookingOrder.getServiceStatus().equals(BookingServiceStatus.PENDING.getCode())) {
-                        throw new NVException("Nhà bán đã xuất vé không thể hủy", true);
+                        throw new NVException(ErrorCode.CANNOT_CANCEL_ISSUED_TICKET);
                     }
                 } else {
                     ValidationUtils.validateExpireCancel(order.getCheckInDate(), order.getCancelUnit(), order.getCancelDuration(), bookingOrder.getPaymentStatus());
@@ -960,9 +959,9 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
             Map<String, Object> cancelInfo = new HashMap<>();
             cancelInfo.put(Constant.KeyAvailable.REASON, request.getReasonCancel());
             cancelInfo.put(Constant.KeyAvailable.REQUEST_DATE, now);
-            cancelInfo.put(Constant.KeyAvailable.TYPE, "ADMIN");
+            cancelInfo.put(Constant.KeyAvailable.TYPE, Constant.KeyAvailable.ADMIN);
             cancelInfo.put(Constant.KeyAvailable.ID_USER_REQUEST, uuid);
-            moreInfo.put("cancel_info", cancelInfo);
+            moreInfo.put(Constant.KeyAvailable.CANCEL_INFO, cancelInfo);
 
             bookingOrder.setMoreInfo(moreInfo);
             bookingOrder.setOrderStatus(BookingOrderStatus.CANCELED.getValue());
@@ -1071,14 +1070,6 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         return new ResponseObject(true, null , ErrorCode.ERRORS.toString(), ErrorCode.ERRORS.toString(), String.valueOf(LocalDateTime.now().getSecond()), "fail");
     }
 
-    @Override
-    public BookingOrderCountView countBookingOrdersByOrderStatus() {
-        BookingOrderCountNativeQuery bookingOrderCountNativeQuery = bookingOrderRepository.countBookingOrders();
-        BookingOrderCountView bookingOrderCountView = new BookingOrderCountView();
-        bookingOrderCountView.setTotal(bookingOrderCountNativeQuery.getTotal());
-        bookingOrderCountView.setAwaitConfirm(bookingOrderCountNativeQuery.getAwaitConfirm());
-        bookingOrderCountView.setConfirm(bookingOrderCountNativeQuery.getConfirm());
-        return bookingOrderCountView;
-    }
+
 
 }

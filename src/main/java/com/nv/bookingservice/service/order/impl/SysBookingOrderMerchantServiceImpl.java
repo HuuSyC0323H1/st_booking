@@ -208,7 +208,7 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
         BookingOrderMerchant bookingOrderMerchant = this.findById(request.getId());
         boolean exitedOrderMerchantWithTransactionCode = bookingOrderMerchantRepository.existsByOrderCode(request.getTransactionCode());
         if (exitedOrderMerchantWithTransactionCode) {
-            throw new NVException("Mã giao dịch này đã tồn tại trên hệ thống. Vui lòng kiểm tra lại", true);
+            throw new NVException(ErrorCode.THE_TRANSACTION_CODE_ALREADY_EXISTS);
         }
         bookingOrderMerchant.setTransactionCode(request.getTransactionCode());
         bookingOrderMerchant.setStatus(PaymentStatus.SUCCESS.getValue());
@@ -216,7 +216,7 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
         List<BookingOrder> bookingOrders = bookingOrderRepository.findAllByOrderCodeIn(bookingOrderMerchant.getOrderCode());
         if (StringUtils.hasText(request.getTransactionInfo())) {
             if (!ObjectUtils.isEmpty(bookingOrderMerchant.getTransactionInfo())) {
-                throw new NVException("Đã cập nhật hóa đơn rồi", true);
+                throw new NVException(ErrorCode.TRANSACTION_INFORMATION_IS_AVAILABLE);
             }
             StringUtilCustom.validateSizeFile(request.getTransactionInfo(), request.getSize());
             String pathFile = sendFileTransferProducer.transferFile(request.getTransactionInfo());
@@ -240,7 +240,7 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
         Integer typeRole = SecurityUtils.getTypeRole();
         boolean isAccountantInternal = Constant.Account.ACCOUNTANT_INTERNAL.equals(typeRole);
         boolean isAdminInterNalTour = Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole);
-        if (Boolean.TRUE.equals(isAccountantInternal) || Boolean.TRUE.equals(isAdminInterNalTour)) {
+        if (isAccountantInternal|| isAdminInterNalTour) {
             String fileName = "Danh_sach_don_hang_da_thanh_toan_nha_ban_" + LocalDateTime.now().getSecond();
             String dateSuffix = LocalDate.now().format(DateTimeFormatter.ofPattern("ddMMyy"));
             String encodedFilename = URLEncoder.encode(fileName + dateSuffix + ".xlsx", StandardCharsets.UTF_8);

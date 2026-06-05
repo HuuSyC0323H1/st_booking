@@ -193,7 +193,7 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
 
     @Query(value = """
     SELECT new com.nv.bookingservice.api.forms.dto.ObjectPriceDto(op.id, op.productPackageProgramStageId, op.objectId, oe.name,
-        op.price, op.platformFee, op.quantity, op.unit, op.platformUnit, op.pricingMethod, op.isEdit) from ProductPackageProgram ppp
+        op.price, op.platformFee, op.quantity, op.unit, op.platformUnit, op.pricingMethod, op.isEdit, pp.id) from ProductPackageProgram ppp
     join ProductPackageProgramStages ppps on ppp.id = ppps.productPackageProgramId
     JOIN ProductPackage pp on pp.id = ppps.productPackageId
     JOIN ObjectPrice op on op.productPackageProgramStageId = ppps.id
