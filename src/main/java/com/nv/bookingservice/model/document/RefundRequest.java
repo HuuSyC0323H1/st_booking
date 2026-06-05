@@ -7,7 +7,7 @@ import org.springframework.data.mongodb.core.mapping.Field;
 import org.springframework.data.mongodb.core.mapping.MongoId;
 
 import java.time.LocalDateTime;
-import java.util.Date;
+import java.util.Map;
 
 /**
  * @author Tieppv
@@ -39,26 +39,38 @@ public class RefundRequest {
     @Field("refund_bank_account_name")
     private String refundBankAccountName;
 
-    @Field("joint_tour_children_quantity")
-    private Integer jointTourChildrenQuantity;
+    @Field("more_info")
+    private Map<String, Object> moreInfo;
 
-    @Field("joint_tour_adult_quantity")
-    private Integer jointTourAdultQuantity;
+//    @Field("joint_tour_children_quantity")
+//    private Integer jointTourChildrenQuantity;
+//
+//    @Field("joint_tour_adult_quantity")
+//    private Integer jointTourAdultQuantity;
+//
+//    @Field("joint_tour_amount")
+//    private Double jointTourAmount;
+//
+//    @Field("group_tour_children_quantity")
+//    private Integer groupTourChildrenQuantity;
+//
+//    @Field("group_tour_adult_quantity")
+//    private Integer groupTourAdultQuantity;
+//
+//    @Field("group_tour_amount")
+//    private Double groupTourAmount;
 
-    @Field("joint_tour_amount")
-    private Double jointTourAmount;
+    @Field("refund_amount")
+    private Double refundAmount;
 
-    @Field("group_tour_children_quantity")
-    private Integer groupTourChildrenQuantity;
+    @Field("transaction_code")
+    private String transactionCode;
 
-    @Field("group_tour_adult_quantity")
-    private Integer groupTourAdultQuantity;
+    @Field("transaction_info")
+    private String transactionInfo;
 
-    @Field("group_tour_amount")
-    private Double groupTourAmount;
-
-    @Field("refund_date")
-    private Date refundDate;
+    @Field("created_at")
+    private LocalDateTime createdAt;
 
     @Field("status")
     private Integer status;

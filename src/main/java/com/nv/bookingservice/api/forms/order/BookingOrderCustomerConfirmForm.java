@@ -12,7 +12,7 @@ import lombok.NoArgsConstructor;
 public class BookingOrderCustomerConfirmForm {
 
     @NotBlank()
-    @Schema(description = "Mã đơn hàng", example = "order123")
+    @Schema(description = "ID yêu cầu")
     private String id;
 
     @NotBlank()
@@ -22,7 +22,4 @@ public class BookingOrderCustomerConfirmForm {
     @Schema(description = "Thông tin giao dịch", example = "chuyển khoản hoàn tiền")
     @NotBlank()
     private String transactionInfo;
-
-    @Schema(description = "Tên giao dịch", example = "abcx")
-    private String nameTransactionInfo;
 }

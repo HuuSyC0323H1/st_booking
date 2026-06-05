@@ -517,16 +517,31 @@ public class OrderServiceImpl implements OrderService {
         bookingOrderRepository.save(bookingOrder);
 
         RefundRequest refundRequest = modelMapper.map(refundRequestForm, RefundRequest.class);
+
+        double jointAmount = refundRequestForm.getJointTourAmount() != null ? refundRequestForm.getJointTourAmount() : 0;
+        double groupAmount = refundRequestForm.getGroupTourAmount() != null ? refundRequestForm.getGroupTourAmount() : 0;
+        refundRequest.setRefundAmount(jointAmount +  groupAmount);
+
+        Map<String, Object> moreInfo = new HashMap<>();
+
+        moreInfo.put("jointTourChildrenQuantity", refundRequestForm.getJointTourChildrenQuantity());
+        moreInfo.put("jointTourAdultQuantity", refundRequestForm.getJointTourAdultQuantity());
+        moreInfo.put("jointTourAmount", refundRequestForm.getJointTourAmount());
+
+        moreInfo.put("groupTourChildrenQuantity", refundRequestForm.getGroupTourChildrenQuantity());
+        moreInfo.put("groupTourAdultQuantity", refundRequestForm.getGroupTourAdultQuantity());
+        moreInfo.put("groupTourAmount", refundRequestForm.getGroupTourAmount());
+
+        refundRequest.setMoreInfo(moreInfo);
+
         refundRequest.setRequestCode(generateRefundRequestCode());
         refundRequest.setStatus(RefundRequestStatus.PENDING.getValue());
+        refundRequest.setCreatedAt(LocalDateTime.now());
         refundRequestRepository.save(refundRequest);
 
         RefundRequestView refundRequestView = new RefundRequestView();
         refundRequestView.setId(refundRequest.getId());
         refundRequestView.setOrderCode(refundRequest.getOrderCode());
-        double jointAmount = refundRequest.getJointTourAmount() != null ? refundRequest.getJointTourAmount() : 0;
-        double groupAmount = refundRequest.getGroupTourAmount() != null ? refundRequest.getGroupTourAmount() : 0;
-
         refundRequestView.setAmount(jointAmount + groupAmount);
 
         return refundRequestView;

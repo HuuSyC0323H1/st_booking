@@ -10,7 +10,7 @@ import org.springframework.stereotype.Repository;
  * Description:
  */
 @Repository
-public interface RefundRequestRepository extends MongoRepository<RefundRequest, String> {
+public interface RefundRequestRepository extends MongoRepository<RefundRequest, String>, RefundRequestRepositoryCustom {
     boolean existsByRequestCode(String code);
 
     String findTopByRequestCodeRegexOrderByRequestCodeDesc(String regex);

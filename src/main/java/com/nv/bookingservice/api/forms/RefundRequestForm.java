@@ -2,6 +2,7 @@ package com.nv.bookingservice.api.forms;
 
 import lombok.Data;
 
+import java.time.LocalDateTime;
 import java.util.Date;
 
 /**
@@ -22,5 +23,5 @@ public class RefundRequestForm {
     private Integer groupTourChildrenQuantity;
     private Integer groupTourAdultQuantity;
     private Double groupTourAmount;
-    private Date refundDate;
+//    private LocalDateTime refundDate;
 }
