@@ -61,7 +61,6 @@ public class Constant {
         String FIELD_LOCATIONS_ID = "locations.id";
         String FIELD_LOCATIONS_ADDRESS = "locations.address";
         String FIELD_METADATA_ADDRESS = "meta_data.address";
-        String PRODUCT_SERVICE_INDEX = "product_service";
         String CONTENT_INDEX = "smarttravel_v2";
         String DISTANCE_TEXT_YOUR_WAY_VI = "Cách bạn";
         String DISTANCE_TEXT_YOUR_WAY_EN = "Your Way";
@@ -80,6 +79,7 @@ public class Constant {
         String TICKET_LIST = "tickets";
         String IS_SUED_TICKET = "issuedTicket";
         String COUPONS = "coupons";
+        String CANCEL_INFO = "cancel_info";
         String ORDERS = "orders";
         String UP_POINTS = "upPoints";
         String ORDER_STATUS = "order_status";
@@ -100,6 +100,8 @@ public class Constant {
         String REQUEST_DATE = "requestDate";
         String ID_USER_REQUEST = "idUserRequest";
         String AMOUNT = "AMOUNT";
+        String ADMIN = "ADMIN";
+        String CUSTOMER = "CUSTOMER";
         String TRANSACTION_CODE = "transaction_code";
         String INVOICE = "invoice";
     }
@@ -157,5 +159,10 @@ public class Constant {
         String PAGE_PAYMENT_CUSTOMER = "PAGE/PAYMENT/CUSTOMER";
         String UPDATE_PAYMENT_CUSTOMER = "UPDATE/PAYMENT/CUSTOMER";
         String CONFIRM_PAYMENT_CUSTOMER = "CONFIRM/PAYMENT/CUSTOMER";
+    }
+
+    public interface BookingInvoiceManagement {
+        String UPDATE_INVOICE = "UPDATE/INVOICE";
+        String PAGE_INVOICE = "PAGE/INVOICE";
     }
 }

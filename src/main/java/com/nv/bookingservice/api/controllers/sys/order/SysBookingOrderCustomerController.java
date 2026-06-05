@@ -3,7 +3,6 @@ package com.nv.bookingservice.api.controllers.sys.order;
 import com.nv.bookingservice.api.forms.order.BookingOrderCustomerConfirmForm;
 import com.nv.bookingservice.api.forms.order.BookingOrderCustomerUpdateForm;
 import com.nv.bookingservice.api.view.ResponseObject;
-import com.nv.bookingservice.infrastructure.exception.ResourceNotFound;
 import com.nv.bookingservice.service.order.SysBookingOrderCustomerService;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -54,6 +53,4 @@ public class SysBookingOrderCustomerController {
     public ResponseObject updateBookingOrderCustomer(@RequestBody @Valid BookingOrderCustomerUpdateForm request) {
         return new ResponseObject(sysBookingOrderCustomerService.updateBookingOrderCustomer(request));
     }
-
-
 }

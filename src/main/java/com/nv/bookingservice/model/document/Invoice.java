@@ -24,6 +24,9 @@ public class Invoice {
     @Field("output_invoice_file")
     private String outputInvoiceFile;
 
+    @Field("size_output_invoice_file")
+    private String size;
+
     @Field("invoice_status")
     private Integer invoiceStatus;               //1 đã xuất hoá đơn , 0: chưa xuất hoá đơn
 

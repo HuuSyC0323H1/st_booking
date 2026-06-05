@@ -28,8 +28,6 @@ public interface ProductService {
 
     void hideAllProductByMerchant(String uuidAccount, Integer status);
 
-    void syncHideProductElkByMerchant(String uuidAccount, boolean isShow);
-
     ProductView updateProduct(Long id, UpdateProductForm request, HttpServletRequest httpServletRequest);
 
     Map<String, Object> toggleHide(Long productId);
@@ -95,4 +93,6 @@ public interface ProductService {
     Page<RatedProductView> getRatedProduct(HttpServletRequest request, Pageable pageable);
 
     void findUserViewProduct(Long productId);
+
+    Page<ListPackageView> getPackageListByKeyword(String keyword, Pageable pageable);
 }

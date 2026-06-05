@@ -2,7 +2,6 @@ package com.nv.bookingservice.repositories.product;
 
 import com.nv.bookingservice.api.view.product.ProductStatusItemView;
 import com.nv.bookingservice.model.product.Product;
-import com.nv.bookingservice.model.product.ProductPackageObject;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -84,10 +83,15 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
                 JOIN ProductPackageProgram ppp on ppp.productId = p.id
                 LEFT JOIN ProductLocation pl on pl.productId = p.id
                 WHERE p.status = 2
-                AND (:locationIds IS NULL OR pl.idLocation IN :locationIds)
+                AND ((:locationIds IS NULL OR pl.idLocation IN :locationIds) OR (:locationIds IS NULL OR pl.idLargeLocation IN :locationIds))
                 AND ppp.status = 2 AND p.isShow = true
                 AND p.id <> :productId
-            ORDER BY p.bookingCount DESC
+            ORDER BY
+                  CASE WHEN p.bookingCount IS NOT NULL AND p.bookingCount > 0 THEN 0 ELSE 1 END,
+                              p.bookingCount DESC,
+                  CASE WHEN p.viewCount IS NULL OR p.viewCount = 0 THEN 1 ELSE 0 END,
+                              p.viewCount DESC,
+                  p.createdAt DESC
             """, countQuery = """
                 SELECT COUNT(DISTINCT p.id)
                 FROM Product p
@@ -96,7 +100,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
                 WHERE p.status = 2
                   AND p.isShow = true
                   AND ppp.status = 2
-                  AND ( :locationIds IS NULL OR pl.idLocation IN :locationIds )
+                  AND ((:locationIds IS NULL OR pl.idLocation IN :locationIds) OR (:locationIds IS NULL OR pl.idLargeLocation IN :locationIds))
                   AND p.id <> :productId
             """)
     Page<Product> getProductByRegionOrderByBookingCountDesc(
@@ -217,16 +221,6 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     List<ProductStatusItemView> countByStatus(@Param("type") String type);
 
     @Query("""
-                SELECT ppo
-                FROM Product p
-                JOIN p.productPackages pp
-                JOIN pp.productPackageObjects ppo
-            
-                WHERE p.id = :productId
-            """)
-    List<ProductPackageObject> findMinAdultPriceByProductId(@Param("productId") Long productId);
-
-    @Query("""
     SELECT MIN(ppo.listPrice)
     FROM Product p
     JOIN p.productPackages pp
@@ -254,13 +248,6 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             """)
     int hideAllByCreatedBy(@Param("uuidAccount") String uuidAccount,
                            @Param("isShow") boolean isShow);
-
-    @Query("""
-                SELECT p.id
-                FROM Product p
-                WHERE p.createdBy = :uuidAccount
-            """)
-    List<Long> findAllProductIdsByCreatedBy(@Param("uuidAccount") String uuidAccount);
 
     @Query("""
             select p from Product p
@@ -306,13 +293,6 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     Long countProductByStatus(Integer status);
 
-
-    @Query("SELECT p FROM Product p " +
-            "LEFT JOIN FETCH p.locations " +
-            "LEFT JOIN FETCH p.productType " +
-            "WHERE p.id = :id")
-    Optional<Product> findWithDetailsById(@Param("id") Long id);
-
     @Query("SELECT p FROM Product p ORDER BY FUNCTION('RAND')")
     Page<Product> findRandomTrendProducts(Pageable pageable);
 
@@ -342,16 +322,6 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     );
 
     @Query("""
-                SELECT DISTINCT p.productTypeId
-                FROM Product p
-                WHERE p.createdBy = :createdBy
-                  AND p.productTypeId IS NOT NULL
-            """)
-    List<Long> findDistinctProductTypeIdsByCreatedBy(
-            @Param("createdBy") String createdBy
-    );
-
-    @Query("""
                 SELECT DISTINCT p
                 FROM Product p
                 WHERE p.id IN :productIds
@@ -373,16 +343,24 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 """)
     Optional<Product> findDetailById(Long id);
 
-    @Query("""
-    SELECT p FROM Product p WHERE p.id in :listIds
-    	AND p.status = 2
-    	AND p.isShow = true
-    	AND EXISTS (
-            SELECT 1 FROM ProductPackageProgram ppp
-            WHERE p.id = ppp.productId AND ppp.status = 2
-        )
-    """)
+    @Query(value = """
+    SELECT DISTINCT p FROM Product p
+        WHERE p.id IN :listIds AND p.status = 2 AND p.isShow = true
+            AND EXISTS (
+                SELECT 1 FROM ProductPackageProgram ppp WHERE p.id = ppp.productId AND ppp.status = 2
+                )""")
     Page<Product> findByProductId(@Param("listIds") List<Long> listIds, Pageable pageable);
+
+    @Query(value = """
+    SELECT DISTINCT p FROM Product p JOIN HistoryUserProduct hp ON hp.productId = p.id
+        LEFT JOIN FETCH p.productType pt
+        WHERE hp.userId = :userId AND p.status = 2 AND p.isShow = true AND hp.isSearch = 1
+            AND EXISTS (
+                SELECT 1 FROM ProductPackageProgram ppp WHERE p.id = ppp.productId AND ppp.status = 2
+                )
+        ORDER BY hp.created DESC
+    """)
+    Page<Product> findProductUserView(@Param("userId") Long userId, Pageable pageable);
 
     @Query("""
     SELECT CASE WHEN COUNT(p) > 0 THEN true ELSE false END
@@ -397,4 +375,31 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     )
     """)
     Boolean existsProductActiveWithProgramRunningById(@Param("id") Long id);
+
+    @Query(value = """
+    SELECT DISTINCT p FROM Product p LEFT JOIN FETCH p.productType
+        JOIN ProductPackage pp ON p.id = pp.productId
+    WHERE p.status = 2
+        AND p.isShow = true
+        AND pp.isShow = true
+        AND EXISTS (
+            SELECT 1 FROM ProductPackageProgram ppp
+            WHERE p.id = ppp.productId
+                AND ppp.status = 2
+        )
+    ORDER BY function('RAND')
+    """,
+            countQuery = """
+    SELECT COUNT(DISTINCT p.id) FROM Product p
+        JOIN ProductPackage pp ON p.id = pp.productId
+    WHERE p.status = 2
+        AND p.isShow = true
+        AND pp.isShow = true
+        AND EXISTS (
+            SELECT 1 FROM ProductPackageProgram ppp
+            WHERE p.id = ppp.productId
+                AND ppp.status = 2
+        )
+    """)
+    Page<Product> findByRandom10Product(Pageable pageable);
 }

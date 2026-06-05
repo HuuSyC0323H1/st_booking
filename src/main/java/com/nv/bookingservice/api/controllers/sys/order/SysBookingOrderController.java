@@ -5,12 +5,15 @@ import com.nv.bookingservice.api.forms.order.BookingOrderExportForm;
 import com.nv.bookingservice.api.forms.order.ConfirmBookingOrderForm;
 import com.nv.bookingservice.api.forms.order.ExportOrderForm;
 import com.nv.bookingservice.api.view.ResponseObject;
-import com.nv.bookingservice.api.view.order.BookingOrderCountView;
 import com.nv.bookingservice.api.view.order.BookingOrderPageView;
 import com.nv.bookingservice.api.view.order.BookingOrderView;
 import com.nv.bookingservice.infrastructure.exception.ResourceNotFound;
 import com.nv.bookingservice.service.order.SysBookingOrderService;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -65,32 +68,72 @@ public class SysBookingOrderController {
 
     @PostMapping("/confirm")
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$BookingOrderManagement).CONFIRM_ORDER_MANAGEMENT)")
+    @Operation(
+            summary = "Xác nhận đơn đặt dịch vụ (Confirm Booking Order) của Khách hàng",
+            description = "Chuyển trạng thái đơn hàng sang đã xác nhận. Yêu cầu quyền CONFIRM_ORDER_MANAGEMENT.",
+            security = @SecurityRequirement(name = "token"),
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    required = true,
+                    content = @Content(schema = @Schema(
+                            implementation = ConfirmBookingOrderForm.class
+                    ))
+            )
+    )
     public ResponseObject confirmBookingOrder(@RequestBody @Valid ConfirmBookingOrderForm bookingOrder) throws ResourceNotFound {
         return sysBookingOrderService.confirmBookingOrder(bookingOrder);
     }
 
     @PostMapping("/export-excel")
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$BookingOrderManagement).EXPORT_EXCEL_ORDER_MANAGEMENT)")
+    @Operation(
+            summary = "Xuất excel đơn đặt dịch vụ (Confirm Booking Order) của Khách hàng",
+            description = "Có thể xuất theo số lượng chọn hoặc tất cả. Yêu cầu quyền EXPORT_EXCEL_ORDER_MANAGEMENT.",
+            security = @SecurityRequirement(name = "token"),
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    required = true,
+                    content = @Content(schema = @Schema(
+                            implementation = BookingOrderExportForm.class
+                    ))
+            )
+    )
     public ResponseEntity<byte[]> exportExcel(@RequestBody @Valid BookingOrderExportForm request) throws IOException {
         return sysBookingOrderService.exportExcel(request);
     }
 
     @PostMapping("/cancel")
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$BookingOrderManagement).CANCEL_ORDER_MANAGEMENT)")
+    @Operation(
+            summary = "Hủy đơn hàng của khách hàng dành cho admin",
+            description = "Yêu cầu quyền CANCEL_ORDER_MANAGEMENT.",
+            security = @SecurityRequirement(name = "token"),
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    required = true,
+                    content = @Content(schema = @Schema(
+                            implementation = BookingOrderCancelForm.class
+                    ))
+            )
+    )
     public ResponseObject cancelBookingOrder(@RequestBody @Valid BookingOrderCancelForm request) {
         return sysBookingOrderService.cancelBookingOrder(request);
     }
 
     @PostMapping("/request-payment")
     @PreAuthorize("hasAuthority(T(com.nv.bookingservice.infrastructure.constants.Constant$BookingOrderManagement).REQUEST_PAYMENT_ORDER_MANAGEMENT)")
+    @Operation(
+            summary = "Yêu cầu đi tiền các đơn hàng có dịch vụ về lịch trình và du thuyền",
+            description = "Yêu cầu quyền REQUEST_PAYMENT_ORDER_MANAGEMENT.",
+            security = @SecurityRequirement(name = "token"),
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    required = true,
+                    content = @Content(schema = @Schema(
+                            implementation = ExportOrderForm.class
+                    ))
+            )
+    )
     public ResponseObject requestPaymentBookingOrderForMerchant(@RequestBody ExportOrderForm form)
     {
         return sysBookingOrderService.requestPaymentBookingOrderForMerchant(form.getIds());
     }
 
-    @GetMapping("/count")
-    public ResponseObject countBookingOrdersByOrderStatus() {
-        BookingOrderCountView response = sysBookingOrderService.countBookingOrdersByOrderStatus();
-        return new ResponseObject(response);
-    }
+
 }

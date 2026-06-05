@@ -1,6 +1,7 @@
 package com.nv.bookingservice.repositories.nosql;
 
 import com.nv.bookingservice.model.document.BookingOrderMerchant;
+import org.springframework.data.mongodb.repository.Aggregation;
 import org.springframework.data.mongodb.repository.MongoRepository;
 import org.springframework.data.mongodb.repository.Query;
 import org.springframework.stereotype.Repository;
@@ -17,4 +18,6 @@ public interface BookingOrderMerchantRepository extends MongoRepository<BookingO
     BookingOrderMerchant findByOrderCode(String orderCode);
 
     List<BookingOrderMerchant> findBookingOrderMerchantByOrderCodeIn(Collection<String> codes);
+
+
 }

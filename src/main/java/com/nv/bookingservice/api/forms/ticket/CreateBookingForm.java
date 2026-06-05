@@ -99,6 +99,7 @@ public class CreateBookingForm implements CreatePayment {
         private List<Location> locations;
         private Long packageId;                 // Đinh danh gói dịch vụ
         private String packageName;             // Tên gói dịch vụ
+        private String packageCode;             // Mã gói dịch vụ
         private Integer ticketBookingDeadline;  // Hạn tối đa để được đặt vé tính theo ngày
         private List<PackageSurchargeView.SurchargeChildView> surcharges;     // Thông tin phụ phí dịch vụ
         private List<Ticket> tickets;

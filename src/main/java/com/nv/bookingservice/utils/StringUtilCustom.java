@@ -5,6 +5,9 @@ package com.nv.bookingservice.utils;
 
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.constants.Constant;
+import com.nv.bookingservice.infrastructure.constants.ErrorCode;
+import com.nv.bookingservice.infrastructure.exception.NVException;
+import org.springframework.util.StringUtils;
 
 import java.security.SecureRandom;
 import java.text.DecimalFormat;
@@ -152,6 +155,12 @@ public class StringUtilCustom {
             default -> link = applicationConfig.getWebUrl() + "/services/tour/" + productId;
         }
         return link;
+    }
+
+    public static void validateSizeFile(String url, String size) {
+        if (!StringUtils.hasText(url) || (!size.matches("\\d+") || Long.parseLong(size) <= 0L)) {
+                throw new NVException(ErrorCode.INVALID_FILE);
+        }
     }
 
 }

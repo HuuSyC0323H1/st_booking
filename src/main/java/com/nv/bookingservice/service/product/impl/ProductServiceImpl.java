@@ -25,15 +25,15 @@ import com.nv.bookingservice.model.MailTemplate;
 import com.nv.bookingservice.model.Province;
 import com.nv.bookingservice.model.Ward;
 import com.nv.bookingservice.model.document.*;
-import com.nv.bookingservice.model.elk.*;
+import com.nv.bookingservice.model.elk.ContentElk;
+import com.nv.bookingservice.model.elk.OpenHoursElk;
+import com.nv.bookingservice.model.elk.Time;
 import com.nv.bookingservice.model.product.*;
 import com.nv.bookingservice.repositories.MailTemplateRepository;
 import com.nv.bookingservice.repositories.ProvinceRepository;
 import com.nv.bookingservice.repositories.WardRepository;
 import com.nv.bookingservice.repositories.elk.ContentElkRepository;
-import com.nv.bookingservice.repositories.elk.ProductServiceElkRepository;
 import com.nv.bookingservice.repositories.elk.custom.ContentElkRepositoryCustom;
-import com.nv.bookingservice.repositories.elk.custom.ProductServiceElkRepositoryCustom;
 import com.nv.bookingservice.repositories.impl.DayTimeOfPackageSpec;
 import com.nv.bookingservice.repositories.nosql.*;
 import com.nv.bookingservice.repositories.product.*;
@@ -59,11 +59,8 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.CollectionUtils;
 
-import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.math.RoundingMode;
@@ -73,8 +70,6 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ThreadPoolExecutor;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -132,17 +127,11 @@ public class ProductServiceImpl implements ProductService {
     @Resource
     private ApplicationConfig applicationConfig;
     @Resource
-    private ProductServiceElkRepositoryCustom productServiceElkRepositoryCustom;
-    @Resource
     private HistoryUserProductRepository historyUserProductRepository;
     @Resource
     private ContentRepository contentRepository;
     @Resource
-    private ProductServiceElkRepository productServiceElkRepository;
-    @Resource
     private JwtTokenUtil jwtTokenUtil;
-    @Resource
-    private ThreadPoolExecutor threadPoolExecutor;
     @Resource
     private BookingCommandService bookingCommandService;
     @Resource
@@ -175,6 +164,8 @@ public class ProductServiceImpl implements ProductService {
     private BookingOrderRepository bookingOrderRepository;
     @Resource
     private RedisTemplate<String, Object> redisTemplate;
+    @Resource
+    private ContentRepositoryCustom customRepository;
 
 
     private final Random random = new Random();
@@ -261,12 +252,9 @@ public class ProductServiceImpl implements ProductService {
         // Move files from tmp folder -> service
         urlFile.forEach(url -> sendFileTransferProducer.sendToQueue(url, url, applicationConfig.getBucketTmp(), applicationConfig.getBucketService()));
         //Gửi thông báo đến admin, nếu là admin thì duyệt luôn
-        productWithAdminAndCreateElk(product, request, httpServletRequest);
+        productWithAdmin(product, request, httpServletRequest);
         return product;
     }
-
-
-
 
     private ValidateDto validateCreateProduct(ProductForm request, LocalDateTime now) {
         ProductType productType;
@@ -279,8 +267,6 @@ public class ProductServiceImpl implements ProductService {
         } else {
             throw new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND);
         }
-
-
 
         if (request.getStatus() != null && request.getStatus() != 0 && !isTicketOrSpa) {
             log.info("đi vào");
@@ -313,10 +299,23 @@ public class ProductServiceImpl implements ProductService {
             if (ValidationUtils.isEmpty(checkInTime)) throw new NVException(ErrorCode.CHECKINTIME_NOT_EMPTY);
         }
 
-
-
         ValidationUtils.validateText(request.getStatus(), request.getName(), ErrorCode.PRODUCT_NAME_REQUIRED, ErrorCode.PRODUCT_NAME_INVALID_FORMAT, ErrorCode.PRODUCT_NAME_REQUIRED_SIZE_255, 255, true);
         ValidationUtils.validate(request.getStatus(), request.getProductPolicies(), ErrorCode.PRODUCT_POLICY_NOT_EMPTY, null, null);
+        ProductTypePolicy productTypePolicy = productTypePolicyRepository.findByProductTypeIdAndCode(productType.getId(), "POLICY_REFUND");
+        if (isTicketOrSpa) {
+            request.getProductPolicies().stream().filter(p -> p.getProductTypePolicyId().equals(productTypePolicy.getId())).findFirst().ifPresent(p -> {
+                if (ObjectUtils.isNotEmpty(p.getCancelUnit()) || ObjectUtils.isNotEmpty(p.getCancelDuration())) {
+                    throw new NVException("No Auto-Cancellation for Ticket/SPA", true);
+                }
+            });
+        } else {
+            request.getProductPolicies().stream().filter(p -> p.getProductTypePolicyId().equals(productTypePolicy.getId())).findFirst().ifPresent(p -> {
+                if (ObjectUtils.isEmpty(p.getCancelUnit()) || ObjectUtils.isEmpty(p.getCancelDuration())
+                        || ObjectUtils.isEmpty(p.getValue()) || ObjectUtils.isEmpty(p.getName())) {
+                    throw new NVException("Thiếu thông tin hoàn hủy dịch vụ", true);
+                }
+            });
+        }
         ValidationUtils.validate(request.getStatus(), request.getPackages(), ErrorCode.PRODUCT_PACKAGE_NOT_EMPTY, null, null);
         ValidationUtils.validateStatus(request.getStatus(), ErrorCode.PRODUCT_STATUS_REQUIRED);
         validateNew(request);
@@ -352,7 +351,7 @@ public class ProductServiceImpl implements ProductService {
         }
     }
 
-    private void productWithAdminAndCreateElk(Product product, ProductForm request, HttpServletRequest httpServletRequest) {
+    private void productWithAdmin(Product product, ProductForm request, HttpServletRequest httpServletRequest) {
         Integer typeRole = SecurityUtils.getTypeRole();
         if (Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole) && !Objects.equals(request.getStatus(), ProductStatus.DRAFT.getStatus())) {
             product.setStatus(ProductStatus.APPROVED.getStatus());
@@ -364,9 +363,6 @@ public class ProductServiceImpl implements ProductService {
             String className = this.getClass().getSimpleName();
             String methodName = Thread.currentThread().getStackTrace()[1].getMethodName();
             notificationService.sendInternalNotification(product, null, httpServletRequest, MailType.APPROVE_SERVICE.getCode(), String.join(" - ", List.of(methodName, className)));
-        }
-        if (!Objects.equals(request.getStatus(), ProductStatus.DRAFT.getStatus())) {
-            pushProductElk(1, product.getId());
         }
     }
 
@@ -517,195 +513,8 @@ public class ProductServiceImpl implements ProductService {
                 productPackage.setPackageSurcharges(surcharges);
             }
 
-
-
             productPackageList.add(productPackage);
         }
-
-    }
-
-    // Cập nhật product lên elk
-    private void pushProductElk(Integer type, Long productId) {
-        Runnable asyncTask = () -> CompletableFuture.runAsync(() -> {
-            try {
-                switch (type) {
-                    // Tạo mới product trên elk
-                    case 1 -> createProductElk(productId);
-                    // Cập nhật thông tin product trên elk
-                    case 2 -> updateProductElk(productId);
-                    // Cập nhật trạng thái product trên elk
-                    case 3 -> updateStatusProductElk(productId);
-                    // Cập nhật ẩn hiện product trên elk
-                    case 4 -> updateHideProductElk(productId);
-                    default -> log.info("Unknown type: {}", type);
-                }
-            } catch (Exception e) {
-                log.error("Push product failed: {} - {}", type, productId, e);
-            }
-        }, threadPoolExecutor);
-
-        //Nếu đang trong Transaction thì đợi Commit xong mới chạy
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    asyncTask.run();
-                }
-            });
-        } else {
-            // Nếu không có transaction thì chạy luôn
-            asyncTask.run();
-        }
-    }
-
-    private void createProductElk(Long productId) {
-        Product product = productRepository.findById(productId).orElse(null);
-        if (product == null) return;
-        ProductElk elk = getProductElk(product);
-        findLocationOfProduct(product, elk);
-        findMinPriceOfProductPackage(elk);
-        productServiceElkRepository.save(elk);
-    }
-
-    private ProductElk getProductElk(Product product) {
-        ContentElk contentElk = null;
-        Region region = null;
-        ProductElk elk = new ProductElk();
-        List<ProductLocation> locationList = productLocationRepository.findByProduct_Id(product.getId());
-        ProductType productType = productTypeRepository.findById(product.getProductTypeId()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND));
-        if (List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(productType.getCode())) {
-            if (Boolean.TRUE.equals(locationList.getFirst().getIsPlace())) {
-                region = regionCustomRepository.getRegionSingle(locationList.getFirst().getIdLocation(), "vi");
-            } else {
-                contentElk = contentElkRepository.findById(locationList.getFirst().getIdLocation()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_LOCATION_NOT_FOUND));
-            }
-        }
-        elk.setId(product.getId());
-        elk.setName(product.getName());
-        elk.setDescription(product.getDescription());
-        elk.setShortDescription(product.getShortDescription());
-        elk.setStatus(product.getStatus());
-        elk.setIsShow(product.getIsShow());
-        if (product.getStatus() == 2) {
-            elk.setIsShow(true);
-        }
-        elk.setProductTypeId(product.getProductTypeId());
-        elk.setImage(product.getThumbnail());
-        if (List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(productType.getCode())) {
-            if (Boolean.TRUE.equals(locationList.getFirst().getIsPlace()) && region != null) {
-                elk.setImage(region.getLogo());
-            } else if (contentElk != null) {
-                elk.setImage(contentElk.getLogo());
-            }
-        }
-        elk.setRun(0);
-        elk.setTimeDay(product.getTimeDay());
-        elk.setTimeNight(product.getTimeNight());
-        return elk;
-    }
-
-    private void updateProductElk(Long productId) {
-        productRepository.findById(productId).ifPresent(product -> {
-            ContentElk contentElk = null;
-            Region region = null;
-            log.info("Find Product: {} - {}", productId, product.getName());
-            List<ProductLocation> locationList = productLocationRepository.findByProduct_Id(product.getId());
-            ProductType productType = productTypeRepository.findById(product.getProductTypeId()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_TYPE_NOT_FOUND));
-            if (List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(productType.getCode())) {
-                if (Boolean.TRUE.equals(locationList.getFirst().getIsPlace())) {
-                    region = regionCustomRepository.getRegionSingle(locationList.getFirst().getIdLocation(), "vi");
-                } else {
-                    contentElk = contentElkRepository.findById(locationList.getFirst().getIdLocation()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_LOCATION_NOT_FOUND));
-                }
-            }
-            ProductElk productElk = productServiceElkRepository.findById(productId).orElse(null);
-            if (productElk != null) {
-                productElk.setDescription(product.getDescription());
-                productElk.setName(product.getName());
-                productElk.setProductTypeId(product.getProductTypeId());
-                productElk.setIsShow(product.getIsShow());
-                if (product.getStatus() == 2) {
-                    productElk.setIsShow(true);
-                }
-                productElk.setShortDescription(product.getShortDescription());
-                productElk.setDescription(product.getDescription());
-                productElk.setStatus(product.getStatus());
-                if (List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(productType.getCode())) {
-                    if (Boolean.TRUE.equals(locationList.getFirst().getIsPlace())) {
-                        if (region != null) {
-                            productElk.setImage(region.getLogo());
-                        }
-                    } else {
-                        if (contentElk != null) {
-                            productElk.setImage(contentElk.getLogo());
-                        }
-                    }
-                } else {
-                    productElk.setImage(product.getThumbnail());
-                }
-                productElk.setTimeDay(product.getTimeDay());
-                productElk.setTimeNight(product.getTimeNight());
-                findLocationOfProduct(product, productElk);
-                findMinPriceOfProductPackage(productElk);
-                productServiceElkRepository.save(productElk);
-            } else {
-                createProductElk(productId);
-            }
-        });
-    }
-
-    private void findLocationOfProduct(Product product, ProductElk productElk) {
-        List<ProductLocation> productLocations = productLocationRepository.findByProduct_Id(product.getId());
-        if (productLocations == null || productLocations.isEmpty()) {
-            productElk.setLocations(List.of());
-            return;
-        }
-        List<Locations> locations = productLocations.stream().map(pl -> {
-
-            Locations location = new Locations();
-            location.setId(pl.getIdLocation());
-            location.setName(pl.getNameLocation());
-
-            Content content = contentRepository.findContentById(pl.getIdLocation());
-            if (content != null && content.getMetaData() != null) {
-                location.setAddress(content.getMetaData().getAddress());
-            }
-            return location;
-        }).toList();
-        productElk.setLocations(locations);
-    }
-
-    private void findMinPriceOfProductPackage(ProductElk productElk) {
-        if (productElk == null || productElk.getId() == null) {
-            return;
-        }
-        BigDecimal minAdultPrice = productPackageProgramRepository.calculateMinPriceByProductId(productElk.getId()).divide(new BigDecimal(1), 0, RoundingMode.HALF_UP);
-        productElk.setListPrice(minAdultPrice);
-    }
-
-    private void updateStatusProductElk(Long productId) {
-        Product product = productRepository.findById(productId).orElse(null);
-        if (product != null) {
-            productServiceElkRepository.findById(productId).ifPresentOrElse(elk -> {
-                elk.setStatus(product.getStatus());
-                productServiceElkRepository.save(elk);
-            }, () -> log.error(""));
-        } else {
-            log.warn("Product with id {} not found form update status", productId);
-        }
-    }
-
-    private void updateHideProductElk(Long productId) {
-        Product product = productRepository.findById(productId).orElse(null);
-        if (product == null) {
-            log.warn("Product with id {} not found for update hide", productId);
-            return;
-        }
-
-        productServiceElkRepository.findById(productId).ifPresentOrElse(elk -> {
-            elk.setIsShow(product.getIsShow());
-            productServiceElkRepository.save(elk);
-        }, () -> log.warn("Product ELK with id {} not found", productId));
     }
 
     @Override
@@ -748,10 +557,6 @@ public class ProductServiceImpl implements ProductService {
             if (product.getProductPackages() != null) {
                 product.getProductPackages().forEach(pkg -> pkg.setIsShow(true));
             }
-            productServiceElkRepository.findById(product.getId()).ifPresent(elk -> {
-                elk.setIsShow(true);
-                productServiceElkRepository.save(elk);
-            });
             sendNotificationSubmitForApproval(product, null);
             findUserViewProduct(id);
         } else {
@@ -760,10 +565,6 @@ public class ProductServiceImpl implements ProductService {
             notificationService.sendInternalNotification(product, null, httpServletRequest, MailType.APPROVE_SERVICE.getCode(), String.join(" - ", List.of(methodName, className)));
         }
 
-        if (!Objects.equals(request.getStatus(), ProductStatus.DRAFT.getStatus())) {
-            pushProductElk(2, id);
-            pushProductElk(3, id);
-        }
         return toProductView(product);
     }
 
@@ -1151,22 +952,6 @@ public class ProductServiceImpl implements ProductService {
         log.info("[LOCK_MERCHANT] uuid={}, status={}, isShow={}", uuidAccount, status, isShow);
         int updated = productRepository.hideAllByCreatedBy(uuidAccount, isShow);
         log.info("[LOCK_MERCHANT_RESULT] uuid={}, updated={}", uuidAccount, updated);
-        syncHideProductElkByMerchant(uuidAccount, isShow);
-    }
-
-    @Override
-    public void syncHideProductElkByMerchant(String uuidAccount, boolean isShow) {
-        List<Long> productIds = productRepository.findAllProductIdsByCreatedBy(uuidAccount);
-
-        if (productIds.isEmpty()) {
-            log.info("No products found for merchant {}", uuidAccount);
-            return;
-        }
-        List<ProductElk> elks = new ArrayList<>();
-        productServiceElkRepository.findAllById(productIds).forEach(elks::add);
-        elks.forEach(elk -> elk.setIsShow(isShow));
-        productServiceElkRepository.saveAll(elks);
-        log.info("Synced {} products to ELK (isShow={})", elks.size(), isShow);
     }
 
     @Override
@@ -1535,7 +1320,9 @@ public class ProductServiceImpl implements ProductService {
         }
 
         Map<Long, Like> mapLike = likeList.stream().collect(Collectors.toMap(like -> Long.valueOf(like.getContentId()), c -> c));
-        return entityPageIntoDtoPage.mapFilterEntityPageIntoDtoPages(productPage, null, product -> mapProductCardViewFormProduct(langCode, product, mapLike, minPrice, maxPrice, null, null), buildProductCardComparator(filterSort), pageable);
+        List<Long> productIds = productPage.getContent().stream().map(Product::getId).toList();
+        Map<Long, BigDecimal> minPriceMap = getMinPriceMap(productIds);
+        return entityPageIntoDtoPage.mapFilterEntityPageIntoDtoPages(productPage, null, product -> mapProductCardViewFormProduct(langCode, product, minPriceMap, mapLike, minPrice, maxPrice, null, null), buildProductCardComparator(filterSort), pageable);
     }
 
     private Page<Product> findPageProductBy(Boolean isFavorite, String keyword, List<String> productTypes, List<Double> rate, String locationName, Pageable pageable) {
@@ -1618,7 +1405,8 @@ public class ProductServiceImpl implements ProductService {
             return productImagesView;
         }).toList();
 
-        BigDecimal minAdultPrice = productPackageProgramRepository.calculateMinPriceByProductId(product.getId()).divide(new BigDecimal(1), 0, RoundingMode.HALF_UP);
+        Map<Long, BigDecimal> minPriceMap = getMinPriceMap(List.of(product.getId()));
+        BigDecimal minAdultPrice = minPriceMap.getOrDefault(product.getId(), BigDecimal.ZERO).divide(new BigDecimal(1), 0, RoundingMode.HALF_UP);
 
         List<Long> productTypePolicy = product.getProductPolicies().stream().map(ProductPolicies::getProductTypePolicyId).toList();
         List<ProductTypePolicy> productTypePolicyList = productTypePolicyRepository.findAllById(productTypePolicy);
@@ -1848,11 +1636,6 @@ public class ProductServiceImpl implements ProductService {
             if (product.getProductPackages() != null) {
                 product.getProductPackages().forEach(pkg -> pkg.setIsShow(true));
             }
-            productServiceElkRepository.findById(product.getId()).ifPresent(elk -> {
-                elk.setIsShow(true);
-                productServiceElkRepository.save(elk);
-            });
-
         }
         product.setStatus(newStatus.getStatus());
         product.setCreatedAt(LocalDateTime.now());
@@ -1878,7 +1661,6 @@ public class ProductServiceImpl implements ProductService {
                 }
             }
         }
-        pushProductElk(3, product.getId());
         return true;
     }
 
@@ -1975,7 +1757,6 @@ public class ProductServiceImpl implements ProductService {
         product.setIsShow(!Boolean.TRUE.equals(product.getIsShow()));
         product.setUpdatedAt(LocalDateTime.now());
         productRepository.saveAndFlush(product);
-        pushProductElk(4, product.getId());
         findUserViewProduct(productId);
         return Map.of("id", product.getId(), "IsShow", product.getIsShow(), "statusText", Boolean.TRUE.equals(product.getIsShow()) ? "On" : "Off");
     }
@@ -1988,14 +1769,8 @@ public class ProductServiceImpl implements ProductService {
         productPackage.setUpdatedAt(LocalDateTime.now());
         productPackageRepository.save(productPackage);
         Boolean isPackageActive = productPackageRepository.existsByProductIdAndIsShowTrue(productPackage.getProductId());
-        ProductElk productElk = productServiceElkRepository.findById(productPackage.getProductId()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_ERROR));
         if (Boolean.FALSE.equals(isPackageActive)) {
-            productElk.setIsShow(false);
-            productServiceElkRepository.save(productElk);
             findUserViewProduct(productPackage.getProductId());
-        } else {
-            productElk.setIsShow(true);
-            productServiceElkRepository.save(productElk);
         }
 
         return Map.of("id", productPackage.getId(), "IsShow", productPackage.getIsShow(), "statusText", Boolean.TRUE.equals(productPackage.getIsShow()) ? "On" : "Off");
@@ -2058,7 +1833,7 @@ public class ProductServiceImpl implements ProductService {
             Object ordersObj = bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS);
             if (ordersObj == null) return;
 
-            List<CreateBookingForm.Order> orderList = objectMapper.convertValue(ordersObj, new TypeReference<List<CreateBookingForm.Order>>() {
+            List<CreateBookingForm.Order> orderList = objectMapper.convertValue(ordersObj, new TypeReference<>() {
             });
 
             orderList.forEach(o -> o.setIsRate(false));
@@ -2100,24 +1875,26 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public List<ProductInspirationPlaces> getInspirationPlaces(String address, Pageable pageable, HttpServletRequest request) {
-        List<ProductElk> productElk = productServiceElkRepositoryCustom.getListProductWithFilter(address, pageable);
-        return resultProductInspirationPlaces(productElk, request);
+        List<ContentElk> contentElkList = elkContentRepo.getListContentByListLocationInAddress(Collections.singletonList(address));
+        Page<Product> products = productRepository.searchByNameOrLocation(null, null, contentElkList.stream().map(ContentElk::getId).toList(), null, pageable);
+        return resultProductInspirationPlacesV2(products.getContent(), request);
     }
 
     @Override
     public List<ProductInspirationPlaces> getTopExperience(Pageable pageable, HttpServletRequest request) {
-        List<ProductElk> productElks = productServiceElkRepositoryCustom.getListProduct(pageable);
-        return resultProductInspirationPlaces(productElks, request);
+        // hiện tại lấy ramdom 10 bản ghi có chương trình mở bán đang mở
+        Page<Product> products = productRepository.findByRandom10Product(pageable);
+        return resultProductInspirationPlacesV2(products.getContent(), request);
     }
 
-    private List<ProductInspirationPlaces> resultProductInspirationPlaces(List<ProductElk> productElks, HttpServletRequest request) {
+    private List<ProductInspirationPlaces> resultProductInspirationPlacesV2(List<Product> products, HttpServletRequest request) {
         try {
             List<ProductInspirationPlaces> view = new ArrayList<>();
-            if (!productElks.isEmpty()) {
-                List<Long> productTypeId = productElks.stream().map(ProductElk::getProductTypeId).toList();
+            if (!products.isEmpty()) {
+                List<Long> productTypeId = products.stream().map(Product::getProductTypeId).toList();
                 List<ProductType> productTypes = productTypeRepository.findAllById(productTypeId);
                 Map<Long, ProductType> mapProductType = productTypes.stream().collect(Collectors.toMap(ProductType::getId, u -> u));
-                List<Long> productIds = productElks.stream().map(ProductElk::getId).distinct().toList();
+                List<Long> productIds = products.stream().map(Product::getId).distinct().toList();
                 List<ProductPackageProgram> programs = productPackageProgramRepository.findByProductIdInAndStatus(productIds, 2);
 
                 String requestTokenHeader = request.getHeader(applicationConfig.getTokenKey());
@@ -2139,18 +1916,12 @@ public class ProductServiceImpl implements ProductService {
                 Map<Long, ObjectEntity> mapObjectEntities = allBaseObjects.stream().filter(obj -> obj.getObjectEntity() != null).collect(Collectors.toMap(ProductPackageObject::getObjectId, ProductPackageObject::getObjectEntity, (existing, replacement) -> existing));
 
                 Map<Long, Like> finalMapLike = mapLike;
-                view = productElks.stream().map(pe -> {
+                view = products.stream().map(pe -> {
                     ProductInspirationPlaces productInspirationPlaces = modelMapper.map(pe, ProductInspirationPlaces.class);
 
                     ProductType productType = mapProductType.getOrDefault(pe.getProductTypeId(), null);
                     ProductTypeView productTypeView = modelMapper.map(productType, ProductTypeView.class);
                     productInspirationPlaces.setProductType(productTypeView);
-
-                    if (productType != null && (productType.getCode().equals("TICKET") || productType.getCode().equals("SPA"))) {
-                        productInspirationPlaces.setImage(applicationConfig.getCdnUrl() + "/" + applicationConfig.getBucketCms() + "/" + pe.getImage());
-                    } else {
-                        productInspirationPlaces.setImage(applicationConfig.getCdnUrl() + "/" + applicationConfig.getBucketService() + "/" + pe.getImage());
-                    }
 
                     BigDecimal minPrice = BigDecimal.ZERO;
                     List<ProductPackageProgram> productPrograms = mapPrograms.get(pe.getId());
@@ -2235,12 +2006,34 @@ public class ProductServiceImpl implements ProductService {
 
                     productInspirationPlaces.setListPrice(minPrice);
 
-                    pe.getLocations().stream().filter(lo -> StringUtils.isNotBlank(lo.getAddress())).findFirst().ifPresent(location -> {
-                        productInspirationPlaces.setLocationId(location.getId());
-                        productInspirationPlaces.setAddress(location.getAddress());
-                    });
+                    List<ProductLocation> location;
+                    if (List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(productType.getCode())) {
+                        location = pe.getLocations().stream().filter(l -> Boolean.FALSE.equals(l.getIsPlace())).toList();
+                        if (Boolean.FALSE.equals(location.getFirst().getIsPlace())) {
+                            ContentElk contentElk = contentElkRepository.findById(location.getFirst().getIdLocation()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_LOCATION_NOT_FOUND));
+                            productInspirationPlaces.setImage(applicationConfig.getCdnUrl() + "/" + applicationConfig.getBucketCms() + "/" + contentElk.getLogo());
+                            productInspirationPlaces.setLocationId(location.getFirst().getIdLocation());
+                            productInspirationPlaces.setAddress(contentElk.getMetaData().getAddress());
+                        }
+                    } else {
+                        ProductLocation locationd = pe.getLocations().getFirst();
+                        if  (locationd != null) {
+                            if (Boolean.TRUE.equals(locationd.getIsPlace())) {
+                                productInspirationPlaces.setImage(applicationConfig.getCdnUrl() + "/" + applicationConfig.getBucketService() + "/" + pe.getThumbnail());
+                                productInspirationPlaces.setLocationId(locationd.getIdLocation());
+                                productInspirationPlaces.setAddress(locationd.getNameLocation());
+                            } else {
+                                ContentElk contentElk = contentElkRepository.findById(locationd.getIdLocation()).orElseThrow(() -> new NVException(ErrorCode.PRODUCT_LOCATION_NOT_FOUND));
+                                productInspirationPlaces.setImage(applicationConfig.getCdnUrl() + "/" + applicationConfig.getBucketCms() + "/" + contentElk.getLogo());
+                                productInspirationPlaces.setLocationId(locationd.getIdLocation());
+                                productInspirationPlaces.setAddress(contentElk.getMetaData().getAddress());
+                            }
+                        }
+                    }
                     Like like = finalMapLike.getOrDefault(pe.getId(), null);
                     productInspirationPlaces.setIsLike(like != null && like.getStatus() == 1);
+                    productInspirationPlaces.setCommentCount(pe.getCommentCount() == null ? 0 : pe.getCommentCount());
+                    productInspirationPlaces.setRate(pe.getRate() == null ? BigDecimal.valueOf(5) : pe.getRate().divide(BigDecimal.valueOf(2), 1, RoundingMode.HALF_UP));
                     return productInspirationPlaces;
                 }).toList();
             }
@@ -2256,39 +2049,51 @@ public class ProductServiceImpl implements ProductService {
     public List<ProductInspirationPlaces> getHistoryProduct(HttpServletRequest header, Pageable pageable) {
         String requestTokenHeader = header.getHeader("NVTRAVEL-TOKEN");
         JwtUser jwtUser = jwtTokenUtil.getJwUserFromToken(requestTokenHeader);
-        List<HistoryUserProduct> historyUserProducts = historyUserProductRepository.listProductHistory(jwtUser.getId());
-        if (historyUserProducts != null) {
-            List<Long> listId = historyUserProducts.stream().map(HistoryUserProduct::getProductId).toList();
-            List<ProductElk> productElksLists = productServiceElkRepositoryCustom.getListProductByIds(listId, pageable);
-            if (productElksLists == null || productElksLists.isEmpty()) {
-                return new ArrayList<>();
-            }
-            Map<Long, ProductElk> productMap = productElksLists.stream().collect(Collectors.toMap(ProductElk::getId, Function.identity()));
-            List<ProductElk> sortedProductElks = listId.stream().map(productMap::get).filter(Objects::nonNull).toList();
-            List<Long> productTypeId = sortedProductElks.stream().map(ProductElk::getProductTypeId).toList();
-            List<ProductType> productTypes = productTypeRepository.findAllById(productTypeId);
-            Map<Long, ProductType> mapProductType = productTypes.stream().collect(Collectors.toMap(ProductType::getId, u -> u));
-            return sortedProductElks.stream().map(pe -> {
-                ProductInspirationPlaces place = new ProductInspirationPlaces();
-                modelMapper.map(pe, place);
-                ProductType productType = mapProductType.getOrDefault(pe.getProductTypeId(), null);
-                ProductTypeView productTypeView = modelMapper.map(productType, ProductTypeView.class);
-                place.setProductType(productTypeView);
-                if (productType.getCode().equals("TICKET") || productType.getCode().equals("SPA")) {
-                    place.setImage(applicationConfig.getCdnUrl() + "/" + applicationConfig.getBucketCms() + "/" + pe.getImage());
-                } else {
-                    place.setImage(applicationConfig.getCdnUrl() + "/" + applicationConfig.getBucketService() + "/" + pe.getImage());
-                }
-                place.setRate(pe.getRate() == null ? BigDecimal.valueOf(5) : pe.getRate());
-                place.setCommentCount(pe.getCommentCount() == null ? 0 : pe.getCommentCount());
-                pe.getLocations().stream().filter(lo -> StringUtils.isNotBlank(lo.getAddress())).findFirst().ifPresent(location -> {
-                    place.setLocationId(location.getId());
-                    place.setAddress(location.getAddress());
-                });
-                return place;
-            }).toList();
+        Page<Product> products = productRepository.findProductUserView(jwtUser.getId(), PageRequest.of(0, 10));
+        if (products == null || products.isEmpty()) {
+            return new ArrayList<>();
         }
-        return new ArrayList<>();
+        List<Long> listId = products.stream().map(Product::getId).toList();
+        List<Like> likes = likeRepository.findByStatusAndContentIdInAndUserIdAndType(1, listId.stream().map(String::valueOf).toList(), jwtUser.getId(), "services");
+        Map<String, Like> mapLike = likes.stream().collect(Collectors.toMap(Like::getContentId, Function.identity()));
+
+        List<String> idLocation = products.stream().map(Product::getLocations).flatMap(Collection::stream).filter(l -> l.getIsPlace().equals(Boolean.FALSE)).map(ProductLocation::getIdLocation).toList();
+        List<String> idLargeLocation = products.stream().map(Product::getLocations).flatMap(Collection::stream).filter(l -> l.getIsPlace().equals(Boolean.TRUE)).map(ProductLocation::getIdLocation).toList();
+        List<Content> contents = contentRepository.findAllById(idLocation);
+        List<Region> regions = regionCustomRepository.getRegionList(idLargeLocation, "vi");
+
+        Map<String, Content> contentMap = contents.stream().collect(Collectors.toMap(Content::getId, Function.identity()));
+        Map<String, Region> regionMap = regions.stream().collect(Collectors.toMap(Region::getId, Function.identity()));
+        Map<Long, BigDecimal> minPriceMap = getMinPriceMap(listId);
+
+        return products.stream().map(pe -> {
+            ProductInspirationPlaces place = new ProductInspirationPlaces();
+            modelMapper.map(pe, place);
+            ProductTypeView productTypeView = modelMapper.map(pe.getProductType(), ProductTypeView.class);
+            place.setProductType(productTypeView);
+            place.setLocationId(pe.getLocations().getFirst().getIdLocation());
+            place.setAddress(pe.getLocations().getFirst().getNameLocation());
+            BigDecimal minAdultPrice = minPriceMap.getOrDefault(pe.getId(), BigDecimal.ZERO).divide(new BigDecimal(1), 0, RoundingMode.HALF_UP);
+            place.setListPrice(minAdultPrice);
+            if (List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(productTypeView.getCode())) {
+                if (Boolean.TRUE.equals(pe.getLocations().getFirst().getIsPlace())) {
+                    Region region = regionMap.get(pe.getLocations().getFirst().getIdLocation());
+                    place.setImage(applicationConfig.getCdnUrl() + "/" + applicationConfig.getBucketCms() + "/" + region.getLogo());
+                    place.setAddress(pe.getLocations().getFirst().getNameLocation());
+                } else {
+                    Content content = contentMap.get(pe.getLocations().getFirst().getIdLocation());
+                    place.setImage(applicationConfig.getCdnUrl() + "/" + applicationConfig.getBucketCms() + "/" + content.getLogo());
+                    place.setAddress(content.getMetaData().getAddress());
+                }
+            } else {
+                place.setImage(applicationConfig.getCdnUrl() + "/" + applicationConfig.getBucketService() + "/" + pe.getThumbnail());
+            }
+            place.setRate(pe.getRate() == null ? BigDecimal.valueOf(5) : pe.getRate().divide(BigDecimal.valueOf(2), 1, RoundingMode.HALF_UP));
+            place.setCommentCount(pe.getCommentCount() == null ? 0 : pe.getCommentCount());
+            Like like = mapLike.get(pe.getId().toString());
+            place.setIsLike(like != null && like.getStatus() == 1);
+            return place;
+        }).toList();
     }
 
     @Override
@@ -2330,11 +2135,12 @@ public class ProductServiceImpl implements ProductService {
             likeList = likeRepository.findByStatusAndContentIdInAndUserIdAndType(1, productIdsString, jwtUser.getId(), CONTENT_TYPE);
         }
         Map<Long, Like> mapLike = likeList.stream().collect(Collectors.toMap(like -> Long.valueOf(like.getContentId()), c -> c));
-
-        return entityPageIntoDtoPage.mapFilterEntityPageIntoDtoPages(productPage, null, product -> mapProductCardViewFormProduct(langCode, product, mapLike, null, null, latitude, longitude), buildProductCardComparator(null), pageable);
+        List<Long> productIds = productPage.getContent().stream().map(Product::getId).toList();
+        Map<Long, BigDecimal> minPriceMap = getMinPriceMap(productIds);
+        return entityPageIntoDtoPage.mapFilterEntityPageIntoDtoPages(productPage, null, product -> mapProductCardViewFormProduct(langCode, product, minPriceMap, mapLike, null, null, latitude, longitude), buildProductCardComparator(null), pageable);
     }
 
-    private ProductCardView mapProductCardViewFormProduct(String langCode, Product product, Map<Long, Like> mapLike, Long minPrice, Long maxPrice, Double latitude, Double longitude) {
+    private ProductCardView mapProductCardViewFormProduct(String langCode, Product product, Map<Long, BigDecimal> minPriceMap, Map<Long, Like> mapLike, Long minPrice, Long maxPrice, Double latitude, Double longitude) {
         ProductCardView cardView = modelMapper.map(product, ProductCardView.class);
         ProductTypeView productTypeView = modelMapper.map(product.getProductType(), ProductTypeView.class);
         cardView.setProductType(productTypeView);
@@ -2346,17 +2152,16 @@ public class ProductServiceImpl implements ProductService {
             cardView.setCommentCount(Optional.ofNullable(product.getCommentCount()).orElse(0L));
             cardView.setRate(Objects.equals(product.getRate(), BigDecimal.valueOf(0)) || product.getRate() == null ? BigDecimal.valueOf(5.0) : product.getRate().divide(BigDecimal.valueOf(2), 1, RoundingMode.HALF_UP));
         }
-        BigDecimal price = productPackageProgramRepository.calculateMinPriceByProductId(product.getId());
+        BigDecimal price = minPriceMap.getOrDefault(product.getId(), BigDecimal.ZERO);
 
         price = price.stripTrailingZeros().scale() <= 0 ? price.setScale(0, RoundingMode.HALF_UP) : price.setScale(2, RoundingMode.HALF_UP);
 
-        ProductElk productElk = productServiceElkRepository.findById(product.getId()).orElse(null);
-        int discountPercent = Optional.ofNullable(productElk).map(ProductElk::getDiscountPercent).orElse(0);
-
-        cardView.setDiscountPercent(discountPercent);
+        // thêm giảm giá theo cấu hình của dịch vụ
+//        cardView.setDiscountPercent(null);
 
         cardView.setListPrice(price);
         cardView.setBookedCount(Optional.ofNullable(product.getBookingCount()).orElse(0));
+        cardView.setBookedCount(Optional.ofNullable(product.getViewCount()).orElse(0));
         cardView.setDetailLink(getDetailLink(product.getId(), langCode, productTypeView.getCode()));
         Like like = mapLike.getOrDefault(product.getId(), null);
         cardView.setIsLike(like != null && like.getStatus() == 1);
@@ -2364,6 +2169,20 @@ public class ProductServiceImpl implements ProductService {
             return (price.compareTo(BigDecimal.valueOf(minPrice)) >= 0 && price.compareTo(BigDecimal.valueOf(maxPrice)) <= 0) ? cardView : null;
         }
         return cardView;
+    }
+
+    public Map<Long, BigDecimal> getMinPriceMap(List<Long> productIds) {
+        if (CollectionUtils.isEmpty(productIds)) {
+            return Collections.emptyMap();
+        }
+
+        List<Object[]> results = productPackageProgramRepository.calculateMinPriceByProductId(productIds);
+
+        return results.stream().collect(Collectors.toMap(
+                row -> ((Number) row[0]).longValue(),
+                row -> row[1] != null ? (BigDecimal) row[1] : BigDecimal.ZERO,
+                (existing, replacement) -> existing
+        ));
     }
 
     private void mapInfoWithContent(Product product, ProductCardView cardView, Double latitude, Double longitude, String langCode) {
@@ -2510,26 +2329,15 @@ public class ProductServiceImpl implements ProductService {
         Pageable pageable = PageRequest.of(0, 15);
         List<String> idLocationList = new ArrayList<>();
         if (StringUtils.isNotBlank(regionId)) {
-            List<ContentElk> contentElkList = elkContentRepo.getListContentByRegionId(regionId, langCode);
-            idLocationList = contentElkList.stream().map(ContentElk::getId).toList();
+            List<Region> regions = regionCustomRepository.getRegionCustom(regionId, langCode);
+            if (ObjectUtils.isEmpty(regions)) {
+                List<Content> contents = customRepository.searchByText(regionId);
+                idLocationList = contents.stream().map(Content::getId).toList();
+            } else {
+                idLocationList = regions.stream().map(Region::getId).toList();
+            }
         }
-
         Page<Product> productPage = productRepository.getProductByRegionOrderByBookingCountDesc(id, idLocationList.isEmpty() ? null : idLocationList, pageable);
-
-        List<Product> result = new ArrayList<>(productPage.getContent());
-
-        int missing = 15 - result.size();
-        long total = productPage.getTotalElements();
-
-        if (missing > 0) {
-            Pageable extraPageable = PageRequest.of(0, missing);
-
-            Page<Product> additionalPage = productRepository.getProductByRegionOrderByViewCountOrCreatedDesc(id, idLocationList.isEmpty() ? null : idLocationList, extraPageable);
-
-            result.addAll(additionalPage.getContent());
-            total += additionalPage.getTotalElements();
-            productPage = new PageImpl<>(result, pageable, total);
-        }
 
         String requestTokenHeader = header.getHeader(applicationConfig.getTokenKey());
         JwtUser jwtUser = null;
@@ -2542,7 +2350,9 @@ public class ProductServiceImpl implements ProductService {
             likeList = likeRepository.findByStatusAndContentIdInAndUserIdAndType(1, productIdsString, jwtUser.getId(), CONTENT_TYPE);
         }
         Map<Long, Like> mapLike = likeList.stream().collect(Collectors.toMap(like -> Long.valueOf(like.getContentId()), c -> c));
-        return entityPageIntoDtoPage.mapFilterEntityPageIntoDtoPages(productPage, p -> !p.getId().equals(id), product -> mapProductCardViewFormProduct(langCode, product, mapLike, null, null, null, null), buildProductCardComparator(null), pageable);
+        List<Long> productIds = productPage.getContent().stream().map(Product::getId).toList();
+        Map<Long, BigDecimal> minPriceMap = getMinPriceMap(productIds);
+        return entityPageIntoDtoPage.mapFilterEntityPageIntoDtoPages(productPage, p -> !p.getId().equals(id), product -> mapProductCardViewFormProduct(langCode, product, minPriceMap, mapLike, null, null, null, null), buildProductCardComparator(null), pageable);
     }
 
     @Override
@@ -2676,8 +2486,7 @@ public class ProductServiceImpl implements ProductService {
             log.info("không trả ra người lớn");
         }
 
-        ProductElk productElk = productServiceElkRepository.findById(p.getId()).orElse(null);
-        int discountPercent = Optional.ofNullable(productElk).map(ProductElk::getDiscountPercent).orElse(0);
+        int discountPercent = 0;
 
         BigDecimal safeMinPrice = Optional.of(minPrice).orElse(BigDecimal.ZERO);
         BigDecimal discountAmount = safeMinPrice.multiply(BigDecimal.valueOf(discountPercent)).divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP);
@@ -2819,4 +2628,18 @@ public class ProductServiceImpl implements ProductService {
         }
     }
 
+    @Override
+    public Page<ListPackageView> getPackageListByKeyword(String keyword, Pageable pageable) {
+        Page<ProductPackage> packages = productPackageRepository.findAllByName(keyword, pageable);
+        if (packages == null || packages.isEmpty()) {
+            return new PageImpl<>(Collections.emptyList(), pageable, 0);
+        }
+        return entityPageIntoDtoPage.mapEntityPageIntoDtoPages(packages, p -> {
+            ListPackageView view = new ListPackageView();
+            view.setId(p.getId());
+            view.setName(p.getName());
+            view.setIsShow(p.getIsShow());
+            return view;
+        }, pageable);
+    }
 }

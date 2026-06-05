@@ -23,4 +23,7 @@ public class FileBookingOrder {
 
     @Field(name = "created_at")
     private LocalDateTime createdAt;
+
+    @Field(name = "size")
+    private String size;
 }

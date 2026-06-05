@@ -103,41 +103,8 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
 
     Long countProductPackageProgramByStatus(int i);
 
-    @Query("""
-                SELECT COUNT(p)
-                FROM ProductPackageProgram p
-                WHERE p.product.id = :productId
-                  AND p.status = 2
-            """)
-    long countRunningProgramByProduct(@Param("productId") Long productId);
-
-
     @Query("SELECT p FROM ProductPackageProgram p WHERE p.endDate < :today AND p.status in :status")
     List<ProductPackageProgram> findByEndDateBeforeAndStatusNot(List<Integer> status, @Param("today") LocalDate today);
-
-
-    @Query("""
-                SELECT CASE WHEN COUNT(p) > 0 THEN TRUE ELSE FALSE END
-                FROM ProductPackageProgram p
-                WHERE p.productId = :productId
-                  AND p.status = :activeStatus
-                  AND p.endDate >= :today
-            """)
-    boolean existsActualRunningProgram(
-            @Param("productId") Long productId,
-            @Param("activeStatus") Integer activeStatus,
-            @Param("today") LocalDate today
-    );
-
-    @Query("""
-                SELECT p 
-                FROM ProductPackageProgram p 
-                WHERE p.startDate = :today 
-                  AND p.status = :activeStatus
-            """)
-    List<ProductPackageProgram> findStartingPrograms(@Param("today") LocalDate today, @Param("activeStatus") Integer activeStatus);
-
-    List<ProductPackageProgram> findByProductIdAndStatusNot(Long productId, int i);
 
     @Query("""
                 SELECT CASE WHEN COUNT(p) > 0 THEN TRUE ELSE FALSE END
@@ -148,13 +115,9 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
             """)
     Boolean checkStartDate(LocalDate startDate, Long productId);
 
-    List<ProductPackageProgram> findByProductIdAndStatus(Long productId, int i);
-
     List<ProductPackageProgram> findByProductIdAndStatusIn(Long productId, Collection<Integer> statuses);
 
     List<ProductPackageProgram> findByProductIdInAndStatus(List<Long> productIds, int i);
-
-    // Trong ProductPackageProgramRepository.java
 
     @Query("SELECT p.status, COUNT(p) " +
             "FROM ProductPackageProgram p " +
@@ -166,6 +129,7 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
     @Query(value = """
         WITH RawData AS (
             SELECT 
+                ppp.id_product as id_product,
                 ppo.list_price AS base_price,
                 oe.code AS object_code,
                 op.price AS adj_value,      
@@ -181,11 +145,12 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
                 ON ppps.id = op.id_product_package_program_stage  
                 AND ppo.id_object = op.id_object 
             WHERE 
-                ppp.id_product = :productId 
+                ppp.id_product IN :productIds
                 AND ppp.status = 2 
         ),
         CalculatedStep1 AS (
             SELECT 
+                id_product,
                 object_code,
                 platform_fee,
                 platform_unit,
@@ -204,6 +169,7 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
         ),
         CalculatedStep2 AS (
             SELECT 
+                id_product,
                 object_code,
                 CASE 
                     WHEN platform_fee IS NULL THEN price_after_adj
@@ -212,7 +178,8 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
                 END AS final_price
             FROM CalculatedStep1
         )
-        SELECT 
+        SELECT
+            id_product,
             COALESCE(
                 MIN(CASE WHEN object_code = 'ADULT' THEN final_price END),
                 MIN(final_price),
@@ -220,12 +187,13 @@ public interface ProductPackageProgramRepository extends JpaRepository<ProductPa
             )
         FROM CalculatedStep2
         WHERE final_price > 0
+        GROUP BY id_product
     """, nativeQuery = true)
-    BigDecimal calculateMinPriceByProductId(@Param("productId") Long productId);
+    List<Object[]> calculateMinPriceByProductId(@Param("productIds") List<Long> productIds);
 
     @Query(value = """
     SELECT new com.nv.bookingservice.api.forms.dto.ObjectPriceDto(op.id, op.productPackageProgramStageId, op.objectId, oe.name,
-        op.price, op.platformFee, op.quantity, op.unit, op.platformUnit, op.pricingMethod, op.isEdit) from ProductPackageProgram ppp
+        op.price, op.platformFee, op.quantity, op.unit, op.platformUnit, op.pricingMethod, op.isEdit, pp.id) from ProductPackageProgram ppp
     join ProductPackageProgramStages ppps on ppp.id = ppps.productPackageProgramId
     JOIN ProductPackage pp on pp.id = ppps.productPackageId
     JOIN ObjectPrice op on op.productPackageProgramStageId = ppps.id

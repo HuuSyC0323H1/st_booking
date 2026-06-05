@@ -113,9 +113,7 @@ public class CheckoutServiceImpl implements CheckoutService {
             if (i == bookingForms.size() - 1) {
                 amountDiscount = totalDiscount.subtract(countDiscount);
             } else {
-                amountDiscount = bookingForm.getTotalAmount()
-                        .divide(totalPriceOrder, 10, RoundingMode.HALF_UP)
-                        .multiply(totalDiscount).setScale(0, RoundingMode.DOWN);
+                amountDiscount = bookingForm.getTotalAmount().multiply(totalDiscount).divide(totalPriceOrder, 0, RoundingMode.DOWN);
                 countDiscount = countDiscount.add(amountDiscount);
             }
             bookingForm.setPaymentAmount(bookingForm.getTotalAmount().subtract(amountDiscount));
@@ -181,7 +179,6 @@ public class CheckoutServiceImpl implements CheckoutService {
             Map<String, Object> data = item.getMoreInfo();
 
             CreateBookingForm.Order order = mapper.convertValue(data.get(Constant.KeyAvailable.ORDERS), CreateBookingForm.Order.class);
-            order.setNote(item.getNote());
             orders.add(order);
 
             DeleteCartTicketItemForm deleteCartTicketItemForm = new DeleteCartTicketItemForm();

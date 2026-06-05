@@ -20,4 +20,6 @@ public class FileBookingOrderView {
     private String nameUpload;
 
     private LocalDateTime createdAt;
+
+    private String size;
 }

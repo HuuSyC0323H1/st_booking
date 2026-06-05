@@ -49,10 +49,16 @@ import com.nv.bookingservice.model.document.BookingOrder;
 import com.nv.bookingservice.model.document.Cart;
 import com.nv.bookingservice.model.document.FileBookingOrder;
 import com.nv.bookingservice.model.document.PaymentLog;
-import com.nv.bookingservice.model.product.*;
+import com.nv.bookingservice.model.product.Product;
+import com.nv.bookingservice.model.product.ProductGroupPackageSchedule;
+import com.nv.bookingservice.model.product.ProductPackageInfoSchedule;
+import com.nv.bookingservice.model.product.ProductPolicies;
 import com.nv.bookingservice.repositories.*;
 import com.nv.bookingservice.repositories.nosql.BookingOrderRepository;
-import com.nv.bookingservice.repositories.product.*;
+import com.nv.bookingservice.repositories.product.ObjectPriceRepository;
+import com.nv.bookingservice.repositories.product.ProductGroupPackageScheduleRepository;
+import com.nv.bookingservice.repositories.product.ProductPackageProgramRepository;
+import com.nv.bookingservice.repositories.product.ProductRepository;
 import com.nv.bookingservice.service.*;
 import com.nv.bookingservice.service.ezcloud.TicketItemValidatorService;
 import com.nv.bookingservice.service.mapper.OrderMapper;
@@ -260,71 +266,86 @@ public class TicketBookingServiceImpl implements TicketBookingService {
             if (StringUtils.isNotBlank(order.getThumbnail())) {
                 order.setThumbnail(order.getThumbnail().replace(applicationConfig.getCdnUrl(), ""));
             }
-            price.set(checkAvailableQuantityOrder(null, price.get(), order, langCode, true));
         });
+        price.set(checkAvailableQuantityOrder(null, price.get(), form.getOrders(), langCode, true));
         if (form.getTotalAmount().compareTo(price.get()) != 0) {
             log.error("Số tiền không khớp: totalPrice: {} - requestTotalPrice: {}", price.get(), form.getTotalAmount());
-            throw new NVException("Số tiền không khớp", true);
+            throw new NVException(ErrorCode.PAYMENT_AMOUNT_NOT_MATCH);
         }
     }
 
-    private BigDecimal checkAvailableQuantityOrder(BookingOrder order, BigDecimal price, CreateBookingForm.Order orderBook, String langCode, Boolean isCreateOrder) {
-        List<ObjectPriceDto> objectPrices = productPackageProgramRepository.findByProductIdAndProductPackageIdContainingAndStatus(orderBook.getProductId(), orderBook.getPackageId(), LocalDate.parse(orderBook.getCheckInDate()), List.of(2), null);
-        if (objectPrices.isEmpty()) {
-            throw new NVException(ErrorCode.PRODUCT_DATA_CHANGED.toString());
+    private BigDecimal checkAvailableQuantityOrder(BookingOrder order, BigDecimal price, List<CreateBookingForm.Order> orderBooks, String langCode, Boolean isCreateOrder) {
+        Set<KeyObjectPrice> keyObjectPrices = orderBooks.stream().map(o -> buildKeyObjectPrice(o.getProductId(), o.getPackageId(), o.getCheckInDate())).collect(Collectors.toSet());
+        if (keyObjectPrices.isEmpty()) {
+            log.error("Lỗi data đầu vào: {} | {}", order.getOrderCode(), orderBooks);
+            throw new NVException(ErrorCode.SYSTEM_BUSY);
         }
-        Map<Long, ObjectPriceDto> objectPriceMap = objectPrices.stream().collect(Collectors.toMap(ObjectPriceDto::getObjectId, o -> o));
+        List<ObjectPriceDto> objectPrices = new ArrayList<>();
+        for (KeyObjectPrice key : keyObjectPrices){
+            List<ObjectPriceDto> objectPriceDb = productPackageProgramRepository.findByProductIdAndProductPackageIdContainingAndStatus(key.productId, key.productPackageId, LocalDate.parse(key.checkInDate), List.of(2), null);
+            if (objectPriceDb.isEmpty()) {
+                throw new NVException(ErrorCode.PRODUCT_DATA_CHANGED.toString());
+            }
+            objectPrices.addAll(objectPriceDb);
+        }
+        Map<Long, List<ObjectPriceDto>> objectPriceMap = objectPrices.stream().collect(Collectors.groupingBy(ObjectPriceDto::getObjectId));
 
         // nếu tạo mới order thì check số lượng vé tối đa trong request đối với loại tour
         // còn lại validate số lượng vé được đặt với số vé còn lại trong kho đối với mỗi loại đối tượng được áp dụng vào reqest
         if (Boolean.TRUE.equals(isCreateOrder)) {
-            int quantityTicketCheck = orderBook.getTickets().stream().mapToInt(CreateBookingForm.Ticket::getQuantity).sum();
-            if (!List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(orderBook.getProductType().getCode()) && quantityTicketCheck > 9)
-                throw new NVException(ErrorCode.QUANTITY_TICKET_EXCEEDED);
-            int quantity = 0;
-            for (CreateBookingForm.Ticket ticket : orderBook.getTickets()) {
-                String message;
-                ObjectPriceDto objectPrice = objectPriceMap.getOrDefault(ticket.getIdClassify(), null);
-                if (objectPrice == null) throw new NVException(ErrorCode.OBJECT_PRICE_NOT_FOUND.toString());
-                if (objectPrice.getQuantity() <= 0) {
-                    message = messageTemplateRepository.findByCodeAndLanguage(ErrorCode.QUANTITY_TICKET_NOT_ENOUGH.toString(), langCode)
-                            .map(MessageTemplate::getMessage)
-                            .orElse(ErrorCode.SYSTEM_BUSY.toString());
-                    message = message.formatted(objectPrice.getObjectName()).toLowerCase(Locale.ROOT);
-                    throw new NVException(message, true);
+            for (CreateBookingForm.Order orderBook : orderBooks) {
+                int quantityTicketCheck = orderBook.getTickets().stream().mapToInt(CreateBookingForm.Ticket::getQuantity).sum();
+                if (!List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(orderBook.getProductType().getCode()) && quantityTicketCheck > 9)
+                    throw new NVException(ErrorCode.QUANTITY_TICKET_EXCEEDED);
+                int quantity = 0;
+                for (CreateBookingForm.Ticket ticket : orderBook.getTickets()) {
+                    String message;
+                    ObjectPriceDto objectPrice = objectPriceMap.getOrDefault(ticket.getIdClassify(), new ArrayList<>())
+                            .stream().filter(o -> o.getProductPackageId().equals(orderBook.getPackageId())).findFirst().orElse(null);
+                    if (objectPrice == null) throw new NVException(ErrorCode.OBJECT_PRICE_NOT_FOUND.toString());
+                    if (objectPrice.getQuantity() <= 0) {
+                        message = messageTemplateRepository.findByCodeAndLanguage(ErrorCode.QUANTITY_TICKET_NOT_ENOUGH.toString(), langCode)
+                                .map(MessageTemplate::getMessage)
+                                .orElse(ErrorCode.SYSTEM_BUSY.toString());
+                        message = message.formatted(objectPrice.getObjectName()).toLowerCase(Locale.ROOT);
+                        throw new NVException(message, true);
+                    }
+                    if (objectPrice.getQuantity() - ticket.getQuantity() < 0) {
+                        message = messageTemplateRepository.findByCodeAndLanguage(ErrorCode.QUANTITY_TICKET_NOT_ENOUGH.toString(), langCode)
+                                .map(MessageTemplate::getMessage)
+                                .orElse(ErrorCode.SYSTEM_BUSY.toString());
+                        message = message.formatted(objectPrice.getObjectName()).toLowerCase(Locale.ROOT);
+                        throw new NVException(message, true);
+                    }
+                    price = price.add(ticket.getPrice().multiply(BigDecimal.valueOf(ticket.getQuantity())));
+                    quantity += ticket.getQuantity();
                 }
-                if (objectPrice.getQuantity() - ticket.getQuantity() < 0) {
-                    message = messageTemplateRepository.findByCodeAndLanguage(ErrorCode.QUANTITY_TICKET_NOT_ENOUGH.toString(), langCode)
-                            .map(MessageTemplate::getMessage)
-                            .orElse(ErrorCode.SYSTEM_BUSY.toString());
-                    message = message.formatted(objectPrice.getObjectName()).toLowerCase(Locale.ROOT);
-                    throw new NVException(message, true);
-                }
-                price = price.add(ticket.getPrice().multiply(BigDecimal.valueOf(ticket.getQuantity())));
-                quantity += ticket.getQuantity();
-            }
-            if (!CollectionUtils.isEmpty(orderBook.getSurcharges())) {
-                int finalQuantity = quantity;
-                BigDecimal surchargeTotal = orderBook.getSurcharges().stream()
-                        .map(s -> s.getPrice().multiply(BigDecimal.valueOf(finalQuantity)))
-                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                if (!CollectionUtils.isEmpty(orderBook.getSurcharges())) {
+                    int finalQuantity = quantity;
+                    BigDecimal surchargeTotal = orderBook.getSurcharges().stream()
+                            .map(s -> s.getPrice().multiply(BigDecimal.valueOf(finalQuantity)))
+                            .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-                price = price.add(surchargeTotal);
+                    price = price.add(surchargeTotal);
+                }
             }
         } else {
             boolean checkLimitQuantityTicket = false;
             List<Map<String, Object>> data = new ArrayList<>();
-            for (CreateBookingForm.Ticket ticket : orderBook.getTickets()) {
-                ObjectPriceDto objectPrice = objectPriceMap.getOrDefault(ticket.getIdClassify(), null);
-                if (objectPrice == null || objectPrice.getQuantity() <= 0 || objectPrice.getQuantity() - ticket.getQuantity() < 0) {
-                    checkLimitQuantityTicket = true;
-                    continue;
+            for (CreateBookingForm.Order orderBook : orderBooks) {
+                for (CreateBookingForm.Ticket ticket : orderBook.getTickets()) {
+                    ObjectPriceDto objectPrice = objectPriceMap.getOrDefault(ticket.getIdClassify(), new ArrayList<>())
+                            .stream().filter(o -> o.getProductPackageId().equals(orderBook.getPackageId())).findFirst().orElse(null);
+                    if (objectPrice == null || objectPrice.getQuantity() <= 0 || objectPrice.getQuantity() - ticket.getQuantity() < 0) {
+                        checkLimitQuantityTicket = true;
+                        continue;
+                    }
+                    Map<String, Object> dataMap = new HashMap<>();
+                    dataMap.put("id", objectPrice.getId());
+                    dataMap.put("quantity", ticket.getQuantity());
+                    dataMap.put("objectId", ticket.getIdClassify());
+                    data.add(dataMap);
                 }
-                Map<String, Object> dataMap = new HashMap<>();
-                dataMap.put("id", objectPrice.getId());
-                dataMap.put("quantity", ticket.getQuantity());
-                dataMap.put("objectId", ticket.getIdClassify());
-                data.add(dataMap);
             }
             MailTemplate mailTemplate;
             if (Boolean.TRUE.equals(checkLimitQuantityTicket)) {
@@ -618,7 +639,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                 bookingOrderRepository.save(order);
             } else {
                 List<CreateBookingForm.Order> orderBook = objectMapper.convertValue(order.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
-                checkAvailableQuantityOrder(order,null, orderBook.getFirst(), "vi", false);
+                checkAvailableQuantityOrder(order,null, orderBook, "vi", false);
             }
         } else {
             String className = this.getClass().getSimpleName();
@@ -871,7 +892,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
             if (attempts++ > maxAttempts) {
                 throw new NVException(ErrorCode.CANNOT_GENERATE_ORDER_CODE);
             }
-            orderCode = StringUtilCustom.generateCode();
+            orderCode = Utils.generateOrderCode("DH");
         } while (Boolean.TRUE.equals(bookingOrderRepository.existsByOrderCode(orderCode)));
         return orderCode;
     }
@@ -1083,7 +1104,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
             String requestTime = dateRequestTime.format(DateTimeFormatter.ofPattern(Constant.KeyAvailable.DD_MM_YYYY));
             mailInfo.setRequestTime(requestTime);
             mailInfo.setReason(cancelInfo.getReason());
-            if ("Khách hàng".equals(cancelInfo.getType())) {
+            if ("CUSTOMER".equals(cancelInfo.getType())) {
                 List<UserInfo> usersInfoViews = userProxy.getUserId(List.of(cancelInfo.getIdUserRequest()));
                 mailInfo.setRequester(usersInfoViews.getFirst().getFullname());
             } else {
@@ -1141,205 +1162,228 @@ public class TicketBookingServiceImpl implements TicketBookingService {
             PdfWriter writer = PdfWriter.getInstance(document, out);
             BaseColor blueSentrip = new BaseColor(43, 71, 153);
             writer.setPageEvent(new HeaderEvent(blueSentrip));
-            document.open();
+            document.open(); // Document is opened here
+
+            // PHẦN NỀN XANH & LOGO ---
+            PdfPTable logoTable = new PdfPTable(1);
+            logoTable.setTotalWidth(PageSize.A4.getWidth());
+            logoTable.setLockedWidth(true);
+
+            PdfPCell logoCell = new PdfPCell();
+            logoCell.setBorder(Rectangle.NO_BORDER);
+            logoCell.setBackgroundColor(blueSentrip);
+            logoCell.setPaddingLeft(19f);
+            logoCell.setPaddingBottom(9f);
+            logoCell.setPaddingTop(9f);
+
+            logoTable.addCell(logoCell);
+            logoTable.writeSelectedRows(0, -1, 0, PageSize.A4.getHeight(), writer.getDirectContent());
+
+            InputStream logoStream = getClass().getResourceAsStream("/static/Logo.png");
+            if (logoStream != null) {
+                Image logoImg = Image.getInstance(logoStream.readAllBytes());
+                logoImg.setInterpolation(true);
+                logoImg.scaleToFit(80, 42); // Chỉnh kích thước logo
+                logoCell.addElement(logoImg);
+            }
+
+            logoTable.addCell(logoCell);
+            logoTable.setSpacingAfter(12f);
+            document.add(logoTable);
+
+            // --- 3. TIÊU ĐỀ & MÃ ĐƠN HÀNG (Dưới thanh xanh) ---
+            PdfPTable titleTable = new PdfPTable(2);
+            titleTable.setWidthPercentage(100);
+            titleTable.setWidths(new float[]{60, 40});
+
+            PdfPCell cellTitle = new PdfPCell(new Phrase(orderList.getFirst().getProductName(), new Font(baseFont, 16, Font.NORMAL)));
+            cellTitle.setBorder(Rectangle.NO_BORDER);
+            cellTitle.setVerticalAlignment(Element.ALIGN_BOTTOM);
+            titleTable.addCell(cellTitle);
+
+            // Mã đơn hàng với số màu xanh
+            Phrase codePhrase = new Phrase();
+            codePhrase.add(new Chunk("Mã đơn hàng: ", fontNormal10));
+            codePhrase.add(new Chunk(bookingOrder.getOrderCode(), new Font(baseFont, 12, Font.NORMAL, blueSentrip)));
+
+            PdfPCell cellCode = new PdfPCell(codePhrase);
+            cellCode.setHorizontalAlignment(Element.ALIGN_RIGHT);
+            cellCode.setVerticalAlignment(Element.ALIGN_BOTTOM);
+            cellCode.setBorder(Rectangle.NO_BORDER);
+            titleTable.addCell(cellCode);
+
+            document.add(titleTable);
+
+            LineSeparator ls = new LineSeparator(0.5f, 100, BaseColor.LIGHT_GRAY, Element.ALIGN_CENTER, 5);
+            Paragraph lineParagraph = new Paragraph();
+            lineParagraph.add(new Chunk(ls));
+            lineParagraph.setSpacingAfter(2f);
+            document.add(lineParagraph);
+
             for (CreateBookingForm.Order order : orderList) {
-                // PHẦN NỀN XANH & LOGO ---
-                PdfPTable logoTable = new PdfPTable(1);
-                logoTable.setTotalWidth(PageSize.A4.getWidth());
-                logoTable.setLockedWidth(true);
-
-                PdfPCell logoCell = new PdfPCell();
-                logoCell.setBorder(Rectangle.NO_BORDER);
-                logoCell.setBackgroundColor(blueSentrip);
-                logoCell.setPaddingLeft(19f);
-                logoCell.setPaddingBottom(9f);
-                logoCell.setPaddingTop(9f);
-
-                logoTable.addCell(logoCell);
-                logoTable.writeSelectedRows(0, -1, 0, PageSize.A4.getHeight(), writer.getDirectContent());
-
-                InputStream logoStream = getClass().getResourceAsStream("/static/Logo.png");
-                if (logoStream != null) {
-                    Image logoImg = Image.getInstance(logoStream.readAllBytes());
-                    logoImg.setInterpolation(true);
-                    logoImg.scaleToFit(80, 42); // Chỉnh kích thước logo
-                    logoCell.addElement(logoImg);
-                }
-
-                logoTable.addCell(logoCell);
-                logoTable.setSpacingAfter(12f);
-                document.add(logoTable);
-
-                // --- 3. TIÊU ĐỀ & MÃ ĐƠN HÀNG (Dưới thanh xanh) ---
-                PdfPTable titleTable = new PdfPTable(2);
-                titleTable.setWidthPercentage(100);
-                titleTable.setWidths(new float[]{60, 40});
-
-                PdfPCell cellTitle = new PdfPCell(new Phrase(order.getProductName(), new Font(baseFont, 16, Font.NORMAL)));
-                cellTitle.setBorder(Rectangle.NO_BORDER);
-                cellTitle.setVerticalAlignment(Element.ALIGN_BOTTOM);
-                titleTable.addCell(cellTitle);
-
-                // Mã đơn hàng với số màu xanh
-                Phrase codePhrase = new Phrase();
-                codePhrase.add(new Chunk("Mã đơn hàng: ", fontNormal10));
-                codePhrase.add(new Chunk(bookingOrder.getOrderCode(), new Font(baseFont, 12, Font.NORMAL, blueSentrip)));
-
-                PdfPCell cellCode = new PdfPCell(codePhrase);
-                cellCode.setHorizontalAlignment(Element.ALIGN_RIGHT);
-                cellCode.setVerticalAlignment(Element.ALIGN_BOTTOM);
-                cellCode.setBorder(Rectangle.NO_BORDER);
-                titleTable.addCell(cellCode);
-
-                document.add(titleTable);
-
-                LineSeparator ls = new LineSeparator(0.5f, 100, BaseColor.LIGHT_GRAY, Element.ALIGN_CENTER, 5);
-                Paragraph lineParagraph = new Paragraph();
-                lineParagraph.add(new Chunk(ls));
-                lineParagraph.setSpacingAfter(2f);
-                document.add(lineParagraph);
-
                 // --- GÓI DỊCH VỤ ---
                 document.add(new Paragraph(" " + order.getPackageName(), fontBold12));
-                document.add(new Paragraph("   • Dịch vụ đi kèm : " + String.join(", ", order.getSurcharges()
-                        .stream()
-                        .map(PackageSurchargeView.SurchargeChildView::getName)
-                        .toList()), fontNormal10)
-                );
-                document.add(lineParagraph);
-
-                // --- THÔNG TIN NGƯỜI ĐẠI DIỆN (Dùng Table 4 cột) ---
-                String[] headers = {"Ngày sử dụng", "Khách hàng", "Số điện thoại", "Email"};
-                String[] values = {mailInfo.getCheckInDate(), mailInfo.getFullName(), "+" + mailInfo.getPhone(), mailInfo.getEmail()};
-                generalInformationBlock(document, fontBold12, fontNormal10, "Thông tin người đại diện", headers, values);
-                document.add(lineParagraph);
-
-                // --- THÔNG TIN XUẤT HÓA ĐƠN GTGT
-                if (invoice != null
-                        && !StringUtils.isBlank(invoice.getCompanyName())
-                        && !StringUtils.isBlank(invoice.getTaxCode())
-                        && !StringUtils.isBlank(invoice.getEmail())
-                        && !StringUtils.isBlank(invoice.getAddress())) {
-                    headers = new String[]{"Tên công ty", "Mã số thuế", "Email", "Địa chỉ"};
-                    values = new String[]{invoice.getCompanyName(), invoice.getTaxCode(), invoice.getEmail(), invoice.getAddress()};
-                    generalInformationBlock(document, fontBold12, fontNormal10, "Thông tin xuất hóa đơn GTGT", headers, values);
-                    document.add(lineParagraph);
-                }
-
-                // --- THÔNG TIN VÉ ---
-                Font fontBlueBold = new Font(baseFont, 12, Font.NORMAL, blueSentrip);
-                Phrase ticketInfo = new Phrase();
-                ticketInfo.add(new Chunk("Thông tin vé ", fontBold12));
-                ticketInfo.add(new Chunk("(" + order.getTickets().stream().mapToInt(t -> t.getQuantity() != null ? t.getQuantity() : 0).sum() + " vé)", fontBlueBold));
-                document.add(new Paragraph(ticketInfo));
-
-                for (CreateBookingForm.Ticket ticket : order.getTickets()) {
-                    Phrase ticketInfo2 = new Phrase();
-                    ticketInfo2.add(new Chunk("  • " + ticket.getClassify() + " x " , fontNormal12));
-                    ticketInfo2.add(new Chunk(ticket.getQuantity() != null ? ticket.getQuantity() < 10 ? "0" + ticket.getQuantity() : String.valueOf(ticket.getQuantity()) : "0", fontBold));
-                    document.add(new Paragraph(ticketInfo2));
-                }
-
-                // --- THÔNG TIN LỊCH TRÌNH
-                // Nếu là loại tour, du thuyền thì mới có khối này
-                if (!groupPackageSchedules.isEmpty()) {
-                    PdfPTable block = new PdfPTable(1);
-                    block.setWidthPercentage(100);
-                    block.setSpacingBefore(15);
-
-                    PdfPCell outerCell = new PdfPCell();
-                    outerCell.setBorder(Rectangle.NO_BORDER);
-                    outerCell.setPaddingLeft(15);
-                    outerCell.setPaddingBottom(20);
-                    outerCell.setCellEvent(new RoundedBorder());
-
-                    Paragraph titleSchedule = new Paragraph("Thông tin lịch trình", fontBold12);
-                    titleSchedule.setSpacingAfter(5);
-                    outerCell.addElement(titleSchedule);
-
-                    for (ProductGroupPackageSchedule productGroupPackageSchedule : groupPackageSchedules) {
-                        Paragraph pDay = new Paragraph(productGroupPackageSchedule.getName(), fontNormal12);
-                        pDay.setSpacingAfter(5);
-                        outerCell.addElement(pDay);
-
-                        PdfPTable timelineTable = new PdfPTable(2);
-                        timelineTable.setWidths(new float[]{1, 30});
-                        timelineTable.setWidthPercentage(100);
-
-                        for (int i = 0; i < productGroupPackageSchedule.getInfoSchedules().size(); i++) {
-                            ProductPackageInfoSchedule item = productGroupPackageSchedule.getInfoSchedules().get(i);
-                            boolean isFirst = (i == 0);
-                            boolean isLast = (i == productGroupPackageSchedule.getInfoSchedules().size() - 1);
-
-                            PdfPCell iconCell = new PdfPCell();
-                            iconCell.setBorder(Rectangle.NO_BORDER);
-                            iconCell.setMinimumHeight(40);
-                            iconCell.setCellEvent(new Timeline(isFirst, isLast, blueSentrip));
-                            timelineTable.addCell(iconCell);
-
-                            PdfPCell contentCell = new PdfPCell();
-                            contentCell.setBorder(Rectangle.NO_BORDER);
-                            contentCell.setPaddingTop(0f);
-                            contentCell.setPaddingBottom(15);
-
-                            Paragraph pTime = new Paragraph(item.getHours().format(DateTimeFormatter.ofPattern("HH:mm")), fontNormal10);
-                            Paragraph pDesc = new Paragraph(item.getDescription(), fontNormal10);
-                            pDesc.setSpacingBefore(10f);
-
-                            contentCell.addElement(pTime);
-                            contentCell.addElement(pDesc);
-                            timelineTable.addCell(contentCell);
-                        }
-                        outerCell.addElement(timelineTable);
-                    }
-
-                    block.addCell(outerCell);
-                    document.add(block);
-                }
-
-                LineSeparator ls1 = new LineSeparator(0.5f, 100, BaseColor.WHITE, Element.ALIGN_CENTER, 5);
-                Paragraph lineParagraph1 = new Paragraph();
-                lineParagraph1.add(new Chunk(ls1));
-                lineParagraph1.setSpacingAfter(2f);
-                document.add(lineParagraph1);
-
-                Product product = productRepository.getDetail(order.getProductId());
-                if (product != null && product.getStatus() == 2) {
-                    // --- CÁC ĐIỀU KHOẢN (Vòng lặp để tạo các mục giống nhau) ---
-                    for (ProductPolicies section : product.getProductPolicies()) {
-                        PdfPTable block = new PdfPTable(1);
-                        block.setWidthPercentage(100);
-                        block.setKeepTogether(true);
-
-                        PdfPCell titleCell = new PdfPCell(new Phrase(section.getProductTypePolicy().getName(), fontBold12));
-                        titleCell.setBorder(Rectangle.NO_BORDER);
-                        titleCell.setPaddingTop(9f);
-                        titleCell.setPaddingBottom(4f);
-                        block.addCell(titleCell);
-
-                        String html = section.getValue()
-                                .replaceAll("(?i)<br\\s*/?>", "\n")
-                                .replaceAll("(?i)</p>", "\n");
-                        String plainText = Jsoup.parse(html).text();
-                        PdfPCell contentCell = new PdfPCell(
-                                new Phrase(plainText, fontNormal10)
-                        );
-                        contentCell.setBorder(Rectangle.NO_BORDER);
-                        contentCell.setPaddingBottom(9f);
-                        contentCell.setHorizontalAlignment(Element.ALIGN_JUSTIFIED);
-                        block.addCell(contentCell);
-                        document.add(block);
-                    }
-                    document.close();
-                    String fileName = "SenTrip_Thong-tin-don-hang_" + bookingOrder.getOrderCode() + ".pdf";
-                    String encodedFilename = URLEncoder.encode(fileName, StandardCharsets.UTF_8)
-                            .replace("+", "%20");
-                    String file = fileProxy.uploadFileStreamingBlocking(out.toByteArray(), encodedFilename)
-                            .stream().map(u -> applicationConfig.getCdnUrl() + "/" + u).toList().getFirst();
-                    attachFileUrls.add(file);
+                if (ObjectUtils.isNotEmpty(order.getSurcharges())) {
+                    Paragraph paragraph = new Paragraph("   • Dịch vụ đi kèm : " + String.join(", ", order.getSurcharges()
+                            .stream()
+                            .map(PackageSurchargeView.SurchargeChildView::getName)
+                            .toList()), fontNormal10);
+                    paragraph.setSpacingAfter(4f);
+                    document.add(paragraph);
                 }
             }
+
+            document.add(lineParagraph);
+
+            // --- THÔNG TIN NGƯỜI ĐẠI DIỆN (Dùng Table 4 cột) ---
+            String[] headers = {"Ngày sử dụng", "Khách hàng", "Số điện thoại", "Email"};
+            String[] values = {mailInfo.getCheckInDate(), mailInfo.getFullName(), "+" + mailInfo.getPhone(), mailInfo.getEmail()};
+            generalInformationBlock(document, fontBold12, fontNormal10, "Thông tin người đại diện", headers, values);
+            document.add(lineParagraph);
+
+            // --- THÔNG TIN XUẤT HÓA ĐƠN GTGT
+            if (invoice != null
+                    && !StringUtils.isBlank(invoice.getCompanyName())
+                    && !StringUtils.isBlank(invoice.getTaxCode())
+                    && !StringUtils.isBlank(invoice.getEmail())
+                    && !StringUtils.isBlank(invoice.getAddress())) {
+                headers = new String[]{"Tên công ty", "Mã số thuế", "Email", "Địa chỉ"};
+                values = new String[]{invoice.getCompanyName(), invoice.getTaxCode(), invoice.getEmail(), invoice.getAddress()};
+                generalInformationBlock(document, fontBold12, fontNormal10, "Thông tin xuất hóa đơn GTGT", headers, values);
+                document.add(lineParagraph);
+            }
+
+            // --- THÔNG TIN VÉ ---
+            Font fontBlueBold = new Font(baseFont, 12, Font.NORMAL, blueSentrip);
+            Phrase ticketInfo = new Phrase();
+            ticketInfo.add(new Chunk("Thông tin vé ", fontBold12));
+            int quantityTicket = orderList.stream().flatMap(o -> o.getTickets().stream()).mapToInt(t -> t.getQuantity() != null ? t.getQuantity() : 0).sum();
+            ticketInfo.add(new Chunk("(" + quantityTicket + " vé)", fontBlueBold));
+            Paragraph pTitle = new Paragraph(ticketInfo);
+            pTitle.setSpacingAfter(8f);
+            document.add(pTitle);
+
+            Map<Key, List<CreateBookingForm.Ticket>> map = orderList.stream()
+                    .filter(order -> order != null && order.getTickets() != null)
+                    .flatMap(order -> order.getTickets().stream())
+                    .filter(ticket -> ticket != null
+                            && ticket.getIdClassify() != null
+                            && ticket.getClassify() != null)
+                    .collect(Collectors.groupingBy(this::buildKey));
+            for (Map.Entry<Key, List<CreateBookingForm.Ticket>> entry : map.entrySet()) {
+                Key key = entry.getKey();
+                List<CreateBookingForm.Ticket> tickets = entry.getValue();
+                int quantity = tickets.stream().mapToInt(t -> t.getQuantity() != null ? t.getQuantity() : 0).sum();
+
+                Phrase ticketInfo2 = new Phrase();
+                ticketInfo2.add(new Chunk("  • " + key.classify() + " x ", fontNormal12));
+                ticketInfo2.add(new Chunk(quantity < 10 ? "0" + quantity : String.valueOf(quantity), fontBold));
+                Paragraph test = new Paragraph(ticketInfo2);
+                test.setSpacingAfter(2f);
+                document.add(test);
+            }
+
+            // --- THÔNG TIN LỊCH TRÌNH
+            // Nếu là loại tour, du thuyền thì mới có khối này
+            if (ObjectUtils.isNotEmpty(groupPackageSchedules)) {
+                PdfPTable block = new PdfPTable(1);
+                block.setWidthPercentage(100);
+                block.setSpacingBefore(15);
+
+                PdfPCell outerCell = new PdfPCell();
+                outerCell.setBorder(Rectangle.NO_BORDER);
+                outerCell.setPaddingLeft(15);
+                outerCell.setPaddingBottom(20);
+                outerCell.setCellEvent(new RoundedBorder());
+
+                Paragraph titleSchedule = new Paragraph("Thông tin lịch trình", fontBold12);
+                titleSchedule.setSpacingAfter(5);
+                outerCell.addElement(titleSchedule);
+
+                for (ProductGroupPackageSchedule productGroupPackageSchedule : groupPackageSchedules) {
+                    Paragraph pDay = new Paragraph("Lịch trình (" + productGroupPackageSchedule.getProductPackage().getName() + "): " + productGroupPackageSchedule.getName(), fontNormal12);
+                    pDay.setSpacingAfter(5);
+                    outerCell.addElement(pDay);
+
+                    PdfPTable timelineTable = new PdfPTable(2);
+                    timelineTable.setWidths(new float[]{1, 30});
+                    timelineTable.setWidthPercentage(100);
+
+                    for (int i = 0; i < productGroupPackageSchedule.getInfoSchedules().size(); i++) {
+                        ProductPackageInfoSchedule item = productGroupPackageSchedule.getInfoSchedules().get(i);
+                        boolean isFirst = (i == 0);
+                        boolean isLast = (i == productGroupPackageSchedule.getInfoSchedules().size() - 1);
+
+                        PdfPCell iconCell = new PdfPCell();
+                        iconCell.setBorder(Rectangle.NO_BORDER);
+                        iconCell.setMinimumHeight(40);
+                        iconCell.setCellEvent(new Timeline(isFirst, isLast, blueSentrip));
+                        timelineTable.addCell(iconCell);
+
+                        PdfPCell contentCell = new PdfPCell();
+                        contentCell.setBorder(Rectangle.NO_BORDER);
+                        contentCell.setPaddingTop(0f);
+                        contentCell.setPaddingBottom(15);
+
+                        Paragraph pTime = new Paragraph(item.getHours().format(DateTimeFormatter.ofPattern("HH:mm")), fontNormal10);
+                        Paragraph pDesc = new Paragraph(item.getDescription(), fontNormal10);
+                        pDesc.setSpacingBefore(10f);
+
+                        contentCell.addElement(pTime);
+                        contentCell.addElement(pDesc);
+                        timelineTable.addCell(contentCell);
+                    }
+                    outerCell.addElement(timelineTable);
+                }
+
+                block.addCell(outerCell);
+                document.add(block);
+            }
+
+            LineSeparator ls1 = new LineSeparator(0.5f, 100, BaseColor.WHITE, Element.ALIGN_CENTER, 5);
+            Paragraph lineParagraph1 = new Paragraph();
+            lineParagraph1.add(new Chunk(ls1));
+            lineParagraph1.setSpacingAfter(2f);
+            document.add(lineParagraph1);
+
+            Product product = productRepository.getDetail(orderList.getFirst().getProductId());
+            if (product != null && product.getStatus() == 2) {
+                // --- CÁC ĐIỀU KHOẢN (Vòng lặp để tạo các mục giống nhau) ---
+                for (ProductPolicies section : product.getProductPolicies()) {
+                    PdfPTable block = new PdfPTable(1);
+                    block.setWidthPercentage(100);
+                    block.setKeepTogether(true);
+
+                    PdfPCell titleCell = new PdfPCell(new Phrase(section.getProductTypePolicy().getName(), fontBold12));
+                    titleCell.setBorder(Rectangle.NO_BORDER);
+                    titleCell.setPaddingTop(9f);
+                    titleCell.setPaddingBottom(4f);
+                    block.addCell(titleCell);
+
+                    String html = section.getValue()
+                            .replaceAll("(?i)<br\\s*?/?>", "\n")
+                            .replaceAll("(?i)</p>", "\n");
+                    String plainText = Jsoup.parse(html).text();
+                    PdfPCell contentCell = new PdfPCell(
+                            new Phrase(plainText, fontNormal10)
+                    );
+                    contentCell.setBorder(Rectangle.NO_BORDER);
+                    contentCell.setPaddingBottom(9f);
+                    contentCell.setHorizontalAlignment(Element.ALIGN_JUSTIFIED);
+                    block.addCell(contentCell);
+                    document.add(block);
+                }
+            }
+            document.close();
             writer.close();
+
+            String fileName = "SenTrip_Thong-tin-don-hang_" + bookingOrder.getOrderCode() + ".pdf";
+            String encodedFilename = URLEncoder.encode(fileName, StandardCharsets.UTF_8)
+                    .replace("+", "%20");
+            String file = fileProxy.uploadFileStreamingBlocking(out.toByteArray(), encodedFilename)
+                    .stream().map(u -> applicationConfig.getCdnUrl() + "/" + u).toList().getFirst();
+            attachFileUrls.add(file);
+
         } catch (Exception e) {
             log.info(e.getMessage());
         }
@@ -1349,11 +1393,10 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                             .map(url -> url.replace(applicationConfig.getCdnUrl(), ""))
                             .toList()
             );
+            attachFileUrls.clear();
             bookingOrderRepository.save(bookingOrder);
         }
     }
-
-
 
     private void generalInformationBlock(Document document, Font fontSemiBold, Font fontMedium, String title, String[] headers, String[] values) throws DocumentException {
         document.add(new Paragraph(title, fontSemiBold));
@@ -1542,5 +1585,40 @@ public class TicketBookingServiceImpl implements TicketBookingService {
             log.error(e.getMessage());
             throw new NVException(ErrorCode.SYSTEM_ERROR);
         }
+    }
+
+    private Key buildKey(CreateBookingForm.Ticket item) {
+        Long idClassify = item.getIdClassify();
+        String classify = item.getClassify();
+        return new Key(idClassify, classify);
+    }
+
+    private KeyObjectPrice buildKeyObjectPrice(Long productId, Long productPackageId, String checkInDate) {
+        return new KeyObjectPrice(productId, productPackageId, checkInDate);
+    }
+
+    record Key(Long idClassify, String classify) {
+
+        @Override
+            public boolean equals(Object o) {
+                if (this == o) return true;
+                if (!(o instanceof Key(Long idClassify1, String classify1))) return false;
+                return Objects.equals(idClassify, idClassify1)
+                        && Objects.equals(classify, classify1);
+            }
+
+    }
+
+    record KeyObjectPrice(Long productId, Long productPackageId, String checkInDate) {
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof KeyObjectPrice(Long productId1, Long productPackageId1, String checkInDate1))) return false;
+            return Objects.equals(productId, productId1)
+                    && Objects.equals(productPackageId, productPackageId1)
+                    && Objects.equals(checkInDate, checkInDate1);
+        }
+
     }
 }

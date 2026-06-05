@@ -1,6 +1,8 @@
 package com.nv.bookingservice.repositories.product;
 import com.nv.bookingservice.model.product.ProductPackage;
 import io.lettuce.core.dynamic.annotation.Param;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
@@ -32,4 +34,12 @@ public interface ProductPackageRepository extends JpaRepository<ProductPackage, 
 
     @Query("SELECT p.product.id FROM ProductPackage p WHERE p.id in :packageId")
     Long findProductIdByPackageId(@Param("packageId") Long packageId);
+
+    @Query(value = """
+    SELECT p FROM ProductPackage p WHERE p.name LIKE %:name%
+    """,
+        countQuery = """
+        SELECT count(p) FROM ProductPackage p WHERE p.name LIKE %:name%
+        """)
+    Page<ProductPackage> findAllByName(String name, Pageable pageable);
 }

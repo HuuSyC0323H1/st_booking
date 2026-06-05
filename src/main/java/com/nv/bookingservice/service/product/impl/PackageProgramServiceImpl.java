@@ -10,13 +10,11 @@ import com.nv.bookingservice.infrastructure.proxy.UserProxy;
 import com.nv.bookingservice.infrastructure.rabbitmq.message.SentripNotifiMessage;
 import com.nv.bookingservice.infrastructure.rabbitmq.producer.NotificationProducer;
 import com.nv.bookingservice.model.MailTemplate;
-import com.nv.bookingservice.model.elk.ProductElk;
 import com.nv.bookingservice.model.product.ApprovalReason;
 import com.nv.bookingservice.model.product.Product;
 import com.nv.bookingservice.model.product.ProductPackageProgram;
 import com.nv.bookingservice.model.product.ProductPackageProgramStages;
 import com.nv.bookingservice.repositories.MailTemplateRepository;
-import com.nv.bookingservice.repositories.elk.ProductServiceElkRepository;
 import com.nv.bookingservice.repositories.product.ApprovalReasonRepository;
 import com.nv.bookingservice.repositories.product.ObjectPriceRepository;
 import com.nv.bookingservice.repositories.product.ProductPackageProgramRepository;
@@ -31,7 +29,6 @@ import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
@@ -47,8 +44,6 @@ public class PackageProgramServiceImpl implements PackageProgramService {
     private ProductPackageProgramRepository productPackageProgramRepository;
     @Resource
     private ApprovalReasonRepository approvalReasonRepository;
-    @Resource
-    private ProductServiceElkRepository productServiceElkRepository;
     @Resource
     private ObjectPriceRepository objectPriceRepository;
     @Resource
@@ -88,7 +83,7 @@ public class PackageProgramServiceImpl implements PackageProgramService {
             throw new NVException(ErrorCode.STATUS_INVALID);
         }
         if (newStatus == ProgramStatus.RUNNING) {
-            verifyopenSale(request.getId());
+            verifyOpenSale(request.getId());
         }
         if (newStatus == ProgramStatus.REJECTED && StringUtils.isBlank(request.getReason())) {
             throw new NVException(ErrorCode.REASON_REQUIRED);
@@ -107,7 +102,6 @@ public class PackageProgramServiceImpl implements PackageProgramService {
             ar.setCreatedBy(merchant.getUserName());
             approvalReasonRepository.save(ar);
         }
-        updateRunProductElk(product.getId());
         boolean shouldSendNotify = true;
         String accountUuid = product.getCreatedBy();
         if (org.apache.commons.lang3.StringUtils.isNotBlank(accountUuid)) {
@@ -123,15 +117,6 @@ public class PackageProgramServiceImpl implements PackageProgramService {
             sendNotificationSubmitForApproval(product, program, request);
         }
         return true;
-    }
-
-    private void updateRunProductElk(Long productId) {
-        long runningCount = productPackageProgramRepository.countRunningProgramByProduct(productId);
-        int runStatus = runningCount > 0 ? 1 : 0;
-        productServiceElkRepository.findById(productId).ifPresentOrElse(elk -> {
-            elk.setRun(runStatus);
-            productServiceElkRepository.save(elk);
-        }, () -> log.warn("ProductElk not found with id {}", productId));
     }
 
     @Override
@@ -232,7 +217,7 @@ public class PackageProgramServiceImpl implements PackageProgramService {
         return mailType;
     }
 
-    public Boolean verifyopenSale(Long programId) {
+    public void verifyOpenSale(Long programId) {
         ProductPackageProgram program = productPackageProgramRepository.findById(programId).orElseThrow(() -> new NVException(ErrorCode.PROGRAM_NOT_FOUND));
         List<Long> stageIdsFinal = program.getProductPackageProgramStageList()
                 .stream()
@@ -242,12 +227,10 @@ public class PackageProgramServiceImpl implements PackageProgramService {
         if (objectPriceList > 0) {
             throw new NVException(ErrorCode.PLATFORM_FEE_REQUIRED);
         }
-        return true;
     }
 
     @Override
     public Boolean stopProgram(ApproveForm request) {
-        LocalDate today = LocalDate.now();
         ProductPackageProgram program =
                 productPackageProgramRepository.findById(request.getId())
                         .orElseThrow(() -> new NVException(ErrorCode.PROGRAM_NOT_FOUND));
@@ -255,33 +238,17 @@ public class PackageProgramServiceImpl implements PackageProgramService {
                 .orElseThrow(
                         () -> new NVException(ErrorCode.PRODUCT_NOT_FOUND)
                 );
-        ProductElk productElk = productServiceElkRepository.findById(product.getId()).orElseThrow(
-                () -> new NVException(ErrorCode.PRODUCT_NOT_FOUND)
-        );
-        boolean isStopping = false;
         if (program.getStatus() == 4) {
             program.setStatus(2);
         } else if (program.getStatus() == 2) {
             program.setStatus(4);
-            isStopping = true;
         }
         ProgramStatus statusName = ProgramStatus.fromValue(program.getStatus());
         if (statusName == ProgramStatus.RUNNING) {
-            verifyopenSale(product.getId());
+            verifyOpenSale(product.getId());
         }
         program.setUpdatedAt(LocalDateTime.now());
         productPackageProgramRepository.save(program);
-        boolean existsActiveProgram = productPackageProgramRepository
-                .existsActualRunningProgram(product.getId(), 2,today);
-        if (isStopping && !existsActiveProgram) {
-            log.info("Product {} has no active programs left. Syncing ELK status to OFF.", product.getId());
-            productElk.setRun(0);
-        }
-
-        else if (!isStopping) {
-            productElk.setRun(1);
-        }
-        productServiceElkRepository.save(productElk);
         sendNotificationSubmitForApproval(product, program, request);
         productService.findUserViewProduct(product.getId());
         return true;

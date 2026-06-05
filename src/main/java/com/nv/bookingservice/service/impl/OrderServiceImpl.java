@@ -33,6 +33,7 @@ import com.nv.bookingservice.repositories.product.ProductPackageProgramRepositor
 import com.nv.bookingservice.service.*;
 import com.nv.bookingservice.service.order.SysBookingOrderService;
 import com.nv.bookingservice.utils.StringUtilCustom;
+import com.nv.bookingservice.utils.ValidationUtils;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -344,137 +345,130 @@ public class OrderServiceImpl implements OrderService {
     public String cancelOrder(String orderCode, String reason, String langCode) {
         JwtUser jwtUser = jwtUserService.getUser();
         LocalDateTime now = LocalDateTime.now();
-
-        BookingOrder bookingOrder = bookingOrderRepository.findByOrderCode(orderCode);
-        if (bookingOrder == null) {
-            throw new NVException(ErrorCode.BOOKING_NOT_FOUND);
-        }
-
-        if (!Objects.equals(bookingOrder.getUserId(), jwtUser.getId())) {
-            throw new NVException(ErrorCode.UNAUTHORIZED_ACTION);
-        }
-
-        if (!bookingOrder.getPaymentStatus().equals(PaymentStatus.PENDING.getValue())
-                && (Objects.isNull(reason) || reason.trim().isEmpty())) {
-            throw new NVException(ErrorCode.CANCEL_REASON_REQUIRED);
-        }
-
-        if (bookingOrder.getCancelAvailableAt() != null && LocalDateTime.now().isBefore(bookingOrder.getCancelAvailableAt())) {
-            throw new NVException(ErrorCode.ORDER_IN_PAYMENT_SESSION);
-        }
-
-        bookingOrder.setOrderStatus(BookingOrderStatus.CANCELED.getValue());
-        Map<String, Object> moreInfo = bookingOrder.getMoreInfo();
-        Map<String, Object> cancelInfo = new HashMap<>();
-        cancelInfo.put(Constant.KeyAvailable.REASON, reason);
-        cancelInfo.put(Constant.KeyAvailable.REQUEST_DATE, now);
-        cancelInfo.put(Constant.KeyAvailable.TYPE, "Khách hàng");
-        cancelInfo.put(Constant.KeyAvailable.ID_USER_REQUEST, jwtUser.getId());
-        moreInfo.put("cancel_info", cancelInfo);
-
-
-        bookingOrder.setMoreInfo(moreInfo);
-
-        CreateBookingForm.Customer customer = Optional.ofNullable(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.CUSTOMER_KEY)).map(value -> objectMapper.convertValue(value, CreateBookingForm.Customer.class)).orElse(null);
-
-        if (bookingOrder.getOrderType().equals(BookingType.TICKET.getValue())) {
-            bookingOrder.setPaymentDeadline(null);
-
-            assert customer != null;
-
-            if (reason.length() > 255) {
-                throw new NVException(ErrorCode.REASON_MAX_255_CHARACTER);
-            }
-
-
-            if (bookingOrder.getPartnerOrderCode() != null) {
-                CancelBookingRequest cancelBookingRequest = new CancelBookingRequest();
-                cancelBookingRequest.setBookingCode(bookingOrder.getPartnerOrderCode());
-                cancelBookingRequest.setCustomerEmail(customer.getEmail());
-                cancelBookingRequest.setNote(reason);
-                ezCloudProxy.cancelBooking(cancelBookingRequest);
-            }
-
-            LocalDateTime cancelTime = LocalDateTime.now();
-
-            LocalDateTime endTime = cancelTime.plusDays(5);
-
-            DateTimeFormatter formatter = DateTimeFormatter.ofPattern("d/M/yyyy");
-
-            String timeRefund = "từ " + cancelTime.format(formatter) + " - " + endTime.format(formatter);
-
-            mailService.sendMailOrderTicketCanceled(customer.getName(), customer.getEmail(), bookingOrder.getOrderCode(), reason, timeRefund);
+        List<BookingOrder> bookingOrders = new ArrayList<>();
+        if (orderCode.startsWith("CART_")) {
+            PaymentLog paymentLog = paymentLogRepository.findFirstByOrderCodeOrderByCreatedAtDesc(orderCode);
+            bookingOrders = bookingOrderRepository.findAllByOrderCodeIn(paymentLog.getOrders());
+            if (bookingOrders.isEmpty()) throw new NVException(ErrorCode.ORDER_NOT_FOUND);
         } else {
-            List<CreateBookingForm.Order> orders = objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
-            if (!List.of(Constant.ProductType.SPA, Constant.ProductType.TICKET).contains(orders.getFirst().getProductType().getCode())) {
-                orders.forEach(o -> {
-                    String checkInDate = o.getCheckInDate();
-                    String cancelUnit = o.getCancelUnit();
-                    Integer cancelDuration = o.getCancelDuration();
-
-                    LocalDate checkIn = LocalDate.parse(checkInDate, DateTimeFormatter.ofPattern(Constant.KeyAvailable.YYYY_MM_DD));
-
-                    LocalDateTime checkInDateTime = checkIn.atStartOfDay();
-                    LocalDateTime cancelDeadline = checkInDateTime;
-
-                    if ("DAY".equalsIgnoreCase(cancelUnit)) {
-                        cancelDeadline = checkInDateTime.minusDays(cancelDuration);
-                    } else if ("HOUR".equalsIgnoreCase(cancelUnit)) {
-                        cancelDeadline = checkInDateTime.minusHours(cancelDuration);
-                    }
-
-                    if (cancelDeadline.isBefore(now)) {
-                       throw new NVException("Yêu cầu hủy của khách hàng không được áp dụng do quy định đặt dịch vụ. Vui lòng kiểm tra lại thông tin", true);
-                    }
-                    bookingOrder.setPaymentStatus(bookingOrder.getPaymentStatus() == 0 ? PaymentStatus.CANCELED.getValue() : PaymentStatus.AWAIT_REFUNDED.getValue());
-                });
-            } else {
-                if (bookingOrder.getPaymentStatus() != 0) throw new NVException(ErrorCode.CANCEL_FAIL_WITH_TICKET_SPA);
-                bookingOrder.setPaymentStatus(PaymentStatus.CANCELED.getValue());
+            BookingOrder bookingOrder = bookingOrderRepository.findByOrderCode(orderCode);
+            if (bookingOrder == null) {
+                throw new NVException(ErrorCode.BOOKING_NOT_FOUND);
             }
-            sysBookingOrderService.saveBookingOrderCustomer(bookingOrder, LocalDateTime.now());
-
-            // trả lại số lượng mà user đã đặt
-            orders.forEach(order -> {
-                Long productId = order.getProductId();
-                Long productPackageId = order.getPackageId();
-                String hour = order.getHour();
-                String checkInDate = order.getCheckInDate();
-                List<CreateBookingForm.Ticket> tickets = order.getTickets();
-                Map<Long, Integer> mapQuantityTicket = tickets.stream()
-                        .collect(Collectors.groupingBy(
-                                CreateBookingForm.Ticket::getIdClassify,
-                                Collectors.summingInt(CreateBookingForm.Ticket::getQuantity)
-                        ));
-                List<ObjectPriceDto> objectPriceDtos = productPackageProgramRepository.findByProductIdAndProductPackageIdContainingAndStatus(productId, productPackageId, LocalDate.parse(checkInDate), List.of(2), hour);
-                Map<Long, ObjectPriceDto> priceDtoMap = objectPriceDtos.stream().collect(Collectors.toMap(ObjectPriceDto::getObjectId, o -> o));
-                if (!objectPriceDtos.isEmpty()) {
-                    for (Map.Entry<Long, Integer> entry : mapQuantityTicket.entrySet()) {
-                        Integer quantity = entry.getValue();
-                        Long idObject = entry.getKey();
-                        ObjectPriceDto objectPriceDto = priceDtoMap.get(idObject);
-                        if (objectPriceDto == null) {
-                            log.error("Lỗi lấy object: {}", idObject);
-                            throw new NVException(ErrorCode.SYSTEM_ERROR);
-                        }
-                        int updateSuccess = objectPriceRepository.updateQuantityById(objectPriceDto.getId(), quantity);
-                        if (updateSuccess == 0) {
-                            log.error("Lỗi lấy objectPrice: {}", objectPriceDto.getId());
-                            throw new NVException(ErrorCode.SYSTEM_ERROR);
-                        }
-                    }
-                } else {
-                    log.error("Lỗi cập nhật lại số lượng vé của: {} - tại: {} - vào: {} + {} - với: {} | {}", productId, productPackageId, checkInDate, hour, bookingOrder.getOrderCode(), tickets);
-                    throw new NVException(ErrorCode.SYSTEM_ERROR);
-                }
-            });
-            MailTemplate mailTemplate = mailTemplateRepository.findByCode("USER_CANCEL");
-            log.info("bookingOrder {}",bookingOrder);
-            BookingTicketMailInfo mailInfo = ticketBookingService.buildEmailProduct(bookingOrder, orders, false);
-            mailInfo.setPaymentStatus(PaymentStatus.CANCELED.getValue());
-            mailService.sendMailPaymentOrder(mailTemplate, mailInfo);
+            bookingOrders.add(bookingOrder);
         }
-        bookingOrderRepository.save(bookingOrder);
+        for (BookingOrder bookingOrder : bookingOrders) {
+            if (!Objects.equals(bookingOrder.getUserId(), jwtUser.getId())) {
+                throw new NVException(ErrorCode.UNAUTHORIZED_ACTION);
+            }
+
+            if (!bookingOrder.getPaymentStatus().equals(PaymentStatus.PENDING.getValue())
+                    && (Objects.isNull(reason) || reason.trim().isEmpty())) {
+                throw new NVException(ErrorCode.CANCEL_REASON_REQUIRED);
+            }
+
+            if (bookingOrder.getCancelAvailableAt() != null && LocalDateTime.now().isBefore(bookingOrder.getCancelAvailableAt())) {
+                throw new NVException(ErrorCode.ORDER_IN_PAYMENT_SESSION);
+            }
+
+            bookingOrder.setOrderStatus(BookingOrderStatus.CANCELED.getValue());
+            Map<String, Object> moreInfo = bookingOrder.getMoreInfo();
+            Map<String, Object> cancelInfo = new HashMap<>();
+            cancelInfo.put(Constant.KeyAvailable.REASON, reason);
+            cancelInfo.put(Constant.KeyAvailable.REQUEST_DATE, now);
+            cancelInfo.put(Constant.KeyAvailable.TYPE, "CUSTOMER");
+            cancelInfo.put(Constant.KeyAvailable.ID_USER_REQUEST, jwtUser.getId());
+            moreInfo.put("cancel_info", cancelInfo);
+
+
+            bookingOrder.setMoreInfo(moreInfo);
+
+            CreateBookingForm.Customer customer = Optional.ofNullable(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.CUSTOMER_KEY)).map(value -> objectMapper.convertValue(value, CreateBookingForm.Customer.class)).orElse(null);
+
+            if (bookingOrder.getOrderType().equals(BookingType.TICKET.getValue())) {
+                bookingOrder.setPaymentDeadline(null);
+
+                assert customer != null;
+
+                if (reason.length() > 255) {
+                    throw new NVException(ErrorCode.REASON_MAX_255_CHARACTER);
+                }
+
+
+                if (bookingOrder.getPartnerOrderCode() != null) {
+                    CancelBookingRequest cancelBookingRequest = new CancelBookingRequest();
+                    cancelBookingRequest.setBookingCode(bookingOrder.getPartnerOrderCode());
+                    cancelBookingRequest.setCustomerEmail(customer.getEmail());
+                    cancelBookingRequest.setNote(reason);
+                    ezCloudProxy.cancelBooking(cancelBookingRequest);
+                }
+
+                LocalDateTime cancelTime = LocalDateTime.now();
+
+                LocalDateTime endTime = cancelTime.plusDays(5);
+
+                DateTimeFormatter formatter = DateTimeFormatter.ofPattern("d/M/yyyy");
+
+                String timeRefund = "từ " + cancelTime.format(formatter) + " - " + endTime.format(formatter);
+
+                mailService.sendMailOrderTicketCanceled(customer.getName(), customer.getEmail(), bookingOrder.getOrderCode(), reason, timeRefund);
+            } else {
+                List<CreateBookingForm.Order> orders = objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {
+                });
+                if (!List.of(Constant.ProductType.SPA, Constant.ProductType.TICKET).contains(orders.getFirst().getProductType().getCode())) {
+                    orders.forEach(o -> {
+                        ValidationUtils.validateExpireCancel(o.getCheckInDate(), o.getCancelUnit(), o.getCancelDuration(), bookingOrder.getPaymentStatus());
+                        bookingOrder.setPaymentStatus(bookingOrder.getPaymentStatus() == 0 ? PaymentStatus.CANCELED.getValue() : PaymentStatus.AWAIT_REFUNDED.getValue());
+                    });
+                } else {
+                    if (bookingOrder.getPaymentStatus() != 0)
+                        throw new NVException(ErrorCode.CANCEL_FAIL_WITH_TICKET_SPA);
+                    bookingOrder.setPaymentStatus(PaymentStatus.CANCELED.getValue());
+                }
+                sysBookingOrderService.saveBookingOrderCustomer(bookingOrder, LocalDateTime.now());
+
+                // trả lại số lượng mà user đã đặt
+                orders.forEach(order -> {
+                    Long productId = order.getProductId();
+                    Long productPackageId = order.getPackageId();
+                    String hour = order.getHour();
+                    String checkInDate = order.getCheckInDate();
+                    List<CreateBookingForm.Ticket> tickets = order.getTickets();
+                    Map<Long, Integer> mapQuantityTicket = tickets.stream()
+                            .collect(Collectors.groupingBy(
+                                    CreateBookingForm.Ticket::getIdClassify,
+                                    Collectors.summingInt(CreateBookingForm.Ticket::getQuantity)
+                            ));
+                    List<ObjectPriceDto> objectPriceDtos = productPackageProgramRepository.findByProductIdAndProductPackageIdContainingAndStatus(productId, productPackageId, LocalDate.parse(checkInDate), List.of(2), hour);
+                    Map<Long, ObjectPriceDto> priceDtoMap = objectPriceDtos.stream().collect(Collectors.toMap(ObjectPriceDto::getObjectId, o -> o));
+                    if (!objectPriceDtos.isEmpty()) {
+                        for (Map.Entry<Long, Integer> entry : mapQuantityTicket.entrySet()) {
+                            Integer quantity = entry.getValue();
+                            Long idObject = entry.getKey();
+                            ObjectPriceDto objectPriceDto = priceDtoMap.get(idObject);
+                            if (objectPriceDto == null) {
+                                log.error("Lỗi lấy object: {}", idObject);
+                                throw new NVException(ErrorCode.SYSTEM_ERROR);
+                            }
+                            int updateSuccess = objectPriceRepository.updateQuantityById(objectPriceDto.getId(), quantity);
+                            if (updateSuccess == 0) {
+                                log.error("Lỗi lấy objectPrice: {}", objectPriceDto.getId());
+                                throw new NVException(ErrorCode.SYSTEM_ERROR);
+                            }
+                        }
+                    } else {
+                        log.error("Lỗi cập nhật lại số lượng vé của: {} - tại: {} - vào: {} + {} - với: {} | {}", productId, productPackageId, checkInDate, hour, bookingOrder.getOrderCode(), tickets);
+                        throw new NVException(ErrorCode.SYSTEM_ERROR);
+                    }
+                });
+                MailTemplate mailTemplate = mailTemplateRepository.findByCode("USER_CANCEL");
+                log.info("bookingOrder {}", bookingOrder);
+                BookingTicketMailInfo mailInfo = ticketBookingService.buildEmailProduct(bookingOrder, orders, false);
+                mailInfo.setPaymentStatus(PaymentStatus.CANCELED.getValue());
+                mailService.sendMailPaymentOrder(mailTemplate, mailInfo);
+            }
+            bookingOrderRepository.save(bookingOrder);
+        }
         return "CANCELLED";
     }
 
