@@ -28,12 +28,14 @@ public class ObjectPriceDto {
 
     private Integer isEdit;
 
+    private Long productPackageId;
+
     public ObjectPriceDto() {
     }
 
     public ObjectPriceDto(Long id, Long productPackageProgramStageId, Long objectId, String objectName, BigDecimal price,
                           BigDecimal platformFee, Integer quantity, Integer unit, Integer platformUnit,
-                          Integer pricingMethod, Integer isEdit) {
+                          Integer pricingMethod, Integer isEdit, Long productPackageId) {
         this.id = id;
         this.productPackageProgramStageId = productPackageProgramStageId;
         this.objectId = objectId;
@@ -45,5 +47,6 @@ public class ObjectPriceDto {
         this.platformUnit = platformUnit;
         this.pricingMethod = pricingMethod;
         this.isEdit = isEdit;
+        this.productPackageId = productPackageId;
     }
 }

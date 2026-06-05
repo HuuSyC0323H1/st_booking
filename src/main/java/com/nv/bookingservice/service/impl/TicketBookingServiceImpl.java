@@ -270,7 +270,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         price.set(checkAvailableQuantityOrder(null, price.get(), form.getOrders(), langCode, true));
         if (form.getTotalAmount().compareTo(price.get()) != 0) {
             log.error("Số tiền không khớp: totalPrice: {} - requestTotalPrice: {}", price.get(), form.getTotalAmount());
-            throw new NVException("Số tiền không khớp", true);
+            throw new NVException(ErrorCode.PAYMENT_AMOUNT_NOT_MATCH);
         }
     }
 
@@ -288,60 +288,64 @@ public class TicketBookingServiceImpl implements TicketBookingService {
             }
             objectPrices.addAll(objectPriceDb);
         }
-        Map<Long, ObjectPriceDto> objectPriceMap = objectPrices.stream().collect(Collectors.toMap(ObjectPriceDto::getObjectId, o -> o));
+        Map<Long, List<ObjectPriceDto>> objectPriceMap = objectPrices.stream().collect(Collectors.groupingBy(ObjectPriceDto::getObjectId));
 
         // nếu tạo mới order thì check số lượng vé tối đa trong request đối với loại tour
         // còn lại validate số lượng vé được đặt với số vé còn lại trong kho đối với mỗi loại đối tượng được áp dụng vào reqest
         if (Boolean.TRUE.equals(isCreateOrder)) {
-            CreateBookingForm.Order orderBook = orderBooks.getFirst();
-            int quantityTicketCheck = orderBook.getTickets().stream().mapToInt(CreateBookingForm.Ticket::getQuantity).sum();
-            if (!List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(orderBook.getProductType().getCode()) && quantityTicketCheck > 9)
-                throw new NVException(ErrorCode.QUANTITY_TICKET_EXCEEDED);
-            int quantity = 0;
-            for (CreateBookingForm.Ticket ticket : orderBook.getTickets()) {
-                String message;
-                ObjectPriceDto objectPrice = objectPriceMap.getOrDefault(ticket.getIdClassify(), null);
-                if (objectPrice == null) throw new NVException(ErrorCode.OBJECT_PRICE_NOT_FOUND.toString());
-                if (objectPrice.getQuantity() <= 0) {
-                    message = messageTemplateRepository.findByCodeAndLanguage(ErrorCode.QUANTITY_TICKET_NOT_ENOUGH.toString(), langCode)
-                            .map(MessageTemplate::getMessage)
-                            .orElse(ErrorCode.SYSTEM_BUSY.toString());
-                    message = message.formatted(objectPrice.getObjectName()).toLowerCase(Locale.ROOT);
-                    throw new NVException(message, true);
+            for (CreateBookingForm.Order orderBook : orderBooks) {
+                int quantityTicketCheck = orderBook.getTickets().stream().mapToInt(CreateBookingForm.Ticket::getQuantity).sum();
+                if (!List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(orderBook.getProductType().getCode()) && quantityTicketCheck > 9)
+                    throw new NVException(ErrorCode.QUANTITY_TICKET_EXCEEDED);
+                int quantity = 0;
+                for (CreateBookingForm.Ticket ticket : orderBook.getTickets()) {
+                    String message;
+                    ObjectPriceDto objectPrice = objectPriceMap.getOrDefault(ticket.getIdClassify(), new ArrayList<>())
+                            .stream().filter(o -> o.getProductPackageId().equals(orderBook.getPackageId())).findFirst().orElse(null);
+                    if (objectPrice == null) throw new NVException(ErrorCode.OBJECT_PRICE_NOT_FOUND.toString());
+                    if (objectPrice.getQuantity() <= 0) {
+                        message = messageTemplateRepository.findByCodeAndLanguage(ErrorCode.QUANTITY_TICKET_NOT_ENOUGH.toString(), langCode)
+                                .map(MessageTemplate::getMessage)
+                                .orElse(ErrorCode.SYSTEM_BUSY.toString());
+                        message = message.formatted(objectPrice.getObjectName()).toLowerCase(Locale.ROOT);
+                        throw new NVException(message, true);
+                    }
+                    if (objectPrice.getQuantity() - ticket.getQuantity() < 0) {
+                        message = messageTemplateRepository.findByCodeAndLanguage(ErrorCode.QUANTITY_TICKET_NOT_ENOUGH.toString(), langCode)
+                                .map(MessageTemplate::getMessage)
+                                .orElse(ErrorCode.SYSTEM_BUSY.toString());
+                        message = message.formatted(objectPrice.getObjectName()).toLowerCase(Locale.ROOT);
+                        throw new NVException(message, true);
+                    }
+                    price = price.add(ticket.getPrice().multiply(BigDecimal.valueOf(ticket.getQuantity())));
+                    quantity += ticket.getQuantity();
                 }
-                if (objectPrice.getQuantity() - ticket.getQuantity() < 0) {
-                    message = messageTemplateRepository.findByCodeAndLanguage(ErrorCode.QUANTITY_TICKET_NOT_ENOUGH.toString(), langCode)
-                            .map(MessageTemplate::getMessage)
-                            .orElse(ErrorCode.SYSTEM_BUSY.toString());
-                    message = message.formatted(objectPrice.getObjectName()).toLowerCase(Locale.ROOT);
-                    throw new NVException(message, true);
-                }
-                price = price.add(ticket.getPrice().multiply(BigDecimal.valueOf(ticket.getQuantity())));
-                quantity += ticket.getQuantity();
-            }
-            if (!CollectionUtils.isEmpty(orderBook.getSurcharges())) {
-                int finalQuantity = quantity;
-                BigDecimal surchargeTotal = orderBook.getSurcharges().stream()
-                        .map(s -> s.getPrice().multiply(BigDecimal.valueOf(finalQuantity)))
-                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                if (!CollectionUtils.isEmpty(orderBook.getSurcharges())) {
+                    int finalQuantity = quantity;
+                    BigDecimal surchargeTotal = orderBook.getSurcharges().stream()
+                            .map(s -> s.getPrice().multiply(BigDecimal.valueOf(finalQuantity)))
+                            .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-                price = price.add(surchargeTotal);
+                    price = price.add(surchargeTotal);
+                }
             }
         } else {
             boolean checkLimitQuantityTicket = false;
             List<Map<String, Object>> data = new ArrayList<>();
-            List<CreateBookingForm.Ticket> tickets = orderBooks.stream().flatMap(o -> o.getTickets().stream()).toList();
-            for (CreateBookingForm.Ticket ticket : tickets) {
-                ObjectPriceDto objectPrice = objectPriceMap.getOrDefault(ticket.getIdClassify(), null);
-                if (objectPrice == null || objectPrice.getQuantity() <= 0 || objectPrice.getQuantity() - ticket.getQuantity() < 0) {
-                    checkLimitQuantityTicket = true;
-                    continue;
+            for (CreateBookingForm.Order orderBook : orderBooks) {
+                for (CreateBookingForm.Ticket ticket : orderBook.getTickets()) {
+                    ObjectPriceDto objectPrice = objectPriceMap.getOrDefault(ticket.getIdClassify(), new ArrayList<>())
+                            .stream().filter(o -> o.getProductPackageId().equals(orderBook.getPackageId())).findFirst().orElse(null);
+                    if (objectPrice == null || objectPrice.getQuantity() <= 0 || objectPrice.getQuantity() - ticket.getQuantity() < 0) {
+                        checkLimitQuantityTicket = true;
+                        continue;
+                    }
+                    Map<String, Object> dataMap = new HashMap<>();
+                    dataMap.put("id", objectPrice.getId());
+                    dataMap.put("quantity", ticket.getQuantity());
+                    dataMap.put("objectId", ticket.getIdClassify());
+                    data.add(dataMap);
                 }
-                Map<String, Object> dataMap = new HashMap<>();
-                dataMap.put("id", objectPrice.getId());
-                dataMap.put("quantity", ticket.getQuantity());
-                dataMap.put("objectId", ticket.getIdClassify());
-                data.add(dataMap);
             }
             MailTemplate mailTemplate;
             if (Boolean.TRUE.equals(checkLimitQuantityTicket)) {

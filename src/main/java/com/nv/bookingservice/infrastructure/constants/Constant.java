@@ -79,6 +79,7 @@ public class Constant {
         String TICKET_LIST = "tickets";
         String IS_SUED_TICKET = "issuedTicket";
         String COUPONS = "coupons";
+        String CANCEL_INFO = "cancel_info";
         String ORDERS = "orders";
         String UP_POINTS = "upPoints";
         String ORDER_STATUS = "order_status";
@@ -99,6 +100,8 @@ public class Constant {
         String REQUEST_DATE = "requestDate";
         String ID_USER_REQUEST = "idUserRequest";
         String AMOUNT = "AMOUNT";
+        String ADMIN = "ADMIN";
+        String CUSTOMER = "CUSTOMER";
         String TRANSACTION_CODE = "transaction_code";
         String INVOICE = "invoice";
     }
