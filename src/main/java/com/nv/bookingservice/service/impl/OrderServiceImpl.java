@@ -3,6 +3,7 @@ package com.nv.bookingservice.service.impl;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nv.bookingservice.api.forms.CreatePaymentForm;
+import com.nv.bookingservice.api.forms.NotificationForm;
 import com.nv.bookingservice.api.forms.RefundRequestForm;
 import com.nv.bookingservice.api.forms.dto.ObjectPriceDto;
 import com.nv.bookingservice.api.forms.ticket.BookingTicketMailInfo;
@@ -72,6 +73,7 @@ public class OrderServiceImpl implements OrderService {
     private final EzCloudProxy ezCloudProxy;
     private final MailService mailService;
     private final PaymentService paymentService;
+    private final NotificationService notificationService;
     private final ApplicationConfig applicationConfig;
 
     private final MailTemplateRepository mailTemplateRepository;
@@ -500,6 +502,29 @@ public class OrderServiceImpl implements OrderService {
         List<BookingOrder> orders = bookingOrderRepository.findAllByOrderCodeIn(paymentLog.getOrders());
         if (!CollectionUtils.isEmpty(orders)) {
             orders.forEach(order -> ticketBookingService.confirmPayment(order, orderId, transactionId, payDate, status, paymentDate));
+        }
+        List<String> orderCodes = orders.stream().map(BookingOrder::getOrderCode).toList();
+        String className = "OrderServiceImpl";
+        String methodName = "UpdatePaymentStatus";
+        List<Map<String, Object>> accounts = Collections.singletonList(Map.of("uuid", orders.getFirst().getUserId()));
+        if (Objects.equals(status, PaymentStatus.SUCCESS.getValue())) {
+            notificationService.sendExternalNotification(NotificationForm.builder()
+                    .type(Constant.NotificationTypeSystem.CLIENT)
+                    .code(Constant.NotificationCode.USER_PAYMENT_ORDER_SUCCESS)
+                    .accounts(accounts)
+                    .orderCodes(orderCodes)
+                    .langCode("vi")
+                    .info(String.join(" - ", List.of(className, methodName)))
+                    .build());
+        } else if (Objects.equals(status, PaymentStatus.CANCELED.getValue())) {
+            notificationService.sendExternalNotification(NotificationForm.builder()
+                    .type(Constant.NotificationTypeSystem.CLIENT)
+                    .code(Constant.NotificationCode.USER_PAYMENT_ORDER_FAIL)
+                    .accounts(accounts)
+                    .orderCodes(orderCodes)
+                    .langCode("vi")
+                    .info(String.join(" - ", List.of(className, methodName)))
+                    .build());
         }
     }
 

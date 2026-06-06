@@ -20,6 +20,7 @@ public class NotificationForm {
     private List<Map<String, Object>> accounts;
     private String code;
     private String orderCode;
+    private List<String> orderCodes;
     private String langCode;
     private String reason;
     private String info;
