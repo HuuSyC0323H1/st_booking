@@ -2,6 +2,7 @@ package com.nv.bookingservice.infrastructure.schedule;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.nv.bookingservice.api.forms.NotificationForm;
 import com.nv.bookingservice.api.forms.ticket.CreateBookingForm;
 import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
 import com.nv.bookingservice.infrastructure.constants.BookingServiceStatus;
@@ -12,7 +13,9 @@ import com.nv.bookingservice.model.document.BookingOrder;
 import com.nv.bookingservice.model.document.BookingOrderMerchant;
 import com.nv.bookingservice.repositories.MailTemplateRepository;
 import com.nv.bookingservice.service.MailService;
+import com.nv.bookingservice.service.NotificationService;
 import com.nv.bookingservice.service.TicketBookingService;
+import com.nv.bookingservice.service.order.SysBookingOrderService;
 import com.nv.bookingservice.utils.Utils;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -24,15 +27,13 @@ import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.scheduling.config.FixedRateTask;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -50,6 +51,12 @@ public class BookingOrderScan {
     private  ObjectMapper objectMapper;
     @Resource
     private  MailTemplateRepository mailTemplateRepository;
+
+    @Resource
+    private SysBookingOrderService sysBookingOrderService;
+
+    @Resource
+    private NotificationService notificationService;
 
     // Job quest đơn đã được xuất vé nhưng chưa gửi vé cho user
     @Scheduled(cron = "${cron.order.ticket}")
@@ -105,6 +112,79 @@ public class BookingOrderScan {
 
             mongoTemplate.updateMulti(updateQuery, update, BookingOrder.class);
             mongoTemplate.save(bookingOrderMerchants);
+        }
+    }
+
+    @Scheduled(cron = "${cron.order.cancel}")
+    public void expireMerchantConfirmd() {
+        LocalDate today = LocalDate.now();
+        String todyFormat = today.toString();
+        Query query = new Query();
+        query.addCriteria(
+                Criteria.where("more_info.orders.checkInDate").is(todyFormat)
+                        .and("order_status").is("AWAIT_CONFIRM")
+        );
+        List<BookingOrder> bookingOrders = mongoTemplate.find(query, BookingOrder.class);
+        log.info("bookingOrders {}",bookingOrders);
+
+        if (bookingOrders.isEmpty()) {
+            return;
+        }
+        String className = getClass().getSimpleName();
+        String methodName = Thread.currentThread().getStackTrace()[2].getMethodName();
+        String infoLog = className + " - " + methodName;
+        log.info("infoLog {}",infoLog);
+        for (BookingOrder bookingOrder : bookingOrders) {
+            List<CreateBookingForm.Order> orders = objectMapper.convertValue(
+                    bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS),
+                    new TypeReference<>() {}
+            );
+
+            boolean userPaid = PaymentStatus.SUCCESS.getValue().equals(bookingOrder.getPaymentStatus());
+            if (userPaid) {
+                bookingOrder.setPaymentStatus(PaymentStatus.AWAIT_REFUNDED.getValue());
+                sysBookingOrderService.saveBookingOrderCustomer(bookingOrder, LocalDateTime.now());
+            } else {
+                bookingOrder.setPaymentStatus(PaymentStatus.NO_REFUND.getValue());
+            }
+            String reason ="Đơn hàng bị huỷ tự động do quá thời hạn xử lý";
+            bookingOrder.setUpdatedAt(LocalDateTime.now());
+            bookingOrder.setOrderStatus(BookingOrderStatus.CANCELED.getValue());
+            Map<String, Object> moreInfo = bookingOrder.getMoreInfo();
+            Map<String, Object> cancelInfo = new HashMap<>();
+            cancelInfo.put(Constant.KeyAvailable.REASON, reason);
+            cancelInfo.put(Constant.KeyAvailable.REQUEST_DATE, LocalDateTime.now());
+            cancelInfo.put(Constant.KeyAvailable.TYPE, "SYSTEM");
+            moreInfo.put("cancel_info", cancelInfo);
+            bookingOrder.setMoreInfo(moreInfo);
+            mongoTemplate.save(bookingOrder);
+            if (bookingOrder.getPartnerCode() != null) {
+                notificationService.sendExternalNotification(
+                        NotificationForm.builder()
+                                .type(Constant.NotificationTypeSystem.ADMIN)
+                                .accounts(List.of(Map.of("uuid", bookingOrder.getPartnerCode())))
+                                .orderCode(bookingOrder.getOrderCode())
+                                .langCode("vi")
+                                .info(infoLog)
+                                .build()
+                );
+            }
+            if (bookingOrder.getUserId() != null) {
+                notificationService.sendExternalNotification(
+                        NotificationForm.builder()
+                                .type(Constant.NotificationTypeSystem.CLIENT)
+                                .userId(bookingOrder.getUserId())
+                                .orderCode(bookingOrder.getOrderCode())
+                                .reason(reason)
+                                .langCode("vi")
+                                .info(infoLog)
+                                .build()
+                );
+            }
+            MailTemplate mailTemplate = mailTemplateRepository.findByCode("ADMIN_CANCEL");
+            mailService.sendMailPaymentOrder(mailTemplate,
+                    ticketBookingService.buildEmailProduct(bookingOrder, orders, false));
+
         }
     }
 

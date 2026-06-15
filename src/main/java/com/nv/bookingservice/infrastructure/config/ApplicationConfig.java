@@ -160,4 +160,5 @@ public class ApplicationConfig {
 
     @Value("${type.cancel.order}")
     private String typeCancelOrder;
+
 }
