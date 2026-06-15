@@ -15,7 +15,6 @@ import com.nv.bookingservice.api.view.order.RefundRequestView;
 import com.nv.bookingservice.api.view.product.PackageSurchargeView;
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
 import com.nv.bookingservice.infrastructure.constants.*;
-import com.nv.bookingservice.infrastructure.exception.KeyValuePair;
 import com.nv.bookingservice.infrastructure.exception.NVException;
 import com.nv.bookingservice.infrastructure.ezcloud.payload.request.CancelBookingRequest;
 import com.nv.bookingservice.infrastructure.object.JwtUser;
@@ -533,36 +532,36 @@ public class OrderServiceImpl implements OrderService {
     public RefundRequestView createRefundRequest(RefundRequestForm refundRequestForm) {
         BookingOrder bookingOrder = bookingOrderRepository.findByOrderCode(refundRequestForm.getOrderCode());
         if (bookingOrder == null) throw new NVException(ErrorCode.ORDER_NOT_FOUND);
-        bookingOrder.setOrderStatus(BookingOrderStatus.WAIT_REFUND.getValue());
+
+
+        bookingOrder.setOrderStatus(BookingOrderStatus.CANCELED.getValue());
         bookingOrderRepository.save(bookingOrder);
 
         RefundRequest refundRequest = modelMapper.map(refundRequestForm, RefundRequest.class);
 
-        double jointAmount = refundRequestForm.getJointTourAmount() != null ? refundRequestForm.getJointTourAmount() : 0;
-        double groupAmount = refundRequestForm.getGroupTourAmount() != null ? refundRequestForm.getGroupTourAmount() : 0;
-        refundRequest.setRefundAmount(jointAmount +  groupAmount);
+        refundRequest.setRefundAmount(refundRequestForm.getTotalRefund());
 
         Map<String, Object> moreInfo = new HashMap<>();
 
-        moreInfo.put("jointTourChildrenQuantity", refundRequestForm.getJointTourChildrenQuantity());
-        moreInfo.put("jointTourAdultQuantity", refundRequestForm.getJointTourAdultQuantity());
-        moreInfo.put("jointTourAmount", refundRequestForm.getJointTourAmount());
-
-        moreInfo.put("groupTourChildrenQuantity", refundRequestForm.getGroupTourChildrenQuantity());
-        moreInfo.put("groupTourAdultQuantity", refundRequestForm.getGroupTourAdultQuantity());
-        moreInfo.put("groupTourAmount", refundRequestForm.getGroupTourAmount());
+        moreInfo.put("packageRefundList", refundRequestForm.getPackageRefundList());
 
         refundRequest.setMoreInfo(moreInfo);
 
         refundRequest.setRequestCode(generateRefundRequestCode());
-        refundRequest.setStatus(RefundRequestStatus.PENDING.getValue());
+
+        if (refundRequest.getRefundBankAccountNumber() != null) {
+            refundRequest.setStatus(RefundRequestStatus.AWAIT_PAYMENT.getValue());
+        } else {
+            refundRequest.setStatus(RefundRequestStatus.PENDING.getValue());
+        }
+
         refundRequest.setCreatedAt(LocalDateTime.now());
         refundRequestRepository.save(refundRequest);
 
         RefundRequestView refundRequestView = new RefundRequestView();
         refundRequestView.setId(refundRequest.getId());
         refundRequestView.setOrderCode(refundRequest.getOrderCode());
-        refundRequestView.setAmount(jointAmount + groupAmount);
+        refundRequestView.setRefundAmount(refundRequest.getRefundAmount());
 
         return refundRequestView;
     }

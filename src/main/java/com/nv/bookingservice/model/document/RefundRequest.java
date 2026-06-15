@@ -42,24 +42,6 @@ public class RefundRequest {
     @Field("more_info")
     private Map<String, Object> moreInfo;
 
-//    @Field("joint_tour_children_quantity")
-//    private Integer jointTourChildrenQuantity;
-//
-//    @Field("joint_tour_adult_quantity")
-//    private Integer jointTourAdultQuantity;
-//
-//    @Field("joint_tour_amount")
-//    private Double jointTourAmount;
-//
-//    @Field("group_tour_children_quantity")
-//    private Integer groupTourChildrenQuantity;
-//
-//    @Field("group_tour_adult_quantity")
-//    private Integer groupTourAdultQuantity;
-//
-//    @Field("group_tour_amount")
-//    private Double groupTourAmount;
-
     @Field("refund_amount")
     private Double refundAmount;
 

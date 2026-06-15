@@ -193,7 +193,7 @@ public class SysBookingOrderCustomerServiceImpl implements SysBookingOrderCustom
         refundRequest.setUpdatedAt(LocalDateTime.now());
 
         if (StringUtils.hasText(request.getTransactionInfo())) {
-            String pathFile = sendFileTransferProducer.transferFile(refundRequest.getTransactionInfo());
+            String pathFile = sendFileTransferProducer.transferFile(request.getTransactionInfo());
             if (StringUtils.hasText(pathFile)) {
                 refundRequest.setTransactionInfo(pathFile);
 //                refundRequest.setNameTransactionInfo(request.getNameTransactionInfo());
@@ -206,7 +206,7 @@ public class SysBookingOrderCustomerServiceImpl implements SysBookingOrderCustom
             bookingOrders.setPaymentStatus(PaymentStatus.REFUNDED.getValue());
             bookingOrderRepository.save(bookingOrders);
         }
-        return modelMapper.map(bookingOrders, DetailRefundRequestView.class);
+        return modelMapper.map(refundRequest, DetailRefundRequestView.class);
     }
 
     @Override
@@ -216,6 +216,7 @@ public class SysBookingOrderCustomerServiceImpl implements SysBookingOrderCustom
         refundRequest.setRefundBankBranch(request.getBankBranch());
         refundRequest.setRefundBankAccountNumber(request.getAccountNumber());
         refundRequest.setRefundBankAccountName(request.getAccountName());
+        refundRequest.setStatus(RefundRequestStatus.AWAIT_PAYMENT.getValue());
         refundRequest.setUpdatedAt(LocalDateTime.now());
         reRefundRequestRepository.save(refundRequest);
         return modelMapper.map(refundRequest, DetailRefundRequestView.class);
@@ -224,8 +225,18 @@ public class SysBookingOrderCustomerServiceImpl implements SysBookingOrderCustom
     @Override
     public Page<PageRefundRequestView> search(String requestCode, String orderCode, LocalDateTime startDate, LocalDateTime endDate, Integer status, Pageable pageable) {
         Page<RefundRequest> result = reRefundRequestRepository.search(requestCode, orderCode, startDate, endDate, status, pageable);
-        return new PageImpl<>(result.getContent().stream().map(e -> modelMapper.map(e, PageRefundRequestView.class)).toList(),
-                result.getPageable(), result.getTotalElements());
+        List<PageRefundRequestView> pageRefundRequestViews = result.stream()
+                .map(refundRequest -> {
+                    PageRefundRequestView pageRefundRequestView = modelMapper.map(refundRequest, PageRefundRequestView.class);
+                    pageRefundRequestView.setTransactionInfo(StringUtils.hasText(refundRequest.getTransactionInfo())
+                            ? applicationConfig.getBucketService() + "/" + refundRequest.getTransactionInfo() : null);
+                    BookingOrder bookingOrders = bookingOrderRepository.findByOrderCode(refundRequest.getOrderCode());
+                    if (bookingOrders != null) {
+                        pageRefundRequestView.setOrderAmount(bookingOrders.getTotalPrice().doubleValue());
+                    }
+                    return pageRefundRequestView;
+                }).toList();
+        return new PageImpl<>(pageRefundRequestViews, result.getPageable(), result.getTotalElements());
     }
 
     @Override
@@ -234,9 +245,13 @@ public class SysBookingOrderCustomerServiceImpl implements SysBookingOrderCustom
                 .orElseThrow(() -> new NVException(ErrorCode.REFUND_REQUEST_NOT_FOUND));
         DetailRefundRequestView detailRefundRequestView = modelMapper.map(request, DetailRefundRequestView.class);
 
+        detailRefundRequestView.setTransactionInfo(StringUtils.hasText(request.getTransactionInfo())
+                ? applicationConfig.getBucketService() + "/" + request.getTransactionInfo() : null);
+
         BookingOrder bookingOrder = bookingOrderRepository.findByOrderCode(request.getOrderCode());
 
         if (bookingOrder == null) throw new NVException(ErrorCode.BOOKING_NOT_FOUND);
+        detailRefundRequestView.setOrderAmount(bookingOrder.getTotalPrice().doubleValue());
 
         Map<String, Object> orderInfo = new HashMap<>();
         MerchantRes merchantRes = Optional.ofNullable(
@@ -256,7 +271,6 @@ public class SysBookingOrderCustomerServiceImpl implements SysBookingOrderCustom
         List<CreateBookingForm.Order> orders = objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
 
         orderInfo.put("serviceName", orders.getFirst().getProductType().getName());
-        orderInfo.put("totalPrice", bookingOrder.getTotalPrice());
 
         detailRefundRequestView.setOrderInfo(orderInfo);
         return detailRefundRequestView;

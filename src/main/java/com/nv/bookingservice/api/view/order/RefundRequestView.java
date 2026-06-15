@@ -13,6 +13,6 @@ import java.time.LocalDateTime;
 public class RefundRequestView {
     private String id;
     private String orderCode;
-    private Double amount;
+    private Double refundAmount;
     private LocalDateTime createdAt;
 }

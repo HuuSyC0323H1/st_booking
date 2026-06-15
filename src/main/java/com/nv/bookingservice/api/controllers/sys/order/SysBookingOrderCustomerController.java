@@ -37,7 +37,7 @@ public class SysBookingOrderCustomerController {
         return new ResponseObject(sysBookingOrderCustomerService.search(requestCode, orderCode, startDate, endDate, status, pageable));
     }
 
-    @GetMapping("/id")
+    @GetMapping("/detail")
     public ResponseObject detailBookingOrderCustomer(@Parameter(description = "Id của đơn hàng", example = "G1SDXdsqw64") @RequestParam String id) {
         return new ResponseObject(sysBookingOrderCustomerService.detail(id));
     }

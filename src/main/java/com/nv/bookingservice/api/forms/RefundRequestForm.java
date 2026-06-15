@@ -1,9 +1,11 @@
 package com.nv.bookingservice.api.forms;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 
-import java.time.LocalDateTime;
-import java.util.Date;
+import java.util.List;
 
 /**
  * @author Tieppv
@@ -17,11 +19,25 @@ public class RefundRequestForm {
     private String refundBankBranch;
     private String refundBankAccountNumber;
     private String refundBankAccountName;
-    private Integer jointTourChildrenQuantity;
-    private Integer jointTourAdultQuantity;
-    private Double jointTourAmount;
-    private Integer groupTourChildrenQuantity;
-    private Integer groupTourAdultQuantity;
-    private Double groupTourAmount;
-//    private LocalDateTime refundDate;
+    private Double totalRefund;
+    private List<PackageRefund> packageRefundList;
+
+    @Getter
+    @Setter
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class PackageRefund {
+        private Long packageId;
+        private String packageName;
+        private List<TicketRefund> ticketRefundList;
+    }
+
+    @Getter
+    @Setter
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class TicketRefund {
+        private Long idClassify;
+        private String classify;
+        private Long quantity;
+        private Double refundAmount;
+    }
 }
