@@ -20,7 +20,7 @@ import com.nv.bookingservice.repositories.nosql.BookingOrderRepository;
 import com.nv.bookingservice.repositories.nosql.InvoiceRepository;
 import com.nv.bookingservice.service.InvoiceService;
 import com.nv.bookingservice.service.MailService;
-import com.nv.bookingservice.service.TicketBookingService;
+import com.nv.bookingservice.service.MailTemplateService;
 import com.nv.bookingservice.service.order.impl.SysBookingOrderCustomerServiceImpl;
 import com.nv.bookingservice.utils.DateUtils;
 import com.nv.bookingservice.utils.SecurityUtils;
@@ -57,7 +57,7 @@ public class InvoiceServiceImpl implements InvoiceService {
     private final SysBookingOrderCustomerServiceImpl sysBookingOrderCustomerServiceImpl;
     private final MongoTemplate mongoTemplate;
     private final MailTemplateRepository mailTemplateRepository;
-    private final TicketBookingService ticketBookingService;
+    private final MailTemplateService mailTemplateService;
     private final ObjectMapper objectMapper;
     private final MailService mailService;
     private final SendFileTransferProducer sendFileTransferProducer;
@@ -200,7 +200,7 @@ public class InvoiceServiceImpl implements InvoiceService {
             invoiceRepository.save(invoice);
 
             MailTemplate mailTemplate = mailTemplateRepository.findByCode("EXPORT_INFO");
-            BookingTicketMailInfo bookingTicketMailInfo = ticketBookingService.buildEmailProduct(bookingOrder,
+            BookingTicketMailInfo bookingTicketMailInfo = mailTemplateService.buildEmailProduct(bookingOrder,
                     objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {
                     }),
                     false);

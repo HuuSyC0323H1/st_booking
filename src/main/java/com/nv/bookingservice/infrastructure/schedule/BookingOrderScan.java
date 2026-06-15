@@ -12,12 +12,11 @@ import com.nv.bookingservice.model.document.BookingOrder;
 import com.nv.bookingservice.model.document.BookingOrderMerchant;
 import com.nv.bookingservice.repositories.MailTemplateRepository;
 import com.nv.bookingservice.service.MailService;
+import com.nv.bookingservice.service.MailTemplateService;
 import com.nv.bookingservice.service.TicketBookingService;
 import com.nv.bookingservice.utils.Utils;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
 import org.springframework.data.mongodb.core.BulkOperations;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.aggregation.Aggregation;
@@ -53,6 +52,8 @@ public class BookingOrderScan {
     private  ObjectMapper objectMapper;
     @Resource
     private  MailTemplateRepository mailTemplateRepository;
+    @Resource
+    private MailTemplateService mailTemplateService;
 
     // Job quest đơn đã được xuất vé nhưng chưa gửi vé cho user
     @Scheduled(cron = "${cron.order.ticket}")
@@ -83,7 +84,7 @@ public class BookingOrderScan {
             MailTemplate mailTemplate = mailTemplateRepository.findByCode("EXPORT_INFO");
             bookingOrderList.forEach(order -> {
                 LocalDateTime now = LocalDateTime.now();
-                mailService.sendMailPaymentOrder(mailTemplate, ticketBookingService.buildEmailProduct(order,
+                mailService.sendMailPaymentOrder(mailTemplate, mailTemplateService.buildEmailProduct(order,
                         objectMapper.convertValue(order.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {}),false));
 
                 BookingOrderMerchant bookingOrderMerchant = new BookingOrderMerchant();

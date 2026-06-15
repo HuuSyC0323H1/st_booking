@@ -70,6 +70,7 @@ public class OrderServiceImpl implements OrderService {
     private final ObjectMapper objectMapper;
     private final PaymentProxy paymentProxy;
     private final TicketBookingService ticketBookingService;
+    private final MailTemplateService mailTemplateService;
     private final EzCloudProxy ezCloudProxy;
     private final MailService mailService;
     private final PaymentService paymentService;
@@ -465,7 +466,7 @@ public class OrderServiceImpl implements OrderService {
                 });
                 MailTemplate mailTemplate = mailTemplateRepository.findByCode("USER_CANCEL");
                 log.info("bookingOrder {}", bookingOrder);
-                BookingTicketMailInfo mailInfo = ticketBookingService.buildEmailProduct(bookingOrder, orders, false);
+                BookingTicketMailInfo mailInfo = mailTemplateService.buildEmailProduct(bookingOrder, orders, false);
                 mailInfo.setPaymentStatus(PaymentStatus.CANCELED.getValue());
                 mailService.sendMailPaymentOrder(mailTemplate, mailInfo);
             }

@@ -35,6 +35,7 @@ import com.nv.bookingservice.repositories.product.ContentRepository;
 import com.nv.bookingservice.repositories.product.ProductPackageProgramRepository;
 import com.nv.bookingservice.repositories.product.ProductRepository;
 import com.nv.bookingservice.service.MailService;
+import com.nv.bookingservice.service.MailTemplateService;
 import com.nv.bookingservice.service.TicketBookingService;
 import com.nv.bookingservice.service.order.SysBookingOrderService;
 import com.nv.bookingservice.utils.*;
@@ -87,7 +88,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
     private final SendFileTransferProducer sendFileTransferProducer;
 
     private final MailService mailService;
-    private final TicketBookingService ticketBookingService;
+    private final MailTemplateService mailTemplateService;
 
     private final InvoiceRepository invoiceRepository;
     private final ProductRepository productRepository;
@@ -1000,7 +1001,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
             bookingOrder.setOrderStatus(BookingOrderStatus.CANCELED.getValue());
             bookingOrderRepository.save(bookingOrder);
             MailTemplate mailTemplate = mailTemplateRepository.findByCode("ADMIN_CANCEL");
-            mailService.sendMailPaymentOrder(mailTemplate, ticketBookingService.buildEmailProduct(bookingOrder,
+            mailService.sendMailPaymentOrder(mailTemplate, mailTemplateService.buildEmailProduct(bookingOrder,
                     objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {}),
                     false));
         } catch (Exception e) {
