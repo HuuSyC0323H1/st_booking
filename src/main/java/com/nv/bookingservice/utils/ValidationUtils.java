@@ -1,5 +1,6 @@
 package com.nv.bookingservice.utils;
 
+import com.nv.bookingservice.infrastructure.constants.BookingOrderStatus;
 import com.nv.bookingservice.infrastructure.constants.Constant;
 import com.nv.bookingservice.infrastructure.constants.ErrorCode;
 import com.nv.bookingservice.infrastructure.constants.PaymentStatus;
@@ -113,7 +114,7 @@ public class ValidationUtils {
         }
     }
 
-    public static void validateExpireCancel(String checkInDate, String cancelUnit, Integer cancelDuration, Integer paymentStatus) {
+    public static void validateExpireCancel(String checkInDate, String cancelUnit, Integer cancelDuration, Integer paymentStatus, String orderStatus) {
         LocalDateTime now = LocalDateTime.now();
         LocalDate checkIn = LocalDate.parse(checkInDate, DateTimeFormatter.ofPattern(Constant.KeyAvailable.YYYY_MM_DD));
 
@@ -126,7 +127,8 @@ public class ValidationUtils {
             cancelDeadline = checkInDateTime.minusHours(cancelDuration);
         }
 
-        if (cancelDeadline.isBefore(now) && !paymentStatus.equals(PaymentStatus.PENDING.getValue())) {
+        if (cancelDeadline.isBefore(now) && !paymentStatus.equals(PaymentStatus.PENDING.getValue())
+                && !List.of(BookingOrderStatus.AWAIT_CONFIRM.getValue(), BookingOrderStatus.CONFIRM.getValue()).contains(orderStatus)) {
             throw new NVException(ErrorCode.CANCELLATION_POLICY_VIOLATION);
         }
     }

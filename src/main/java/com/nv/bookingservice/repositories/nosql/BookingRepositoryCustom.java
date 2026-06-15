@@ -191,7 +191,7 @@ public class BookingRepositoryCustom {
                                 .lte(endOfDay)
                 );
             }
-            rootCriteria.add(Criteria.where(Constant.KeyAvailable.ORDER_STATUS).ne(BookingOrderStatus.AWAIT_CONFIRM.getValue()));
+            rootCriteria.add(Criteria.where(Constant.KeyAvailable.ORDER_STATUS).nin(BookingOrderStatus.AWAIT_CONFIRM.getValue(), BookingOrderStatus.CANCELED.getValue()));
             buildRootCriteria(rootCriteria, typeRole, form);
             // Thực hiện match các điều kiện cơ bản trước cho nhẹ data
             operations.add(Aggregation.match(new Criteria().andOperator(rootCriteria.toArray(new Criteria[0]))));
@@ -249,13 +249,13 @@ public class BookingRepositoryCustom {
         if (StringUtils.hasText(form.getPhone())) {
             rootCriteria.add(
                     Criteria.where("more_info.customer.phone")
-                            .regex(form.getPhone(), "i"));
+                            .is(form.getPhone()));
         }
 
         if (StringUtils.hasText(form.getEmail())) {
             rootCriteria.add(
                     Criteria.where("more_info.customer.email")
-                            .regex(form.getEmail(), "i"));
+                            .is(form.getEmail()));
         }
 
         if (StringUtils.hasText(form.getStartDate()) && StringUtils.hasText(form.getEndDate())) {
@@ -290,8 +290,9 @@ public class BookingRepositoryCustom {
         }
 
         if (StringUtils.hasText(form.getNameMerchant())) {
+            List<String> merchants = List.of(form.getNameMerchant().split(","));
             rootCriteria.add(
-                    Criteria.where("partner_code").is(form.getNameMerchant()));
+                    Criteria.where("partner_code").in(merchants));
         }
         if (!CollectionUtils.isEmpty(form.getNameStaff())) {
             rootCriteria.add(

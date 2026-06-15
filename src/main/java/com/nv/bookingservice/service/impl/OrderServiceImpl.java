@@ -420,7 +420,7 @@ public class OrderServiceImpl implements OrderService {
                 });
                 if (!List.of(Constant.ProductType.SPA, Constant.ProductType.TICKET).contains(orders.getFirst().getProductType().getCode())) {
                     orders.forEach(o -> {
-                        ValidationUtils.validateExpireCancel(o.getCheckInDate(), o.getCancelUnit(), o.getCancelDuration(), bookingOrder.getPaymentStatus());
+                        ValidationUtils.validateExpireCancel(o.getCheckInDate(), o.getCancelUnit(), o.getCancelDuration(), bookingOrder.getPaymentStatus(), bookingOrder.getOrderStatus());
                         bookingOrder.setPaymentStatus(bookingOrder.getPaymentStatus() == 0 ? PaymentStatus.CANCELED.getValue() : PaymentStatus.AWAIT_REFUNDED.getValue());
                     });
                 } else {

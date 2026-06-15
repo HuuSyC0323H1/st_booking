@@ -15,6 +15,7 @@ import com.nv.bookingservice.api.view.CartView;
 import com.nv.bookingservice.api.view.PaymentGatewayView;
 import com.nv.bookingservice.api.view.product.PackageSurchargeView;
 import com.nv.bookingservice.api.view.product.ProductTypeView;
+import com.nv.bookingservice.api.view.productPackage.BookingDeadline;
 import com.nv.bookingservice.api.view.ticket.BookingDetailView;
 import com.nv.bookingservice.api.view.ticket.CreateBookingView;
 import com.nv.bookingservice.api.view.ticket.TicketBookingDetailView;
@@ -55,13 +56,11 @@ import com.nv.bookingservice.model.product.ProductPackageInfoSchedule;
 import com.nv.bookingservice.model.product.ProductPolicies;
 import com.nv.bookingservice.repositories.*;
 import com.nv.bookingservice.repositories.nosql.BookingOrderRepository;
-import com.nv.bookingservice.repositories.product.ObjectPriceRepository;
-import com.nv.bookingservice.repositories.product.ProductGroupPackageScheduleRepository;
-import com.nv.bookingservice.repositories.product.ProductPackageProgramRepository;
-import com.nv.bookingservice.repositories.product.ProductRepository;
+import com.nv.bookingservice.repositories.product.*;
 import com.nv.bookingservice.service.*;
 import com.nv.bookingservice.service.ezcloud.TicketItemValidatorService;
 import com.nv.bookingservice.service.mapper.OrderMapper;
+import com.nv.bookingservice.service.order.SysBookingOrderService;
 import com.nv.bookingservice.utils.*;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
@@ -88,6 +87,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -114,6 +114,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     private final CartRepository cartRepository;
     private final MailService mailService;
     private final FileService fileService;
+    private final SysBookingOrderService sysBookingOrderService;
     private final SendFileTransferProducer fileTransferProducer;
     private final MailTemplateRepository mailTemplateRepository;
     private final FileProxy fileProxy;
@@ -135,6 +136,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     private final MessageTemplateRepository messageTemplateRepository;
     private final ObjectPriceRepository objectPriceRepository;
     private final ProductGroupPackageScheduleRepository productGroupPackageScheduleRepository;
+    private final ProductPackageRepository productPackageRepository;
 
     @Override
     public List<PaymentGatewayView> getPaymentMethods(String langCode) {
@@ -211,7 +213,8 @@ public class TicketBookingServiceImpl implements TicketBookingService {
             return createBookingView;
         } catch (Exception e) {
             log.error(e.getMessage(), e);
-            throw new NVException(e.getMessage());
+            boolean originalResolved = (e instanceof NVException nvException) && nvException.isResolvedMessage();
+            throw new NVException(e.getMessage(), originalResolved);
         }
     }
 
@@ -261,12 +264,26 @@ public class TicketBookingServiceImpl implements TicketBookingService {
     }
 
     private void validCreateOrder(CreateBookingForm form, String langCode) {
+        LocalDate targetDate = LocalDate.now();
         AtomicReference<BigDecimal> price = new AtomicReference<>(BigDecimal.ZERO);
-        form.getOrders().forEach(order -> {
+        Set<Long> packageIds = form.getOrders().stream().map(CreateBookingForm.Order::getPackageId).collect(Collectors.toSet());
+        List<BookingDeadline> bookingDeadlines = productPackageRepository.findDeadlineBookingById(new ArrayList<>(packageIds));
+        Map<Long, BookingDeadline> bookingDeadlineMap = bookingDeadlines.stream().collect(
+                Collectors.toMap(BookingDeadline::getProductPackageId, Function.identity())
+        );
+        for (CreateBookingForm.Order order : form.getOrders()) {
             if (StringUtils.isNotBlank(order.getThumbnail())) {
                 order.setThumbnail(order.getThumbnail().replace(applicationConfig.getCdnUrl(), ""));
             }
-        });
+            BookingDeadline bookingDeadline = bookingDeadlineMap.getOrDefault(order.getPackageId(), null);
+            if (bookingDeadline != null && StringUtils.isNotBlank(order.getCheckInDate())) {
+                LocalDate checkInDate = LocalDate.parse(order.getCheckInDate(), DateTimeFormatter.ofPattern(Constant.KeyAvailable.YYYY_MM_DD));
+                if (checkInDate.isBefore(targetDate.plusDays(bookingDeadline.getTicketBookingDeadline()))) {
+                    String message = String.format("Dịch vụ %s có gói %s đã quá hạn đặt dịch vụ. Vui lòng chọn ngày sử dụng dịch vụ", order.getProductName(), order.getPackageName());
+                    throw new NVException(message, true);
+                }
+            }
+        }
         price.set(checkAvailableQuantityOrder(null, price.get(), form.getOrders(), langCode, true));
         if (form.getTotalAmount().compareTo(price.get()) != 0) {
             log.error("Số tiền không khớp: totalPrice: {} - requestTotalPrice: {}", price.get(), form.getTotalAmount());
@@ -561,8 +578,12 @@ public class TicketBookingServiceImpl implements TicketBookingService {
         return bookingDetailView;
     }
 
+    // BUSINESS RULE: hàm xử lý đơn hàng khi
+    // 1. user ko thanh toán
+    // 2. user thanh toán nhưng merchant ko xác nhận xử lý đơn
     @Override
     public void cancelBooking(CancelBookingRequest request) {
+        LocalDateTime now = LocalDateTime.now();
         String className = this.getClass().getSimpleName();
         String methodName = Thread.currentThread().getStackTrace()[1].getMethodName();
         if (request.getType().equals(Constant.ProductType.TICKET)) {
@@ -573,35 +594,50 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                 return;
             }
             List<BookingOrder> bookingOrders = bookingOrderRepository.findAllByOrderCodeIn(paymentLog.getOrders());
+            boolean isPayment = false;
             if (bookingOrders != null && !bookingOrders.isEmpty()) {
-                bookingOrders.forEach(o -> {
+                for (BookingOrder o : bookingOrders) {
                     o.setOrderStatus(BookingOrderStatus.CANCELED.getValue());
+                    if (o.getPaymentStatus().equals(PaymentStatus.SUCCESS.getValue())) {
+                        isPayment = true;
+                        o.setPaymentStatus(PaymentStatus.AWAIT_REFUNDED.getValue());
+                        sysBookingOrderService.saveBookingOrderCustomer(o, now);
+                    } else {
+                        paymentLog.setStatus(PaymentStatus.CANCELED.getValue());
+                        paymentLogRepository.save(paymentLog);
+                    }
                     Map<String, Object> moreInfo = o.getMoreInfo();
                     Map<String, Object> cancelInfo = new HashMap<>();
                     cancelInfo.put(Constant.KeyAvailable.REQUEST_DATE, LocalDateTime.now());
                     cancelInfo.put(Constant.KeyAvailable.TYPE, applicationConfig.getTypeCancelOrder());
                     moreInfo.put("cancel_info", cancelInfo);
                     o.setMoreInfo(moreInfo);
-                });
+                }
                 bookingOrderRepository.saveAll(bookingOrders);
-                paymentLog.setStatus(PaymentStatus.CANCELED.getValue());
-                paymentLogRepository.save(paymentLog);
-
                 String orderCode = bookingOrders.stream().map(BookingOrder::getOrderCode)
                         .collect(Collectors.joining(", "));
 
-                // bắn noti để FE cập nhật UI user
-                notificationService.sendExternalNotification(NotificationForm.builder()
-                        .type(Constant.NotificationTypeSystem.CLIENT)
-                        .code(Constant.NotificationCode.USER_ORDER_EXPIRED)
-                        .userId(bookingOrders.getFirst().getUserId())
-                        .orderCode(orderCode)
-                        .info(String.join(" - ", List.of(className, methodName)))
-                        .build());
+                if (isPayment) {
+                    notificationService.sendExternalNotification(NotificationForm.builder()
+                            .type(Constant.NotificationTypeSystem.CLIENT)
+                            .code(Constant.NotificationCode.BOOKING_CANCELLED_CONFIRM_TIMEOUT)
+                            .userId(bookingOrders.getFirst().getUserId())
+                            .orderCode(orderCode)
+                            .info(String.join(" - ", List.of(className, methodName)))
+                            .build());
+                } else {
+                    // bắn noti để FE cập nhật UI user
+                    notificationService.sendExternalNotification(NotificationForm.builder()
+                            .type(Constant.NotificationTypeSystem.CLIENT)
+                            .code(Constant.NotificationCode.USER_ORDER_EXPIRED)
+                            .userId(bookingOrders.getFirst().getUserId())
+                            .orderCode(orderCode)
+                            .info(String.join(" - ", List.of(className, methodName)))
+                            .build());
 
-                // bắn noti để cho merchant && admin
-                findUserToolNotificationRecipient(bookingOrders, orderCode, className, methodName, true, Constant.NotificationCode.ORDER_EXPIRED_CANCEL, null);
-
+                    // bắn noti để cho merchant && admin
+                    findUserToolNotificationRecipient(bookingOrders, orderCode, className, methodName, true, Constant.NotificationCode.ORDER_EXPIRED_CANCEL, null);
+                }
                 log.info("Đã cancel order {}, reason: user chưa thanh toán", request.getOrderCode());
             }
         }
@@ -1377,7 +1413,7 @@ public class TicketBookingServiceImpl implements TicketBookingService {
             document.close();
             writer.close();
 
-            String fileName = "SenTrip_Thong-tin-don-hang_" + bookingOrder.getOrderCode() + ".pdf";
+            String fileName = "SenTrip_Thông tin đơn hàng_" + bookingOrder.getOrderCode() + ".pdf";
             String encodedFilename = URLEncoder.encode(fileName, StandardCharsets.UTF_8)
                     .replace("+", "%20");
             String file = fileProxy.uploadFileStreamingBlocking(out.toByteArray(), encodedFilename)

@@ -15,8 +15,7 @@ public enum BookingOrderStatus {
     WAIT_EXPORT_INVOICED("WAIT_EXPORT_INVOICED"),
     INVOICED("INVOICED"),
     EXPORT_TICKET("999"),
-    WAIT_REFUND("WAIT_REFUND"),
-    REFUND("REFUND"),;
+    WAIT_REFUND("WAIT_REFUND");
 
     private String value;
 
@@ -44,7 +43,6 @@ public enum BookingOrderStatus {
             case INVOICED -> "Đã xuất hóa đơn";
             case EXPORT_TICKET -> "Đã xuất vé";
             case WAIT_REFUND -> "Chờ hoàn tiền";
-            case REFUND -> "Đã hoàn tiền";
         };
     }
 }

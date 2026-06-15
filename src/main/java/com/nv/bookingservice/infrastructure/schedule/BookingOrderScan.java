@@ -16,6 +16,8 @@ import com.nv.bookingservice.service.TicketBookingService;
 import com.nv.bookingservice.utils.Utils;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.data.mongodb.core.BulkOperations;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.aggregation.Aggregation;
@@ -25,6 +27,7 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.util.CollectionUtils;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -122,7 +125,7 @@ public class BookingOrderScan {
                 Criteria.where(Constant.KeyAvailable.ORDER_STATUS).is(BookingOrderStatus.CONFIRM.getValue()),
                 Criteria.where(Constant.KeyAvailable.PAYMENT_STATUS).is(PaymentStatus.SUCCESS.getValue()),
                 Criteria.where("more_info.orders.productType.code").nin(List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA)),
-                Criteria.where("more_info.orders.checkInDate").lte(today)
+                Criteria.where("more_info.orders.checkInDate").is(today)
         ));
         Update update = new Update()
                 .set(Constant.KeyAvailable.ORDER_SERVICE, BookingServiceStatus.IN_PROGRESS.getCode())
@@ -133,9 +136,12 @@ public class BookingOrderScan {
         List<Criteria> rootCriteria = new ArrayList<>();
         rootCriteria.add(Criteria.where("more_info.orders.productType.code").nin(Constant.ProductType.TICKET,
                 Constant.ProductType.SPA));
-        rootCriteria.add(new Criteria().orOperator(Criteria.where("payment_status").is(PaymentStatus.SUCCESS.getValue()),
-                Criteria.where("payment_merchant_expire").exists(false)
-        ));
+        rootCriteria.add(
+                new Criteria().andOperator(
+                        Criteria.where(Constant.KeyAvailable.PAYMENT_STATUS).is(PaymentStatus.SUCCESS.getValue()),
+                        Criteria.where(Constant.KeyAvailable.ORDER_STATUS).is(BookingOrderStatus.CONFIRM.getValue())
+                )
+        );
 
         operations.add(Aggregation.match(new Criteria().andOperator(rootCriteria.toArray(new Criteria[0]))));
         operations.add(Aggregation.lookup("booking_orders_merchant",
@@ -148,6 +154,9 @@ public class BookingOrderScan {
         List<BookingOrder> data = mongoTemplate.aggregate(Aggregation.newAggregation(operations), "booking_orders", BookingOrder.class)
                 .getMappedResults();
         LocalDateTime now = LocalDateTime.now();
+        if (CollectionUtils.isEmpty(data)) {
+            return;
+        }
         List<BookingOrder> bookingOrders = data.stream().peek(d -> {
             List<CreateBookingForm.Order> orders = objectMapper.convertValue(d.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
             orders.forEach(o -> {

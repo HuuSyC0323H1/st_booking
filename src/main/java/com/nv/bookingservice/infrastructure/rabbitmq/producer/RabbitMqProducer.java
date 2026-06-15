@@ -1,8 +1,6 @@
 package com.nv.bookingservice.infrastructure.rabbitmq.producer;
 
 import com.nv.bookingservice.infrastructure.config.ApplicationConfig;
-import com.nv.bookingservice.infrastructure.rabbitmq.message.MailInfoMessage;
-import com.nv.bookingservice.infrastructure.rabbitmq.message.SendMailMessage;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.AmqpException;

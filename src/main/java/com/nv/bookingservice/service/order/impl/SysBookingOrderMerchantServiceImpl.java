@@ -50,7 +50,6 @@ import java.lang.reflect.Type;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.text.DecimalFormat;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
@@ -241,9 +240,8 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
         boolean isAccountantInternal = Constant.Account.ACCOUNTANT_INTERNAL.equals(typeRole);
         boolean isAdminInterNalTour = Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole);
         if (isAccountantInternal|| isAdminInterNalTour) {
-            String fileName = "Danh_sach_don_hang_da_thanh_toan_nha_ban_" + LocalDateTime.now().getSecond();
-            String dateSuffix = LocalDate.now().format(DateTimeFormatter.ofPattern("ddMMyy"));
-            String encodedFilename = URLEncoder.encode(fileName + dateSuffix + ".xlsx", StandardCharsets.UTF_8);
+            String fileName = bookingOrderMerchant.getCode();
+            String encodedFilename = URLEncoder.encode(fileName + ".xlsx", StandardCharsets.UTF_8);
 
             try (Workbook workbook = new Workbook(out, "Booking Orders Merchant", "1.0")) {
                 Worksheet sheet = workbook.newWorksheet(fileName);
@@ -337,7 +335,7 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
                 }
 
             } catch (IOException e) {
-                log.error("Xuất file thất bại. Vui lòng thử lại" + e.getMessage());
+                log.error("Xuất file thất bại. Vui lòng thử lại {}", e.getMessage());
             }
             HttpHeaders headers = new HttpHeaders();
             headers.add(HttpHeaders.CONTENT_TYPE, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");

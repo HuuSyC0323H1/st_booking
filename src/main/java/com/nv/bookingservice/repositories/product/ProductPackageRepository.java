@@ -1,4 +1,5 @@
 package com.nv.bookingservice.repositories.product;
+import com.nv.bookingservice.api.view.productPackage.BookingDeadline;
 import com.nv.bookingservice.model.product.ProductPackage;
 import io.lettuce.core.dynamic.annotation.Param;
 import org.springframework.data.domain.Page;
@@ -42,4 +43,9 @@ public interface ProductPackageRepository extends JpaRepository<ProductPackage, 
         SELECT count(p) FROM ProductPackage p WHERE p.name LIKE %:name%
         """)
     Page<ProductPackage> findAllByName(String name, Pageable pageable);
+
+    @Query(value = """
+    Select distinct new com.nv.bookingservice.api.view.productPackage.BookingDeadline(p.id, p.ticketBookingDeadline) FROM ProductPackage p WHERE p.id IN :ids
+    """)
+    List<BookingDeadline> findDeadlineBookingById(List<Long> ids);
 }

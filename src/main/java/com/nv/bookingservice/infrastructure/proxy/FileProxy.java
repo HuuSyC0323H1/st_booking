@@ -139,7 +139,7 @@ public class FileProxy {
         builder.part("folder", "data_files/pdf_files");
         builder.part("module", "");
         builder.part("bucket", "cms");
-        builder.part("isGenerateNameFile", true);
+        builder.part("isGenerateNameFile", false);
 
         InputStreamResource resource = new InputStreamResource(new ByteArrayInputStream(file)) {
             @Override
