@@ -28,6 +28,7 @@ import com.nv.bookingservice.repositories.PaymentLogRepository;
 import com.nv.bookingservice.repositories.nosql.BookingOrderRepository;
 import com.nv.bookingservice.repositories.product.ProductGroupPackageScheduleRepository;
 import com.nv.bookingservice.repositories.product.ProductRepository;
+import com.nv.bookingservice.service.BookingCommandService;
 import com.nv.bookingservice.service.MailTemplateService;
 import com.nv.bookingservice.utils.RoundedBorder;
 import com.nv.bookingservice.utils.Timeline;
@@ -40,8 +41,6 @@ import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.text.DecimalFormat;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -294,20 +293,20 @@ public class MailTemplateServiceImpl implements MailTemplateService {
             pTitle.setSpacingAfter(8f);
             document.add(pTitle);
 
-            Map<TicketBookingServiceImpl.Key, List<CreateBookingForm.Ticket>> map = orderList.stream()
+            Map<BookingCommandService.Key, List<CreateBookingForm.Ticket>> map = orderList.stream()
                     .filter(order -> order != null && order.getTickets() != null)
                     .flatMap(order -> order.getTickets().stream())
                     .filter(ticket -> ticket != null
                             && ticket.getIdClassify() != null
                             && ticket.getClassify() != null)
                     .collect(Collectors.groupingBy(this::buildKey));
-            for (Map.Entry<TicketBookingServiceImpl.Key, List<CreateBookingForm.Ticket>> entry : map.entrySet()) {
-                TicketBookingServiceImpl.Key key = entry.getKey();
+            for (Map.Entry<BookingCommandService.Key, List<CreateBookingForm.Ticket>> entry : map.entrySet()) {
+                BookingCommandService.Key key = entry.getKey();
                 List<CreateBookingForm.Ticket> tickets = entry.getValue();
                 int quantity = tickets.stream().mapToInt(t -> t.getQuantity() != null ? t.getQuantity() : 0).sum();
 
                 Phrase ticketInfo2 = new Phrase();
-                ticketInfo2.add(new Chunk("  • " + key.classify() + " x ", fontNormal12));
+                ticketInfo2.add(new Chunk("  • " + key.field() + " x ", fontNormal12));
                 ticketInfo2.add(new Chunk(quantity < 10 ? "0" + quantity : String.valueOf(quantity), fontBold));
                 Paragraph test = new Paragraph(ticketInfo2);
                 test.setSpacingAfter(2f);
@@ -452,9 +451,7 @@ public class MailTemplateServiceImpl implements MailTemplateService {
         document.add(infoTable);
     }
 
-    private TicketBookingServiceImpl.Key buildKey(CreateBookingForm.Ticket item) {
-        Long idClassify = item.getIdClassify();
-        String classify = item.getClassify();
-        return new TicketBookingServiceImpl.Key(idClassify, classify);
+    private BookingCommandService.Key buildKey(CreateBookingForm.Ticket item) {
+        return new BookingCommandService.Key(item.getIdClassify(), item.getClassify());
     }
 }

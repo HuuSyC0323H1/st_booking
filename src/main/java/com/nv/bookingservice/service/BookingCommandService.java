@@ -1,12 +1,16 @@
 package com.nv.bookingservice.service;
 
 import com.nv.bookingservice.infrastructure.constants.Constant;
+import com.nv.bookingservice.repositories.nosql.RefundRequestRepository;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.Objects;
 import java.util.Random;
 import java.util.concurrent.TimeUnit;
 
@@ -15,6 +19,8 @@ public class BookingCommandService {
 
     @Resource
     private RedisTemplate<String, Object> redisTemplate;
+    @Resource
+    private RefundRequestRepository refundRequestRepository;
 
     private final Random random = new Random();
 
@@ -64,5 +70,56 @@ public class BookingCommandService {
     public String getClientIp(HttpServletRequest request) {
         String xfHeader = request.getHeader("X-Forwarded-For");
         return xfHeader != null ? xfHeader.split(",")[0] : request.getRemoteAddr();
+    }
+
+    public String generateRefundRequestCode() {
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("ddMMyy");
+        String datePart = LocalDate.now().format(formatter);
+
+        // Tìm code lớn nhất trong ngày
+        String latestCode =
+                refundRequestRepository.findTopByRequestCodeRegexOrderByRequestCodeDesc(
+                        "^TTKH_" + datePart + "_\\d{5}$"
+                );
+
+        int nextNumber = 1;
+
+        if (latestCode != null) {
+
+            String[] parts = latestCode.split("_");
+
+            if (parts.length == 3) {
+                nextNumber = Integer.parseInt(parts[2]) + 1;
+            }
+        }
+
+        if (nextNumber > 99999) {
+            throw new RuntimeException("Đã vượt quá giới hạn mã trong ngày");
+        }
+
+        String newCode;
+
+        do {
+            String sequence = String.format("%05d", nextNumber);
+
+            newCode = "TTKH" + "_" + datePart + "_" + sequence;
+
+            nextNumber++;
+
+        } while (refundRequestRepository.existsByRequestCode(newCode));
+
+        return newCode;
+    }
+
+    public record Key(Long id, String field) {
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof Key(Long id1, String field1))) return false;
+            return Objects.equals(id, id1)
+                    && Objects.equals(field, field1);
+        }
+
     }
 }

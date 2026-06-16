@@ -23,6 +23,7 @@ public class DayTimeOfPackageSpec {
             Objects.requireNonNull(query).distinct(true);
 
             Fetch<?, ?> pppsFetch = root.fetch("productPackageProgramStage", JoinType.LEFT);
+            Fetch<?, ?> ppkFetch = pppsFetch.fetch("productPackage", JoinType.LEFT);
             Join<?, ?> ppps = (Join<?, ?>) pppsFetch;
             Join<?, ?> ppp  = ppps.join("productPackageProgram");
             Join<?, ?> p    = ppp.join("product");

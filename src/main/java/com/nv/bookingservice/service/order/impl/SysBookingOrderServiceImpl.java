@@ -2,6 +2,7 @@ package com.nv.bookingservice.service.order.impl;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.nv.bookingservice.api.forms.RefundRequestForm;
 import com.nv.bookingservice.api.forms.dto.CellDto;
 import com.nv.bookingservice.api.forms.dto.ObjectPriceDto;
 import com.nv.bookingservice.api.forms.order.*;
@@ -13,6 +14,7 @@ import com.nv.bookingservice.api.view.order.BookingOrderView;
 import com.nv.bookingservice.api.view.order.FileBookingOrderView;
 import com.nv.bookingservice.api.view.order.MapBookingOrderView;
 import com.nv.bookingservice.api.view.product.PackageSurchargeView;
+import com.nv.bookingservice.api.view.product.ProductTypeView;
 import com.nv.bookingservice.api.view.user.MerchantRes;
 import com.nv.bookingservice.api.view.user.UserInfo;
 import com.nv.bookingservice.api.view.user.UsersInfoView;
@@ -34,6 +36,7 @@ import com.nv.bookingservice.repositories.nosql.*;
 import com.nv.bookingservice.repositories.product.ContentRepository;
 import com.nv.bookingservice.repositories.product.ProductPackageProgramRepository;
 import com.nv.bookingservice.repositories.product.ProductRepository;
+import com.nv.bookingservice.service.BookingCommandService;
 import com.nv.bookingservice.service.MailService;
 import com.nv.bookingservice.service.MailTemplateService;
 import com.nv.bookingservice.service.order.SysBookingOrderService;
@@ -100,11 +103,12 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
     private final ObjectMapper objectMapper;
     private final MessageTemplateRepository messageTemplateRepository;
     private final BookingOrderMerchantRepository bookingOrderMerchantRepository;
-    private final BookingOrderCustomerRepository bookingOrderCustomerRepository;
+    private final RefundRequestRepository refundRequestRepository;
     private final BookingOrderRepository bookingOrderRepository;
     private final ProductPackageProgramRepository productPackageProgramRepository;
     private final PaymentLogRepository paymentLogRepository;
     private final PaymentTransactionRepository paymentTransactionRepository;
+    private final BookingCommandService bookingCommandService;
 
     public BookingOrder findById(String orderId) throws ResourceNotFound {
         return bookingOrderRepository.findById(orderId).orElseThrow(() -> new ResourceNotFound(Message.NOT_FOUND));
@@ -1035,15 +1039,47 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
 
     @Override
     public void saveBookingOrderCustomer(BookingOrder bookingOrder, LocalDateTime now) {
-        BookingOrderCustomer bookingOrderCustomer = new BookingOrderCustomer();
-        bookingOrderCustomer.setCode(Utils.generateTTKHCode(bookingOrder.getOrderCode()));
-        bookingOrderCustomer.setOrderCode(bookingOrder.getOrderCode());
-        bookingOrderCustomer.setTotalPrice(bookingOrder.getTotalPrice());
-        bookingOrderCustomer.setPaymentAmount(bookingOrder.getPaymentAmount());
-        bookingOrderCustomer.setStatus(PaymentStatus.PENDING.getValue());
-        bookingOrderCustomer.setCreatedAt(now);
-        bookingOrderCustomer.setUpdatedAt(now);
-        bookingOrderCustomerRepository.save(bookingOrderCustomer);
+        RefundRequest refundRequest = new RefundRequest();
+        refundRequest.setRequestCode(bookingCommandService.generateRefundRequestCode());
+        refundRequest.setOrderCode(bookingOrder.getOrderCode());
+        refundRequest.setStatus(RefundRequestStatus.PENDING.getValue());
+        refundRequest.setCreatedAt(now);
+
+        Map<String, Object> moreInfo = new HashMap<>();
+        List<RefundRequestForm.PackageRefund> packageRefundList = new ArrayList<>();
+        List<CreateBookingForm.Order> orders = objectMapper.convertValue(bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
+        Map<BookingCommandService.Key, List<CreateBookingForm.Order>> orderMap = orders.stream().collect(Collectors.groupingBy(this::buildKey));
+        for (Map.Entry<BookingCommandService.Key, List<CreateBookingForm.Order>> entry : orderMap.entrySet()) {
+            RefundRequestForm.PackageRefund refundRequestForm = new RefundRequestForm.PackageRefund();
+            refundRequestForm.setPackageId(entry.getKey().id());
+            refundRequestForm.setPackageName(entry.getKey().field());
+            List<CreateBookingForm.Ticket> tickets = entry.getValue().stream()
+                    .map(CreateBookingForm.Order::getTickets)
+                    .flatMap(List::stream)
+                    .toList();
+            String productTypeCode = entry.getValue().stream()
+                    .map(CreateBookingForm.Order::getProductType)
+                    .map(ProductTypeView::getCode)
+                    .findFirst()
+                    .orElse(null);
+            List<RefundRequestForm.TicketRefund> ticketRefundList = tickets.stream().map(e -> {
+                RefundRequestForm.TicketRefund ticketRefund = new RefundRequestForm.TicketRefund();
+                ticketRefund.setIdClassify(e.getIdClassify());
+                ticketRefund.setClassify(e.getClassify());
+                ticketRefund.setQuantity(Long.valueOf(e.getQuantity()));
+                ticketRefund.setRefundAmount(e.getPrice().doubleValue());
+                if (List.of(Constant.ProductType.SPA, Constant.ProductType.TICKET).contains(productTypeCode)) {
+                    // xử lý đoạn thêm thông tin của người tham gia đối với loại tour và cruise
+                }
+                return ticketRefund;
+            }).toList();
+            refundRequestForm.setTicketRefundList(ticketRefundList);
+            packageRefundList.add(refundRequestForm);
+        }
+        moreInfo.put("packageRefundList", packageRefundList);
+        refundRequest.setMoreInfo(moreInfo);
+        refundRequest.setRefundAmount(bookingOrder.getPaymentAmount().doubleValue());
+        refundRequestRepository.save(refundRequest);
     }
 
     @Override
@@ -1128,6 +1164,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         return new ResponseObject(true, null , ErrorCode.ERRORS.toString(), ErrorCode.ERRORS.toString(), String.valueOf(LocalDateTime.now().getSecond()), "fail");
     }
 
-
-
+    private BookingCommandService.Key buildKey(CreateBookingForm.Order order) {
+        return new BookingCommandService.Key(order.getPackageId(), order.getPackageName());
+    }
 }

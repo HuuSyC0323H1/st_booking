@@ -269,19 +269,21 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                 }
             }
             try {
-                List<CreateBookingForm.Ticket> tickets = order.getTickets();
-                boolean duplicated = tickets.size() != tickets.stream()
-                        .map(t -> (
-                                Optional.ofNullable(t.getFirstName()).orElse("").trim().toLowerCase()
-                                        + "|"
-                                        + Optional.ofNullable(t.getLastName()).orElse("").trim().toLowerCase()
-                                        + "|"
-                                        + Optional.of(LocalDate.parse(t.getDateOfBirth())).orElse(null)
-                        ))
-                        .distinct()
-                        .count();
-                if (duplicated) {
-                    throw new BadRequestException("Không được đặt nhiều vé cho cùng một người");
+                if (!List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(order.getProductType().getCode())) {
+                    List<CreateBookingForm.Ticket> tickets = order.getTickets();
+                    boolean duplicated = tickets.size() != tickets.stream()
+                            .map(t -> (
+                                    Optional.ofNullable(t.getFirstName()).orElse("").trim().toLowerCase()
+                                            + "|"
+                                            + Optional.ofNullable(t.getLastName()).orElse("").trim().toLowerCase()
+                                            + "|"
+                                            + Optional.of(LocalDate.parse(t.getDateOfBirth())).orElse(null)
+                            ))
+                            .distinct()
+                            .count();
+                    if (duplicated) {
+                        throw new BadRequestException("Không được đặt nhiều vé cho cùng một người");
+                    }
                 }
             } catch (Exception e) {
                 throw new NVException(e.getMessage(), true);
@@ -1243,18 +1245,6 @@ public class TicketBookingServiceImpl implements TicketBookingService {
 
     private KeyObjectPrice buildKeyObjectPrice(Long productId, Long productPackageId, String checkInDate) {
         return new KeyObjectPrice(productId, productPackageId, checkInDate);
-    }
-
-    record Key(Long idClassify, String classify) {
-
-        @Override
-            public boolean equals(Object o) {
-                if (this == o) return true;
-                if (!(o instanceof Key(Long idClassify1, String classify1))) return false;
-                return Objects.equals(idClassify, idClassify1)
-                        && Objects.equals(classify, classify1);
-            }
-
     }
 
     record KeyObjectPrice(Long productId, Long productPackageId, String checkInDate) {

@@ -2377,11 +2377,11 @@ public class ProductServiceImpl implements ProductService {
             dataMap.put("dtop", dtop);
             ProductPackageProgramStages programStages = programStagesMap.get(dtop.getProductPackageProgramStageId());
             if (programStages == null) return;
-            Map<Long, ProductPackageObject> objectMap = programStages.getProductPackage().getProductPackageObjects().stream().filter(ppo -> ppo.getObjectEntity() != null && ADULT.equals(ppo.getObjectEntity().getCode())).collect(Collectors.toMap(ppo -> ppo.getObjectEntity().getId(), Function.identity()));
-
+            Map<Long, ProductPackageObject> objectMap;
             boolean checkObjectAdult = programStages.getObjectPrices().stream().anyMatch(op -> ADULT.equals(op.getObjectEntity().getCode()));
             List<Map<String, Object>> results = new ArrayList<>();
             if (Boolean.TRUE.equals(checkObjectAdult)) {
+                objectMap = programStages.getProductPackage().getProductPackageObjects().stream().filter(ppo -> ppo.getObjectEntity() != null && ADULT.equals(ppo.getObjectEntity().getCode())).collect(Collectors.toMap(ppo -> ppo.getObjectEntity().getId(), Function.identity()));
                 programStages.getObjectPrices().stream().filter(op -> op.getObjectEntity().getCode().equals(ADULT)).forEach(op -> {
                     ProductPackageObject basePrice = objectMap.get(op.getObjectId());
 
@@ -2393,6 +2393,7 @@ public class ProductServiceImpl implements ProductService {
                     results.add(dataPrice);
                 });
             } else {
+                objectMap = programStages.getProductPackage().getProductPackageObjects().stream().collect(Collectors.toMap(ppo -> ppo.getObjectEntity().getId(), Function.identity()));
                 programStages.getObjectPrices().forEach(op -> {
                     ProductPackageObject basePrice = objectMap.get(op.getObjectId());
 
@@ -2409,6 +2410,7 @@ public class ProductServiceImpl implements ProductService {
             dataMap.put(Constant.KeyAvailable.PROGRAM_PACKAGE_ID, result.get(Constant.KeyAvailable.PROGRAM_PACKAGE_ID));
             dataMap.put(Constant.KeyAvailable.PRICE, result.get(Constant.KeyAvailable.PRICE));
             dataMap.put("quantity", result.get("quantity"));
+            dataMap.put("deadlineBook", dtop.getProductPackageProgramStage().getProductPackage().getTicketBookingDeadline());
             data.add(dataMap);
         });
 
@@ -2416,14 +2418,27 @@ public class ProductServiceImpl implements ProductService {
         if (!data.isEmpty()) {
             data.forEach(df -> {
                 DayTimeOfPackage dayTimeOfPackage = (DayTimeOfPackage) df.get("dtop");
-                LocalDate cur = dayTimeOfPackage.getStartDate();
-                while (!cur.isAfter(dayTimeOfPackage.getEndDate())) {
-                    Map<String, Object> day = new HashMap<>();
-                    day.put("date", cur.toString());
-                    day.put("minPrice", df.get(Constant.KeyAvailable.PRICE));
-                    day.put("isShow", df.get("quantity") instanceof Integer quantity && quantity > 0);
-                    days.add(day);
-                    cur = cur.plusDays(1);
+                Integer deadline = (Integer) df.get("deadlineBook");
+                LocalDate cur = today.plusDays(deadline);
+                if (!cur.isBefore(dayTimeOfPackage.getStartDate()) && !cur.isAfter(dayTimeOfPackage.getEndDate())) {
+                    while (!cur.isAfter(dayTimeOfPackage.getEndDate())) {
+                        Map<String, Object> day = new HashMap<>();
+                        day.put("date", cur.toString());
+                        day.put("minPrice", df.get(Constant.KeyAvailable.PRICE));
+                        day.put("isShow", df.get("quantity") instanceof Integer quantity && quantity > 0);
+                        days.add(day);
+                        cur = cur.plusDays(1);
+                    }
+                } else {
+                    cur = dayTimeOfPackage.getStartDate();
+                    while (!cur.isAfter(dayTimeOfPackage.getEndDate())) {
+                        Map<String, Object> day = new HashMap<>();
+                        day.put("date", cur.toString());
+                        day.put("minPrice", df.get(Constant.KeyAvailable.PRICE));
+                        day.put("isShow", df.get("quantity") instanceof Integer quantity && quantity > 0);
+                        days.add(day);
+                        cur = cur.plusDays(1);
+                    }
                 }
             });
         }
