@@ -715,6 +715,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
             entityFileBookingOrder.setSize(file.getSize());
             entityFileBookingOrder.setUuidAccount(file.getUuidAccount());
             entityFileBookingOrder.setName(file.getName());
+            entityFileBookingOrder.setCanDelete(Boolean.FALSE);
             if (file.getCreatedAt() == null) {
                 entityFileBookingOrder.setCreatedAt(LocalDateTime.now());
             } else {
@@ -755,6 +756,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                             .toLocalDateTime();
                     fileBookingOrderView.setCreatedAt(vnLocal);
                     fileBookingOrderView.setNameUpload(nameMap.getOrDefault(files.getUuidAccount(), ""));
+                    fileBookingOrderView.setCanDelete(files.getCanDelete() != null ? files.getCanDelete() : Boolean.FALSE);
                     return fileBookingOrderView;
                 })
                 .toList();
@@ -949,8 +951,10 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         }
     }
 
-
     private void saveBookingOrderInvoice(BookingOrder bookingOrder, ConfirmBookingOrderForm request) {
+        if (StringUtils.hasText(bookingOrder.getInvoiceNumber())) {
+            throw new NVException("Đơn hàng đã có số hóa đơn, không thể cập nhật lại", true);
+        }
         if (StringUtils.hasText(request.getInvoiceNumber())) {
             if (request.getInvoiceNumber().length() > 8) {
                 throw new NVException("Số hóa đầu vào tối đa 8 ký tự.", true);

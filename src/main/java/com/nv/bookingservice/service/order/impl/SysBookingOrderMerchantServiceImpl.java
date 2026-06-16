@@ -205,7 +205,7 @@ public class SysBookingOrderMerchantServiceImpl implements SysBookingOrderMercha
     @Override
     public ResponseObject confirmBookingOrderMerchant(BookingOrderMerchantConfirmForm request) throws ResourceNotFound {
         BookingOrderMerchant bookingOrderMerchant = this.findById(request.getId());
-        boolean exitedOrderMerchantWithTransactionCode = bookingOrderMerchantRepository.existsByOrderCode(request.getTransactionCode());
+        boolean exitedOrderMerchantWithTransactionCode = bookingOrderMerchantRepository.existsByTransactionCode(request.getTransactionCode());
         if (exitedOrderMerchantWithTransactionCode) {
             throw new NVException(ErrorCode.THE_TRANSACTION_CODE_ALREADY_EXISTS);
         }

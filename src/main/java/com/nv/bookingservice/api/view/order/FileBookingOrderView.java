@@ -22,4 +22,6 @@ public class FileBookingOrderView {
     private LocalDateTime createdAt;
 
     private String size;
+
+    private Boolean canDelete;
 }

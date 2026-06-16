@@ -1521,16 +1521,20 @@ public class ProductServiceImpl implements ProductService {
         }
     }
 
+    // trả ngày gần nhất có thể search gói dịch vụ thỏa mãn
+    // theo hạn chót được đặt dịch vụ
     private LocalDate resolveNearestDate(DayTimeOfPackage d, LocalDate now) {
         if (d == null) {
             return null;
         }
 
-        if (!now.isBefore(d.getStartDate()) && !now.isAfter(d.getEndDate())) {
-            return now;
+        Integer deadlineBook = d.getProductPackageProgramStage().getProductPackage().getTicketBookingDeadline();
+        LocalDate date = now.plusDays(deadlineBook);
+        if (!date.isBefore(d.getStartDate()) && !date.isAfter(d.getEndDate())) {
+            return date;
         }
 
-        if (now.isBefore(d.getStartDate())) {
+        if (date.isBefore(d.getStartDate())) {
             return d.getStartDate();
         }
 

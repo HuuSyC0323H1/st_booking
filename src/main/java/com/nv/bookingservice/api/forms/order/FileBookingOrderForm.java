@@ -21,5 +21,7 @@ public class FileBookingOrderForm {
 
     private LocalDateTime createdAt;
 
+    private Boolean canDelete;
+
     private String size;
 }

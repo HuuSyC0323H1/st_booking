@@ -26,4 +26,7 @@ public class FileBookingOrder {
 
     @Field(name = "size")
     private String size;
+
+    @Field(name = "can_delete")
+    private Boolean canDelete;           // false: đã thêm vào thì ko thể xóa
 }
