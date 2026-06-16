@@ -135,7 +135,10 @@ public class MailTemplateServiceImpl implements MailTemplateService {
             mailInfo.setRequestTime(requestTime);
             mailInfo.setReason(cancelInfo.getReason());
             if ("CUSTOMER".equals(cancelInfo.getType())) {
-                List<UserInfo> usersInfoViews = userProxy.getUserId(List.of(cancelInfo.getIdUserRequest()));
+                List<Long> ids = Optional.ofNullable(cancelInfo.getIdUserRequest())
+                    .map(Long::valueOf).map(List::of)
+                    .orElse(List.of());
+                List<UserInfo> usersInfoViews = userProxy.getUserId(ids);
                 mailInfo.setRequester(usersInfoViews.getFirst().getFullname());
             } else {
                 mailInfo.setRequester("Sentrip");
@@ -406,9 +409,7 @@ public class MailTemplateServiceImpl implements MailTemplateService {
             writer.close();
 
             String fileName = "SenTrip_Thông tin đơn hàng_" + bookingOrder.getOrderCode() + ".pdf";
-            String encodedFilename = URLEncoder.encode(fileName, StandardCharsets.UTF_8)
-                    .replace("+", "%20");
-            String file = fileProxy.uploadFileStreamingBlocking(out.toByteArray(), encodedFilename)
+            String file = fileProxy.uploadFileStreamingBlocking(out.toByteArray(), fileName)
                     .stream().map(u -> applicationConfig.getCdnUrl() + "/" + u).toList().getFirst();
             attachFileUrls.add(file);
 

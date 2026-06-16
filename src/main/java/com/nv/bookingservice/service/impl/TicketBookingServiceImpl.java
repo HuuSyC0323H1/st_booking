@@ -62,6 +62,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.coyote.BadRequestException;
 import org.bson.types.ObjectId;
 import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
@@ -266,6 +267,24 @@ public class TicketBookingServiceImpl implements TicketBookingService {
                     String message = String.format("Dịch vụ %s có gói %s đã quá hạn đặt dịch vụ. Vui lòng chọn ngày sử dụng dịch vụ", order.getProductName(), order.getPackageName());
                     throw new NVException(message, true);
                 }
+            }
+            try {
+                List<CreateBookingForm.Ticket> tickets = order.getTickets();
+                boolean duplicated = tickets.size() != tickets.stream()
+                        .map(t -> (
+                                Optional.ofNullable(t.getFirstName()).orElse("").trim().toLowerCase()
+                                        + "|"
+                                        + Optional.ofNullable(t.getLastName()).orElse("").trim().toLowerCase()
+                                        + "|"
+                                        + Optional.of(LocalDate.parse(t.getDateOfBirth())).orElse(null)
+                        ))
+                        .distinct()
+                        .count();
+                if (duplicated) {
+                    throw new BadRequestException("Không được đặt nhiều vé cho cùng một người");
+                }
+            } catch (Exception e) {
+                throw new NVException(e.getMessage(), true);
             }
         }
         price.set(checkAvailableQuantityOrder(null, price.get(), form.getOrders(), langCode, true));

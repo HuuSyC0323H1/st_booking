@@ -311,7 +311,7 @@ public class ProductServiceImpl implements ProductService {
         } else {
             request.getProductPolicies().stream().filter(p -> p.getProductTypePolicyId().equals(productTypePolicy.getId())).findFirst().ifPresent(p -> {
                 if (ObjectUtils.isEmpty(p.getCancelUnit()) || ObjectUtils.isEmpty(p.getCancelDuration())
-                        || ObjectUtils.isEmpty(p.getValue()) || ObjectUtils.isEmpty(p.getName())) {
+                        || ObjectUtils.isEmpty(p.getValue())) {
                     throw new NVException("Thiếu thông tin hoàn hủy dịch vụ", true);
                 }
             });

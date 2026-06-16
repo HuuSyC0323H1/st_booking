@@ -36,7 +36,6 @@ import com.nv.bookingservice.repositories.product.ProductPackageProgramRepositor
 import com.nv.bookingservice.repositories.product.ProductRepository;
 import com.nv.bookingservice.service.MailService;
 import com.nv.bookingservice.service.MailTemplateService;
-import com.nv.bookingservice.service.TicketBookingService;
 import com.nv.bookingservice.service.order.SysBookingOrderService;
 import com.nv.bookingservice.utils.*;
 import lombok.RequiredArgsConstructor;
@@ -632,33 +631,53 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         boolean isStaffInternal = Constant.Account.STAFF_INTERNAL.equals(typeRole);
         boolean isMerchant = Constant.Account.ADMIN_MERCHANT.equals(typeRole);
         boolean isAdminInternal = Constant.Account.ADMIN_INTERNAL_TOUR.equals(typeRole);
-        if (isMerchant) {
-            bookingOrder.setServiceStatus(BookingServiceStatus.PENDING.getCode());
-            bookingOrder.setOrderStatus(BookingOrderStatus.CONFIRM.getValue());
-            if (ObjectUtils.isNotEmpty(productType) && request.getFiles() != null && !request.getFiles().isEmpty()) {
-                List<FileBookingOrder> pathFileTicket = this.transferPathFile(request.getFiles());
-                bookingOrder.setFiles(pathFileTicket);
-
-                // trước 5h chiều thì gửi vé cho user. sau 5h chiều thì để 0h 1 phút ngày hôm sau gửi vé cho user
-                if (!checkTimeHours) {
-                    this.saveBookingOrderMerchant(bookingOrder);
-                    bookingOrder.setOrderStatus(BookingOrderStatus.WAIT_EXPORT_INVOICED.getValue());
-                }
-            }
-
-            if (LocalDate.now().isEqual(LocalDate.parse(checkInDate, DateTimeFormatter.ofPattern(Constant.KeyAvailable.YYYY_MM_DD)))) {
-                bookingOrder.setServiceStatus(BookingServiceStatus.IN_PROGRESS.getCode());
-            }
-        } else if (isStaffInternal) {
-            this.saveBookingOrderInvoice(bookingOrder, request);
-        } else if (Boolean.TRUE.equals(isAdminInternal) && !StringUtils.hasText(request.getUuidAccountStaff())) {
-            throw new NVException(ErrorCode.CANNOT_CONFIRM_ORDER_MISS_STAFF_INFO);
-        }
-        bookingOrder.setUuidAccountStaff(request.getUuidAccountStaff());
+        permissionConfirmOrder(isStaffInternal, isMerchant, isAdminInternal, checkTimeHours, request, bookingOrder, productType, checkInDate);
         bookingOrder.setUpdatedAt(LocalDateTime.now());
 
         bookingOrderRepository.save(bookingOrder);
         return new ResponseObject(true, null, ErrorCode.SUCCESS.toString(), ErrorCode.SUCCESS.toString(), null, "true");
+    }
+
+    private void permissionConfirmOrder(boolean isStaffInternal, boolean isMerchant, boolean isAdminInternal, boolean checkTimeHours,
+                                        ConfirmBookingOrderForm request, BookingOrder bookingOrder,  List<String> productType, String checkInDate) {
+        if (isMerchant) {
+            permissionMerchantConfirmOrder(bookingOrder, request, productType, checkTimeHours, checkInDate);
+        } else if (isStaffInternal) {
+            this.saveBookingOrderInvoice(bookingOrder, request);
+        } else if (Boolean.TRUE.equals(isAdminInternal)) {
+            permissionAdminConfirmOrder(bookingOrder, request);
+        }
+    }
+
+    private void permissionMerchantConfirmOrder(BookingOrder bookingOrder, ConfirmBookingOrderForm request, List<String> productType,
+                                                boolean checkTimeHours, String checkInDate) {
+        bookingOrder.setServiceStatus(BookingServiceStatus.PENDING.getCode());
+        bookingOrder.setOrderStatus(BookingOrderStatus.CONFIRM.getValue());
+        if (ObjectUtils.isNotEmpty(productType) && request.getFiles() != null && !request.getFiles().isEmpty()) {
+            List<FileBookingOrder> pathFileTicket = this.transferPathFile(request.getFiles());
+            bookingOrder.setFiles(pathFileTicket);
+
+            // trước 5h chiều thì gửi vé cho user. sau 5h chiều thì để 0h 1 phút ngày hôm sau gửi vé cho user
+            if (!checkTimeHours) {
+                this.saveBookingOrderMerchant(bookingOrder);
+                bookingOrder.setOrderStatus(BookingOrderStatus.WAIT_EXPORT_INVOICED.getValue());
+            }
+        }
+
+        if (LocalDate.now().isEqual(LocalDate.parse(checkInDate, DateTimeFormatter.ofPattern(Constant.KeyAvailable.YYYY_MM_DD)))) {
+            bookingOrder.setServiceStatus(BookingServiceStatus.IN_PROGRESS.getCode());
+        }
+    }
+
+    private void permissionAdminConfirmOrder(BookingOrder bookingOrder, ConfirmBookingOrderForm request) {
+        if (!bookingOrder.getOrderStatus().equals(BookingOrderStatus.AWAIT_CONFIRM.getValue())) {
+            if (!StringUtils.hasText(request.getUuidAccountStaff())) {
+                throw new NVException(ErrorCode.CANNOT_CONFIRM_ORDER_MISS_STAFF_INFO);
+            }
+            bookingOrder.setUuidAccountStaff(request.getUuidAccountStaff());
+        } else {
+            throw new NVException(ErrorCode.CANNOT_CONFIRM_ORDER_WHEN_MERCHANT_CONFIRM_YET);
+        }
     }
 
     private List<FileBookingOrder> transferPathFile(List<FileBookingOrderForm> request) {
