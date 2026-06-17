@@ -14,4 +14,8 @@ public interface RefundRequestRepository extends MongoRepository<RefundRequest, 
     boolean existsByRequestCode(String code);
 
     String findTopByRequestCodeRegexOrderByRequestCodeDesc(String regex);
+
+    boolean existsByOrderCode(String orderCode);
+
+    RefundRequest findByOrderCode(String orderCode);
 }

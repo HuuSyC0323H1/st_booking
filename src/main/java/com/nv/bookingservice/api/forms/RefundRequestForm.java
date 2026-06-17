@@ -21,6 +21,7 @@ public class RefundRequestForm {
     private String refundBankAccountName;
     private Double totalRefund;
     private List<PackageRefund> packageRefundList;
+    private String refundReason;
 
     @Getter
     @Setter
@@ -39,5 +40,6 @@ public class RefundRequestForm {
         private String classify;
         private Long quantity;
         private Double refundAmount;
+        private List<String> dateOfBirthMemberRefundList;
     }
 }
