@@ -472,7 +472,7 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
                 moreInfo.put("timeDay", firstOrder.getTimeDay());
             }
             List<Map<String, Object>> dataCustomerTicket = new ArrayList<>();
-            moreInfo.put("dataTicket", buildTicketSummaries(orders, dataCustomerTicket, !List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(orders.getFirst().getProductType().getCode())));
+            moreInfo.put("dataTicket", buildTicketSummaries(bookingOrder, orders, dataCustomerTicket, !List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(orders.getFirst().getProductType().getCode())));
             moreInfo.put("dataCustomerTicket", dataCustomerTicket);
             moreInfo.put("locationName", getPrimaryLocationName(orders));
 
@@ -513,10 +513,30 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
         Invoice invoice = invoiceRepository.findByOrderCode(bookingOrder.getOrderCode());
         bookingOrderView.setBookingMerchant(bookingOrderMerchantView);
         bookingOrderView.setInvoice(invoice);
+
+        if (bookingOrder.getPaymentStatus().equals(PaymentStatus.AWAIT_REFUNDED.getValue())
+                || bookingOrder.getPaymentStatus().equals(PaymentStatus.REFUNDED.getValue())) {
+            Map<String, Object> cancelInfo = objectMapper.convertValue(
+                    bookingOrder.getMoreInfo().getOrDefault("cancel_info", Collections.emptyMap()),
+                    new TypeReference<>() {}
+            );
+            RefundRequest refundRequest = refundRequestRepository.findByOrderCode(bookingOrder.getOrderCode());
+            if (refundRequest != null) {
+                cancelInfo.put("refundAmount", refundRequest.getRefundAmount());
+                cancelInfo.put("bankName", refundRequest.getRefundBankName());
+                cancelInfo.put("refundBankBranch", refundRequest.getRefundBankBranch());
+                cancelInfo.put("refundBankAccountNumber", refundRequest.getRefundBankAccountNumber());
+                cancelInfo.put("refundBankAccountName", refundRequest.getRefundBankAccountName());
+                cancelInfo.put("createdAt", refundRequest.getCreatedAt());
+                cancelInfo.put("createdBy", refundRequest.getCreatedBy());
+            }
+            bookingOrderView.getMoreInfo().put("cancel_info", cancelInfo);
+        }
+
         return bookingOrderView;
     }
 
-    private List<Map<String, Object>> buildTicketSummaries(List<CreateBookingForm.Order> orders, List<Map<String, Object>> dataCustomerTickets, boolean check) {
+    private List<Map<String, Object>> buildTicketSummaries(BookingOrder bookingOrder, List<CreateBookingForm.Order> orders, List<Map<String, Object>> dataCustomerTickets, boolean check) {
         return orders.stream().map(order -> {
             Map<String, Integer> ticketSummaryMap = new LinkedHashMap<>();
             if (!CollectionUtils.isEmpty(order.getTickets())) {
@@ -530,14 +550,31 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
 
                     Map<String, List<Map<String, Object>>> result = new HashMap<>();
 
+                    List<RefundRequestForm.PackageRefund> packageRefundList = List.of();
+                    if (bookingOrder.getPaymentStatus().equals(PaymentStatus.AWAIT_REFUNDED.getValue())
+                            || bookingOrder.getPaymentStatus().equals(PaymentStatus.REFUNDED.getValue())) {
+                        RefundRequest refundRequest = refundRequestRepository.findByOrderCode(bookingOrder.getOrderCode());
+                        if (refundRequest != null) {
+                            Map<String, Object> refundMoreInfo = refundRequest.getMoreInfo();
+                            packageRefundList = objectMapper.convertValue(refundMoreInfo.get("packageRefundList"), new TypeReference<>() {});
+                        }
+                    }
+
                     for (List<CreateBookingForm.Ticket> tickets : grouped.values()) {
                         String classify = tickets.getFirst().getClassify();
 
+                        List<RefundRequestForm.PackageRefund> finalPackageRefundList = packageRefundList;
                         List<Map<String, Object>> customers = tickets.stream()
                                 .map(ticket -> {
                                     Map<String, Object> customer = new HashMap<>();
                                     customer.put("name", ticket.getFirstName() + " " + ticket.getLastName());
                                     customer.put("dateOfBirth", ticket.getDateOfBirth());
+                                    customer.put("hasRefundRequest", Boolean.FALSE);
+                                    if ((bookingOrder.getPaymentStatus().equals(PaymentStatus.AWAIT_REFUNDED.getValue())
+                                            || bookingOrder.getPaymentStatus().equals(PaymentStatus.REFUNDED.getValue()))
+                                            && checkMemberRefund(finalPackageRefundList, order.getPackageId(), ticket.getDateOfBirth())) {
+                                        customer.put("hasRefundRequest", Boolean.TRUE);
+                                    }
                                     return customer;
                                 })
                                 .toList();
@@ -1162,6 +1199,18 @@ public class SysBookingOrderServiceImpl implements SysBookingOrderService {
             }
         }
         return new ResponseObject(true, null , ErrorCode.ERRORS.toString(), ErrorCode.ERRORS.toString(), String.valueOf(LocalDateTime.now().getSecond()), "fail");
+    }
+
+    private boolean checkMemberRefund(List<RefundRequestForm.PackageRefund> packageRefundList, Long packageId, String dateOfBirth) {
+        if (CollectionUtils.isEmpty(packageRefundList)) {
+            return false;
+        }
+        return packageRefundList.stream()
+                .filter(pkg -> Objects.equals(pkg.getPackageId(), packageId))
+                .filter(pkg -> !CollectionUtils.isEmpty(pkg.getTicketRefundList()))
+                .flatMap(pkg -> pkg.getTicketRefundList().stream())
+                .filter(ticket -> !CollectionUtils.isEmpty(ticket.getDateOfBirthMemberRefundList()))
+                .flatMap(ticket -> ticket.getDateOfBirthMemberRefundList().stream()).anyMatch(dateOfBirth::equals);
     }
 
     private BookingCommandService.Key buildKey(CreateBookingForm.Order order) {

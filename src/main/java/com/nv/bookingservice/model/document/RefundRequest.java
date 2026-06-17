@@ -59,4 +59,7 @@ public class RefundRequest {
 
     @Field("updated_at")
     private LocalDateTime updatedAt;
+
+    @Field("created_by")
+    private String createdBy;
 }

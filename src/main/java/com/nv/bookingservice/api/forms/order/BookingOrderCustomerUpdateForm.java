@@ -18,19 +18,29 @@ public class BookingOrderCustomerUpdateForm {
     private String id;
 
     @NotBlank(message = "BANK_NAME_REQUIRED")
-    @Schema(description = "Tên ngân hàng", example = "Ngân hàng quân đội MB")
+    @Size(max = 150, message = "BANK_NAME_MAX_LENGTH_150")
+    @Schema(description = "Tên ngân hàng", example = "Ngân hàng Quân Đội MB")
     private String bankName;
 
     @NotBlank(message = "BANK_BRANCH_REQUIRED")
-    @Schema(description = "Chi nhánh ngân hàng", example = "chi nhánh cầu diễn")
+    @Size(max = 150, message = "BANK_BRANCH_MAX_LENGTH_150")
+    @Schema(description = "Chi nhánh ngân hàng", example = "Chi nhánh Cầu Diễn")
     private String bankBranch;
 
     @NotBlank(message = "ACCOUNT_NUMBER_REQUIRED")
+    @Pattern(
+            regexp = "^[0-9]{6,30}$",
+            message = "ACCOUNT_NUMBER_INVALID"
+    )
     @Schema(description = "Số tài khoản", example = "66668888")
     private String accountNumber;
 
     @NotBlank(message = "ACCOUNT_NAME_REQUIRED")
     @Size(max = 100, message = "ACCOUNT_NAME_MAX_LENGTH_100")
-    @Schema(description = "Tên chủ tài khoản", example = "HuuSy")
+    @Pattern(
+            regexp = "^[\\p{L}\\s]+$",
+            message = "ACCOUNT_NAME_INVALID"
+    )
+    @Schema(description = "Tên chủ tài khoản", example = "NGUYEN VAN A")
     private String accountName;
 }

@@ -531,12 +531,28 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     public RefundRequestView createRefundRequest(RefundRequestForm refundRequestForm) {
+        JwtUser jwtUser = jwtUserService.getUser();
         BookingOrder bookingOrder = bookingOrderRepository.findByOrderCode(refundRequestForm.getOrderCode());
         if (bookingOrder == null) throw new NVException(ErrorCode.ORDER_NOT_FOUND);
 
+        Map<String, Object> bookingOrderMoreInfoMoreInfo = bookingOrder.getMoreInfo();
 
-        bookingOrder.setOrderStatus(BookingOrderStatus.CANCELED.getValue());
-        bookingOrderRepository.save(bookingOrder);
+        if (bookingOrderMoreInfoMoreInfo != null && bookingOrderMoreInfoMoreInfo.containsKey(Constant.KeyAvailable.ORDERS)) {
+            List<CreateBookingForm.Order> orders = objectMapper.convertValue(bookingOrderMoreInfoMoreInfo.get(Constant.KeyAvailable.ORDERS), new TypeReference<>() {});
+            if (isAllPackageRefundExist(orders, refundRequestForm.getPackageRefundList())) {
+                bookingOrder.setOrderStatus(BookingOrderStatus.CANCELED.getValue());
+                Map<String, Object> moreInfo = bookingOrder.getMoreInfo();
+                Map<String, Object> cancelInfo = new HashMap<>();
+                cancelInfo.put(Constant.KeyAvailable.REASON, refundRequestForm.getRefundReason());
+                cancelInfo.put(Constant.KeyAvailable.REQUEST_DATE, LocalDateTime.now());
+                cancelInfo.put(Constant.KeyAvailable.TYPE, "CUSTOMER");
+                cancelInfo.put(Constant.KeyAvailable.ID_USER_REQUEST, jwtUser.getId());
+                moreInfo.put("cancel_info", cancelInfo);
+                bookingOrder.setMoreInfo(moreInfo);
+            }
+            bookingOrder.setPaymentStatus(PaymentStatus.AWAIT_REFUNDED.getValue());
+            bookingOrderRepository.save(bookingOrder);
+        }
 
         RefundRequest refundRequest = modelMapper.map(refundRequestForm, RefundRequest.class);
 
@@ -556,6 +572,7 @@ public class OrderServiceImpl implements OrderService {
             refundRequest.setStatus(RefundRequestStatus.PENDING.getValue());
         }
 
+        refundRequest.setCreatedBy(jwtUser.getUsername());
         refundRequest.setCreatedAt(LocalDateTime.now());
         refundRequestRepository.save(refundRequest);
 
@@ -604,5 +621,21 @@ public class OrderServiceImpl implements OrderService {
         } while (refundRequestRepository.existsByRequestCode(newCode));
 
         return newCode;
+    }
+
+    private boolean isAllPackageRefundExist(
+            List<CreateBookingForm.Order> orders,
+            List<RefundRequestForm.PackageRefund> packageRefundList) {
+
+        if (packageRefundList == null || packageRefundList.isEmpty()) {
+            return true;
+        }
+
+        Set<Long> orderPackageIds = orders.stream()
+                .map(CreateBookingForm.Order::getPackageId)
+                .collect(Collectors.toSet());
+
+        return packageRefundList.stream()
+                .allMatch(refund -> orderPackageIds.contains(refund.getPackageId()));
     }
 }
