@@ -75,7 +75,7 @@ import java.util.stream.Collectors;
 
 @Service
 @Slf4j
-@SuppressWarnings({"java:S1135", "java:S3358"})
+@SuppressWarnings({"java:S1135", "java:S3358", "java:S107"})
 public class ProductServiceImpl implements ProductService {
 
     @Resource
@@ -405,7 +405,10 @@ public class ProductServiceImpl implements ProductService {
                 if (timeDay != null && pkg.getGroupPackageScheduleForms() != null && pkg.getGroupPackageScheduleForms().size() > timeDay) {
                     throw new NVException(ErrorCode.GROUP_SCHEDULE_EXCEEDS_ALLOWED_LIMIT);
                 }
-                boolean checkFieldSchedule = pkg.getGroupPackageScheduleForms().stream().flatMap(g -> g.getPackageInfoScheduleForms().stream()).anyMatch(i -> StringUtils.isBlank(i.getAddress()) || i.getHours() == null);
+                boolean checkFieldSchedule = ObjectUtils.isNotEmpty(pkg.getGroupPackageScheduleForms())
+                        && pkg.getGroupPackageScheduleForms().stream().flatMap(
+                                g -> g.getPackageInfoScheduleForms().stream())
+                        .anyMatch(i -> StringUtils.isBlank(i.getAddress()) || i.getHours() == null);
                 if (Boolean.TRUE.equals(checkFieldSchedule)) {
                     throw new NVException(ErrorCode.LACK_SCHEDULE_INFORMATION);
                 }
@@ -1249,8 +1252,8 @@ public class ProductServiceImpl implements ProductService {
         return code;
     }
 
-    private List<String> groupCodeProductType(Integer type) {
-        return codeProductType().getOrDefault(type, null);
+    private List<String> groupCodeProductType() {
+        return codeProductType().getOrDefault(1, null);
     }
 
     private Integer groupProductType(String code) {
@@ -1371,29 +1374,8 @@ public class ProductServiceImpl implements ProductService {
             throw new NVException(ErrorCode.PRODUCT_TEMPORARILY_STOPPED_OPERATING);
         Boolean checkProductActiveSale = productPackageProgramRepository.existsProductPackageProgramsByProductIdAndStatus(id, 2);
         if (Boolean.FALSE.equals(checkProductActiveSale)) throw new NVException(ErrorCode.PRODUCT_NOT_ACTIVE_SALE);
-        Like like = null;
         String requestTokenHeader = header.getHeader("NVTRAVEL-TOKEN");
-        if (!StringUtils.isBlank(requestTokenHeader)) {
-            LocalDateTime timeCreateHistory = LocalDateTime.now();
-            JwtUser jwtUser = jwtTokenUtil.getJwUserFromToken(requestTokenHeader);
-            HistoryUserProduct checkExist = historyUserProductRepository.listProductHistoryCheck(jwtUser.getId(), product.getId());
-            if (checkExist == null) {
-                HistoryUserProduct history = new HistoryUserProduct();
-                history.setUserId(jwtUser.getId());
-                history.setProductId(product.getId());
-                history.setIsSearch(1);
-                history.setCreated(timeCreateHistory);
-                historyUserProductRepository.save(history);
-            } else {
-                checkExist.setCreated(timeCreateHistory);
-                historyUserProductRepository.save(checkExist);
-            }
-            like = likeRepository.findByStatusAndContentIdAndUserIdAndType(1, String.valueOf(id), jwtUser.getId(), CONTENT_TYPE);
-
-            // cache info action user view detail
-            String key = "product:view:" + product.getId() + ":" + jwtUser.getId();
-            redisTemplate.opsForValue().set(key, "1", Duration.ofMinutes(10));
-        }
+        Like like = handleHistoryViewOfUser(id, requestTokenHeader, product);
         DetailProductViewApp detailProductViewApp = modelMapper.map(product, DetailProductViewApp.class);
         // Lấy thông tin riêng theo từng loại dịch vụ
         Map<Long, List<PackageScheduleView>> map = specificInformationForEachType(product, detailProductViewApp, langCode);
@@ -1447,6 +1429,32 @@ public class ProductServiceImpl implements ProductService {
             pl.setGroupPackageScheduleForms(packageScheduleViews);
         }
         return detailProductViewApp;
+    }
+
+    private Like handleHistoryViewOfUser(Long id, String requestTokenHeader, Product product) {
+        if (!StringUtils.isBlank(requestTokenHeader)) {
+            LocalDateTime timeCreateHistory = LocalDateTime.now();
+            JwtUser jwtUser = jwtTokenUtil.getJwUserFromToken(requestTokenHeader);
+            HistoryUserProduct checkExist = historyUserProductRepository.listProductHistoryCheck(jwtUser.getId(), product.getId());
+            if (checkExist == null) {
+                HistoryUserProduct history = new HistoryUserProduct();
+                history.setUserId(jwtUser.getId());
+                history.setProductId(product.getId());
+                history.setIsSearch(1);
+                history.setCreated(timeCreateHistory);
+                historyUserProductRepository.save(history);
+            } else {
+                checkExist.setCreated(timeCreateHistory);
+                historyUserProductRepository.save(checkExist);
+            }
+            Like like = likeRepository.findByStatusAndContentIdAndUserIdAndType(1, String.valueOf(id), jwtUser.getId(), CONTENT_TYPE);
+
+            // cache info action user view detail
+            String key = "product:view:" + product.getId() + ":" + jwtUser.getId();
+            redisTemplate.opsForValue().set(key, "1", Duration.ofMinutes(10));
+            return like;
+        }
+        return null;
     }
 
     public void getRanceTimeForDetail(OpenHoursElk openHoursElk, DetailProductViewApp detailProductViewApp, String langCode) {
@@ -2058,7 +2066,7 @@ public class ProductServiceImpl implements ProductService {
             return new ArrayList<>();
         }
         List<Long> listId = products.stream().map(Product::getId).toList();
-        List<Like> likes = likeRepository.findByStatusAndContentIdInAndUserIdAndType(1, listId.stream().map(String::valueOf).toList(), jwtUser.getId(), "services");
+        List<Like> likes = likeRepository.findByStatusAndContentIdInAndUserIdAndType(1, listId.stream().map(String::valueOf).toList(), jwtUser.getId(), CONTENT_TYPE);
         Map<String, Like> mapLike = likes.stream().collect(Collectors.toMap(Like::getContentId, Function.identity()));
 
         List<String> idLocation = products.stream().map(Product::getLocations).flatMap(Collection::stream).filter(l -> l.getIsPlace().equals(Boolean.FALSE)).map(ProductLocation::getIdLocation).toList();
@@ -2224,7 +2232,7 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public List<Map<String, Object>> findPriceLocation(List<String> contentIds) {
-        List<Product> products = productRepository.findProductByLocations(contentIds, groupCodeProductType(1));
+        List<Product> products = productRepository.findProductByLocations(contentIds, groupCodeProductType());
         ObjectEntity adultObject = objectRepository.findByCode(Constant.ObjectEntity.ObjectCode.ADULT);
         Long adultObjectId = adultObject != null ? adultObject.getId() : null;
         return products.stream().flatMap(product -> {
@@ -2371,7 +2379,7 @@ public class ProductServiceImpl implements ProductService {
         Map<Long, ProductPackageProgramStages> programStagesMap = productPackageProgramStagesRepository.findAllByIdIn(programStageIds).stream().collect(Collectors.toMap(ProductPackageProgramStages::getId, p -> p));
         List<Map<String, Object>> data = new ArrayList<>();
 
-        list.stream().filter(l -> l.getStartDate().isBefore(today) && l.getEndDate().isAfter(today)).forEach(dtop -> {
+        list.forEach(dtop -> {
             Map<String, Object> dataMap = new HashMap<>();
             dataMap.put("id", dtop.getId());
             dataMap.put("dtop", dtop);
@@ -2381,70 +2389,75 @@ public class ProductServiceImpl implements ProductService {
             boolean checkObjectAdult = programStages.getObjectPrices().stream().anyMatch(op -> ADULT.equals(op.getObjectEntity().getCode()));
             List<Map<String, Object>> results = new ArrayList<>();
             if (Boolean.TRUE.equals(checkObjectAdult)) {
-                objectMap = programStages.getProductPackage().getProductPackageObjects().stream().filter(ppo -> ppo.getObjectEntity() != null && ADULT.equals(ppo.getObjectEntity().getCode())).collect(Collectors.toMap(ppo -> ppo.getObjectEntity().getId(), Function.identity()));
-                programStages.getObjectPrices().stream().filter(op -> op.getObjectEntity().getCode().equals(ADULT)).forEach(op -> {
-                    ProductPackageObject basePrice = objectMap.get(op.getObjectId());
-
-                    BigDecimal finalPrice = calculateMinPriceInPackage(basePrice, op);
-                    Map<String, Object> dataPrice = new HashMap<>();
-                    dataPrice.put(Constant.KeyAvailable.PROGRAM_PACKAGE_ID, programStages.getProductPackageId());
-                    dataPrice.put(Constant.KeyAvailable.PRICE, finalPrice);
-                    dataPrice.put("quantity", op.getQuantity());
-                    results.add(dataPrice);
-                });
+                objectMap = programStages.getProductPackage().getProductPackageObjects().stream().filter(
+                        ppo -> ppo.getObjectEntity() != null && ADULT.equals(ppo.getObjectEntity().getCode()))
+                        .collect(Collectors.toMap(ppo -> ppo.getObjectEntity().getId(), Function.identity()));
+                programStages.getObjectPrices().stream().filter(
+                        op -> op.getObjectEntity().getCode() != null && op.getObjectEntity().getCode().equals(ADULT))
+                        .forEach(op -> mapResultMonthPrice(results, objectMap, op, programStages));
             } else {
-                objectMap = programStages.getProductPackage().getProductPackageObjects().stream().collect(Collectors.toMap(ppo -> ppo.getObjectEntity().getId(), Function.identity()));
-                programStages.getObjectPrices().forEach(op -> {
-                    ProductPackageObject basePrice = objectMap.get(op.getObjectId());
-
-                    BigDecimal finalPrice = calculateMinPriceInPackage(basePrice, op);
-                    Map<String, Object> dataPrice = new HashMap<>();
-                    dataPrice.put(Constant.KeyAvailable.PROGRAM_PACKAGE_ID, programStages.getProductPackageId());
-                    dataPrice.put(Constant.KeyAvailable.PRICE, finalPrice);
-                    dataPrice.put("quantity", op.getQuantity());
-                    results.add(dataPrice);
-                });
+                objectMap = programStages.getProductPackage().getProductPackageObjects().stream().collect(
+                        Collectors.toMap(
+                                ppo -> ppo.getObjectEntity().getId(), Function.identity()
+                        )
+                );
+                programStages.getObjectPrices().forEach(op -> mapResultMonthPrice(results, objectMap, op, programStages));
             }
             results.sort(Comparator.comparing(m -> (BigDecimal) m.get(Constant.KeyAvailable.PRICE), Comparator.nullsLast(BigDecimal::compareTo)));
             Map<String, Object> result = results.getFirst();
             dataMap.put(Constant.KeyAvailable.PROGRAM_PACKAGE_ID, result.get(Constant.KeyAvailable.PROGRAM_PACKAGE_ID));
             dataMap.put(Constant.KeyAvailable.PRICE, result.get(Constant.KeyAvailable.PRICE));
-            dataMap.put("quantity", result.get("quantity"));
+            dataMap.put(Constant.KeyAvailable.QUANTITY, result.get(Constant.KeyAvailable.QUANTITY));
             dataMap.put("deadlineBook", dtop.getProductPackageProgramStage().getProductPackage().getTicketBookingDeadline());
             data.add(dataMap);
         });
 
-        List<Map<String, Object>> days = new ArrayList<>();
+        Map<String, Map<String, Object>> dayMap = new LinkedHashMap<>();
+        mapResultMonthPrice(data, dayMap, today);
+
+        return new ArrayList<>(dayMap.values());
+    }
+
+    private void mapResultMonthPrice(List<Map<String, Object>> results, Map<Long, ProductPackageObject> objectMap,
+                                     ObjectPrice op, ProductPackageProgramStages programStages) {
+        ProductPackageObject basePrice = objectMap.get(op.getObjectId());
+
+        BigDecimal finalPrice = calculateMinPriceInPackage(basePrice, op);
+        Map<String, Object> dataPrice = new HashMap<>();
+        dataPrice.put(Constant.KeyAvailable.PROGRAM_PACKAGE_ID, programStages.getProductPackageId());
+        dataPrice.put(Constant.KeyAvailable.PRICE, finalPrice);
+        dataPrice.put(Constant.KeyAvailable.QUANTITY, op.getQuantity());
+        results.add(dataPrice);
+    }
+
+    private void mapResultMonthPrice(List<Map<String, Object>> data, Map<String, Map<String, Object>> dayMap, LocalDate today) {
         if (!data.isEmpty()) {
             data.forEach(df -> {
                 DayTimeOfPackage dayTimeOfPackage = (DayTimeOfPackage) df.get("dtop");
                 Integer deadline = (Integer) df.get("deadlineBook");
                 LocalDate cur = today.plusDays(deadline);
-                if (!cur.isBefore(dayTimeOfPackage.getStartDate()) && !cur.isAfter(dayTimeOfPackage.getEndDate())) {
-                    while (!cur.isAfter(dayTimeOfPackage.getEndDate())) {
-                        Map<String, Object> day = new HashMap<>();
-                        day.put("date", cur.toString());
-                        day.put("minPrice", df.get(Constant.KeyAvailable.PRICE));
-                        day.put("isShow", df.get("quantity") instanceof Integer quantity && quantity > 0);
-                        days.add(day);
-                        cur = cur.plusDays(1);
-                    }
-                } else {
+                if (cur.isBefore(dayTimeOfPackage.getStartDate()) || cur.isAfter(dayTimeOfPackage.getEndDate())) {
                     cur = dayTimeOfPackage.getStartDate();
-                    while (!cur.isAfter(dayTimeOfPackage.getEndDate())) {
-                        Map<String, Object> day = new HashMap<>();
-                        day.put("date", cur.toString());
-                        day.put("minPrice", df.get(Constant.KeyAvailable.PRICE));
-                        day.put("isShow", df.get("quantity") instanceof Integer quantity && quantity > 0);
-                        days.add(day);
-                        cur = cur.plusDays(1);
-                    }
+                }
+                while (!cur.isAfter(dayTimeOfPackage.getEndDate())) {
+                    createDataMonthPrice(dayMap, df, cur);
+                    cur = cur.plusDays(1);
                 }
             });
         }
-        days.sort(Comparator.comparing(m -> LocalDate.parse((String) m.get("date"))));
+    }
 
-        return days;
+    private void createDataMonthPrice(Map<String, Map<String, Object>> dayMap, Map<String, Object> df, LocalDate cur) {
+        Map<String, Object> day = new HashMap<>();
+        day.put(Constant.KeyAvailable.DATE, cur.toString());
+        day.put(Constant.KeyAvailable.MIN_PRICE, df.get(Constant.KeyAvailable.PRICE));
+        day.put(Constant.KeyAvailable.IS_SHOW, df.get(Constant.KeyAvailable.QUANTITY) instanceof Integer quantity && quantity > 0);
+        dayMap.merge(cur.toString(), day, (oldVal, newVal) ->
+                ((BigDecimal) newVal.get(Constant.KeyAvailable.MIN_PRICE))
+                        .compareTo((BigDecimal) oldVal.get(Constant.KeyAvailable.MIN_PRICE)) < 0
+                        ? newVal
+                        : oldVal
+        );
     }
 
     private BigDecimal calculateMinPriceInPackage(ProductPackageObject basePrice, ObjectPrice op) {
@@ -2516,6 +2529,14 @@ public class ProductServiceImpl implements ProductService {
         dto.setDiscountedPrice(discountAmount);
         dto.setListPrice(discountPercent == 0 ? safeMinPrice : priceAfterDiscount);
         List<ProductLocation> locationList = Optional.ofNullable(productLocationRepository.findByProduct_Id(p.getId())).orElse(Collections.emptyList());
+        handleThumbnailProduct(p, dto, locationList);
+        dto.setCommentCount(Optional.ofNullable(p.getCommentCount()).orElse(0L));
+        dto.setRate((p.getRate() == null || Objects.equals(p.getRate(), BigDecimal.ZERO)) ? BigDecimal.valueOf(5) : p.getRate());
+        dto.setDetailLink(getDetailLink(p.getId(), "v", dto.getProductType() != null ? dto.getProductType().getCode() : ""));
+        return dto;
+    }
+
+    private void handleThumbnailProduct(Product p, ProductCard dto, List<ProductLocation> locationList) {
         if (p.getProductType() != null && List.of(Constant.ProductType.TICKET, Constant.ProductType.SPA).contains(p.getProductType().getCode()) && !locationList.isEmpty()) {
             ProductLocation firstLocation = locationList.getFirst();
             if (Boolean.TRUE.equals(firstLocation.getIsPlace())) {
@@ -2530,10 +2551,6 @@ public class ProductServiceImpl implements ProductService {
         } else {
             dto.setThumbnailUrl(getLinkFullCdn(applicationConfig.getBucketService(), p.getThumbnail()));
         }
-        dto.setCommentCount(Optional.ofNullable(p.getCommentCount()).orElse(0L));
-        dto.setRate((p.getRate() == null || Objects.equals(p.getRate(), BigDecimal.ZERO)) ? BigDecimal.valueOf(5) : p.getRate());
-        dto.setDetailLink(getDetailLink(p.getId(), "v", dto.getProductType() != null ? dto.getProductType().getCode() : ""));
-        return dto;
     }
 
 
@@ -2641,7 +2658,7 @@ public class ProductServiceImpl implements ProductService {
     @Override
     public void findUserViewProduct(Long productId) {
         Set<String> keys = redisTemplate.keys("product:view:" + productId + ":*");
-        if (keys != null && !keys.isEmpty()) {
+        if (!keys.isEmpty()) {
             List<Long> userIds = keys.stream().map(key -> key.split(":")).filter(parts -> parts.length == 4).map(parts -> Long.parseLong(parts[3])).toList();
             notificationService.sendExternalNotification(NotificationForm.builder().userIds(userIds).code(Constant.NotificationCode.CHANGED_PRODUCT_DATA).build());
         }

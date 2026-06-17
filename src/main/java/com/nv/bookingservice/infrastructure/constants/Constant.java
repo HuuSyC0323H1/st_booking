@@ -104,6 +104,10 @@ public class Constant {
         String CUSTOMER = "CUSTOMER";
         String TRANSACTION_CODE = "transaction_code";
         String INVOICE = "invoice";
+        String DATE = "date";
+        String MIN_PRICE = "minPrice";
+        String QUANTITY = "quantity";
+        String IS_SHOW = "isShow";
     }
 
     public interface ActionCode {
