@@ -117,70 +117,54 @@ public class BookingOrderScan {
 
     @Scheduled(cron = "${cron.order.cancel}")
     public void expireMerchantConfirmd() {
-        LocalDate today = LocalDate.now();
-        String todyFormat = today.toString();
+        String today = LocalDate.now().toString();
         Query query = new Query();
         query.addCriteria(
-                Criteria.where("more_info.orders.checkInDate").is(todyFormat)
-                        .and("order_status").is("AWAIT_CONFIRM")
+                Criteria.where("more_info.orders.checkInDate").is(today)
+                        .and("order_status").is(BookingOrderStatus.AWAIT_CONFIRM.getValue())
         );
         List<BookingOrder> bookingOrders = mongoTemplate.find(query, BookingOrder.class);
-        log.info("bookingOrders {}",bookingOrders);
 
         if (bookingOrders.isEmpty()) {
             return;
         }
         String className = getClass().getSimpleName();
         String methodName = Thread.currentThread().getStackTrace()[2].getMethodName();
-        String infoLog = className + " - " + methodName;
-        log.info("infoLog {}",infoLog);
         for (BookingOrder bookingOrder : bookingOrders) {
             List<CreateBookingForm.Order> orders = objectMapper.convertValue(
                     bookingOrder.getMoreInfo().get(Constant.KeyAvailable.ORDERS),
                     new TypeReference<>() {}
             );
 
-            boolean userPaid = PaymentStatus.SUCCESS.getValue().equals(bookingOrder.getPaymentStatus());
-            if (userPaid) {
+            if (PaymentStatus.SUCCESS.getValue().equals(bookingOrder.getPaymentStatus())) {
                 bookingOrder.setPaymentStatus(PaymentStatus.AWAIT_REFUNDED.getValue());
-                sysBookingOrderService.saveBookingOrderCustomer(bookingOrder, LocalDateTime.now());
             } else {
                 bookingOrder.setPaymentStatus(PaymentStatus.NO_REFUND.getValue());
+                sysBookingOrderService.saveBookingOrderCustomer(bookingOrder, LocalDateTime.now());
             }
-            String reason ="Đơn hàng bị huỷ tự động do quá thời hạn xử lý";
+
             bookingOrder.setUpdatedAt(LocalDateTime.now());
             bookingOrder.setOrderStatus(BookingOrderStatus.CANCELED.getValue());
             Map<String, Object> moreInfo = bookingOrder.getMoreInfo();
             Map<String, Object> cancelInfo = new HashMap<>();
-            cancelInfo.put(Constant.KeyAvailable.REASON, reason);
+            cancelInfo.put(Constant.KeyAvailable.REASON, "Đơn hàng bị huỷ tự động do quá thời hạn xử lý");
             cancelInfo.put(Constant.KeyAvailable.REQUEST_DATE, LocalDateTime.now());
             cancelInfo.put(Constant.KeyAvailable.TYPE, "SYSTEM");
             moreInfo.put("cancel_info", cancelInfo);
             bookingOrder.setMoreInfo(moreInfo);
             mongoTemplate.save(bookingOrder);
-            if (bookingOrder.getPartnerCode() != null) {
-                notificationService.sendExternalNotification(
-                        NotificationForm.builder()
-                                .type(Constant.NotificationTypeSystem.ADMIN)
-                                .accounts(List.of(Map.of("uuid", bookingOrder.getPartnerCode())))
-                                .orderCode(bookingOrder.getOrderCode())
-                                .langCode("vi")
-                                .info(infoLog)
-                                .build()
-                );
-            }
-            if (bookingOrder.getUserId() != null) {
-                notificationService.sendExternalNotification(
-                        NotificationForm.builder()
-                                .type(Constant.NotificationTypeSystem.CLIENT)
-                                .userId(bookingOrder.getUserId())
-                                .orderCode(bookingOrder.getOrderCode())
-                                .reason(reason)
-                                .langCode("vi")
-                                .info(infoLog)
-                                .build()
-                );
-            }
+
+            // bắn noti cho user
+            notificationService.sendExternalNotification(NotificationForm.builder()
+                    .type(Constant.NotificationTypeSystem.CLIENT)
+                    .code(Constant.NotificationCode.USER_ORDER_EXPIRED)
+                    .userId(bookingOrder.getUserId())
+                    .orderCode(bookingOrder.getOrderCode())
+                    .info(String.join(" - ", List.of(className, methodName)))
+                    .build());
+
+            // bắn noti để cho merchant && admin
+            ticketBookingService.findUserToolNotificationRecipient(bookingOrders, bookingOrder.getOrderCode(), className, methodName, true, Constant.NotificationCode.ORDER_EXPIRED_CANCEL, null);
             MailTemplate mailTemplate = mailTemplateRepository.findByCode("ADMIN_CANCEL");
             mailService.sendMailPaymentOrder(mailTemplate,
                     ticketBookingService.buildEmailProduct(bookingOrder, orders, false));
